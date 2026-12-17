@@ -1,0 +1,262 @@
+'use strict'
+const lineName=x=>x.alone?x.name:[x.chapter,x.name].filter(Boolean).join(' › ')
+const topicCount=(b,key)=>sum((b.outline||[]).map(x=>x[key]))
+const percentOf=b=>b.total?100*b.n/b.total:0
+function outlineValid(b){
+ if(b.outline==null)return true
+ const positive=n=>Number.isInteger(n)&&n>=0&&n<=99999
+ return Array.isArray(b.outline)&&b.outline.every(x=>x&&typeof x.id==='string'&&/^[\da-f-]{36}$/.test(x.id)&&typeof x.chapter==='string'&&x.chapter.length<=100&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=100&&positive(x.total)&&x.total>0&&positive(x.n)&&x.n<=x.total&&(!x.marks||(Array.isArray(x.marks)&&new Set(x.marks).size===x.n&&x.marks.length===x.n&&x.marks.every(n=>positive(n)&&n>0&&n<=x.total))))&&new Set(b.outline.map(x=>x.id)).size===b.outline.length&&topicCount(b,'n')<=b.n&&topicCount(b,'total')<=b.total
+}
+let pendingBook=null
+function normalizeBook(b){
+ const rows=b.outline||[]
+ const left=b.total-topicCount(b,'total'),n=b.n-topicCount(b,'n')
+ if(!rows.length||left>0||n>0){
+  rows.push({id:id(),name:'Genel',chapter:'',flat:true,single:!left&&!n,total:Math.max(1,left,n),n})
+ }
+ b.outline=rows
+ if(rows.some(x=>x.n&&!x.marks&&!x.single))b.legacyOrder=true
+ recalc(b)
+ return b
+}
+function recalc(b){
+ b.total=topicCount(b,'total')
+ b.n=topicCount(b,'n')
+}
+const finished=x=>x.n===x.total&&x.total>0
+function chapters(b){
+ const map=new Map()
+ for(const x of b?.outline||[]){
+  if(x.flat)continue
+  if(!map.has(x.chapter))map.set(x.chapter,[])
+  map.get(x.chapter).push(x)
+ }
+ return map
+}
+function topicSelect(book,selected=''){
+ const groups=[...chapters(book)].map(([title,rows])=>{
+  const items=rows.map(x=>`<option value="${x.id}" ${selected===x.id?'selected':''}>${esc(x.name)}${x.single?'':' · '+x.n+'/'+x.total+' '+esc(book.unit)}</option>`).join('')
+  return title&&!rows[0].alone?`<optgroup label="${esc(title)}">${items}</optgroup>`:items
+ })
+ return groups.length?`<label>Kaynak konusu (isteğe bağlı)<select name="lineId"><option value="">Konu seçmeden devam et</option>${groups.join('')}</select></label>`:''
+}
+function editBook(o,put,remove,after,addLine=false){
+ const flat=o.outline?.find(x=>x.flat)
+ const fixed=after&&o.s!==19?`<input name="s" type="hidden" value="${o.s}"><div class="left">${tile(o.s)}${subjects[o.s]}</div>`:subject(o.s)
+ modal(remove?'Kaynağı düzenle':'Yeni kaynak',field('Kaynak adı','name',o.name,'text','required placeholder="Kitap, kamp veya soru bankası"')+fixed+
+  `<div class="editor-base">${unitPicker(o.unit||'test')}<label id="flatLabel"><span>Toplam</span><input type="number" min="1" max="99999" name="flatTotal" inputmode="numeric" placeholder="İsteğe bağlı" value="${flat&&!flat.single?flat.total:''}"></label></div>
+  <section class="builder"><div class="row"><b>İçindekiler</b><small>İsteğe bağlı</small></div>
+  <datalist id="topicSuggestions"></datalist><small id="buildHint"></small><div id="directTopics" class="topic-rows"></div><div id="sections"></div>
+  <div class="build-actions"><button type="button" id="newDirect" class="soft">${ic('plus')}Konu ekle</button><button type="button" id="newSection" class="soft">${ic('plus')}Bölüm ekle</button></div>
+  <small id="builderCount"></small></section>`,f=>{
+   const outline=[],names=new Set()
+   function push(old,chapter,name,count,flags={}){
+    const total=count||1
+    const same=old&&!!old.alone===!!flags.alone
+    const n=same?old.n:0,marks=same?old.marks:undefined
+    if(n>total||marks?.some(i=>i>total))throw Error(name+' için yüksek numaralı işaretleri önce kaynaktan kaldır.')
+    outline.push({id:same?old.id:id(),chapter,name,total,n,marks,single:!count,...flags})
+   }
+   try{
+    for(const row of direct.children){
+     const name=row.querySelector('.topic-title').value.trim()
+     if(!name)return error('Konu adını yaz veya boş konuyu kaldır.')
+     push(row.old,'',name,+row.querySelector('.topic-count').value)
+    }
+    for(const el of list.children){
+     const chapter=el.querySelector('.chapter-title').value.trim()
+     if(!chapter)return error('Bölüm adını yaz veya boş bölümü kaldır.')
+     if(names.has(chapter))return error('Aynı bölümdeki konuları tek başlıkta topla.')
+     names.add(chapter)
+     const topics=el.querySelectorAll('.builder-topic')
+     if(!topics.length)push(el.old,'',chapter,0,{alone:true,chapter})
+     for(const row of topics){
+      const name=row.querySelector('.topic-title').value.trim()
+      if(!name)return error('Konu adını yaz veya boş konuyu kaldır.')
+      push(row.old,chapter,name,+row.querySelector('.topic-count').value)
+     }
+    }
+    if(f.flatTotal||!outline.length)push(flat,'','Genel',+f.flatTotal||0,{flat:true})
+    else if(flat?.n)return error('Önceki ilerlemeyi korumak için bölüm dışı toplamı gir.')
+   }catch(e){return error(e.message)}
+   const data={name:f.name,s:+f.s,unit:f.unit,outline,legacyOrder:!!o.legacyOrder}
+   recalc(data);put(data)
+   if(o.id)for(const item of [...db.tasks,...db.sessions,...db.topics]){
+    if(item.bookId===o.id)item.src=f.name
+    for(const source of item.sources||[])if(source.bookId===o.id)source.src=f.name
+   }
+   if(after&&after(db.books.at(-1))===false)return false
+   return 'Kaynak kaydedildi'
+  },remove,remove?'Kaydet':'Kaynağı ekle')
+ const list=$('#sections'),direct=$('#directTopics'),els=dlg.querySelector('form').elements,flatLabel=$('#flatLabel')
+ function update(){
+  const count=list.children.length+direct.children.length,unit=els.unit.value
+  const course=+els.s.value
+  if($('#topicSuggestions').dataset.course!==String(course)){
+   $('#topicSuggestions').dataset.course=course
+   $('#topicSuggestions').innerHTML=topicList(course).map(x=>`<option value="${esc(x)}"></option>`).join('')
+  }
+  flatLabel.hidden=!!count&&!flat?.n
+  els.flatTotal.disabled=flatLabel.hidden
+  flatLabel.querySelector('span').textContent=count?'Bölüm dışı toplam':'Toplam'
+  $('#buildHint').textContent=!count?'Doğrudan konu ekleyebilir veya konuları bölümlere ayırabilirsin.':
+   (flat?.n?'Eski ilerleme bölüm dışında korunur. ':'')+unit[0].toLocaleUpperCase('tr')+unit.slice(1)+' sayısını boş bırakırsan konuyu tek dokunuşla tamamlayabilirsin.'
+  let topics=0,total=0
+  for(const [i,el] of [direct,...list.children].entries()){
+   if(i)el.querySelector('.section-index').textContent=i+'. Bölüm'
+   el.querySelectorAll('.topic-count').forEach(input=>{
+    topics++;total+=Number(input.value)
+    input.previousElementSibling.textContent=unit[0].toLocaleUpperCase('tr')+unit.slice(1)+' sayısı'
+   })
+  }
+  $('#builderCount').textContent=count?[list.children.length?list.children.length+' bölüm':'',topics?topics+' konu':'',total?total+' '+unit:''].filter(Boolean).join(' · '):''
+ }
+ function removeRow(el,button){
+  button.onclick=()=>{
+   if(!button.dataset.confirm&&(el.querySelector('.builder-topic')||el.old?.n)){
+    button.dataset.confirm='1';button.innerHTML=ic('check')
+    const note=document.createElement('small');note.className='red'
+    note.textContent='Bu satır ve ilerlemesi silinecek. Onaylamak için tekrar dokun.'
+    el.append(note);return
+   }
+   el.remove();update()
+  }
+ }
+ function appendTopic(el,t,focus=true){
+  const row=document.createElement('div')
+  row.old=t;row.className='builder-topic'
+  row.innerHTML=`<label>Konu adı<input class="topic-title" list="topicSuggestions" maxlength="100" placeholder="Örn. Üçgenler" required value="${esc(t?.name)}"></label>
+  <label><span></span><input class="topic-count" type="number" inputmode="numeric" min="1" max="99999" placeholder="Yok" value="${t?.single?'':t?.total||''}"></label>
+  <button type="button" class="icon" aria-label="Konuyu kaldır">${ic('close')}</button>`
+  removeRow(row,row.querySelector('button'))
+  const target=el===direct?direct:el.querySelector('.topic-rows')
+  target.append(row)
+  if(focus){update();row.querySelector('input').focus()}
+ }
+ function appendChapter(title='',rows=[],focus=true){
+  const el=document.createElement('div')
+  el.old=rows.find(x=>x.alone);el.className='builder-section'
+  el.innerHTML=`<div class="row"><label class="grow"><b class="section-index"></b><input class="chapter-title" maxlength="100" placeholder="Bölüm adı" required value="${esc(title)}"></label>
+   <button type="button" class="icon" aria-label="Bölümü kaldır">${ic('close')}</button></div>
+   <div class="topic-rows"></div><button type="button" class="text new-topic">${ic('plus')}Bölüme konu ekle</button>`
+  removeRow(el,el.querySelector('button'))
+  el.querySelector('.new-topic').onclick=()=>appendTopic(el)
+  list.append(el)
+  for(const t of rows)if(!t.alone)appendTopic(el,t,false)
+  if(focus){update();el.querySelector('input').focus()}
+ }
+ for(const [name,rows] of chapters(o)){
+  if(!name)for(const x of rows)appendTopic(direct,x,false)
+  else appendChapter(name,rows,false)
+ }
+ $('#newDirect').onclick=()=>appendTopic(direct)
+ $('#newSection').onclick=()=>appendChapter()
+ els.s.onchange=els.unit.onchange=update;list.oninput=direct.oninput=update;update()
+ if(addLine==='topic')appendTopic(direct);else if(addLine)appendChapter()
+}
+
+let pulse=null
+function highlight(book,delta){
+ pulse={id:book.id,from:percentOf(book),delta}
+}
+const pageSize=24
+const testPages=new Map()
+
+function lineTests(b,x,pages=testPages){
+ const unit=esc(b.unit[0].toLocaleUpperCase('tr')+b.unit.slice(1))
+ const marks=new Set(marksFor(x))
+ const last=Math.ceil(x.total/pageSize)-1
+ const page=Math.min(last,Math.max(0,pages.get(x.id)||0))
+ const first=pageSize*page
+ const nav=last?`<div class="row test-pages">
+ <button type="button" aria-label="Önceki testler" data-act="testPage:${b.id}:${x.id}:${page-1}" ${page===0?'disabled':''}>‹</button>
+ <small>${unit} ${first+1}–${Math.min(x.total,first+pageSize)} / ${x.total}</small>
+ <button type="button" aria-label="Sonraki testler" data-act="testPage:${b.id}:${x.id}:${page+1}" ${page===last?'disabled':''}>›</button></div>`:''
+ return nav+`<div class="test-pills">${Array.from({length:Math.min(pageSize,x.total-first)},(_,i)=>{
+  const n=first+i+1,active=marks.has(n)
+  return `<button class="${active?'marked':''}" aria-pressed="${active}" title="${unit} ${n}" aria-label="${esc(x.name)} · ${unit} ${n}" data-act="testMark:${b.id}:${x.id}:${n}">${active?ic('check'):''}${n}</button>`
+ }).join('')}</div>`
+}
+function marksFor(x){return x.marks||Array.from({length:x.n},(_,i)=>i+1)}
+function openParts(){
+ return new Map(Array.from(main.querySelectorAll('details[data-part][open]'),el=>[el.dataset.part,el.querySelector(':scope > .test-pills')?.scrollTop||0]))
+}
+function restoreParts(opened){
+ for(const el of main.querySelectorAll('details[data-part]')){
+  if(opened.size&&!pendingBook)el.open=opened.has(el.dataset.part)
+  if(!opened.has(el.dataset.part))continue
+  const grid=el.querySelector(':scope > .test-pills')
+  if(grid)grid.scrollTop=opened.get(el.dataset.part)
+ }
+ if(pendingBook)main.querySelector('.book-open[open]')?.scrollIntoView({block:'nearest'})
+ pendingBook=null;pulse=null
+}
+function resourceAction(a,k,j,index){
+ const book=oneBook(k),x=book?.outline?.find(x=>x.id===j)
+ if(!book)return
+ if(a==='addTopic')return edit('book',k,{addLine:'topic'})
+ if(a==='addLine')return edit('book',k,{addLine:true})
+ if(!x)return
+ if(a==='testPage'){testPages.set(j,+index);render();return}
+ if(a==='lineTask')return edit('task','',{s:book.s,bookId:k,lineId:x.id,name:x.name})
+ const n=+index
+ if(!Number.isInteger(n)||n<1||n>x.total)return
+ const marks=new Set(marksFor(x)),delta=marks.has(n)?-1:1
+ highlight(book,delta)
+ if(delta>0)marks.add(n);else marks.delete(n)
+ x.marks=[...marks];x.n=marks.size
+ recalc(book);save();render()
+ main.querySelector('[data-act="testMark:'+k+':'+j+':'+n+'"]')?.focus({preventScroll:true})
+ if(finished(book))toast('Kaynak tamamlandı!')
+ else if(delta>0&&finished(x))toast((x.alone||x.chapter&&!x.flat&&chapters(book).get(x.chapter).every(finished))?'Bölüm tamamlandı!':'Konu tamamlandı!')
+}
+function status(done,other){
+ return done?`<span class="earned">${ic('check')}Bitti</span>`:`<span class="detail-count">${other}</span>`
+}
+function choices(b,x,pages){
+ if(x.single)return `<button class="single-mark" data-act="testMark:${b.id}:${x.id}:1" aria-pressed="${finished(x)}" aria-label="${esc(x.name)} · tamamlandı"><span>${finished(x)?ic('check'):''}</span>${finished(x)?'Tamamlandı':'Tamamla'}</button>`
+ return lineTests(b,x,pages)
+}
+function lineView(b,x,auto){
+ return `<details class="line-card" data-part="${x.id}" ${auto?'open':''}>
+ <summary><span class="grow">${esc(x.name)}</span>${status(finished(x),x.single?'Bekliyor':x.n+' / '+x.total+' '+esc(b.unit))}</summary>
+ ${choices(b,x)}<div class="row line-tools">${plus('lineTask:'+b.id+':'+x.id,'Görev oluştur','text')}</div></details>`
+}
+function contents(b,groups,focus){
+ const flat=b.outline.find(x=>x.flat)
+ const current=groups.find(([,rows])=>rows.some(x=>x.id===focus))||groups.find(([,rows])=>!rows.every(finished))||groups[0]
+ const sections=groups.map(([name,rows],i)=>{
+  const done=rows.filter(finished).length,alone=rows[0].alone,auto=rows===current[1]
+  const picked=rows.find(x=>x.id===focus)||rows.find(x=>!finished(x))||rows[0]
+  if(!name)return rows.map(x=>lineView(b,x,auto&&x===picked)).join('')
+  return `<details data-part="c-${rows[0].id}" class="read-section" ${auto?'open':''}>
+  <summary><span class="chapter-no">${i+1-(groups[0][0]?0:1)}</span><b class="grow">${esc(name)}</b>${status(done===rows.length,alone?'Bekliyor':done+'/'+rows.length+' konu')}</summary>
+  ${alone?choices(b,rows[0]):rows.map(x=>lineView(b,x,auto&&x===picked)).join('')}</details>`
+ }).join('')
+ return `<div class="reader">${b.legacyOrder?'<small>Numarası kayıtlı olmayan eski ilerlemeler ilk sıralardan başlar. İşaretleri değiştirebilirsin.</small>':''}${sections}
+ ${flat?`<div class="read-flat">${groups.length?'<b>Bölüm dışı</b>':''}${choices(b,flat)}</div>`:''}
+ <div class="build-actions">${plus('addTopic:'+b.id,'Konu ekle','text')}${plus('addLine:'+b.id,'Bölüm ekle','text')}</div></div>`
+}
+function bookCard(b){
+ const time=sum(db.sessions.map(r=>r.sources?(r.sources.find(a=>a.bookId===b.id)?.ms||0):r.bookId===b.id?r.ms:0))
+ const fx=pulse?.id===b.id?pulse:null,pct=Math.floor(percentOf(b)),groups=[...chapters(b)]
+ const selected=pendingBook?.id===b.id
+ const sections=groups.filter(([name])=>name),direct=groups.find(([name])=>!name)?.[1]||[]
+ const progress=[sections.length?sections.filter(([,rows])=>rows.every(finished)).length+'/'+sections.length+' bölüm':'',direct.length?direct.filter(finished).length+'/'+direct.length+' konu':''].filter(Boolean).join(' · ')
+ const unit=b.outline.some(x=>x.single)?'adım':b.unit
+ return `<section class="card book-card ${finished(b)?'complete':''} ${fx?'progressed':''}" style="--c:${colors[b.s]};--from:${fx?.from||0}%">
+ ${icon('book:'+b.id,'edit','Kaynağı düzenle · '+b.name)}
+ <details class="book-open" data-part="${b.id}" ${selected?'open':''}>
+ <summary><span class="row book-info">${tile(b.s)}<span class="grow"><b>${esc(b.name)}</b><small>${subjects[b.s]}${time?' · '+duration(time):''}</small></span></span>
+ <span class="meter-row row"><b>%${pct}${finished(b)?'<strong> Tamamlandı</strong>':''}</b><span>${tr(b.n)} / ${tr(b.total)} ${esc(unit)}</span></span>
+ <span class="meter" role="progressbar" aria-label="${esc(b.name)}" aria-valuenow="${pct}"><i style="width:${percentOf(b)}%"></i></span>
+ <span class="row book-bottom"><small>${groups.length?progress:finished(b)?'Tümü tamamlandı':'İlerlemeyi işaretle'}</small><span class="open-note">İçindekiler</span></span></summary>
+ ${contents(b,groups,selected?pendingBook.line:null)}</details></section>`
+}
+
+function resources(){
+ const books=db.books.filter(b=>relevant(b.s)),old=db.books.filter(b=>!relevant(b.s))
+ return heading('Kaynaklar','Bir kaynağı açıp tamamladıklarını işaretle.',books.length?plus('book','Kaynak ekle'):'')+
+  (books.length?'<div class="two library">'+books.map(bookCard).join('')+'</div>':'<section class="card no-books"><span class="tile">'+ic('kaynaklar')+'</span><h2>İlk kaynağını ekle</h2><p class="sub">Kitap, kamp veya soru bankası ekleyerek ilerlemeni takip et.</p>'+plus('book','Kaynak ekle')+'</section>')+
+  (old.length?'<details class="mt" data-part="archived"><summary>Diğer derslerdeki kaynaklar ('+old.length+')</summary><div class="two mt library">'+old.map(bookCard).join('')+'</div></details>':'')
+}

@@ -1,0 +1,164 @@
+const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),key='odak.v1'
+const paths={
+moon:'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
+bugun:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+kaynaklar:'M4 3v18M9 3v18M13 4l5 17M14 7l5-1M2 21h9',
+tekrarlar:'M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2',
+denemeler:'M5 4h3m8 0h3v17H5V4M9 2h6v5H9zM9 12h6m-6 4h4',
+istatistik:'M4 20V10m7 10V4m7 16v-7',
+settings:'M9 3l1-1h4l1 3 2 1 3-.3 2 3.6-2 2v2l2 2-2 3.6-3-.3-2 1-1 2.4h-4l-1-2.4-2-1-3 .3-2-3.6 2-2v-2l-2-2L4 5.7 7 6l2-1zM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+fire:'M12 22C1 22 3 10 7 8c0 3 2 3 2 3C8 6 13 5 12 2c6 3 7 8 6 10l2-2c3 7-3 12-8 12z',
+calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 4h1m3 0h1m3 0h1m-9 3h1m3 0h1',
+plus:'M12 5v14M5 12h14',play:'M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z',pause:'M6 4h3v16H6zM15 4h3v16h-3z',stop:'M5 5h14v14H5z',close:'M6 6l12 12M6 18L18 6',check:'M5 12l5 5L20 7',edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',
+math:'M4 7h6M7 4v6m7-3h6M5 14l5 5m0-5l-5 5m9-4h6m-6 4h6',
+book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+triangle:'M3 20L12 3l9 17zM7 13h10M10 20V13',science:'M8 3h8M10 3v7l-7 10h18l-7-10V3M7 15h10',
+clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',goal:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',more:'M4 12h.3m7.5 0h.3m7.5 0h.3'}
+const ic=k=>`<svg aria-hidden="true" class="ic" viewBox="0 0 24 24" fill="${['play','pause','stop'].includes(k)?'currentColor':'none'}" stroke="currentColor" stroke-width="${k=='more'?3.5:1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
+const btn=(a,v,c='soft',label='')=>`<button type="button" data-act="${esc(a)}" class="${c}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${v}</button>`,icon=(a,k,l)=>btn(a,ic(k),'icon',l),plus=(a,l,c='primary')=>btn(a,ic('plus')+l,c)
+const pad=n=>String(n).padStart(2,'0'),day=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),now=()=>day(new Date()),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let t=date(d);t.setDate(t.getDate()+n);return day(t)},fmt=(d,op={day:'numeric',month:'long'})=>date(d).toLocaleDateString('tr-TR',op),id=()=>crypto.randomUUID(),days=[1,7,14,28],zero=()=>({s:19,start:0,parts:[]})
+const seed=()=>({v:3,theme:'saturn',goalLog:[],lang:null,name:'Öğrenci',track:'',program:'',university:'',goal:null,examDay:examDate,rank:null,timer:zero(),sessions:[],tests:[],topics:[],books:[],tasks:[]})
+let db,page,period=0,kind='TYT',lastDay=now(),messageTimer
+const toast=t=>{clearTimeout(messageTimer);$('#msg').textContent=t;messageTimer=setTimeout(()=>$('#msg').textContent='',3100)}
+const nav={bugun:'Bugün',kaynaklar:'Kaynaklar',tekrarlar:'Tekrarlar',denemeler:'Denemeler',istatistik:'İstatistikler'}
+const options=(list,s)=>list.map((x,i)=>`<option value="${i}" ${i===s?'selected':''}>${esc(x)}</option>`).join('')
+const duration=ms=>{let n=Math.floor(ms/60000);return n>=60?Math.floor(n/60)+' sa'+(n%60?' '+n%60+' dk':''):ms>0&&n===0?Math.max(1,Math.floor(ms/1000))+' sn':n+' dk'}
+const digital=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(pad).join(':')
+function active(t=db.timer){return t.parts.length||t.start}
+const localClock=d=>((d.getHours()*60+d.getMinutes())*60+d.getSeconds())*1000+d.getMilliseconds()
+function capture(t=db.timer){
+ const out=new Map()
+ for(let [a,b] of [...t.parts,...(t.start?[[t.start,Date.now()]]:[])]){
+  while(a<b){
+   const dt=new Date(a),d=day(dt),start=localClock(dt)
+   dt.setHours(24,0,0,0)
+   const e=Math.min(b,+dt)
+   if(e<=a)break
+   if(!out.has(d))out.set(d,{d,ms:0,spans:[]})
+   const row=out.get(d)
+   row.spans.push([start,e===+dt?86400000:localClock(new Date(e))])
+   row.ms+=e-a;a=e
+  }
+ }
+ return [...out.values()]
+}
+function split(t=db.timer){return Object.fromEntries(capture(t).map(r=>[r.d,r.ms]))}
+const sum=a=>a.reduce((s,x)=>s+x,0),total=d=>sum(db.sessions.filter(r=>r.d===d).map(r=>r.ms))+(split()[d]||0)
+function reviews(visible=true){return db.topics.filter(t=>relevant(t.s)===visible).flatMap(t=>days.map((n,i)=>({...t,d:add(t.d,n),i,done:t.checks[i]}))).sort((a,b)=>a.d.localeCompare(b.d))}
+function heading(h,sub,actions=''){return `<div class="row heading"><div><h1>${esc(h)}</h1><div class="sub">${esc(sub)}</div></div>${actions}</div>`}
+const title=(h,r='',count='')=>`<div class="row title"><div class="left"><h2>${h}</h2>${count!==''?'<span class="pill">'+count+'</span>':''}</div>${r}</div>`
+const empty=t=>'<div class="empty">'+esc(t)+'</div>',check=(a,t)=>btn(a,t.done?ic('check'):'','check'+(t.done?' on':''),(t.done?'Geri al · ':'Tamamla · ')+t.name)
+function task(t){return `<div class="item row task ${t.done?'done':''}">${check('toggle:'+t.id,t)}${tile(t.s)}<div class="grow"><b>${esc(t.name)}</b><small>${subjects[t.s]+(sourceLabel(t)?' · '+esc(sourceLabel(t)):'')}${t.d!==now()?' · '+fmt(t.d):''}</small></div><span class="time">${t.min} dk</span>${icon('task:'+t.id,'more','Görevi düzenle · '+t.name)}</div>`}
+function review(t){return `<div class="item row ${t.done?'done':''}">${check('mark:'+t.id+':'+t.i,t)}<div class="grow"><b>${esc(t.name)}</b><small>${dot(t.s)}${subjects[t.s]} · ${days[t.i]}. gün</small>${sourceLabel(t)?'<small class="review-source">'+ic('book')+esc(sourceLabel(t))+'</small>':''}</div><span class="time ${t.d<now()&&!t.done?'red':''}">${t.d===now()?'Bugün':fmt(t.d)}</span>${icon('topic:'+t.id,'more','Konuyu düzenle')}</div>`}
+function otherWork(label,items,draw){
+ if(!items.length)return ''
+ return `<details class="card outside"><summary>Diğer derslerdeki ${label} (${items.length})</summary><small>Dersini düzenleyerek bu kayıtları planına taşıyabilirsin.</small>${items.map(draw).join('')}</details>`
+}
+function home(){
+ const d=now(),t=db.timer,plan=db.tasks.filter(t=>relevant(t.s)),other=db.tasks.filter(t=>!relevant(t.s)&&(!t.done||t.d>=d)),ts=plan.filter(t=>t.d===d),past=plan.filter(t=>t.d<d&&!t.done),next=plan.filter(t=>t.d>d).sort((a,b)=>a.d.localeCompare(b.d)),due=reviews().filter(t=>!t.done&&t.d<=d),left=Math.round((date(examDate)-date(d))/86400000)
+ return heading('Merhaba, '+db.name,fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),`<div class="left"><span class="tag fire">${ic('fire')}<span id="streak">0 gün seri</span></span><div class="divider"></div><span class="tag" title="TYT · 19 Haziran 2027 | AYT ve YDT · 20 Haziran 2027">${ic('calendar')}${left>0?'YKS’ye '+left+' gün':left===0?'YKS bugün':'YKS · '+fmt(examDate)}</span></div>`)+
+ `<section class="hero"><div id="skyArt" aria-hidden="true"></div><div class="watch-label">${ic('clock')}${t.start?'Çalışma sürüyor':active()?'Duraklatıldı':'Kronometre'}</div><div class="digits" id="timer">00:00:00</div><div class="pair">${btn('start',t.start?ic('pause')+'Duraklat':ic('play')+(active()?'Devam et':'Başlat'),'primary')}${active()?btn('finish',ic('stop')+'Bitir','soft'):plus('manual','Süre ekle','soft')}</div></section>
+ ${goalBar()}<div class="grid"><div class="stack"><section class="card">${title('Bugünün planı',plus('task','Görev ekle','text'),ts.length?ts.filter(t=>t.done).length+' / '+ts.length:'')}${ts.map(task).join('')||empty('İlk görevini ekleyerek gününü planla.')}</section>
+ ${due.length?'<section class="card">'+title('Bekleyen tekrarlar')+due.map(review).join('')+'</section>':''}
+ ${past.length||next.length?'<section class="card">'+title('Diğer görevler')+[...past,...next].map(task).join('')+'</section>':''}${otherWork('görevler',other,task)}</div>
+ <div class="stack"><section class="card">${title(db.goal?'Günlük hedef':'Bugünkü çalışman',db.goal?icon('goals','edit','Günlük hedefi düzenle'):'')}
+ ${db.goal?`<div class="target"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="#323140" stroke-width="10" fill="none"/><g id="arcs"></g></svg><b id="pct"></b></div><div><div class="sub">Çalışılan süre</div><div id="studied" class="amount"></div><div class="sub" style="margin-top:12px">Hedef</div><div class="amount">${duration(db.goal*60000)}</div></div></div>
+ <div id="ring-list"></div><div class="foot row"><span class="left">${ic('clock')}Kalan süre</span><b id="remain"></b></div>`:`<div class="daily-empty"><span class="tile">${ic('clock')}</span><div class="grow"><span id="studied" class="amount"></span><small>Çalışılan süre</small></div>${btn('goals','Süre hedefi belirle','text')}</div>`}</section><section id="weekly" class="card"></section>
+ <section class="card">${title('Sıradaki tekrar')}${reviews().filter(r=>!r.done).slice(0,1).map(review).join('')||'<p class="sub">Bir görevi tamamladığında ilk tekrarın burada görünecek.</p>'}${plus('topic','Konu ekle','text mt')}</section></div></div>`
+}
+function repeats(){let all=reviews(),list=(h,a,t)=>'<section class="card">'+title(h,'',a.length)+(a.map(review).join('')||empty(t))+'</section>';return heading('Tekrarlar','1, 7, 14 ve 28 gün sonra',plus('topic','Konu ekle'))+'<div class="stack">'+list('Bugün ve gecikenler',all.filter(t=>!t.done&&t.d<=now()),'Bekleyen tekrarın yok.')+list('Yaklaşanlar',all.filter(t=>!t.done&&t.d>now()),'Yeni bir konu ekle veya bir görev tamamla.')+list('Tamamlananlar',all.filter(t=>t.done).reverse(),'Henüz tekrar tamamlamadın.')+otherWork('tekrarlar',reviews(false),review)+'</div>'}
+const net=([a,b])=>a-b/4,score=t=>sum(t.rows.map(net)),tr=n=>n.toLocaleString('tr-TR'),tabs=(a,list,v)=>'<div class="left tabs">'+list.map((name,i)=>btn(a+':'+i,name,i===v?'chosen':'')).join('')+'</div>'
+function chart(data){let high=Math.max(1,...data.map(x=>Math.abs(x[1])));return '<div class="plot">'+data.map(([d,n,label])=>`<div class="column"><span>${esc(label)}</span><div style="height:${Math.abs(n)*73/high}%;${n<0?'background:#ec8895':''}"></div>${esc(d)}</div>`).join('')+'</div>'}
+function render(){if(!db)return
+ applyTheme(db.theme)
+ if(!active())db.timer.s=19
+ page=location.hash.slice(1);if(!Object.hasOwn(nav,page))page='bugun'
+ $('nav').innerHTML=Object.entries(nav).map(([k,l])=>`<a href="#${k}" ${k===page?'class="active" aria-current="page"':''}>${ic(k)}${l}</a>`).join('')
+ $('#prefs').innerHTML='<button id="cloud" data-act="cloud">'+(conflict?'Kayıt çakışması · İncele':writing?'Kaydediliyor…':dirty?'Kaydedilemedi · Tekrar dene':'Bulut kaydı')+'</button>'+icon('settings','settings','Ayarlar')+btn('account',esc(db.name[0].toLocaleUpperCase('tr')),'avatar','Giriş kodu ve hesap')
+ const opened=page==='kaynaklar'?openParts():[]
+ main.innerHTML=({bugun:home,kaynaklar:resources,tekrarlar:repeats,denemeler:tests,istatistik:stats})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null;if(dirty||conflict)state(conflict?'Kayıt çakışması · İncele':'Kaydedilemedi · Tekrar dene');tick()
+}
+const field=(l,k,v='',t='text',extra='required')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" maxlength="100" ${extra}></label>`,num=(l,k,v,min,max)=>field(l,k,v,'number',`required min="${min}" max="${max}" step="1" inputmode="numeric"`),when=(v,max=true)=>field('Tarih','d',v||now(),'date','required min="2020-01-01" max="'+(max?now():'2099-12-31')+'"'),subject=(v=db.timer.s)=>`<label>Ders<select name="s">${courseOptions(v)}</select></label>`,duo=(a,b)=>'<div class="two">'+a+b+'</div>'
+function modal(h,html,submit,remove='',label='Kaydet'){
+ dlg.innerHTML=title(h,icon('close','close','Kapat'))+`<form>${html}<p id="error" class="red" role="alert" hidden></p><div class="row">${remove?btn('del:'+remove,'Sil','red'):''}<button class="primary">${label}</button></div></form>`
+ if(!dlg.open)dlg.showModal();dlg.scrollTop=0
+ dlg.querySelector('form').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));for(let k in f)if(typeof f[k]==='string')f[k]=f[k].trim()
+ if(('name'in f&&!f.name)||('unit'in f&&!f.unit))return error('Alanları boş bırakma.')
+ const result=submit(f);if(result===false)return
+ dlg.close();save();render();toast(result||'Kaydedildi')}
+}
+function error(t){$('#error').hidden=false;$('#error').textContent=t;return false}
+const lists={task:'tasks',book:'books',topic:'topics',test:'tests',session:'sessions'}
+function edit(a,k,preset={}){
+ const arr=db[lists[a]],obj=arr?.find(x=>x.id===k),o=obj||preset,remove=k?a+':'+k:'',put=data=>{if(obj)Object.assign(obj,data);else arr.push({id:id(),...data})}
+ if(a==='task'||a==='topic')return editTask(o,put,remove,a==='topic')
+ if(a==='book')return editBook(o,put,remove,null,preset.addLine)
+ if(a==='manual')return manual()
+ if(a==='settings')return openGoals(true)
+ if(a==='test')return editTest(o,put,remove)
+}
+function valid(b){
+ const str=s=>typeof s==='string'&&s.length<500,ok=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&day(date(d))===d
+ const pos=n=>Number.isSafeInteger(n)&&n>=0,sub=o=>pos(o.s)&&o.s<subjects.length
+ const rank=n=>pos(n)&&n>=1&&n<=9999999,goal=n=>pos(n)&&n>=1&&n<=1440
+ if(![1,2,3].includes(b.v)||!str(b.name)||!b.name.trim()||!ok(b.examDay)||!sub(b.timer)||!Array.isArray(b.timer.parts)||active(b.timer))return false
+ if(b.v>=2&&(!str(b.program)||!str(b.university)||!str(b.track)||(b.track!==''&&!Object.hasOwn(tracks,b.track))))return false
+ if(!(b.v>=2&&b.rank===null)&&!rank(b.rank)||!(b.v>=2&&b.goal===null)&&!goal(b.goal))return false
+ if(b.archive&&(b.v<2||!Array.isArray(b.archive.books)||!Array.isArray(b.archive.tasks)||
+  b.archive.rank!==undefined&&!rank(b.archive.rank)||b.archive.goal!==undefined&&!goal(b.archive.goal)))return false
+ if(b.goalLog!==undefined&&(!Array.isArray(b.goalLog)||!b.goalLog.every(g=>ok(g.d)&&(g.goal===null||goal(g.goal)))))return false
+ if(b.lang!=null&&!langs.includes(b.lang))return false
+ if(!pos(b.timer.s)||!pos(b.timer.start))return false
+ for(const list of Object.values(lists)){
+  if(!Array.isArray(b[list]))return false
+  const rows=['books','tasks'].includes(list)&&b.archive?b[list].concat(b.archive[list]):b[list]
+  for(const o of rows){
+   if((o.lineId!=null&&!str(o.lineId))||(o.lineLabel!=null&&!str(o.lineLabel)))return false
+   if((o.bookId!=null&&!str(o.bookId))||(o.src!=null&&!str(o.src)))return false
+   if(!str(o.id)||!/^[\da-f-]{36}$/.test(o.id)||(list!=='tests'&&!sub(o))||(list!=='books'&&!ok(o.d))||(list!=='sessions'&&!str(o.name)))return false
+   if(list==='books'&&!outlineValid(o))return false
+   if(list==='books'&&(!pos(o.n)||!pos(o.total)||o.n>o.total||!str(o.unit)||!o.unit))return false
+   if(list==='tasks'&&(!pos(o.min)||!str(o.src)))return false
+   if(list==='sessions'&&o.sources!=null&&(!Array.isArray(o.sources)||!o.sources.length||!o.sources.every(x=>x&&str(x.bookId)&&str(x.src)&&sub(x)&&pos(x.ms)&&Array.isArray(x.worked)&&x.worked.every(w=>typeof w==='string'))||sum(o.sources.map(x=>x.ms))!==o.ms))return false
+   if(list==='sessions'&&o.worked!=null&&(!Array.isArray(o.worked)||!o.worked.every(x=>typeof x==='string')))return false
+   if(list==='sessions'&&(!pos(o.ms)||o.spans!=null&&(!Array.isArray(o.spans)||!o.spans.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>pos(x)&&x<=86400000)))))return false
+   if(list==='topics'&&(!Array.isArray(o.checks)||o.checks.length!==days.length))return false
+   if(list==='tests'&&(!str(o.type)||!Object.hasOwn(exams,o.type)||!str(o.weak)||!Array.isArray(o.rows)||
+     o.rows.length!==schema(o).length||!o.rows.every((row,i)=>Array.isArray(row)&&row.length===2&&row.every(pos)&&sum(row)<=schema(o)[i][1])))return false
+  }
+ }
+ return true
+}
+function backup(){
+ if(active())return error('Yedeklemeden önce açık oturumu bitir.')
+ const url=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'})),a=document.createElement('a');a.download='odak-'+now()+'.json';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
+}
+function restore(){if(active())return error('Önce açık oturumu bitir.');let file=$('#file');file.value='';file.onchange=async()=>{if(!file.files.length)return;try{let b=JSON.parse(await file.files[0].text());if(!valid(b))throw Error();b=await upgrade(b);modal('Yedeği geri yükle','<p>Hesabındaki tüm kayıtların yerini seçtiğin yedek alacak.</p>',()=>{db=b;kind=suggestedExam(db);return 'Yedek yüklendi'},'','Yedeği kullan')}catch{error('Geçerli bir Odak yedeği seç.')}};file.click()}
+function pause(){const t=db.timer;if(t.start){t.parts.push([t.start,Math.max(t.start,Date.now())]);t.start=0}}
+function act(a,k,j,index){
+ const t=db.timer
+ if(a==='cloud')return cloud();if(a==='account')return account();if(a==='close')return dlg.close()
+ if(a==='day'){selectedDay=k==='clear'||k===selectedDay?'':k;render();if(selectedDay)$('#detail')?.scrollIntoView({block:'nearest'});return}
+ if(a==='goals')return openGoals()
+ if(a==='export')return backup()
+ if(a==='import')return restore()
+ if(['task','topic','book','manual','settings','test'].includes(a))return edit(a,k)
+ if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')
+ if(a==='start'){if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}}
+ if(a==='finish')return finishTimer()
+ if(a==='toggle'){
+ const x=db.tasks.find(x=>x.id===k)
+ const toggle=()=>{x.done=!x.done;if(x.done&&x.review){db.topics.push({id:id(),link:k,bookId:x.bookId,src:x.src,lineId:x.lineId,lineLabel:x.lineLabel,name:x.name,d:now(),s:x.s,checks:[false,false,false,false]});return 'İlk tekrar · '+fmt(add(now(),1))}else if(!x.done){db.topics=db.topics.filter(y=>y.link!==k);return 'Görev geri alındı'}return 'Görev tamamlandı'}
+ if(x.done&&db.topics.some(y=>y.link===k&&y.checks.some(Boolean)))return modal('Görevi geri al','<p>Bu görevle birlikte oluşturulan tekrarlar ve işaretlerin de silinecek.</p>',toggle,'','Geri al')
+ toast(toggle())
+ }
+ if(a==='mark'){const x=db.topics.find(x=>x.id===k);x.checks[j]=!x.checks[j];toast(x.checks[j]?'Tekrar tamamlandı':'Tekrar geri alındı')}
+ if(['testPage','testMark','addLine','addTopic','lineTask'].includes(a))return resourceAction(a,k,j,index)
+ if(a==='period'){selectedDay='';anchor='';period=+k;render();return}
+ if(a==='shift'){selectedDay='';anchor=k==='reset'?'':periodStart(period,anchor||now(),+k);render();return}
+ if(a==='kind'){const name=paperTabs()[k];kind=examOrder().find(t=>paperName(t)===name);render();return}
+ save();render()
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(...b.dataset.act.split(':'))})
+window.addEventListener('hashchange',()=>{dlg.close();render();window.scrollTo(0,0)})

@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.env*
+.dev.vars*
+*.sqlite*
+*.db*
+*.zip
+data/
+wrangler.local.*
