@@ -1,10 +1,54 @@
 # Odak · YKS
 
-Cloudflare Pages üretim adresi: https://odak-yks.pages.dev
-Kaynak: depo kökü (yayındaki odak-yks.zip ile aynı 19 dosya). CI yalnızca uygulama varlıklarını dist/ klasörüne kopyalar.
-Node.js 24 ile npm test yerel ve geçici veritabanında çalışır.
+Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir yerde planlayıp ölçümleyebildiği, kendi verilerine erişebildiği ve kaynak ilerlemesini takip edebildiği Türkçe bir web uygulamasıdır. Amaç öğrencinin gününü kolaylaştırmak, sürdürülebilir çalışma alışkanlığına yardımcı olmak ve tekrarlarını unutmamasını sağlamaktır.
 
-## Yayın
-GitHub özel deposunda main dalı kullanılır. Pages projesi doğrudan yükleme projesi olarak kalır. GitHub Actions Wrangler ile aynı projeye yükler. D1 şemasına ve verilere dokunmaz; DB bağlantısı Cloudflare proje ayarlarında kalır.
+- Canlı uygulama — https://odak-yks.pages.dev
+- Kaynak kodu — [beratygt0/odak-yks](https://github.com/beratygt0/odak-yks) (özel depo, üretim dalı `main`)
+- Mevcut sürüm 8.1. İstemci veri şeması v3.
+- Barındırma Cloudflare Pages, veritabanı Cloudflare D1, otomatik yayın GitHub Actions.
 
-GitHub Settings / Secrets and variables / Actions bölümünde CLOUDFLARE_API_TOKEN adlı repository secret (yalnızca ilgili hesap için Cloudflare Pages: Edit) ve CLOUDFLARE_ACCOUNT_ID adlı repository variable gerekir. Son olarak ODAK_AUTO_DEPLOY adlı variable true yapılır. Actions > Odak Pages > Run workflow ile ilk yayın doğrulanır. Sonraki main push işlemleri testler geçince yayınlanır. GitHub Free ve Cloudflare Free sınırları takip edilmelidir. Anahtar yalnız secret alanında tutulur. DB kopyaları veya giriş kodları depoya eklenmez.
+## Özellikler
+
+- Takma ad ile hesap oluşturma, özel giriş koduyla cihazlar arası erişim.
+- Görevler, kronometre, manuel oturum, günlük hedef ve YKS geri sayımı.
+- SAY, EA, SÖZ, DİL ve TYT odaklı ders grupları, dil seçimi ve sıralama/bölüm hedefi.
+- Kaynaklar, bölümler, konular, test bazlı işaretleme ve ilerleme.
+- Kaynak seçimi, çoklu kaynaklarla oturum sürelerinin paylaşımı, isteğe bağlı tekrar planlama.
+- 1, 7, 14 ve 28 gün tekrar takvimi, tamamlanma kayıtları.
+- TYT, ilgili AYT puan türleri ve YDT denemeleri, net hesaplama.
+- Haftalık/aylık ders bazlı grafikler, günlük çalışma zaman çizelgesi, seri.
+- Satürn, Mars ve Neptün temaları, çalışma ile değişen gezegen görünümü.
+- Şifreli bulut kaydı, JSON yedekleme, eski sürümden kullanıcı tarafından başlatılabilen aktarım.
+
+## Devralma ve geliştirme
+
+İlk olarak [AGENTS.md](AGENTS.md) ve [PRODUCT.md](PRODUCT.md) dosyalarını oku. Gereken modülleri belirlemek için [ARCHITECTURE.md](ARCHITECTURE.md) kullanılabilir. Kaynak kodu güncel davranışın birincil referansıdır. Bu belgeler 17 Aralık 2026 itibarıyla mevcut kaynaklardan ve doğrulanmış yayın geçmişinden derlenmiştir.
+
+```bash
+git clone https://github.com/beratygt0/odak-yks.git
+cd odak-yks
+node --version
+npm test
+```
+
+Node.js 24 gerekir. Depo özel olduğu için klonlama yetkili GitHub hesabıyla yapılır. Yerel testler geçici SQLite veritabanıyla çalışır ve üretim kayıtlarını kullanmaz. Tarayıcıdan bütün işlevleri denemek için [DEPLOYMENT.md](DEPLOYMENT.md) içindeki yerel ortam bölümüne bak.
+
+## Belge dizini
+
+| Belge | Neyi anlatır? |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | Yapay zekâ veya insan geliştirici için çalışma ilkeleri |
+| [PRODUCT.md](PRODUCT.md) | Vizyon, iş kuralları ve mevcut özellikler |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Dosyalar, istemci ve API akışı |
+| [DATABASE.md](DATABASE.md) | Şema, şifreleme, eşzamanlama, güvenlik sınırları |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Kurulum, yerel test, otomatik yayın ve maliyet |
+| [DESIGN.md](DESIGN.md) | Görsel dil, etkileşimler, mobil uyum |
+| [CHANGELOG.md](CHANGELOG.md) | Bilinen sürüm ve yayın geçmişi |
+| [ROADMAP.md](ROADMAP.md) | Öncelikler ve doğrulanacak geliştirme fikirleri |
+| [BACKUP.md](BACKUP.md) | Yedek, kurtarma, sağlayıcı değiştirme |
+
+## Bağımsızlık
+
+Normal kullanımda ChatGPT, OpenAI API, başka bir yapay zekâ API'si veya yapay zekâ aboneliği gerekmez. Eski ChatGPT Sites sürümüne yalnızca isteğe bağlı eski hesap aktarımı sırasında erişilir. GitHub ve Cloudflare hesaplarının yönetimi proje sahibindedir. Ücretsiz planların güncel kotalarına uyulduğunda mevcut altyapı için zorunlu abonelik ücreti yoktur. Sağlayıcı koşulları veya trafik değişebilir.
+
+Proje sahibinin izni olmadan ücretli hizmet, harici analiz aracı, gereksiz hesap, yeni abonelik veya veri paylaşımı eklenmemelidir. Bu özel depoda lisans yayımlanmamış olması kaynakları herkese dağıtma izni anlamına gelmez.

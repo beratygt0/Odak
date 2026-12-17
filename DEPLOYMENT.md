@@ -1,0 +1,84 @@
+# Kurulum, test ve yayın
+
+## Mevcut üretim ortamı
+
+| Bileşen | Değer |
+| --- | --- |
+| Kaynak | Özel GitHub deposu beratygt0/odak-yks, main dalı |
+| Adres | https://odak-yks.pages.dev |
+| Pages projesi | odak-yks (Direct Upload) |
+| D1 | Mevcut odak-yks-db, Worker binding adı DB |
+| Yayın aracı | .github/workflows/deploy.yml, Wrangler 4.92.0 |
+| Test | Node.js 24, npm test |
+
+Mevcut Pages projesini silme, yeniden oluşturma, yeni Pages projesine geçirme veya Git entegrasyonuna dönüştürmeye çalışma. Direct Upload modeli GitHub Actions üzerinden korunur. D1 bağlantısı mevcut proje ayarlarında kalır. Yayın için ayrı veritabanı yaratmak, sıfırlamak veya veritabanını çalıştıran bir komut eklemek gerekmez.
+
+## Yerel geliştirme
+
+1. Yetkili GitHub hesabıyla depoyu klonla veya özel ZIP kopyasını aç.
+2. Node.js 24 kurulu olduğunu node --version ile doğrula.
+3. npm test çalıştır. Harici npm paketi kurmaya gerek yoktur.
+4. Uygulama varlıkları için üretimdekiyle aynı adımlar kullanılabilir.
+
+```bash
+mkdir -p dist
+cp *.js *.css *.svg index.html _headers dist/
+npm test
+```
+
+dist/ Git'e eklenmez. index.html dosyasını çift tıklamak tam uygulama testi değildir; API ve D1 olmadan hesap işlevleri çalışmayacaktır. Tam yerel tarayıcı testi için Wrangler Pages dev ve yerel D1 emülasyonu kullanılabilir. Wrangler yapılandırmasını deneme ortamına özel oluştur, DB bağla ve DATABASE.md içindeki şemayı yalnız bu geçici veritabanına uygula. Üretim D1 kimliğini kullanma; hiçbir remote bağlantıyı etkinleştirme. Bu tam yerel emülasyon kurulumu henüz uçtan uca doğrulanmamıştır. Güncel komut seçenekleri için https://developers.cloudflare.com/pages/functions/local-development/ adresini kullan.
+
+## Otomatik yayın
+
+Workflow adı Odak Pages. main dalına push veya manuel workflow_dispatch ile çalışır. İlk job Ubuntu üzerinde checkout, Node 24 kurulumu ve npm test yapar. Test geçmedikçe deploy job başlamaz. Deploy sadece main ve ODAK_AUTO_DEPLOY değişkeni true iken gerçekleşir. İki job için ayrı beş dakikalık timeout ve üretim için sıraya alma (concurrency) vardır.
+
+GitHub depo Settings → Secrets and variables → Actions:
+
+| İsim | Tür | İşlev |
+| --- | --- | --- |
+| CLOUDFLARE_API_TOKEN | Repository secret | Yalnız ilgili Cloudflare hesabında Pages Edit yetkisiyle yayın |
+| CLOUDFLARE_ACCOUNT_ID | Repository variable | Doğru hesabı hedefler |
+| ODAK_AUTO_DEPLOY | Repository variable | true otomatik yayını etkinleştirir |
+
+Token gerçek değeri depoya, sohbetlere, belgelere veya loglara yazılmaz. Eski token iptal edilecekse önce güvenli bir şekilde yenisi oluşturulup secret değiştirilmelidir. Token yönetimi proje sahibine aittir. Gereksiz ek yetki (D1 yönetim yetkisi dahil) gerekmemektedir.
+
+Workflow dist klasörüne yalnız uygulama varlıklarını kopyalar. Markdown, test dosyaları, sırlar ve yedekler yayına dahil değildir. Ardından mevcut Pages projesine şu komut üzerinden yükler:
+
+```bash
+npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
+```
+
+Bu bir üretim komutudur; yalnız yetkili yayın aşamasında çalıştır. Workflow sağlık uç noktasını tekrar deneyerek ready alanının true olduğunu doğrular. GitHub Actions yeşil işaretinin yanı sıra gerçek uygulama davranışını da kontrol etmek gerekir.
+
+## Güvenli değişiklik akışı
+
+- Önce değişiklikleri yerel bir dalda yap. Küçük, amaçlı değişiklikler tercih et.
+- Testleri çalıştır, diff incele; sırların ve kayıtların stage edilmediğini denetle.
+- Kaynak değişikliklerini main dalına yalnız onaylı yayın olarak birleştir. Önceki çalışan commit'i kaydet.
+- Sadece Markdown belgesi güncellenecekse main commit mesajına [skip ci] ekle. Mevcut workflow dosyasını yalnız belge için değiştirme. GitHub'ın push tetikleyicisi bu yönergeyle atlanır. Manuel çalışma başlatma.
+- D1 şema değişikliği gerekiyorsa ayrı plan, yedek, geriye uyumluluk ve geri dönüş onayı gerekir.
+- Yayın sonrası herkese açık GET /api/health ile ready ve beklenen version kontrol edilir. Bu kontrol kullanıcı oturumu açmaz ve kayıt yazmaz.
+- Yetkili test hesabıyla giriş, kaydetme, ikinci cihazda eşitleme, kronometre, kaynak, tema ve küçük ekran davranışı kontrol edilir. Gerçek kullanıcı kayıtları test için kullanılmaz.
+- Başarısızlıkta önce Actions log'larının hata adımını incele. Sırları kopyalama. Aynı sürümü körlemesine tekrar tekrar yükleme.
+- Gerekiyorsa Cloudflare Pages'te önceki çalışan üretim dağıtımına geri dön veya eski kaynak commit'ini geri almak için ayrı bir revert commit'i oluştur. Önceki kod sürümünün mevcut veri şemasıyla uyumluluğunu kontrol et. Kod rollback işlemi D1 verilerinin rollback işlemi değildir.
+
+## Mevcut doğrulama
+
+17 Aralık 2026 tarihli başarılı Actions çalışması:
+https://github.com/beratygt0/odak-yks/actions/runs/50062116229
+
+Canlı /api/health kontrolünde ready true, version 8.1 ve transfer true döndü. Bu, API'nin sağlık kontrolünü geçmesini kanıtlar; tek başına bütün arayüz akışlarını veya güvenlik özelliklerini kanıtlamaz.
+
+## Ücretsiz kullanım hedefi
+
+GitHub özel depo, Actions ve Cloudflare Pages/D1 ücretsiz planları temel alınır. Ayrı bir VPS, ücretli domain, yapay zekâ API'si, uygulama içi satın alma veya ChatGPT Plus, Odak'ın normal kullanımı için gerekli değildir. Ancak hizmetlerin kota ve koşullarının gelecekte aynı kalacağı garanti edilemez. Özel depodaki Actions dakika kullanımı, Pages dağıtımları, Worker istekleri, D1 okunan/yazılan satırlar ve depolama düzenli izlenmelidir. Kullanım sınırına yaklaşılırsa önce gereksiz yayın, sorgu ve trafik azaltılır; yeni ücretli plan ancak sahibinin açık kararıyla değerlendirilir. Kart veya abonelik ekleme kararı geliştiriciye ait değildir. Özel alan adı bu mimari için zorunlu değildir.
+
+Güncel şartlar:
+- https://docs.github.com/en/billing/concepts/product-billing/github-actions
+- https://developers.cloudflare.com/pages/platform/limits/
+- https://developers.cloudflare.com/d1/platform/pricing/
+- https://developers.cloudflare.com/workers/platform/pricing/
+
+## Sahiplik ve devralma
+
+GitHub ve Cloudflare hesabı, depo erişimi, Pages projesi ve D1 binding proje sahibinde kalmalıdır. Yeni geliştiriciye özel depoya gerekli asgari erişim verilir. Yeni bir yapay zekâ aracı için normal Git yetkisi yeterlidir; üretim tokenı vermek zorunlu değildir. Hesap parolası, doğrulama kodu veya giriş kodu paylaşılmaz. GitHub ve Cloudflare sağlayıcılarından biri değiştirilmek istenirse BACKUP.md içindeki ayrı taşıma prosedürünü izle.

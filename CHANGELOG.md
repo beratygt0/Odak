@@ -1,0 +1,35 @@
+# Değişiklik geçmişi
+
+Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
+
+## 17 Aralık 2026 — Proje dokümantasyonu
+
+- Ürünün amacı, mevcut özellikleri, iş kuralları, teknik mimarisi, tasarımı, güvenlik sınırları, test sistemi, ücretsiz işletim hedefi ve devralma süreci Türkçe dokümante edildi.
+- README, AGENTS, PRODUCT, ARCHITECTURE, DATABASE, DEPLOYMENT, DESIGN, CHANGELOG, ROADMAP, BACKUP belgeleri hazırlandı.
+- Bu değişiklik kod değişikliği veya yeni uygulama sürümü değildir. Üretim veritabanı değişikliği planlanmamıştır.
+
+## 8.1 — Bağımsız yayın ve taşınabilirlik (17 Aralık 2026 itibarıyla)
+
+- Eski ChatGPT Sites sürümünden bağımsız olarak Cloudflare Pages ve D1 üzerinde çalışan uygulama.
+- Mevcut odak-yks.pages.dev adresi ve DB binding korunarak özel GitHub deposu oluşturuldu.
+- GitHub Actions'ta Node.js 24 yerel testleri, kontrollü Wrangler yayını, sağlık kontrolü tanımlandı.
+- Eski hesap aktarımı kullanıcı tarafından başlatılmaktadır; normal uygulama çalışması eski platforma bağlı değildir.
+- Sağlık yanıtı ready true, version 8.1, transfer true olarak gözlemlendi.
+- Önceki başarılı Actions kaydı: https://github.com/beratygt0/odak-yks/actions/runs/50062116229
+
+## Önceki ürün geliştirmeleri (kesin sürüm/tarih bilinmiyor)
+
+Mevcut kaynaklarda karşılığı olan ürün kararları:
+
+- Koyu gezegen temaları, ortak renk sistemi ve gezegenin gün içindeki çalışma süresine göre gelişimi.
+- YKS puan türüne göre dersler ve sınavlar, TYT/AYT ortak Geometri dersi; denemelerde ayrıntılı ders kırılımları.
+- YKS tarihinin merkezi olması, hedef üniversite girişinin kaldırılması, kişisel kaynağın herkese dayatılmaması.
+- Günlük hedefe bağlı teşvik mesajları, 60 dakika seri eşiği ve haftada iki dinlenme hakkı.
+- Kaynağın bölüm/konu/test hiyerarşisi, tamamlama işaretleri, görevle ve oturumla kaynak ilişkilendirmesi.
+- Oturum sonlandırma akışı, çoklu kaynak, tekrar için katalog/elle giriş/kaynak seçenekleri.
+- Pazartesi başlayan haftalık ve takvim ayına dayalı aylık grafikler, oturum zaman ayrıntıları.
+- Tekrar takvimi 1, 7, 14, 28 gün; JSON yedekleme ve eski veri uyumluluğu.
+
+## Gelecekte kayıt tutma
+
+Her ürün değişikliğinde tarihle, kullanıcıya etkisiyle ve gerçek test sonucu ile bir madde ekle. Eksik işlere tamamlandı yazma. Veri veya şema değişikliklerini özellikle belirt. Yayınlanan sürüm numarasını kaynaklarla eşleştir. Git commit geçmişi teknik değişikliklerin asıl kaydıdır.

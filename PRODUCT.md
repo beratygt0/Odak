@@ -1,0 +1,51 @@
+# Ürün vizyonu ve iş kuralları
+
+## Kime hizmet ediyoruz?
+
+Odak, YKS öğrencisinin planını, gerçek çalışma süresini, kullandığı kitapları, denemelerini ve unuttuğu tekrarları aynı yerde toplar. Öğrenci sayısal, eşit ağırlık, sözel, dil veya sadece TYT odaklı olabilir. Hedef bir kişinin kaynak listesini kopyalamak değil, herkesin kendi sistemini kurmasına yardımcı olmaktır. Yeni kullanıcıya zorunlu hedef, üniversite veya hazır kitap dayatılmaz. Odak'ın başarısı öğrencinin verisini kontrol edebilmesi, çalışmayı kolay kaydetmesi ve ilerlemeyi anlayabilmesidir.
+
+## İlk kullanım ve profil
+
+Takma ad ile kayıt oluşturulur. Rastgele özel giriş kodu gösterilir. E-posta zorunlu değildir. Diğer cihazda kod ile aynı hesaba giriş yapılır. Kullanıcı cihazda hatırlamayı seçebilir. Kodu bilen kişi hesaba erişebilir ve kaybolursa sıfırlama özelliği bulunmaz.
+
+Hedef alanları isteğe bağlıdır. Puan türü, bölüm (özel bölüm yazılabilir), hedef sıralama ve günlük dakika hedefi kaydedilir. Kodda eski üniversite alanı korunmaktadır, güncel formun davranışında profile.js esas alınır. Sıralama 1–9.999.999 arasında tam sayı, günlük hedef 1–1440 dakika veya boş olabilir. Sınav tarihi lessons.js'de sabit 19 Haziran 2027; arayüz AYT/YDT için 20 Haziran bilgisini de gösterir. Bu değer kaynak kodundaki tarihtir, gelecekteki ÖSYM takvimleri ayrıca doğrulanarak güncellenmelidir.
+
+Ders grupları seçilen alana bağlıdır. TYT ortak dersler, ilgili AYT dersleri, dil sınavında seçilebilen diller ve genel çalışma kategorisi vardır. Geometri TYT/AYT ortak kategoridir. Ders kimlikleri kaydedilmiş verilere gömülüdür. Alan değiştiğinde uygun olmayan çalışmalar ayrılarak gösterilebilir; verilerini otomatik silme.
+
+## Bugün
+
+- Kronometre başlat, duraklat, devam et, bitir. Aktif süre ölçümü milisaniye cinsinden zaman damgalarıyla yapılır. Gece yarısını aşan çalışma günlere ayrılır. Manuel süre girişi de vardır.
+- Görevler tarih, ders, ad, hedef süre ve isteğe bağlı kayıtlı kaynak/konu taşır. Geri kalan ve sonraki görevler ayrılır. Görev tamamlanabilir veya geri alınabilir.
+- Görevde “Bitirince tekrar planla” varsayılan olarak seçilidir. Tamamlanan görevden bağlantılı konu ve tekrar kayıtları oluşturulur. İşaretlenmiş tekrar varsa görevi geri alırken ilgili tekrarların da kaldırılacağı uyarısı gösterilir.
+- Hedef çemberinde çalışılan süre ve derslere göre renkli oranlar gösterilir. Hedef aşılabilir. Hedef yokken toplam süre gösterilir.
+- Seri, günlük en az 60 dakika ile bir gün artar. Pazartesi başlayan haftada, devam eden bir serinin geçmiş ve yetersiz çalışılan günlerine en fazla iki dinlenme günü otomatik tanınır. Üçüncü yetersiz gün seriyi sıfırlar. Bugün tamamlanmadan seri yanmaz. Bu süre hedefin yarısına bağlı değildir.
+- Hedef satırındaki motivasyon soruları günlük hedefin yüzde 10'luk dilimlerine göre değişir. Aynı dilim için tarih bazlı iki varyant vardır. Amaç kısa ve anlamlı düşünme soruları sunmaktır.
+- Gezegen görünümü her tamamlanan bir saat ile, sekiz saate kadar değişir. Bu görsel ilerleme teşvikidir ve öğrencinin günde sekiz saat çalışmak zorunda olduğu anlamına gelmez.
+
+## Oturum sonlandırma
+
+Kaynak seçimi ilk adımdır. Kullanıcı birden fazla kayıtlı kaynak seçebilir, seçili kaynağın çözdüğü testlerini veya tamamladığı adımlarını işaretleyebilir, yeni kaynak ekleyebilir veya “Kaynak kullanmadım” ile ders seçimine geçebilir. Birden fazla kaynak varsa süre başlangıçta eşit bölünür; kaydırıcılarla değiştirilebilir. Her kaynağın süresi toplamı gerçek süreyle eşit kalır. Kaynakların dersleri korunur; genel kaynak için ders seçilebilir. Ardından özet kapsamında oturum kaydedilir ve kullanıcı isterse birden çok tekrar ekleyebilir. Tekrar konusu elle yazılabilir, ders konu listesinden aranıp seçilebilir veya kaynağın içeriğinden seçilebilir. Kaynak bağlantısı isteğe bağlıdır. Akışın tam uygulaması sessions.js'dedir.
+
+## Kaynak yönetimi
+
+Kitap, video, soru bankası, test veya deneme türü fark etmeksizin birim seçilebilir. Mevcut birimler test, gün, sayfa, soru, bölüm, ünite, video ve denemedir. Hiyerarşi isteğe bağlıdır: düz ilerleme, bölüm → konu → numaralı birimler veya doğrudan konu ve test. Bir bölümde konular tamamlanınca bölümün, tüm ilerleme tamamlanınca kaynağın tamamlandığı görsel olarak belirtilir. Kaynağın toplamı ve ilerlemesi alt satırlardan yeniden hesaplanır. İşaret kesin test numarasını temsil eder. Tek işaret geri alınabilir, tamamlanma mesajları ve ilerleme vurgusu bulunur. Büyük test listeleri 24'lü sayfalara ayrılır.
+
+Kaynaktaki konu görev veya tekrar ile ilişkilendirilebilir. Bağlantıda kaynak kimliği, alt başlık kimliği ve gerektiğinde okunabilir ad saklanır. Eski sayısal ilerlemeyi yeni işaretli konu yapısına geçirirken koru.
+
+## Tekrarlar
+
+Planlanan dört tekrar, konunun başlangıç tarihinden 1, 7, 14 ve 28 gün sonradır. Ekran bugün/geciken, yaklaşan ve tamamlanan tekrarları gösterir. Her tekrar ayrı işaretlenebilir. Aynı konu adı ile farklı kaynakları ayrı kayıtlar olarak tutmak mümkündür. Konu araması Türkçe karakterleri normalize eder ve kodda belirlenmiş anahtar kelime eş anlamlarını kullanır. Ders konu kataloğunu güncellerken sınav uygunluğunu ve adların yazımını doğrula. Gereksiz alt başlıkları ana konuya dönüştürme.
+
+## Denemeler
+
+TYT 120 soru, AYT puan türü için ilgili 80 soru, YDT 80 soru. TYT sosyal ve fen alanları ayrı dersler halinde kaydedilir. TYT Türkçe 40, tarih 5, coğrafya 5, felsefe 5, din/ek felsefe 5, temel matematik 40, fizik 7, kimya 7, biyoloji 6. AYT EA matematik 40 + edebiyat 24 + tarih-1 10 + coğrafya-1 6. AYT SAY matematik 40 + fizik 14 + kimya 13 + biyoloji 13. AYT SÖZ edebiyat-sosyal 1 ve tarih-2 11 + coğrafya-2 11 + felsefe grubu 12 + din/ek felsefe 6. Ders başına doğru ve yanlış toplamı soru sayısını aşamaz. Net = doğru - yanlış / 4; negatif net mümkün. Eski dört satırlı TYT denemeleri ayrı şema üzerinden okunur. AYT ana sekme etiketi AYT, tür kodu içeride korunur. Eksik konu alanının eski veride bulunabilmesi yeni formda gösterilmesi gerektiği anlamına gelmez.
+
+## İstatistikler ve ayarlar
+
+Haftalık grafik pazartesi–pazar, aylık grafik seçili takvim ayının başından sonuna kadar. Çubuklar ders sürelerinin oranıyla renklenir. Gün seçilince o günün ders dağılımı ve saat aralıkları gösterilir. Eski veya elle eklenmiş kayıtlarda gerçek başlangıç/bitiş bilinmiyorsa kesin saat uydurulmaz. Haftalar ve aylar arasında gezinilebilir. Gelecek günler etkileşim dışıdır.
+
+Ayarlar tema, profil ve hedefleri, JSON yedeği indir/yükle ve varsa arşivden geri getirme seçeneklerini içerir. Satürn, Mars ve Neptün temaları vardır. Türkçe, koyu ve telefon uyumlu görünüm ürün kimliğidir.
+
+## Kapsam dışı veya henüz doğrulanmamış
+
+Mevcut web uygulamasında yerleşik yapay zekâ asistanı, native iOS/Android uygulaması, arkadaş grubu/yarış, ücretli abonelik, yönetici paneli ve sunucu tabanlı bildirim sistemi doğrulanmamıştır. Bunlar ROADMAP.md'de aday fikir olarak değerlendirilebilir. Öğrencilerin hak etmediği bir sosyal karşılaştırma baskısı oluşturmadan değer üretmek önemlidir.
