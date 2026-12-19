@@ -91,19 +91,15 @@ function goalBar(){
 }
 function openGoals(settings=false){
  const personal=settings?`<label>Adın veya takma adın<input name="name" value="${esc(db.name)}" required maxlength="24"></label>${themePicker()}`:''
- const backupControls=settings?`<section class="details backup-controls"><h3>Veri yedeği</h3>
-  <p class="sub">Çalışmaların bulutta saklanır. İndirdiğin yedek şifresizdir.</p>
-  <div class="pair mt">${btn('export','Yedek indir','soft')}${btn('import','Yedek yükle','text')}</div>
-  <input id="file" hidden type="file" accept="application/json,.json"></section>${archiveOptions()}`:''
+ const settingsExtras=settings?`<section class="details"><h3>Uygulama</h3><p class="sub">Odak’ı ana ekrana ekleyerek uygulama görünümünde açabilirsin.</p>${installGuideButton()}</section>`:''
  modal(settings?'Ayarlar':'Hedeflerim',personal+
   `<div>${settings?'<h3>Hedeflerim</h3>':''}<p class="sub">İstediğin alanları boş bırakabilir, hedeflerini dilediğin zaman değiştirebilirsin.</p></div>`+
-  goalFields(db,true)+backupControls,f=>{
+  goalFields(db,true)+settingsExtras,f=>{
    let goals
    try{goals=readGoals(f)}catch(e){return error(e.message)}
    const previous=db.track,priorGoal=db.goal
    if(settings)Object.assign(db,{name:f.name,theme:f.theme})
    Object.assign(db,goals)
-   if(settings)restoreSelected(f)
    rememberGoal(priorGoal)
    if(previous!==db.track)kind=suggestedExam(db)
    return settings?'Ayarlar kaydedildi':'Hedeflerin kaydedildi'
@@ -125,7 +121,7 @@ const originalRows=[
 ]
 async function upgrade(p){
  p=await migrateLegacy(p)
- // Keep old subject indices stable. Normalize both cloud data and imported backups.
+ // Keep old subject indices stable. Normalize cloud data and archived legacy records.
  const mergeGeometry=row=>{if(row.s===legacyGeometryId)row.s=geometryId}
  mergeGeometry(p.timer)
  for(const rows of [p.tasks,p.topics,p.books,p.sessions,p.archive?.books,p.archive?.tasks]){
@@ -161,25 +157,4 @@ async function migrateLegacy(p){
  if(p.goal===420){archive.goal=p.goal;p.goal=null}
  if(archive.books.length||archive.tasks.length||archive.rank||archive.goal)p.archive=archive
  return Object.assign(p,{v:2,track:'',program:'',university:''})
-}
-function archiveOptions(){
- const a=db.archive
- if(!a)return ''
- const row=(key,t)=>`<label class="left"><input type="checkbox" name="recover-${key}"><span>${esc(t)}</span></label>`
- return `<details class="details recovered"><summary>Eski başlangıç verileri</summary><p class="sub">Geri almak istediklerini işaretle ve kaydet. Eski bir hedefi geri almak için önce yeni değeri boş bırak.</p>
-  ${a.books.map(b=>row(b.id,'Kaynak · '+b.name)).join('')}
-  ${a.tasks.map(t=>row(t.id,'Görev · '+t.name)).join('')}
-  ${a.rank?row('rank','Sıralama · İlk '+tr(a.rank)):''}
-  ${a.goal?row('goal','Günlük süre · '+duration(a.goal*60000)):''}</details>`
-}
-function restoreSelected(f){
- const a=db.archive
- if(!a)return
- for(const key of ['books','tasks'])a[key]=a[key].filter(item=>{
-  if(!f['recover-'+item.id])return true
-  if(!db[key].some(x=>x.id===item.id))db[key].push(item)
-  return false
- })
- for(const key of ['rank','goal'])if(f['recover-'+key]&&a[key]&&!db[key]){db[key]=a[key];delete a[key]}
- if(!a.rank&&!a.goal&&!a.tasks.length&&!a.books.length)delete db.archive
 }

@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "Odak · YKS Takip",
+  "short_name": "Odak",
+  "description": "YKS çalışma planın, kronometren ve kaynak takibin.",
+  "lang": "tr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#101016",
+  "theme_color": "#101016",
+  "icons": [
+    {
+      "src": "/odak-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/odak-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/odak-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

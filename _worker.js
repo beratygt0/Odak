@@ -1,5 +1,3 @@
-// Only the previous production origin is permitted during user-initiated migration.
-const oldUrl='https://odak-ders-takibi.bronzypastry64.chatgpt.site/api/cloud'
 const json=(data,status=200)=>Response.json(data,{status,headers:{
  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'
 }})
@@ -20,11 +18,11 @@ async function readLimited(message){
  }
  return JSON.parse(text+decoder.decode())
 }
-async function apiHandler(r,env,send=fetch){
+async function apiHandler(r,env){
  const u=new URL(r.url)
  if(u.pathname==='/api/health'&&r.method==='GET'){
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'8.1',transfer:env.ALLOW_TRANSFER==='true'})
+  return json({ready:true,version:'8.2',transfer:false})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)
@@ -42,19 +40,7 @@ async function apiHandler(r,env,send=fetch){
   const row=await db.prepare('SELECT revision,content FROM study WHERE id=?').bind(id).first()
   return row?json(row):json({},404)
  }
- if(b.action==='transfer'){
-  if(env.ALLOW_TRANSFER!=='true')return json({},410)
-  if(await db.prepare('SELECT revision FROM study WHERE id=?').bind(id).first())return json({},409)
-  // No passed-through method, host or payload. Only read the encrypted record.
-  try{
-   const response=await send(oldUrl,{method:'POST',headers:{'Content-Type':'application/json','X-Odak-Key':key},
-    body:JSON.stringify({action:'read',revision:0}),redirect:'error',signal:AbortSignal.timeout(11000)})
-   if(!response.ok)return json({},response.status===404?404:502)
-   const row=await readLimited(response)
-   if(!sealed(row?.content)||!Number.isSafeInteger(row.revision)||row.revision<1)return json({},502)
-   return json({content:row.content})
-  }catch{return json({},502)}
- }
+ if(b.action==='transfer')return json({},410)
  if(!Number.isSafeInteger(b.revision)||b.revision<0)return json({},400)
  if(b.action==='remove'){
   if(!b.revision)return json({},400)
@@ -71,7 +57,7 @@ async function apiHandler(r,env,send=fetch){
 export default {
  async fetch(request,env){
   try{
-   if(new URL(request.url).pathname.startsWith('/api/'))return await apiHandler(request,{DB:env.DB,ALLOW_TRANSFER:env.ALLOW_TRANSFER||'true'})
+   if(new URL(request.url).pathname.startsWith('/api/'))return await apiHandler(request,{DB:env.DB})
    return await env.ASSETS.fetch(request)
   }catch{return json({},503)}
  }

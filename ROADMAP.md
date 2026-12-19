@@ -6,10 +6,10 @@ Amaç Türkiye'deki YKS öğrencilerine güvenilir, hızlı ve kolay kullanılan
 
 - Bağımsız kaynak, Cloudflare hesabı, özel GitHub deposu ve kurtarma becerisini koru. Dokümantasyonu kodla birlikte güncelle.
 - Üretim verisine dokunmayan yerel uçtan uca test ortamı kur ve tekrar üretilebilir hale getir.
-- Çevrimdışı değişiklikleri sekme kapanması veya yenilenmesinden sonra da kaybetmemek için istemci tarafında kalıcı bir yazma kuyruğu değerlendir. Şifreli veriyi koru; kota dolması, bozuk yerel kayıt, yeniden bağlantıda eşzamanlama ve cihaz revizyonu çakışmaları için kurtarma/test senaryolarını tanımla. Tasarım veri kaybı veya sessiz üzerine yazma riski taşımamalı.
-- Geçici DB ve sahte hesap ile hesap oluşturma/giriş/çıkış/silme, ikinci cihaz, ağ kesilmesi, çakışma, yedek yükleme senaryolarını test et.
+- PWA'nın önbelleğe aldığı statik kabuk çevrimdışı açılabilir; ancak mevcut hesap çevrimdışı açılamaz ve buluta ulaşmayan değişiklikler yalnızca bellekte bekleyebilir. Sekme kapanması/yenilenmesi bu bekleyen değişiklikleri kaybettirebilir. Sonraki geliştirme olarak şifreli istemci tarafı kalıcı yazma kuyruğu ve çevrimdışı hesap erişimini değerlendir. Kota dolması, bozuk yerel kayıt, yeniden bağlantıda eşzamanlama ve cihaz revizyonu çakışmaları için kurtarma/test senaryolarını tanımla; kullanıcı verisini sessizce üzerine yazma veya kaybetme.
+- Geçici DB ve sahte hesap ile hesap oluşturma/giriş/çıkış/silme, ikinci cihaz, ağ kesilmesi ve çakışma senaryolarını test et. Kullanıcı yedek dışa/içe aktarma özelliği kaldırıldı; doğrulanmış D1 düzeyindeki kurtarma süreci ayrı ele alınmalı.
 - Sınır değerlerini doğrula: gece yarısını aşan oturum, kronometrenin arka planda kalması, ay/yıl geçişi, seri istisnaları, kaynak hiyerarşisinde tamamlama, net hesapları.
-- Bir kullanıcıya ait JSON yedeğinin deneme hesabında gerçekten geri yüklenebildiğini ve D1 felaket kurtarma planının ayrı bir deneme ortamında çalıştığını doğrula.
+- D1 felaket kurtarma planının ayrı bir deneme ortamında çalıştığını doğrula; kullanıcı JSON dışa/içe aktarma bu ürün kapsamına dahil değildir.
 - Güvenlik incelemesinde tarayıcı XSS, erişim anahtarı yönetimi, istek büyüklüğü, istek sınırlama, sır yönetimi ve örnek verilerin ayrılması öncelikli olsun.
 - Sırları ve gerçek kullanıcı kayıtlarını hiçbir test çıktısına koyma.
 
@@ -24,10 +24,10 @@ Amaç Türkiye'deki YKS öğrencilerine güvenilir, hızlı ve kolay kullanılan
 
 ## P2 — Daha iyi deneyim (tercihe bağlı)
 
-- Kurulabilir PWA için manifest, güvenli service worker ve güncelleme stratejisi değerlendir. Bu özellik henüz doğrulanmış/teslim edilmiş değildir. Hassas API cevaplarının önbelleğe alınmaması ve ağ kesintisindeki durumun açıkça gösterilmesi şart.
-- Hesap büyüdüğünde ölçülebilir performans ve veri boyutu sınırlarına göre arşiv/export yaklaşımı değerlendir. Şema değişikliği önce yedek ve test gerektirir.
+- PWA manifesti, ana ekrana ekleme rehberi ve kullanıcı onaylı güvenli service worker güncellemesi uygulandı. Sonraki iyileştirmelerde tarayıcı/cihaz uyumluluğu ve çevrimdışı davranış gerçek mobil cihazlarda doğrulanmalı; hassas API cevapları önbelleğe alınmamalıdır.
+- D1 sistem yedeklerinin saklama, erişim ve geri yükleme koşullarını doğrula. Kullanıcı verisini ürün içinden dışa aktarma özelliği planlanmamaktadır.
 - Kullanıcının kendi haftalık değerlendirmesi, hedef dengesi ve konu tekrarlarını görmesi için sade araçlar değerlendir. Dinlenme ve uyku sürelerini feda etmeye yönlendiren tasarımlardan kaçın.
-- İsteğe bağlı bildirim, ilerleme geri alma ve çalışma geçmişini dışa aktarma özelliklerini kullanıcı kontrolüyle planla.
+- İsteğe bağlı bildirim ve ilerleme geri alma özelliklerini kullanıcı kontrolüyle planla.
 
 ## P3 — Yalnız ihtiyaç doğarsa
 

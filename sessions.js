@@ -124,7 +124,7 @@ function finishTimer(){
      return record
     })
     db.sessions.unshift(...records.reverse())
-    db.timer=zero();save();render()
+    db.timer=zero();save();render();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
     reviewChoice(items,records[0].d)
     return false
    },'','Oturumu kaydet')

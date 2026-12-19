@@ -4,7 +4,7 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir y
 
 - Canlı uygulama — https://odak-yks.pages.dev
 - Kaynak kodu — [beratygt0/odak-yks](https://github.com/beratygt0/odak-yks) (özel depo, üretim dalı `main`)
-- Mevcut sürüm 8.1. İstemci veri şeması v3.
+- Mevcut sürüm 8.2. İstemci veri şeması v3.
 - Barındırma Cloudflare Pages, veritabanı Cloudflare D1, otomatik yayın GitHub Actions.
 
 ## Özellikler
@@ -18,7 +18,11 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir y
 - TYT, ilgili AYT puan türleri ve YDT denemeleri, net hesaplama.
 - Haftalık/aylık ders bazlı grafikler, günlük çalışma zaman çizelgesi, seri.
 - Satürn, Mars ve Neptün temaları, çalışma ile değişen gezegen görünümü.
-- Şifreli bulut kaydı, JSON yedekleme, eski sürümden kullanıcı tarafından başlatılabilen aktarım.
+- Şifreli bulut kaydı ve cihazlar arası senkronizasyon.
+- iOS/Android ana ekrana yüklenebilen PWA, kurulum rehberi ve kullanıcı onaylı uygulama güncellemeleri.
+
+PWA'nın çevrimdışı önbelleği yalnızca statik uygulama kabuğunu kapsar; API verileri veya kaydedilmemiş çevrimdışı değişiklikler kalıcı olarak saklanmaz. Ayrıntı için [DATABASE.md](DATABASE.md) ve [ROADMAP.md](ROADMAP.md) dosyalarına bak.
+Kullanıcıya yönelik JSON dışa/içe aktarma ve arşiv kurtarma sunulmaz. Şifreli bulut kaydı korunur; sistem düzeyindeki altyapı yedekleme süreci [BACKUP.md](BACKUP.md) içinde açıklanır.
 
 ## Devralma ve geliştirme
 
@@ -49,6 +53,6 @@ Node.js 24 gerekir. Depo özel olduğu için klonlama yetkili GitHub hesabıyla 
 
 ## Bağımsızlık
 
-Normal kullanımda ChatGPT, OpenAI API, başka bir yapay zekâ API'si veya yapay zekâ aboneliği gerekmez. Eski ChatGPT Sites sürümüne yalnızca isteğe bağlı eski hesap aktarımı sırasında erişilir. GitHub ve Cloudflare hesaplarının yönetimi proje sahibindedir. Ücretsiz planların güncel kotalarına uyulduğunda mevcut altyapı için zorunlu abonelik ücreti yoktur. Sağlayıcı koşulları veya trafik değişebilir.
+Normal kullanımda ChatGPT, OpenAI API, başka bir yapay zekâ API'si veya yapay zekâ aboneliği gerekmez. Eski ChatGPT Sites aktarımı kaldırıldı; uygulama dış bir platforma bağlı değildir. GitHub ve Cloudflare hesaplarının yönetimi proje sahibindedir. Ücretsiz planların güncel kotalarına uyulduğunda mevcut altyapı için zorunlu abonelik ücreti yoktur. Sağlayıcı koşulları veya trafik değişebilir.
 
 Proje sahibinin izni olmadan ücretli hizmet, harici analiz aracı, gereksiz hesap, yeni abonelik veya veri paylaşımı eklenmemelidir. Bu özel depoda lisans yayımlanmamış olması kaynakları herkese dağıtma izni anlamına gelmez.

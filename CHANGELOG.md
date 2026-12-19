@@ -2,6 +2,22 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 19 Aralık 2026 — PWA kurulumu ve hesap deneyimi
+
+- Odak için Android/iOS ana ekran kurulumu, standalone görünüm, yerel marka simgeleri ve kurulum rehberi eklendi. Kurulumu erteleme tercihi yalnızca mevcut sekme oturumunda saklanır; kurulum uygulama görünümünde rehber gösterilmez.
+- Sürümlü service worker yalnız statik uygulama kabuğunu önbelleğe alır; API ve kullanıcı verileri önbelleğe alınmaz. Yeni sürüm kullanıcı onayıyla etkinleşir ve aktif/bitmemiş kronometre varken sayfa yenilenmez.
+- Hesap silme sırasında eşzamanlama ve yeni yazmalar engellenir; başarılı silme yerel oturumu temizler. Ağ ve API hataları daha anlaşılır Türkçe mesajlarla gösterilir.
+- Çevrimdışı yerel değişiklikleri sekme kapanmasına karşı koruyan kalıcı yazma kuyruğu bu değişikliğin kapsamında değildir; `ROADMAP.md` içinde sonraki geliştirme olarak izlenir.
+- Node 24 yerel testleri çalıştırıldı. Bu kayıt, canlıya yayın yapıldığı anlamına gelmez.
+
+## 19 Aralık 2026 — Kullanıcı yedek menüleri ve eski aktarımın kaldırılması
+
+- Eski ChatGPT Sites sunucusuna doğrudan hesap aktarımı kaldırıldı. Güncel şifreli hesaplar, D1 şeması ve sürüm kontrolü korunur.
+
+- Ayarlar içindeki JSON yedek indirme/yükleme ve eski arşivden geri yükleme kaldırıldı. Eski arşiv alanları mevcut şifreli bulut kayıtlarında uyumluluk için korunur.
+- Bulut kaydı, şifreleme ve cihazlar arası eşitleme devam eder. Revizyon çakışmasında yerel kayıt korunur ve eşitleme durur; otomatik üzerine yazma yapılmaz. D1 sistem düzeyi kurtarma süreci kullanıcı dışa/içe aktarmasından ayrıdır.
+- Türkçe hata mesajları, PWA ve veri uyumluluğu testleri sürdürülür; canlıya yayın bu kayıtla yapılmış sayılmaz.
+
 ## 19 Aralık 2026 — Senkronizasyon yoklaması
 
 - Bulut değişikliklerini kontrol eden periyodik istemci yoklaması 1 dakikadan 5 dakikaya çıkarıldı; sekme görünür olduğunda ve bağlantı geri geldiğinde anında kontrol korunur.
