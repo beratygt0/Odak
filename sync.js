@@ -377,7 +377,7 @@ const continueStartup=()=>{
   if(!fbBooted){
    fbBooted=true
    observeFirebaseAuth(user=>{
-    if(user&&!db&&authMode!=='legacy')openFirebaseWorkspace(user,true)
+    if(user&&!db)openFirebaseWorkspace(user,true)
    })
   }
   return
