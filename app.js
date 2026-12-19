@@ -130,22 +130,16 @@ function valid(b){
  }
  return true
 }
-function backup(){
- if(active())return error('Yedeklemeden önce açık oturumu bitir.')
- const url=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'})),a=document.createElement('a');a.download='odak-'+now()+'.json';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
-}
-function restore(){if(active())return error('Önce açık oturumu bitir.');let file=$('#file');file.value='';file.onchange=async()=>{if(!file.files.length)return;try{let b=JSON.parse(await file.files[0].text());if(!valid(b))throw Error();b=await upgrade(b);modal('Yedeği geri yükle','<p>Hesabındaki tüm kayıtların yerini seçtiğin yedek alacak.</p>',()=>{db=b;kind=suggestedExam(db);return 'Yedek yüklendi'},'','Yedeği kullan')}catch{error('Geçerli bir Odak yedeği seç.')}};file.click()}
 function pause(){const t=db.timer;if(t.start){t.parts.push([t.start,Math.max(t.start,Date.now())]);t.start=0}}
 function act(a,k,j,index){
  const t=db.timer
  if(a==='cloud')return cloud();if(a==='account')return account();if(a==='close')return dlg.close()
+ if(a==='pwa-guide')return openInstallGuide()
  if(a==='day'){selectedDay=k==='clear'||k===selectedDay?'':k;render();if(selectedDay)$('#detail')?.scrollIntoView({block:'nearest'});return}
  if(a==='goals')return openGoals()
- if(a==='export')return backup()
- if(a==='import')return restore()
  if(['task','topic','book','manual','settings','test'].includes(a))return edit(a,k)
  if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')
- if(a==='start'){if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}}
+ if(a==='start'){if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()}
  if(a==='finish')return finishTimer()
  if(a==='toggle'){
  const x=db.tasks.find(x=>x.id===k)
@@ -158,7 +152,7 @@ function act(a,k,j,index){
  if(a==='period'){selectedDay='';anchor='';period=+k;render();return}
  if(a==='shift'){selectedDay='';anchor=k==='reset'?'':periodStart(period,anchor||now(),+k);render();return}
  if(a==='kind'){const name=paperTabs()[k];kind=examOrder().find(t=>paperName(t)===name);render();return}
- save();render()
+ save();render();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(...b.dataset.act.split(':'))})
 window.addEventListener('hashchange',()=>{dlg.close();render();window.scrollTo(0,0)})

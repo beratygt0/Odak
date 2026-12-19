@@ -1,26 +1,20 @@
 # Yedekleme, kurtarma ve bağımsız devir
 
-## Üç ayrı yedek gerekir
+## Ayrı tutulması gereken varlıklar
 
 | Yedek | İçerik | Nerede saklanmalı? |
 | --- | --- | --- |
 | Kaynak kod | Git deposu, commit geçmişi, dokümanlar | Özel GitHub ve ayrı güvenli cihaz/depolama |
-| Kişisel veri | Kullanıcının ayarlardan aldığı JSON ve ayrı sakladığı giriş kodu | Kullanıcıya özel, güvenli depolama |
-| Altyapı | D1 şifreli kayıtları, Pages ayarları, binding ve yapılandırma bilgileri | Proje sahibinin güvenli depolaması, Git dışında |
+| Sistem verisi | D1'deki şifreli kullanıcı kayıtları ve sağlayıcı kurtarma noktaları | Proje sahibinin yetkili Cloudflare hesabı |
+| Altyapı | Pages ayarları, binding ve yapılandırma bilgileri | Proje sahibinin güvenli depolaması, Git dışında |
 
-Kaynak kod ZIP dosyası veritabanı yedeği değildir. Kişisel JSON da bütün D1 veritabanını kurtarmaz. GitHub deposunun private olması sırları veya kullanıcı yedeklerini oraya koymayı güvenli yapmaz.
+Kaynak kod ZIP dosyası veritabanı yedeği değildir. Uygulama artık kullanıcıya JSON indirme/yükleme, dışa/içe aktarma veya arşivden geri yükleme sunmaz. Normal erişim şifreli bulut kaydı ve giriş koduyla sağlanır. Cloudflare D1 yedeği kullanıcı giriş kodunu saklamaz veya kurtarmaz. GitHub deposunun private olması sırları veya D1 verisini oraya koymayı güvenli yapmaz.
 
-## Kullanıcı yedeği
+## Kullanıcı verisi ve çakışma davranışı
 
-1. Kronometre çalışıyorsa normal kullanıcı akışıyla bitir veya iptal et. İstenen oturumu kaydet.
-2. Ağ bağlantısı varken son eşitlemenin tamamlandığından emin ol.
-3. Ayarlar içindeki yedek indirme işleviyle JSON'u indir. Tarihini not et.
-4. Dosya açık JSON'dur; çalışma geçmişi ve kişisel bilgiler içerebilir. Ortak cihazda bırakma, herkese açık linkle ya da yapay zekâya göndermeden sakla. Şifreli kişisel depolama tercih et.
-5. Giriş kodunu ayrı güvenli yerde sakla. Bu kod hesap için parola niteliğindedir. Kaybolduğunda e-posta ile sıfırlama mekanizması yoktur.
+Giriş kodu hesap erişimi için gereklidir; kod kaybolduğunda e-posta ile sıfırlama yoktur. Kod kullanıcı tarafından güvenli, ayrı bir yerde saklanmalıdır. Safari ve yüklenmiş PWA cihazda farklı depolama kullanabilir; aynı kodla tekrar giriş yapılır.
 
-JSON geri yükleme Ayarlar üzerinden yapılır. Mevcut kayıtların üzerine yazabileceği için önce mevcut verinin yeni yedeğini al, doğru dosyayı ve hesabı kontrol et, onayı dikkatle ver. valid/upgrade denetimleri geçerli veriyi kabul eder. Önce ayrı test hesabında sahte veriyle deneme yapmak tercih edilir. Eski hesap kodunu bilmiyorsan geçerli JSON yedeğini yeni hesaba aktarabilirsin; yeni hesabın kodunu ayrıca sakla.
-
-Aynı D1 hesabını iki cihazda kullanmak yedek değildir. Çakışmada yerel veri korunarak dosyaya aktarılmalı, sonra en güncel bulut durumu açılmalı ve farklılıklar bilinçli şekilde ele alınmalıdır. Mevcut kod otomatik birleştirme sunmaz.
+Çakışan revizyon otomatik olarak üzerine yazılmaz. Çakışma durumunda yerel düzenlemeler bellekte korunur ve eşitleme durur. Kullanıcıya yönelik dışa aktarma olmadığı için yerel kopya uygulama içinden indirilemez; sayfa yenilemek bekleyen değişiklikleri kaybettirebilir. Buluttaki mevcut kayıt değişmeden kalır.
 
 ## Kaynak yedeği
 
@@ -59,5 +53,5 @@ D1 export için güncel Cloudflare yönergeleri:
 - Yeni geliştiriciye önce README ve AGENTS, ardından gerekli belge ve kod dosyalarını ver. Özel GitHub üzerinden izin ver veya güvenli kod ZIP'i paylaş. Üretim sırları ve kullanıcı verisi gerekmez.
 - Altyapı taşınacaksa _worker.js içindeki Cloudflare API ve D1 arayüzünü hedef platforma uyarlamak gerekir. İstemci API/şifreleme ve kayıt protokolü korunmalıdır. Bu sağlayıcıya özel adaptasyon geliştirme işidir, hazır otomatik taşıma yoktur.
 - Yeni altyapıda ayrı deneme ortamı, şema ve testler kullan. Üretim verilerini aktarırken güvenli iletişim ve depolama kullan, durumu doğrulamadan eski ortamı silme. Sağlayıcıya ait pages.dev adresi başka hosting sağlayıcısında taşınabilir bir özel alan adı değildir; aynı URL için mevcut Pages projesi korunmalıdır.
-- ChatGPT konuşma geçmişi veya Plus hesabı çalıştırma bağımlılığı değildir. Eski ChatGPT Sites hesabından transfer ihtiyacı yoksa mevcut uygulama bağımsız çalışır. Kod, belgeler, GitHub/Cloudflare hesapları ve yedekler ile farklı bir geliştirici projeyi sürdürebilir.
+- ChatGPT konuşma geçmişi veya Plus hesabı çalıştırma bağımlılığı değildir. Eski ChatGPT Sites aktarımı kaldırıldı; mevcut uygulama tamamen bağımsız çalışır. Kod, belgeler, GitHub/Cloudflare hesapları ve yedekler ile farklı bir geliştirici projeyi sürdürebilir.
 - Ücretsiz plan şartları değişebilir; yeni ücret veya hizmet gereksinimi ortaya çıkarsa sahibinin açık kararı alınır.

@@ -22,7 +22,7 @@ Mevcut Pages projesini silme, yeniden oluşturma, yeni Pages projesine geçirme 
 
 ```bash
 mkdir -p dist
-cp *.js *.css *.svg index.html _headers dist/
+cp *.js *.css *.svg *.png *.webmanifest index.html _headers dist/
 npm test
 ```
 
@@ -42,13 +42,15 @@ GitHub depo Settings → Secrets and variables → Actions:
 
 Token gerçek değeri depoya, sohbetlere, belgelere veya loglara yazılmaz. Eski token iptal edilecekse önce güvenli bir şekilde yenisi oluşturulup secret değiştirilmelidir. Token yönetimi proje sahibine aittir. Gereksiz ek yetki (D1 yönetim yetkisi dahil) gerekmemektedir.
 
-Workflow dist klasörüne yalnız uygulama varlıklarını kopyalar. Markdown, test dosyaları, sırlar ve yedekler yayına dahil değildir. Ardından mevcut Pages projesine şu komut üzerinden yükler:
+Workflow dist klasörüne yalnız uygulama varlıklarını kopyalar; PWA manifesti, PNG simgeler ve service worker da dağıtılır. Markdown, test dosyaları, sırlar ve yedekler yayına dahil değildir. Ardından mevcut Pages projesine şu komut üzerinden yükler:
 
 ```bash
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
 Bu bir üretim komutudur; yalnız yetkili yayın aşamasında çalıştır. Workflow sağlık uç noktasını tekrar deneyerek ready alanının true olduğunu doğrular. GitHub Actions yeşil işaretinin yanı sıra gerçek uygulama davranışını da kontrol etmek gerekir.
+
+PWA kurulumu yalnız HTTPS'te çalışır. `_headers`, service worker ve manifest dosyalarına yeniden doğrulama başlıkları verir; içerik hash'li olmayan kabuk dosyaları service worker sürümüyle yönetilir. Service worker API isteklerini cache etmez. Yeni statik dosya eklenirse `service-worker.js` içindeki `SHELL` allowlist'ine ekle ve cache sürümünü yükselt; hatalı precache yeni cache'i silip önceki sürümü korumalıdır. Gerçek iOS Safari ve Android tarayıcılarında kurulum akışını ayrıca dene.
 
 ## Güvenli değişiklik akışı
 
@@ -58,7 +60,7 @@ Bu bir üretim komutudur; yalnız yetkili yayın aşamasında çalıştır. Work
 - Sadece Markdown belgesi güncellenecekse main commit mesajına [skip ci] ekle. Mevcut workflow dosyasını yalnız belge için değiştirme. GitHub'ın push tetikleyicisi bu yönergeyle atlanır. Manuel çalışma başlatma.
 - D1 şema değişikliği gerekiyorsa ayrı plan, yedek, geriye uyumluluk ve geri dönüş onayı gerekir.
 - Yayın sonrası herkese açık GET /api/health ile ready ve beklenen version kontrol edilir. Bu kontrol kullanıcı oturumu açmaz ve kayıt yazmaz.
-- Yetkili test hesabıyla giriş, kaydetme, ikinci cihazda eşitleme, kronometre, kaynak, tema ve küçük ekran davranışı kontrol edilir. Gerçek kullanıcı kayıtları test için kullanılmaz.
+- Yetkili test hesabıyla giriş, kaydetme, ikinci cihazda eşitleme, kronometre, kaynak, tema ve küçük ekran davranışı kontrol edilir. Gerçek kullanıcı kayıtları test için kullanılmaz. Kullanıcıya JSON yedek dışa/içe aktarma sunulmaz; altyapı yedeği/kurtarması ayrı, üretim dışı ortamda doğrulanır.
 - Başarısızlıkta önce Actions log'larının hata adımını incele. Sırları kopyalama. Aynı sürümü körlemesine tekrar tekrar yükleme.
 - Gerekiyorsa Cloudflare Pages'te önceki çalışan üretim dağıtımına geri dön veya eski kaynak commit'ini geri almak için ayrı bir revert commit'i oluştur. Önceki kod sürümünün mevcut veri şemasıyla uyumluluğunu kontrol et. Kod rollback işlemi D1 verilerinin rollback işlemi değildir.
 
@@ -82,3 +84,7 @@ Güncel şartlar:
 ## Sahiplik ve devralma
 
 GitHub ve Cloudflare hesabı, depo erişimi, Pages projesi ve D1 binding proje sahibinde kalmalıdır. Yeni geliştiriciye özel depoya gerekli asgari erişim verilir. Yeni bir yapay zekâ aracı için normal Git yetkisi yeterlidir; üretim tokenı vermek zorunlu değildir. Hesap parolası, doğrulama kodu veya giriş kodu paylaşılmaz. GitHub ve Cloudflare sağlayıcılarından biri değiştirilmek istenirse BACKUP.md içindeki ayrı taşıma prosedürünü izle.
+
+### PWA varlıklarını güncelleme
+
+Statik uygulama varlıkları değiştiğinde `node prepare-pwa.mjs` çalıştır ve üretilen service-worker.js dosyasını aynı commit’e ekle. `npm test` öncesinde bütünlük kontrolü çalışır. Her yeni paket kendi içerik imzalı önbelleğini oluşturur.

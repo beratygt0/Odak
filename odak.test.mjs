@@ -49,63 +49,49 @@ test('Farklı köken, eksik anahtar, düz metin ve boyut sınırı',async t=>{
  assert.equal((await call({action:'save',revision:0,content:'{}'})).status,400)
  assert.equal((await call({action:'save',revision:0,content:'A'.repeat(960000)})).status,413)
 })
-test('Taşıma kapatılabilir. Eski sunucudan bozuk veri alınamaz',async t=>{
- const {env,call}=fixture(t)
- const req={action:'transfer'}
- assert.equal((await call(req,{},()=>Response.json({content:'?',revision:1}))).status,502)
- env.ALLOW_TRANSFER='false'
- assert.equal((await call(req)).status,410)
+test('Eski hesap aktarımı kapalı; eski sunucuya istek çıkmaz',async t=>{
+ const {call}=fixture(t)
+ assert.equal((await call({action:'transfer'})).status,410)
  assert.equal((await call({action:'read'})).status,404)
 })
 function client(t){
  const {env}=fixture(t)
  let previous,readCount=0,fetchRequest,fetchCount=0,intervals=[],fetchImpl
- const send=(url,init)=>{
-  assert.equal(new URL(url).hostname,'odak-ders-takibi.bronzypastry64.chatgpt.site')
-  assert.equal(init.redirect,'error')
-  assert.deepEqual(JSON.parse(init.body),{action:'read',revision:0})
-  readCount++
-  return Response.json({revision:8,content:previous})
- }
- fetchImpl=(path,init)=>apiHandler(new Request(host+path,init),env,send)
+ fetchImpl=(path,init)=>apiHandler(new Request(host+path,init),env)
  const fetch=(path,init)=>{fetchRequest={path,init};fetchCount++;return fetchImpl(path,init)}
- const node={classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},addEventListener(){}}
+ const node={classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},addEventListener(){},close(){},showModal(){},select(){},scrollIntoView(){},querySelector(){return node},querySelectorAll(){return []}}
  const events={}
  const listen=target=>({...node,addEventListener:(name,fn)=>{(events[target+':'+name]||=[]).push(fn)}})
  const documentNode=listen('document'),windowNode=listen('window')
  documentNode.hidden=false
- const document={...documentNode,documentElement:node,body:node,querySelector:()=>node,querySelectorAll:()=>[]}
+ const document={...documentNode,documentElement:node,body:node,readyState:'loading',querySelector:()=>node,querySelectorAll:()=>[]}
  const context=vm.createContext({crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,fetch,console,
   document,
-  window:windowNode,setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
+  window:windowNode,localStorage:{removeItem(){},setItem(){},getItem(){return null}},confirm:()=>true,
+  setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
  for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.]+)\?/g))
   vm.runInContext(asset(name),context,{filename:name})
  return {run:s=>vm.runInContext(s,context),set(content){previous=content},calls:()=>readCount,
   intervals,events,document,lastFetch:()=>fetchRequest,fetchCount:()=>fetchCount,setFetch(fn){fetchImpl=fn}}
 }
-test('Gerçek istemci kodu ile şifreli geçiş ve tekrar taşıma koruması',async t=>{
+test('Gerçek istemci koduyla şifreli kayıt ve okuma',async t=>{
  const c=client(t)
  await c.run('derive(hex(bytes(16)))')
  const data=c.run('seed()')
  data.sessions.push({id:crypto.randomUUID(),s:1,d:'2026-12-15',ms:3600000})
+ data.timer={s:1,start:Date.now()-60000,parts:[]}
  const encrypted=await c.run('seal('+JSON.stringify(JSON.stringify(data))+')')
- c.set(encrypted)
- const {next,remote}=await c.run('migrateAccount()')
- assert.equal(next.sessions[0].ms,3600000)
- assert.notEqual(remote.content,encrypted)
- assert.equal(remote.revision,1)
+ const saved=await c.run('api("save",'+JSON.stringify(encrypted)+',0)')
+ assert.equal(saved.revision,1)
  assert.equal((await c.run('api("read").then(r=>unlock(r.content))')).sessions[0].id,data.sessions[0].id)
- await assert.rejects(c.run('migrateAccount()'),{status:409})
- assert.equal(c.calls(),1)
+ assert.equal((await c.run('api("read").then(r=>unlock(r.content)).then(upgrade)')).timer.start,data.timer.start)
+ assert.equal(c.run('typeof migrateAccount'),'undefined')
 })
-test('Açık oturum ve bozuk şifreli kayıtlar boş hesaba yazılmaz',async t=>{
+test('Yanlış şifreli kayıt çözülemez ve yeni kayıt oluşturmaz',async t=>{
  const c=client(t)
  await c.run('derive(hex(bytes(16)))')
- c.set(await c.run('seal(JSON.stringify({...seed(),timer:{start:1,s:0,parts:[]}}))'))
- await assert.rejects(c.run('migrateAccount()'),/kronometreyi/)
- c.set('A'.repeat(64))
- await assert.rejects(c.run('migrateAccount()'),/şifresi/)
+ await assert.rejects(c.run('unlock("'+ 'A'.repeat(64)+'")'))
  await assert.rejects(c.run('api("read")'),{status:404})
 })
 test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikleyicileri korur',async t=>{
@@ -164,5 +150,161 @@ test('409 çakışmasında yazma kirli kalır, otomatik üzerine yazılmaz',asyn
  assert.equal(c.run('conflict'),true)
  await c.run('push()')
  assert.equal(writes,1)
+})
+test('Çakışma yerel değişikliği korur ve yeni istek başlatmaz',t=>{
+ const c=client(t)
+ c.run(`db={marker:'local'}; dirty=true; conflict=true`)
+ c.run('cloud()')
+ assert.equal(c.run('db.marker'),'local')
+ assert.equal(c.run('dirty'),true)
+ assert.equal(c.run('conflict'),true)
+ assert.equal(c.fetchCount(),0)
+})
+test('İstemci ağ ve hesap hatalarını Türkçe eşler',async t=>{
+ const c=client(t)
+ await c.run('derive(hex(bytes(16)))')
+ await assert.rejects(c.run('api("read")'),/Bu giriş koduyla bir hesap bulunamadı/)
+ c.setFetch(async()=>{throw new TypeError('Failed to fetch')})
+ await assert.rejects(c.run('api("read")'),/Odak sunucusuna bağlanılamadı/)
+ assert.equal(c.run('dirty'),false)
+})
+test('Manuel yedek aktarımı ve arşiv kurtarma arayüzü kaldırıldı',t=>{
+ const c=client(t)
+ assert.equal(c.run('typeof restore'),'undefined')
+ assert.equal(c.run('typeof archiveOptions'),'undefined')
+ assert.equal(c.run('typeof restoreSelected'),'undefined')
+ assert.equal(c.run('typeof backup'),'undefined')
+ const profile=readFileSync(new URL('./profile.js',import.meta.url),'utf8')
+ assert.doesNotMatch(profile,/Veri yedeği|Yedek indir|Yedek yükle|Eski başlangıç verileri/)
+})
+test('Silinen hesap oturumu temizlenir ve zamanlayıcı tekrar oluşturmaz',async t=>{
+ const c=client(t)
+ const secret='0123456789abcdef0123456789abcdef'
+ await c.run(`derive('${secret}')`)
+ let exists=false
+ c.setFetch(async(_path,init)=>{
+  const action=JSON.parse(init.body).action
+  if(action==='save'){exists=true;return Response.json({revision:1})}
+  if(action==='remove'){exists=false;return Response.json({})}
+  return exists?Response.json({revision:1,content:'sealed'}):Response.json({}, {status:404})
+ })
+ await c.run(`(async()=>{db=seed(); code='${secret}'; await api('save',await seal(JSON.stringify(db)),0).then(r=>revision=r.revision)})()`)
+ await c.run('(async()=>{await api("remove"); logout()})()')
+ assert.equal(c.run('db'),null)
+ assert.equal(c.run('code'),'')
+ assert.equal(c.run('auth'),'')
+ const before=c.fetchCount()
+ for(const timer of c.intervals)await timer.fn()
+ await c.events['window:online'][0]()
+ await c.events['document:visibilitychange'][0]()
+ assert.equal(c.fetchCount(),before)
+ assert.equal(exists,false)
+})
+function serviceWorker(t,{failInstall=false,offline=false}={}){
+ const listeners={},data=new Map(),deleted=[],requests=[],cacheNames=['odak-shell-old']
+ const key=request=>request instanceof URL?request.href:new URL(typeof request==='string'?request:request.url,host).href
+ const makeCache=()=>({
+  async addAll(paths){
+   if(failInstall)throw Error('cache write failed')
+   for(const path of paths){assert.match(path.integrity,/^sha256-/);data.set(key(path),new Response('shell'))}
+  },
+  async put(request,response){data.set(new URL(request.url).href,response)},
+  async match(request){return data.get(key(request))}
+ })
+ const caches={
+  async open(name){if(!cacheNames.includes(name))cacheNames.push(name);return makeCache()},
+  async keys(){return cacheNames.slice()},
+  async delete(name){deleted.push(name);const i=cacheNames.indexOf(name);if(i>=0)cacheNames.splice(i,1);return true},
+  async match(request){return data.get(key(request))}
+ }
+ const self={location:{origin:host},clients:{claim:async()=>{}},skipWaiting(){},addEventListener:(name,fn)=>{listeners[name]=fn}}
+ const fetch=async request=>{requests.push(request.url);if(offline)throw Error('offline');return new Response('fresh',{status:200})}
+ const context=vm.createContext({self,caches,fetch,URL,Promise,Request,Response})
+ vm.runInContext(readFileSync(new URL('./service-worker.js',import.meta.url),'utf8'),context)
+ return {listeners,data,deleted,requests,cacheNames}
+}
+test('Service worker yalnız sabit uygulama kabuğunu yönetir ve API isteklerini atlar',async t=>{
+ const sw=serviceWorker(t)
+ let install
+ sw.listeners.install({waitUntil(p){install=p}})
+ await install
+ assert.ok(sw.data.has(host+'/'))
+ assert.equal([...sw.data.keys()].some(url=>url.includes('/api/')),false)
+ let apiIntercepted=false
+ sw.listeners.fetch({request:new Request(host+'/api/cloud',{method:'POST'}),respondWith(){apiIntercepted=true}})
+ assert.equal(apiIntercepted,false)
+ let navigation
+ sw.listeners.fetch({request:{method:'GET',url:host+'/',mode:'navigate'},respondWith(p){navigation=p}})
+ assert.equal(await (await navigation).text(),'shell')
+ const offline=serviceWorker(t,{offline:true})
+ let offlineInstall
+ offline.listeners.install({waitUntil(p){offlineInstall=p}})
+ await offlineInstall
+ let fallback
+ offline.listeners.fetch({request:{method:'GET',url:host+'/',mode:'navigate'},respondWith(p){fallback=p}})
+ assert.equal(await (await fallback).text(),'shell')
+})
+test('Service worker başarısız precache sırasında eski sürümü bırakır',async t=>{
+ const sw=serviceWorker(t,{failInstall:true})
+ let install
+ sw.listeners.install({waitUntil(p){install=p}})
+ await assert.rejects(install,/cache write failed/)
+ assert.equal(sw.deleted.length,1)
+ assert.match(sw.deleted[0],/^odak-shell-[a-f0-9]{16}$/)
+ assert.deepEqual(sw.cacheNames,['odak-shell-old'])
+})
+function pwaClient({ua='iPhone',standalone=false}={}){
+ const events={},nodes=new Map(),attributes=new Map(),storage=new Map(),reloads=[]
+ const makeNode=name=>{
+  if(nodes.has(name))return nodes.get(name)
+  const node={innerHTML:'',hidden:false,disabled:false,onclick:null,children:[],
+   setAttribute:(key,value)=>attributes.set(name+':'+key,value),
+   removeAttribute:key=>attributes.delete(name+':'+key),
+   querySelector:selector=>makeNode(name+' '+selector)}
+  nodes.set(name,node);return node
+ }
+ const gate=makeNode('#gate'),notice=makeNode('#pwa-update')
+ const document={readyState:'loading',querySelector:selector=>selector==='#gate'?gate:selector==='#pwa-update'?notice:selector==='.install-screen'&&gate.innerHTML.includes('install-screen')?gate:null,
+  addEventListener:(name,fn)=>{events['document:'+name]=fn}}
+ const window={__messages:[],addEventListener:(name,fn)=>{events['window:'+name]=fn}}
+ const context=vm.createContext({document,window,navigator:{userAgent:ua,platform:'iPhone',maxTouchPoints:5,standalone:false},
+  matchMedia:()=>({matches:standalone}),sessionStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},
+  isSecureContext:false,location:{reload(){reloads.push(true)}},setTimeout,clearTimeout,URL})
+ vm.runInContext(readFileSync(new URL('./pwa.js',import.meta.url),'utf8'),context)
+ return {run:source=>vm.runInContext(source,context),events,gate,notice,nodes,storage,reloads,window}
+}
+test('Kurulum ekranı mobilde görünür, oturum tercihini saklar ve standalone’da gizlenir',async t=>{
+ const p=pwaClient()
+ assert.equal(p.run('maybeShowInstallScreen(()=>{})'),true)
+ assert.match(p.gate.innerHTML,/Odak hep yanında\./)
+ assert.match(p.gate.innerHTML,/Paylaş/)
+ assert.match(p.gate.innerHTML,/Ana Ekrana Ekle/)
+ p.run(`sessionStorage.setItem('odak-install-dismissed','1')`)
+ assert.equal(p.run('maybeShowInstallScreen(()=>{})'),false)
+ assert.equal(pwaClient().run('maybeShowInstallScreen(()=>{})'),true)
+ const installed=pwaClient({standalone:true})
+ assert.equal(installed.run('maybeShowInstallScreen(()=>{})'),false)
+})
+test('Android kurulum olayı doğrudan yükleme düğmesini sunar',async t=>{
+ const p=pwaClient({ua:'Android'})
+ let prompted=false
+ p.run('maybeShowInstallScreen(()=>window.continued=true)')
+ p.events['window:beforeinstallprompt']({preventDefault(){},async prompt(){prompted=true},userChoice:Promise.resolve({outcome:'accepted'})})
+ assert.match(p.gate.innerHTML,/id="installAction" class="primary" type="button" >Ana ekrana yükle/)
+ await p.nodes.get('#gate #installAction').onclick()
+ assert.equal(prompted,true)
+ assert.equal(p.storage.get('odak-install-dismissed'),'1')
+ assert.equal(p.window.continued,true)
+})
+test('Güncelleme açık ders oturumunda bekler, oturum bitince kullanıcı eylemi ister',async t=>{
+ const p=pwaClient()
+ p.run('let studyBusy=true; function active(){return studyBusy}; waitingWorker={postMessage:m=>window.__messages.push(m)}; renderUpdateNotice()')
+ assert.match(p.notice.innerHTML,/Oturumu bitirince güncelle/)
+ assert.match(p.notice.innerHTML,/disabled/)
+ p.run('studyBusy=false; pwaTimerStateChanged()')
+ assert.match(p.notice.innerHTML,/Güncelle ve yeniden aç/)
+ await p.nodes.get('#pwa-update button').onclick()
+ assert.equal(p.window.__messages.length,1)
+ assert.equal(p.window.__messages[0].type,'SKIP_WAITING')
 })
 

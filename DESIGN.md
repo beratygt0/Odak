@@ -32,3 +32,7 @@ Metin kontrastları, görünür klavye odağı, aria-label, aria-pressed, aria-c
 ## İçerik tonu
 
 Motivasyon kısa, samimi ve somut olmalı. Soru ve molayı hatırlatan dil, monoton slogan veya suçluluk hissi yaratan cümleden daha uygundur. Kullanıcılara çalışma sürelerinin sağlık, dinlenme veya uyku ihtiyacının önüne geçmesi gerektiğini ima etme. Zorunlu rekabet, hesap açmaya zorlama ve dikkat dağıtıcı tanıtımlar üründen uzak tutulur.
+
+## Kurulabilir mobil deneyim
+
+Kurulum ekranı “Odak hep yanında.” başlığını kullanır. iOS için paylaşım menüsünden ana ekrana ekleme, Android için desteklenen yükleme düğmesi veya tarayıcı menüsü gösterilir. Erteleme yalnız sekme oturumunda hatırlanır. Mobil standalone görünümde rehber otomatik açılmaz. Kullanıcıya görünen hata ve başarı mesajları anlaşılır Türkçedir.

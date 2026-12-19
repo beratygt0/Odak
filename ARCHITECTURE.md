@@ -7,7 +7,6 @@ flowchart TD
   B[Tarayıcı ve Web Crypto] -->|HTTPS ve statik dosyalar| P[Cloudflare Pages]
   B -->|Şifreli hesap JSON'u| W[Pages _worker.js]
   W -->|DB binding| D[(Cloudflare D1 study)]
-  W -.->|Yalnız isteğe bağlı eski hesap aktarımı| O[Önceki Odak]
   G[Özel GitHub main] --> A[GitHub Actions test ve yayın]
   A --> P
 ```
@@ -18,8 +17,11 @@ Uygulama sade HTML, CSS ve JavaScript ile yazılmıştır. Framework, harici UI 
 
 | Dosya | Sorumluluğu |
 | --- | --- |
-| index.html | Tek HTML kabuğu, giriş ve içerik alanları, başlık, nav, dialog, betik sırası |
-| app.js | seed, ortak yardımcılar, yerel tarihler, timer capture/split, sayfa çizimi, görev/tekrar işaretleri, doğrulama ve JSON yedek |
+| index.html | Tek HTML kabuğu, PWA manifest/meta, giriş ve içerik alanları, başlık, nav, dialog, betik sırası |
+| pwa.js | Kurulum rehberi, Android yükleme olayı, standalone algılama, service worker kaydı ve kronometre sırasında güncelleme bekletme |
+| service-worker.js | Statik kabuğun sürümlü önbelleği, API bypass ve kullanıcı onaylı sürüm etkinleştirme |
+| manifest.webmanifest, odak-pwa.svg, odak-*.png | PWA görünümü ve yerel uygulama simgeleri |
+| app.js | seed, ortak yardımcılar, yerel tarihler, timer capture/split, sayfa çizimi, görev/tekrar işaretleri ve bulut/legacy veri doğrulaması |
 | profile.js | Puan türü ve programlar, hedef formu, rank/goal doğrulaması, geçmiş şema yükseltme ve arşiv |
 | lessons.js | Sabit ders kimlikleri, renk/ikon/katalog, alan filtreleri, geometri eşleştirme, kaynak seçicisi, manuel süre ve konu arama |
 | resources.js | Kaynak oluşturma/düzenleme, bölüm/konu yapısı, normalizeBook/recalc, işaretleme, sayfalama |
@@ -27,30 +29,34 @@ Uygulama sade HTML, CSS ve JavaScript ile yazılmıştır. Framework, harici UI 
 | analytics.js | dailyData, seri, günlük hedef, motivasyon, hafta/ay grafik ve zaman çizelgesi |
 | exams.js | Sınav şemaları, soru sayıları, eski TYT uyumluluğu, deneme düzenleme ve trendler |
 | theme.js | themes/planets, tema önizleme, meta/icon, saat bazlı gökyüzü SVG üretimi |
-| sync.js | Giriş ve hesap kodu, AES-GCM, REST istemcisi, save/push/pull, çakışma, hesap aktarımı |
+| sync.js | Giriş ve hesap kodu, AES-GCM, REST istemcisi, save/push/pull, çakışma |
 | app.css | Temel koyu tasarım, sayfa düzeni, bileşenler, mobil navigasyon |
 | study.css | Çalışma akışları, kaynak hiyerarşisi, grafik, temalar, animasyon ve ek mobil kurallar |
 | icon.svg, mars.svg, neptune.svg, favicon.svg, night.svg | Gezegen simgeleri ve sahne |
-| _headers | Güvenlik ve cache başlıkları |
-| _worker.js | Pages Advanced Mode Worker, /api/health ve /api/cloud, sınırlı aktarım |
+| _headers | Güvenlik başlıkları; service worker ve manifest yeniden doğrulama |
+| _worker.js | Pages Advanced Mode Worker, /api/health ve /api/cloud |
 | odak.test.mjs | node:test, bellek içi SQLite, gerçek istemci kodu ile senaryolar |
 | package.json | Node 24 ve npm test |
 | .github/workflows/deploy.yml | CI ve mevcut Pages projesine yayın |
 | .gitignore | Yerel veri, bağımlılık, ortam değişkenleri ve zip dosyalarını dışlama |
 
-Kaynaklar üretim deposunda düz köktedir. Eski arşivlerde public/ ve tools/ gibi dizinler olabilir; güncel GitHub düzeni önceliklidir. Workflow dist/ içine `*.js *.css *.svg index.html _headers` kopyalar. Markdown, .mjs test, Git verileri ve gizli dosyalar dağıtıma dahil edilmez.
+Kaynaklar üretim deposunda düz köktedir. Eski arşivlerde public/ ve tools/ gibi dizinler olabilir; güncel GitHub düzeni önceliklidir. Workflow dist/ içine `*.js *.css *.svg *.png *.webmanifest index.html _headers` kopyalar. Markdown, .mjs test, Git verileri ve gizli dosyalar dağıtıma dahil edilmez.
 
 ## İstemci akışı
 
-Betikler klasik script olarak yüklenir ve global yardımcıları paylaşır. index.html içindeki sıra app → profile → lessons → resources → sessions → analytics → exams → theme → sync. Fonksiyon bildirimleri ve bazı ortak değişkenler diğer betiklere bağlıdır. Yeni kütüphane veya ES module düzenine geçmeden önce bu bağımlılıkları incele. Oturum açma ve ilk çizim sync.js sonundadır.
+Betikler klasik script olarak yüklenir ve global yardımcıları paylaşır. index.html içindeki sıra app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → sync şeklindedir (startup betiği önce yüklenir). Fonksiyon bildirimleri ve bazı ortak değişkenler diğer betiklere bağlıdır. Yeni kütüphane veya ES module düzenine geçmeden önce bu bağımlılıkları incele. Oturum açma ve ilk çizim sync.js sonundadır.
 
-Uygulama `db` adlı bellekteki tek kullanıcı durumunu tutar. URL hash ile Bugün, Kaynaklar, Tekrarlar, Denemeler ve İstatistikler arasında geçiş yapar. render() görevi sayfayı baştan çizmek, tick() zamanla değişen öğeleri güncellemektir. data-act öznitelikleri act() üzerinden olay delegasyonu sağlar. modal() ortak form/girdi/silme akışını yönetir. Kullanıcı metni esc() ile kaçışlanır. Yazılan değişiklik save() ile dirty olarak işaretlenir ve arka planda push() yürütülür. Çakışmada otomatik üzerine yazma olmaz.
+Uygulama `db` adlı bellekteki tek kullanıcı durumunu tutar. URL hash ile Bugün, Kaynaklar, Tekrarlar, Denemeler ve İstatistikler arasında geçiş yapar. render() görevi sayfayı baştan çizmek, tick() zamanla değişen öğeleri güncellemektir. data-act öznitelikleri act() üzerinden olay delegasyonu sağlar. modal() ortak form/girdi/silme akışını yönetir. Kullanıcı metni esc() ile kaçışlanır. Yazılan değişiklik save() ile dirty olarak işaretlenir ve arka planda push() yürütülür. Çakışmada otomatik üzerine yazma olmaz; çakışma çözülene kadar cihazdaki değişiklikler korunur ve eşitleme durur.
+
+Kullanıcıya yönelik JSON yedek dışa/içe aktarma kontrolleri kaldırılmıştır. Eski şemalarda bulunan `archive` alanları doğrulanıp bulut verisinde korunur, ancak arayüzden geri yüklenmez. `upgrade()` bulut verisini mevcut şemaya uyumlu hale getirir; `valid()` eski yedek formatının doğrulanmasına dair yardımcı olarak kalır.
 
 Yerel tarihler YYYY-MM-DD, epoch süreleri milisaniye, hedef/görev süreleri dakika, gün içindeki spans değerleri milisaniye kullanır. Yedek kimlikleri UUID'dir. İstatistikler kaynak sürelerini ve dersleri birlikte değerlendirir. Süreyi iki kez sayma. Kaynak adı değişse bile eski oturumun anlamı korunmalı. Ders kimlikleri array indeksleri olduğundan mevcut sıralamayı bozma. Yeni konu katalogları eklenebilir fakat eski indeksler değişmemelidir.
 
+PWA kaydı pwa.js içinde yapılır. Service worker yalnızca allowlist'teki statik kabuğu sürümlü cache'e alır; API ve hesap içeriği cache edilmez. Worker kendi bütünlük (SHA-256) doğrulamalı sürümünün önbellekteki ana sayfasını ve varlıklarını kullanır. Yeni sürüm bütün dosyalar başarıyla doğrulandığında hazırlanır. Uygulama güncellemesi yeni worker'ı kendiliğinden etkinleştirmez; kullanıcı eylemi gerekir. Çalışan veya bitmemiş kronometre boyunca yenileme düğmesi devre dışıdır ve controller değişiminde de otomatik yenileme ertelenir. Bu kabuk önbelleği kalıcı çevrimdışı kullanıcı verisi saklamaz.
+
 ## Arka uç
 
-API yalnız iki yol sunar. /api/health GET veritabanı tablosunu erişim açısından kontrol eder. /api/cloud POST hesap kaydını okur, revizyonlu kaydeder, siler ve izinliyse eski kaydı okur. Diğer API yolları 404 döner. Statik sayfalar env.ASSETS tarafından sağlanır. Pages ayarlarındaki DB bağlantısı olmadan sağlık ve kayıt çalışmaz.
+API yalnız iki yol sunar. /api/health GET veritabanı tablosunu erişim açısından kontrol eder. /api/cloud POST hesap kaydını okur, revizyonlu kaydeder, siler; eski aktarım isteğini 410 ile reddeder. Diğer API yolları 404 döner. Statik sayfalar env.ASSETS tarafından sağlanır. Pages ayarlarındaki DB bağlantısı olmadan sağlık ve kayıt çalışmaz.
 
 Worker güvenlik ve veri protokolü [DATABASE.md](DATABASE.md) içinde. Ağ hatası, fazla istek, yetersiz yetki, bozuk veri, çakışma ve D1 hataları farklı durumlar olarak ele alınmalı. Mevcut sağlık endpoint'i tabloya erişim göstergesidir, bütün kullanıcı verilerini doğrulayan bir test değildir.
 
