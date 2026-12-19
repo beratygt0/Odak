@@ -2,6 +2,12 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 19 Aralık 2026 — Senkronizasyon yoklaması
+
+- Bulut değişikliklerini kontrol eden periyodik istemci yoklaması 1 dakikadan 5 dakikaya çıkarıldı; sekme görünür olduğunda ve bağlantı geri geldiğinde anında kontrol korunur.
+- Kullanıcı değişikliklerinin anında yazılma denemesi, şifreleme, revizyon denetimi ve çakışmada yerel değişikliği koruma davranışı değişmedi.
+- Yerel testler 7/7 başarılıdır. Veritabanı şeması ve üretim yayını değiştirilmedi.
+
 ## 17 Aralık 2026 — Proje dokümantasyonu
 
 - Ürünün amacı, mevcut özellikleri, iş kuralları, teknik mimarisi, tasarımı, güvenlik sınırları, test sistemi, ücretsiz işletim hedefi ve devralma süreci Türkçe dokümante edildi.

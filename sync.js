@@ -141,7 +141,7 @@ window.addEventListener('beforeunload',e=>{if(dirty||writing){e.preventDefault()
 window.addEventListener('storage',e=>{if(e.key===remember&&e.newValue!==code&&!dirty&&!writing)location.reload()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)dirty?push():pull()})
 setInterval(()=>{if(!db)return;if(conflict)state('Kayıt çakışması · İncele');if(lastDay!==now()||page==='bugun'&&(db.timer.start||Date.now()%60000<1000))tick();else if(page==='istatistik'&&db.timer.start&&!dlg.open&&Date.now()%60000<1000)render()},1000)
-setInterval(()=>{if(!document.hidden)dirty?push():pull()},60000)
+setInterval(()=>{if(!document.hidden)dirty?push():pull()},300000)
 let remembered=''
 try{remembered=localStorage.getItem(remember)}catch{}
 if(remembered)connect(remembered,'',true);else landing()

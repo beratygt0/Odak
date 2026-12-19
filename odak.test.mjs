@@ -59,7 +59,7 @@ test('Taşıma kapatılabilir. Eski sunucudan bozuk veri alınamaz',async t=>{
 })
 function client(t){
  const {env}=fixture(t)
- let previous,readCount=0
+ let previous,readCount=0,fetchRequest,fetchCount=0,intervals=[],fetchImpl
  const send=(url,init)=>{
   assert.equal(new URL(url).hostname,'odak-ders-takibi.bronzypastry64.chatgpt.site')
   assert.equal(init.redirect,'error')
@@ -67,15 +67,22 @@ function client(t){
   readCount++
   return Response.json({revision:8,content:previous})
  }
- const fetch=(path,init)=>apiHandler(new Request(host+path,init),env,send)
+ fetchImpl=(path,init)=>apiHandler(new Request(host+path,init),env,send)
+ const fetch=(path,init)=>{fetchRequest={path,init};fetchCount++;return fetchImpl(path,init)}
  const node={classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},addEventListener(){}}
+ const events={}
+ const listen=target=>({...node,addEventListener:(name,fn)=>{(events[target+':'+name]||=[]).push(fn)}})
+ const documentNode=listen('document'),windowNode=listen('window')
+ documentNode.hidden=false
+ const document={...documentNode,documentElement:node,body:node,querySelector:()=>node,querySelectorAll:()=>[]}
  const context=vm.createContext({crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,fetch,console,
-  document:{...node,documentElement:node,body:node,querySelector:()=>node,querySelectorAll:()=>[]},
-  window:node,setInterval(){},setTimeout(){},clearTimeout(){},location:{hash:''}})
+  document,
+  window:windowNode,setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
  for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.]+)\?/g))
   vm.runInContext(asset(name),context,{filename:name})
- return {run:s=>vm.runInContext(s,context),set(content){previous=content},calls:()=>readCount}
+ return {run:s=>vm.runInContext(s,context),set(content){previous=content},calls:()=>readCount,
+  intervals,events,document,lastFetch:()=>fetchRequest,fetchCount:()=>fetchCount,setFetch(fn){fetchImpl=fn}}
 }
 test('Gerçek istemci kodu ile şifreli geçiş ve tekrar taşıma koruması',async t=>{
  const c=client(t)
@@ -100,5 +107,62 @@ test('Açık oturum ve bozuk şifreli kayıtlar boş hesaba yazılmaz',async t=>
  c.set('A'.repeat(64))
  await assert.rejects(c.run('migrateAccount()'),/şifresi/)
  await assert.rejects(c.run('api("read")'),{status:404})
+})
+test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikleyicileri korur',async t=>{
+ const c=client(t)
+ const syncInterval=c.intervals.find(x=>x.ms!==1000)
+ assert.ok(syncInterval)
+ assert.equal(syncInterval.ms,300000)
+ await c.run('derive(hex(bytes(16)))')
+ await c.run('db={track:""}; revision=8; dlg.open=false')
+ c.setFetch(async(_path,init)=>JSON.parse(init.body).action==='save'
+  ?Response.json({revision:9}):Response.json({revision:8,content:'unchanged'}))
+ await syncInterval.fn()
+ await new Promise(resolve=>setTimeout(resolve,0))
+ assert.equal(JSON.parse(c.lastFetch().init.body).action,'read')
+ assert.equal(c.fetchCount(),1)
+
+ c.document.hidden=true
+ await syncInterval.fn()
+ await new Promise(resolve=>setTimeout(resolve,0))
+ assert.equal(c.fetchCount(),1)
+ c.document.hidden=false
+ await c.run('dlg.open=true')
+ await syncInterval.fn()
+ await new Promise(resolve=>setTimeout(resolve,0))
+ await c.run('dlg.open=false; dirty=true')
+ await syncInterval.fn()
+ await new Promise(resolve=>setTimeout(resolve,0))
+ assert.equal(JSON.parse(c.lastFetch().init.body).action,'save')
+ assert.equal(c.fetchCount(),2)
+ await c.run('dirty=false; writing=true')
+ await syncInterval.fn()
+ await new Promise(resolve=>setTimeout(resolve,0))
+ assert.equal(c.fetchCount(),2)
+ await c.run('writing=false')
+
+ await c.events['window:online'][0]()
+ assert.equal(JSON.parse(c.lastFetch().init.body).action,'read')
+ assert.equal(c.fetchCount(),3)
+ await c.events['document:visibilitychange'][0]()
+ assert.equal(JSON.parse(c.lastFetch().init.body).action,'read')
+ assert.equal(c.fetchCount(),4)
+})
+test('409 çakışmasında yazma kirli kalır, otomatik üzerine yazılmaz',async t=>{
+ const c=client(t)
+ await c.run('derive(hex(bytes(16)))')
+ await c.run('db={v:3}; revision=4; dirty=true; conflict=false')
+ let writes=0
+ c.setFetch(async(_path,init)=>{
+  writes++
+  assert.equal(JSON.parse(init.body).action,'save')
+  return Response.json({}, {status:409})
+ })
+ await c.run('push()')
+ assert.equal(writes,1)
+ assert.equal(c.run('dirty'),true)
+ assert.equal(c.run('conflict'),true)
+ await c.run('push()')
+ assert.equal(writes,1)
 })
 
