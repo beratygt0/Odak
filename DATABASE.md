@@ -38,7 +38,7 @@ Her satır bir hesabın şifreli durumudur. id, türetilmiş erişim anahtarın�
 
 POST isteğinde content-type application/json ve 64 küçük hex karakterli X-Odak-Key gerekir. Origin mevcutsa aynı origin olmalı, sec-fetch-site varsa same-origin olmalı. Bu kontroller tarayıcı kökeni ve istek biçimini denetler; gerçek hesap koruması erişim anahtarına dayanır. 950.000 bayt üstü body 413, şifreli içerik sınırı 940.000 karakter (Base64 biçimi), geçersiz veri 400, yetkisiz biçim 403, yanlış yöntem 405, çakışma 409, kapalı transfer 410, eski servis problemi 502, Worker iç hatası 503. Cache-Control no-store, nosniff, no-referrer. Prepared sorgular .bind() kullanır.
 
-Oturum güncellemesi karşılaştır-ve-yaz şeklindedir. İlk revizyonun başka cihazda kullanılmış olması veya mevcut revizyonun değişmesi durumunda ikinci yazma başarısız olur. İstemci dirty ve revision bilgisiyle yazmaları sıraya koyar. Açık dialog/dirty/yazma durumunda pull yapılmaz. Görünür sayfada dakikalık ve tekrar çevrimiçi olma olayları okuma/yazma fırsatı verir. Çakışmada kullanıcı yerel kopyayı yedekleyip sunucudan güncel hesabı açabilir. Birleştirme otomatik değildir.
+Oturum güncellemesi karşılaştır-ve-yaz şeklindedir. İlk revizyonun başka cihazda kullanılmış olması veya mevcut revizyonun değişmesi durumunda ikinci yazma başarısız olur. İstemci dirty ve revision bilgisiyle yazmaları sıraya koyar. Açık dialog/dirty/yazma durumunda pull yapılmaz. Görünür sayfada beş dakikada bir yoklama ve tekrar çevrimiçi olma veya sekmenin görünür hale gelmesi okuma/yazma fırsatı verir. Kullanıcı değişiklikleri yine anında yazılmaya çalışır. Çakışmada kullanıcı yerel kopyayı yedekleyip sunucudan güncel hesabı açabilir. Birleştirme otomatik değildir.
 
 ## Şifresi çözülmüş mantıksal durum (v3)
 

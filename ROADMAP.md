@@ -6,6 +6,7 @@ Amaç Türkiye'deki YKS öğrencilerine güvenilir, hızlı ve kolay kullanılan
 
 - Bağımsız kaynak, Cloudflare hesabı, özel GitHub deposu ve kurtarma becerisini koru. Dokümantasyonu kodla birlikte güncelle.
 - Üretim verisine dokunmayan yerel uçtan uca test ortamı kur ve tekrar üretilebilir hale getir.
+- Çevrimdışı değişiklikleri sekme kapanması veya yenilenmesinden sonra da kaybetmemek için istemci tarafında kalıcı bir yazma kuyruğu değerlendir. Şifreli veriyi koru; kota dolması, bozuk yerel kayıt, yeniden bağlantıda eşzamanlama ve cihaz revizyonu çakışmaları için kurtarma/test senaryolarını tanımla. Tasarım veri kaybı veya sessiz üzerine yazma riski taşımamalı.
 - Geçici DB ve sahte hesap ile hesap oluşturma/giriş/çıkış/silme, ikinci cihaz, ağ kesilmesi, çakışma, yedek yükleme senaryolarını test et.
 - Sınır değerlerini doğrula: gece yarısını aşan oturum, kronometrenin arka planda kalması, ay/yıl geçişi, seri istisnaları, kaynak hiyerarşisinde tamamlama, net hesapları.
 - Bir kullanıcıya ait JSON yedeğinin deneme hesabında gerçekten geri yüklenebildiğini ve D1 felaket kurtarma planının ayrı bir deneme ortamında çalıştığını doğrula.
