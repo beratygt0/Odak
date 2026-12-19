@@ -1,9 +1,9 @@
 name: Odak Pages
 on:
   push:
-    branches: [main]
+    branches: [main, v2-firebase-auth]
   pull_request:
-    branches: [main]
+    branches: [main, v2-firebase-auth]
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,3 +44,22 @@ jobs:
       - name: Verify production
         run: |
           curl --fail --retry 5 --retry-all-errors --retry-delay 3 -sS https://odak-yks.pages.dev/api/health | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const r=JSON.parse(s);if(r.ready!==true)process.exit(1)})'
+
+  preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v2-firebase-auth'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare site assets
+        run: mkdir -p dist && cp *.js *.css *.svg *.png *.webmanifest index.html _headers dist/
+      - name: Publish preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=v2-firebase-auth
