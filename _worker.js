@@ -94,29 +94,21 @@ async function apiHandler(r,env,deps={}){
    (r.headers.has('sec-fetch-site')&&r.headers.get('sec-fetch-site')!=='same-origin'))return json({},403)
 
  const authHeader=r.headers.get('authorization')||''
- const legacyKey=r.headers.get('x-odak-key')||''
- let id='',firebaseClaims=null
-
- if(authHeader.startsWith('Bearer ')){
-  if(!env.FIREBASE_PROJECT_ID)return json({error:'firebase_not_configured'},503)
-  const token=authHeader.slice(7).trim()
-  try{firebaseClaims=await verifyFirebaseToken(token,env.FIREBASE_PROJECT_ID,deps)}
-  catch{return json({error:'auth_unavailable'},503)}
-  if(!firebaseClaims)return json({error:'invalid_token'},401)
-  if(firebaseClaims.email_verified!==true)return json({error:'email_not_verified'},403)
-  id=await sha256('firebase:'+firebaseClaims.sub)
- }else if(/^[0-9a-f]{64}$/.test(legacyKey)){
-  id=await sha256(legacyKey)
- }else{
-  return json({},403)
- }
+ if(!authHeader.startsWith('Bearer '))return json({},403)
+ if(!env.FIREBASE_PROJECT_ID)return json({error:'firebase_not_configured'},503)
+ const token=authHeader.slice(7).trim()
+ let firebaseClaims
+ try{firebaseClaims=await verifyFirebaseToken(token,env.FIREBASE_PROJECT_ID,deps)}
+ catch{return json({error:'auth_unavailable'},503)}
+ if(!firebaseClaims)return json({error:'invalid_token'},401)
+ if(firebaseClaims.email_verified!==true)return json({error:'email_not_verified'},403)
+ const id=await sha256('firebase:'+firebaseClaims.sub)
 
  let b
  try{b=await readLimited(r)}catch(e){return json({},e instanceof RangeError?413:400)}
  if(!b)return json({},400)
 
  if(b.action==='key'){
-  if(!firebaseClaims)return json({},403)
   if(!env.ODAK_DATA_SECRET||typeof env.ODAK_DATA_SECRET!=='string'||env.ODAK_DATA_SECRET.length<16)
    return json({error:'data_secret_not_configured'},503)
   const userKey=await deriveUserKeyHex(env.ODAK_DATA_SECRET,firebaseClaims.sub)

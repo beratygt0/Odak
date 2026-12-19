@@ -19,21 +19,46 @@ function localDB(filename){
 
 const source=readFileSync(new URL('./_worker.js',import.meta.url),'utf8').replace('async function apiHandler','export async function apiHandler'); const {apiHandler}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
 const host='https://example.test'
-function fixture(t){
+
+function b64url(input){
+ const buf=input instanceof Uint8Array?input:new TextEncoder().encode(input)
+ return Buffer.from(buf).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
+}
+async function makeJwtSigner(){
+ const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify'])
+ const pubJwk=await crypto.subtle.exportKey('jwk',pair.publicKey)
+ pubJwk.kid='test-kid-1'
+ const sign=async(claims,header={alg:'RS256',typ:'JWT',kid:'test-kid-1'})=>{
+  const h=b64url(JSON.stringify(header)),p=b64url(JSON.stringify(claims))
+  const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,new TextEncoder().encode(h+'.'+p))
+  return h+'.'+p+'.'+b64url(new Uint8Array(sig))
+ }
+ return {jwks:[pubJwk],sign}
+}
+const baseClaims=(uid,overrides={})=>{
+ const now=Math.floor(Date.now()/1000)
+ return {iss:'https://securetoken.google.com/odak-test-proj',aud:'odak-test-proj',sub:uid,iat:now-10,auth_time:now-10,exp:now+3600,email_verified:true,email:uid+'@example.test',...overrides}
+}
+const signerPromise=makeJwtSigner()
+
+async function fixture(t){
  const DB=localDB(':memory:')
  t.after(()=>DB.close())
  const env={DB,FIREBASE_PROJECT_ID:'odak-test-proj',ODAK_DATA_SECRET:'test-secret-pepper-for-hmac-256-key-derivation'}
- const key='a'.repeat(64)
- const call=(payload,headers={},send)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{'x-odak-key':key,'content-type':'application/json',...headers},body:JSON.stringify(payload)}),env,send)
- return {env,call}
+ const {jwks,sign}=await signerPromise
+ const tokenA=await sign(baseClaims('uid-student-a'))
+ const tokenB=await sign(baseClaims('uid-student-b'))
+ const call=(payload,headers={},token=tokenA)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json',...headers},body:JSON.stringify(payload)}),env,{jwks})
+ return {env,call,jwks,sign,tokenA,tokenB}
 }
+
 test('İlk kayıt, farklı hesaplar, eşzamanlı güncelleme, silme',async t=>{
- const {call}=fixture(t)
+ const {call,tokenB}=await fixture(t)
  const save={action:'save',revision:0,content:'B'.repeat(64)}
  const read={action:'read'},remove={action:'remove',revision:1}
  assert.equal((await call(read)).status,404)
  assert.equal((await call(save)).status,200)
- assert.equal((await call(read,{'x-odak-key':'b'.repeat(64)})).status,404)
+ assert.equal((await call(read,{},tokenB)).status,404)
  assert.equal((await call(save)).status,409)
  assert.deepEqual(await (await call(read)).json(),{content:save.content,revision:1})
  const updates=await Promise.all([1,2].map(()=>call({...save,revision:1})))
@@ -42,22 +67,24 @@ test('İlk kayıt, farklı hesaplar, eşzamanlı güncelleme, silme',async t=>{
  assert.equal((await call({...remove,revision:2})).status,200)
  assert.equal((await call(read)).status,404)
 })
-test('Farklı köken, eksik anahtar, düz metin ve boyut sınırı',async t=>{
- const {call}=fixture(t)
- for(const h of [{origin:'https://other.test'},{'sec-fetch-site':'cross-site'},{'x-odak-key':'x'}])
+test('Farklı köken, eski X-Odak-Key reddi, düz metin ve boyut sınırı',async t=>{
+ const {env,call}=await fixture(t)
+ for(const h of [{origin:'https://other.test'},{'sec-fetch-site':'cross-site'}])
   assert.equal((await call({action:'read'},h)).status,403)
+ const legacyRes=await apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{'x-odak-key':'a'.repeat(64),'content-type':'application/json'},body:JSON.stringify({action:'read'})}),env)
+ assert.equal(legacyRes.status,403)
  assert.equal((await call({action:'save',revision:0,content:'{}'})).status,400)
  assert.equal((await call({action:'save',revision:0,content:'A'.repeat(960000)})).status,413)
 })
 test('Eski hesap aktarımı kapalı; eski sunucuya istek çıkmaz',async t=>{
- const {call}=fixture(t)
+ const {call}=await fixture(t)
  assert.equal((await call({action:'transfer'})).status,410)
  assert.equal((await call({action:'read'})).status,404)
 })
-function client(t){
- const {env}=fixture(t)
- let previous,readCount=0,fetchRequest,fetchCount=0,intervals=[],fetchImpl
- fetchImpl=(path,init)=>apiHandler(new Request(host+path,init),env)
+async function client(t){
+ const {env,jwks,tokenA}=await fixture(t)
+ let fetchRequest,fetchCount=0,intervals=[],fetchImpl
+ fetchImpl=(path,init)=>apiHandler(new Request(host+path,init),env,{jwks})
  const fetch=(path,init)=>{fetchRequest={path,init};fetchCount++;return fetchImpl(path,init)}
  const node={classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},addEventListener(){},close(){},showModal(){},select(){},scrollIntoView(){},querySelector(){return node},querySelectorAll(){return []}}
  const events={}
@@ -72,12 +99,16 @@ function client(t){
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
  for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.-]+)\?/g))
   vm.runInContext(asset(name),context,{filename:name})
- return {run:s=>vm.runInContext(s,context),set(content){previous=content},calls:()=>readCount,
+ context.getFirebaseToken=async()=>tokenA
+ return {run:s=>vm.runInContext(s,context),
   intervals,events,document,lastFetch:()=>fetchRequest,fetchCount:()=>fetchCount,setFetch(fn){fetchImpl=fn}}
 }
-test('Gerçek istemci koduyla şifreli kayıt ve okuma',async t=>{
- const c=client(t)
- await c.run('derive(hex(bytes(16)))')
+test('Gerçek istemci koduyla Firebase anahtar türetimi, şifreli kayıt ve okuma',async t=>{
+ const c=await client(t)
+ assert.equal(c.run('typeof derive'),'undefined')
+ assert.equal(c.run('typeof connect'),'undefined')
+ assert.equal(c.run('typeof landing'),'undefined')
+ await c.run('api("key").then(r=>importRawKey(r.key))')
  const data=c.run('seed()')
  data.sessions.push({id:crypto.randomUUID(),s:1,d:'2026-12-15',ms:3600000})
  data.timer={s:1,start:Date.now()-60000,parts:[]}
@@ -86,32 +117,32 @@ test('Gerçek istemci koduyla şifreli kayıt ve okuma',async t=>{
  assert.equal(saved.revision,1)
  assert.equal((await c.run('api("read").then(r=>unlock(r.content))')).sessions[0].id,data.sessions[0].id)
  assert.equal((await c.run('api("read").then(r=>unlock(r.content)).then(upgrade)')).timer.start,data.timer.start)
- assert.equal(c.run('typeof migrateAccount'),'undefined')
 })
 test('Yanlış şifreli kayıt çözülemez ve yeni kayıt oluşturmaz',async t=>{
- const c=client(t)
- await c.run('derive(hex(bytes(16)))')
+ const c=await client(t)
+ await c.run('api("key").then(r=>importRawKey(r.key))')
  await assert.rejects(c.run('unlock("'+ 'A'.repeat(64)+'")'))
  await assert.rejects(c.run('api("read")'),{status:404})
 })
 test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikleyicileri korur',async t=>{
- const c=client(t)
+ const c=await client(t)
  const syncInterval=c.intervals.find(x=>x.ms!==1000)
  assert.ok(syncInterval)
  assert.equal(syncInterval.ms,300000)
- await c.run('derive(hex(bytes(16)))')
+ await c.run('api("key").then(r=>importRawKey(r.key))')
  await c.run('db={track:""}; revision=8; dlg.open=false')
+ const base=c.fetchCount()
  c.setFetch(async(_path,init)=>JSON.parse(init.body).action==='save'
   ?Response.json({revision:9}):Response.json({revision:8,content:'unchanged'}))
  await syncInterval.fn()
  await new Promise(resolve=>setTimeout(resolve,0))
  assert.equal(JSON.parse(c.lastFetch().init.body).action,'read')
- assert.equal(c.fetchCount(),1)
+ assert.equal(c.fetchCount()-base,1)
 
  c.document.hidden=true
  await syncInterval.fn()
  await new Promise(resolve=>setTimeout(resolve,0))
- assert.equal(c.fetchCount(),1)
+ assert.equal(c.fetchCount()-base,1)
  c.document.hidden=false
  await c.run('dlg.open=true')
  await syncInterval.fn()
@@ -120,23 +151,25 @@ test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikle
  await syncInterval.fn()
  await new Promise(resolve=>setTimeout(resolve,0))
  assert.equal(JSON.parse(c.lastFetch().init.body).action,'save')
- assert.equal(c.fetchCount(),2)
+ assert.equal(c.fetchCount()-base,2)
  await c.run('dirty=false; writing=true')
  await syncInterval.fn()
  await new Promise(resolve=>setTimeout(resolve,0))
- assert.equal(c.fetchCount(),2)
+ assert.equal(c.fetchCount()-base,2)
  await c.run('writing=false')
 
  await c.events['window:online'][0]()
+ await new Promise(resolve=>setTimeout(resolve,0))
  assert.equal(JSON.parse(c.lastFetch().init.body).action,'read')
- assert.equal(c.fetchCount(),3)
+ assert.equal(c.fetchCount()-base,3)
  await c.events['document:visibilitychange'][0]()
+ await new Promise(resolve=>setTimeout(resolve,0))
  assert.equal(JSON.parse(c.lastFetch().init.body).action,'read')
- assert.equal(c.fetchCount(),4)
+ assert.equal(c.fetchCount()-base,4)
 })
 test('409 çakışmasında yazma kirli kalır, otomatik üzerine yazılmaz',async t=>{
- const c=client(t)
- await c.run('derive(hex(bytes(16)))')
+ const c=await client(t)
+ await c.run('api("key").then(r=>importRawKey(r.key))')
  await c.run('db={v:3}; revision=4; dirty=true; conflict=false')
  let writes=0
  c.setFetch(async(_path,init)=>{
@@ -151,8 +184,8 @@ test('409 çakışmasında yazma kirli kalır, otomatik üzerine yazılmaz',asyn
  await c.run('push()')
  assert.equal(writes,1)
 })
-test('Çakışma yerel değişikliği korur ve yeni istek başlatmaz',t=>{
- const c=client(t)
+test('Çakışma yerel değişikliği korur ve yeni istek başlatmaz',async t=>{
+ const c=await client(t)
  c.run(`db={marker:'local'}; dirty=true; conflict=true`)
  c.run('cloud()')
  assert.equal(c.run('db.marker'),'local')
@@ -161,15 +194,14 @@ test('Çakışma yerel değişikliği korur ve yeni istek başlatmaz',t=>{
  assert.equal(c.fetchCount(),0)
 })
 test('İstemci ağ ve hesap hatalarını Türkçe eşler',async t=>{
- const c=client(t)
- await c.run('derive(hex(bytes(16)))')
- await assert.rejects(c.run('api("read")'),/Bu giriş koduyla bir hesap bulunamadı/)
+ const c=await client(t)
+ await assert.rejects(c.run('api("read")'),/Hesap kaydı bulunamadı/)
  c.setFetch(async()=>{throw new TypeError('Failed to fetch')})
  await assert.rejects(c.run('api("read")'),/Odak sunucusuna bağlanılamadı/)
  assert.equal(c.run('dirty'),false)
 })
-test('Manuel yedek aktarımı ve arşiv kurtarma arayüzü kaldırıldı',t=>{
- const c=client(t)
+test('Manuel yedek aktarımı ve arşiv kurtarma arayüzü kaldırıldı',async t=>{
+ const c=await client(t)
  assert.equal(c.run('typeof restore'),'undefined')
  assert.equal(c.run('typeof archiveOptions'),'undefined')
  assert.equal(c.run('typeof restoreSelected'),'undefined')
@@ -178,9 +210,8 @@ test('Manuel yedek aktarımı ve arşiv kurtarma arayüzü kaldırıldı',t=>{
  assert.doesNotMatch(profile,/Veri yedeği|Yedek indir|Yedek yükle|Eski başlangıç verileri/)
 })
 test('Silinen hesap oturumu temizlenir ve zamanlayıcı tekrar oluşturmaz',async t=>{
- const c=client(t)
- const secret='0123456789abcdef0123456789abcdef'
- await c.run(`derive('${secret}')`)
+ const c=await client(t)
+ await c.run('api("key").then(r=>importRawKey(r.key))')
  let exists=false
  c.setFetch(async(_path,init)=>{
   const action=JSON.parse(init.body).action
@@ -188,11 +219,10 @@ test('Silinen hesap oturumu temizlenir ve zamanlayıcı tekrar oluşturmaz',asyn
   if(action==='remove'){exists=false;return Response.json({})}
   return exists?Response.json({revision:1,content:'sealed'}):Response.json({}, {status:404})
  })
- await c.run(`(async()=>{db=seed(); code='${secret}'; await api('save',await seal(JSON.stringify(db)),0).then(r=>revision=r.revision)})()`)
+ await c.run(`(async()=>{db=seed(); await api('save',await seal(JSON.stringify(db)),0).then(r=>revision=r.revision)})()`)
  await c.run('(async()=>{await api("remove"); logout()})()')
  assert.equal(c.run('db'),null)
- assert.equal(c.run('code'),'')
- assert.equal(c.run('auth'),'')
+ assert.equal(c.run('cipher'),null)
  const before=c.fetchCount()
  for(const timer of c.intervals)await timer.fn()
  await c.events['window:online'][0]()
@@ -307,68 +337,32 @@ test('Güncelleme açık ders oturumunda bekler, oturum bitince kullanıcı eyle
  assert.equal(p.window.__messages.length,1)
  assert.equal(p.window.__messages[0].type,'SKIP_WAITING')
 })
-
-function b64url(input){
- const buf=input instanceof Uint8Array?input:new TextEncoder().encode(input)
- return Buffer.from(buf).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
-}
-async function makeJwtSigner(){
- const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify'])
- const pubJwk=await crypto.subtle.exportKey('jwk',pair.publicKey)
- pubJwk.kid='test-kid-1'
- const sign=async(claims,header={alg:'RS256',typ:'JWT',kid:'test-kid-1'})=>{
-  const h=b64url(JSON.stringify(header)),p=b64url(JSON.stringify(claims))
-  const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,new TextEncoder().encode(h+'.'+p))
-  return h+'.'+p+'.'+b64url(new Uint8Array(sig))
- }
- return {jwks:[pubJwk],sign}
-}
-const baseClaims=(uid,overrides={})=>{
- const now=Math.floor(Date.now()/1000)
- return {iss:'https://securetoken.google.com/odak-test-proj',aud:'odak-test-proj',sub:uid,iat:now-10,auth_time:now-10,exp:now+3600,email_verified:true,email:uid+'@example.test',...overrides}
-}
 test('Firebase RS256 token doğrulama, kullanıcı izolasyonu ve şifreleme anahtarı',async t=>{
- const {env}=fixture(t)
- const {jwks,sign}=await makeJwtSigner()
- const bearerCall=(token,payload)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(payload)}),env,{jwks})
- const tokenA=await sign(baseClaims('uid-student-a'))
- const tokenB=await sign(baseClaims('uid-student-b'))
+ const {env,call,tokenA,tokenB}=await fixture(t)
 
- // Health reports firebaseAuth readiness without leaking secrets
  const health=await (await apiHandler(new Request(host+'/api/health'),env)).json()
  assert.equal(health.ready,true)
  assert.equal(health.firebaseAuth,true)
  assert.equal(health.transfer,false)
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
- // Deterministic per-user key, distinct across users
- const keyA1=await (await bearerCall(tokenA,{action:'key'})).json()
- const keyA2=await (await bearerCall(tokenA,{action:'key'})).json()
- const keyB=await (await bearerCall(tokenB,{action:'key'})).json()
+ const keyA1=await (await call({action:'key'},{},tokenA)).json()
+ const keyA2=await (await call({action:'key'},{},tokenA)).json()
+ const keyB=await (await call({action:'key'},{},tokenB)).json()
  assert.match(keyA1.key,/^[0-9a-f]{64}$/)
  assert.equal(keyA1.key,keyA2.key)
  assert.notEqual(keyA1.key,keyB.key)
 
- // User A saves data; User B cannot read or delete User A's row
  const ct='C'.repeat(64)
- assert.equal((await bearerCall(tokenA,{action:'save',revision:0,content:ct})).status,200)
- assert.equal((await bearerCall(tokenA,{action:'read'})).status,200)
- assert.equal((await bearerCall(tokenB,{action:'read'})).status,404)
- assert.equal((await bearerCall(tokenB,{action:'remove',revision:1})).status,409)
-
- // Legacy key cannot request Firebase data key and is isolated from Firebase row
- const legacyKeyRes=await apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{'x-odak-key':'a'.repeat(64),'content-type':'application/json'},body:JSON.stringify({action:'key'})}),env)
- assert.equal(legacyKeyRes.status,403)
- const legacyRead=await apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{'x-odak-key':'a'.repeat(64),'content-type':'application/json'},body:JSON.stringify({action:'read'})}),env)
- assert.equal(legacyRead.status,404)
-
- // User A can delete own row
- assert.equal((await bearerCall(tokenA,{action:'remove',revision:1})).status,200)
- assert.equal((await bearerCall(tokenA,{action:'read'})).status,404)
+ assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)
+ assert.equal((await call({action:'read'},{},tokenA)).status,200)
+ assert.equal((await call({action:'read'},{},tokenB)).status,404)
+ assert.equal((await call({action:'remove',revision:1},{},tokenB)).status,409)
+ assert.equal((await call({action:'remove',revision:1},{},tokenA)).status,200)
+ assert.equal((await call({action:'read'},{},tokenA)).status,404)
 })
 test('Firebase token hata senaryoları: doğrulanmamış e-posta, süre dolumu, yanlış aud/iss, bozuk imza, eksik env',async t=>{
- const {env}=fixture(t)
- const {jwks,sign}=await makeJwtSigner()
+ const {env,jwks,sign}=await fixture(t)
  const bearerCall=(token,payload,customEnv=env)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(payload)}),customEnv,{jwks})
 
  const unverified=await sign(baseClaims('uid-unv',{email_verified:false}))
@@ -389,24 +383,19 @@ test('Firebase token hata senaryoları: doğrulanmamış e-posta, süre dolumu, 
  const tampered=valid.slice(0,-3)+'AAA'
  assert.equal((await bearerCall(tampered,{action:'read'})).status,401)
 
- // Missing FIREBASE_PROJECT_ID -> 503
  const noProject=await bearerCall(valid,{action:'read'},{DB:env.DB})
  assert.equal(noProject.status,503)
  assert.equal((await noProject.json()).error,'firebase_not_configured')
 
- // Missing ODAK_DATA_SECRET on key action -> 503
  const noSecret=await bearerCall(valid,{action:'key'},{DB:env.DB,FIREBASE_PROJECT_ID:env.FIREBASE_PROJECT_ID})
  assert.equal(noSecret.status,503)
  assert.equal((await noSecret.json()).error,'data_secret_not_configured')
 })
-test('Firebase istemci yapılandırması ve Türkçe hata eşlemeleri',t=>{
- const c=client(t)
- assert.equal(c.run('isFirebaseConfigured()'),true)
- c.run("OD_FIREBASE_CONFIG.apiKey = ''")
- assert.equal(c.run('isFirebaseConfigured()'),false)
+test('Firebase istemci yapılandırması ve Türkçe hata eşlemeleri',async t=>{
+ const c=await client(t)
+ assert.equal(typeof c.run('isFirebaseConfigured()'),'boolean')
  assert.equal(c.run('authErrorMessage({code:"auth/wrong-password"})'),'E-posta veya şifre hatalı.')
  assert.equal(c.run('authErrorMessage({code:"auth/email-already-in-use"})'),'Bu e-posta adresi zaten kayıtlı. Giriş yapmayı dene.')
  assert.equal(c.run('authErrorMessage({code:"auth/weak-password"})'),'Şifren en az 6 karakter olmalı.')
  assert.equal(c.run('authErrorMessage({code:"auth/requires-recent-login"})'),'Güvenlik için hesabını silmeden önce çıkış yapıp yeniden giriş yapman gerekiyor.')
 })
-

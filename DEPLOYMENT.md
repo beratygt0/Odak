@@ -76,7 +76,7 @@ Canlıya almadan önce proje sahibinin tamamlaması gereken adımlar:
    - `FIREBASE_PROJECT_ID` (plain variable)
    - `ODAK_DATA_SECRET` (encrypted **secret**, en az 32 rastgele baytlık değer — Git'e yazılmaz)
 
-Bu ayarlar tamamlanana kadar eski 32 karakterli giriş kodu akışı çalışmaya devam eder.
+Bu ayarlar tamamlanmadan kimlik doğrulama ve bulut kaydı çalışmaz. Eski 32 karakterli giriş kodu sistemi kaldırılmıştır.
 
 ## Mevcut doğrulama
 

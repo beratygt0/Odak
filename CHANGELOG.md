@@ -2,6 +2,12 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## Odak V2 (`v2-firebase-auth` dalı) — Eski giriş kodu sisteminin kaldırılması
+
+- Eski 32 karakterli giriş kodu arayüzü, `landing()` / `connect()` / `derive()` yardımcıları, `odak-device` hatırlama mantığı ve sunucu tarafı `X-Odak-Key` doğrulaması tamamen kaldırıldı.
+- Firebase Authentication tek kimlik doğrulama sistemi olarak bırakıldı; Google ve e-posta/şifre girişi, e-posta doğrulama, şifre sıfırlama, oturum kalıcılığı ve Firebase veri şifrelemesi (`action: "key"` + `AES-GCM`) korundu.
+- Testler (`odak.test.mjs`) Firebase Bearer token doğrulaması ve eski `X-Odak-Key` reddi (`403`) ile güncellendi; PWA bütünlük önbelleği `prepare-pwa.mjs` ile yenilendi.
+
 ## Odak V2 (`v2-firebase-auth` dalı) — Firebase Authentication entegrasyonu
 
 - Google ve e-posta/şifre ile kayıt ve giriş, e-posta doğrulama, şifre sıfırlama, oturum kalıcılığı, güvenli çıkış ve hesap silme eklendi (`auth.js`, `firebase-config.js`, `sync.js`).

@@ -31,7 +31,7 @@ Uygulama sade HTML, CSS ve JavaScript ile yazılmıştır. Framework, harici UI 
 | theme.js | themes/planets, tema önizleme, meta/icon, saat bazlı gökyüzü SVG üretimi |
 | firebase-config.js | Herkese açık Firebase Web istemci yapılandırma şablonu (`isFirebaseConfigured()`) |
 | auth.js | Firebase Auth Web SDK sarmalayıcısı (Google, e-posta/şifre, e-posta doğrulama, şifre sıfırlama, oturum kalıcılığı, çıkış, hesap silme, Türkçe hata eşleme) |
-| sync.js | Firebase Auth + geriye uyumlu giriş kodu ekranları, AES-GCM, REST istemcisi, save/push/pull, çakışma |
+| sync.js | Firebase Auth giriş/kayıt/doğrulama/şifre sıfırlama ekranları, AES-GCM, REST istemcisi, save/push/pull, çakışma |
 | app.css | Temel koyu tasarım, sayfa düzeni, bileşenler, mobil navigasyon |
 | study.css | Çalışma akışları, kaynak hiyerarşisi, grafik, temalar, animasyon ve ek mobil kurallar |
 | icon.svg, mars.svg, neptune.svg, favicon.svg, night.svg | Gezegen simgeleri ve sahne |

@@ -36,7 +36,7 @@ function authErrorMessage(error) {
 
 async function loadFirebaseAuth() {
   if (!isFirebaseConfigured()) {
-    const err = new Error('Firebase yapılandırması henüz tamamlanmamış. Eski giriş kodunla devam edebilirsin.')
+    const err = new Error('Firebase yapılandırması henüz tamamlanmamış. Lütfen daha sonra yeniden dene.')
     err.code = 'odak/firebase-not-configured'
     throw err
   }

@@ -23,7 +23,7 @@ Mevcut çalışan 8.2 sistemi korunacaktır. Odak V2 kapsamında yeniden tasarla
 15. Gezegen temaları
 16. Hesap oluşturma sistemi
 
-> **Kimlik doğrulama notu:** `v2-firebase-auth` dalında **Firebase Authentication** (Google + e-posta/şifre, doğrulama, şifre sıfırlama, çıkış, silme) uygulaması geliştirilmiştir; Apple ile giriş kapsam dışıdır. Mevcut 32 karakterli giriş kodu akışı geriye uyumlu olarak korunmaktadır. Canlıya almadan önce proje sahibinin Firebase Console ve Cloudflare Pages ortam değişkenlerini yapılandırması gerekir ([DEPLOYMENT.md](DEPLOYMENT.md)).
+> **Kimlik doğrulama notu:** `v2-firebase-auth` dalında **Firebase Authentication** tek kimlik doğrulama sistemidir (Google + e-posta/şifre, doğrulama, şifre sıfırlama, çıkış, silme). Eski 32 karakterli giriş kodu sistemi kaldırılmıştır; Apple ile giriş kapsam dışıdır. Canlıya almadan önce Firebase Console ve Cloudflare Pages ortam değişkenleri yapılandırılmalıdır ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ## P0 — Güvenilirlik ve sahiplik
 
