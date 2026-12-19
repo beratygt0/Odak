@@ -23,7 +23,7 @@ Mevcut çalışan 8.2 sistemi korunacaktır. Odak V2 kapsamında yeniden tasarla
 15. Gezegen temaları
 16. Hesap oluşturma sistemi
 
-> **Kimlik doğrulama notu (kararlaştırılmadı):** Google, Apple ve e-posta ile giriş gibi alternatif hesap yöntemleri V2 kapsamında değerlendirilecektir. **Firebase Authentication** olası bir seçenektir ancak henüz kesinleşmemiştir. Mevcut giriş kodu + uçtan uca şifreleme akışı aktif olarak korunmaktadır.
+> **Kimlik doğrulama notu:** `v2-firebase-auth` dalında **Firebase Authentication** (Google + e-posta/şifre, doğrulama, şifre sıfırlama, çıkış, silme) uygulaması geliştirilmiştir; Apple ile giriş kapsam dışıdır. Mevcut 32 karakterli giriş kodu akışı geriye uyumlu olarak korunmaktadır. Canlıya almadan önce proje sahibinin Firebase Console ve Cloudflare Pages ortam değişkenlerini yapılandırması gerekir ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ## P0 — Güvenilirlik ve sahiplik
 

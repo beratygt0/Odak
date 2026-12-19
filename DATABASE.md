@@ -30,7 +30,8 @@ Her satır bir hesabın şifreli durumudur. id, türetilmiş erişim anahtarın�
 
 | İşlem | İstek | Sonuç |
 | --- | --- | --- |
-| Sağlık | GET /api/health | `ready: true`, `version: "8.2"`, `transfer: false` |
+| Sağlık | GET /api/health | `ready: true`, `version: "8.2"`, `transfer: false`, `firebaseAuth` (bool) |
+| Anahtar türetme | POST /api/cloud, `action: "key"` (yalnız Firebase Bearer) | `HMAC-SHA-256(ODAK_DATA_SECRET, "data:" + uid)` tabanlı 64 hex karakterli istemci şifreleme anahtarı |
 | Okuma | POST /api/cloud, action read | revision ve content; yoksa 404 |
 | Oluşturma | action save, revision 0, content | INSERT OR IGNORE; başarırsa revision 1 |
 | Güncelleme | action save, güncel revision, content | UPDATE WHERE id/revision; revizyon +1 |
@@ -61,7 +62,12 @@ outline satırları id, name, chapter, total, n, flat/single/alone tür işaretl
 
 upgrade() buluttan okunan veriyi normalize eder; seed() ve normalizeBook() değişiklikleri beraber düşünülür. v1 kayıtlarının değiştirilmemiş örneklerini legacy uyumluluğu için arşivleyen migrasyon vardır; v2/v3 ve eski geometri id 27 → 2 uyumluluğu korunur. Kullanıcıya arşivden geri yükleme arayüzü sunulmaz; bu alanlar mevcut bulut kayıtlarında korunur. Not: `app.js` içindeki `valid()` yardımcısı mevcut bulut okuma akışında çağrılmamaktadır.
 
-Odak V2 için Google, Apple ve e-posta ile giriş gibi alternatif kimlik doğrulama yöntemleri (ve olası aday olarak Firebase Authentication) değerlendirme aşamasındadır; henüz kararlaştırılmamış ve uygulanmamıştır. Mevcut şifreli giriş kodu sistemi aktif olarak korunur.
+## Firebase Authentication (`v2-firebase-auth` dalı)
+
+- **Sunucu doğrulama:** `_worker.js`, `Authorization: Bearer <idToken>` başlığını Google'ın `securetoken@system.gserviceaccount.com` JWKS anahtarlarıyla RS256 imza doğrulamasından geçirir (bağımlılıksız Web Crypto + `Cache-Control` tabanlı JWKS önbelleği). `iss`, `aud`, `sub`, `exp`, `iat`, `auth_time` ve `email_verified === true` kontrolleri zorunludur.
+- **Veri izolasyonu:** Firebase hesapları aynı `study` tablosunda `id = SHA-256("firebase:" + uid)` satır kimliğiyle saklanır. Mevcut 32 karakterli giriş kodu hesapları (`id = SHA-256(accessKey)`) etkilenmez ve çakışmaz.
+- **Şifreleme farkı:** Eski giriş kodu hesapları uçtan uca sıfır-bilgi (`zero-knowledge`) modeliyle çalışmaya devam eder. Firebase hesapları çoklu cihazda tek Google/e-posta hesabıyla çalışabildiği için şifreleme anahtarı sunucu tarafındaki `ODAK_DATA_SECRET` giziyle `HMAC-SHA-256` üzerinden türetilip istemciye iletilir; D1 tablosunda yine düz metin tutulmaz. `ODAK_DATA_SECRET` yalnızca Cloudflare Pages Secrets içinde saklanır, Git deposuna yazılmaz.
+- **Firestore kullanılmaz;** Apple ile giriş şimdilik kapsam dışıdır.
 
 ## Güvenlik sınırları
 

@@ -325,3 +325,24 @@ button.goal-bar::before{content:"";position:absolute;z-index:-1;right:-65px;bott
 .time-book .dot,.split-row .dot{margin-right:6px}
 .time-book small:first-child{color:var(--focus);font-weight:600}
 .entryLinks{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;margin:10px 0 14px}.entryLinks .text{margin:0;padding:7px 3px;font-size:.86rem}.entryLinks #move{color:#c8bfed}.welcomeBody input[type=password]{width:100%;min-width:0}
+
+/* Odak V2 Firebase Auth & account styles */
+.opening{text-align:center;color:var(--muted);padding:32px;margin:auto}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--inset,#14141d);border:1px solid var(--border);border-radius:12px;padding:4px;margin:16px 0 14px}
+.auth-tabs button{min-height:38px;border-radius:9px;font-size:.9rem;color:var(--muted);background:transparent}
+.auth-tabs button.chosen{background:var(--soft);color:var(--white);font-weight:600}
+.google-btn{background:#fff;color:#1f1f24;border:1px solid #dadce0;border-radius:12px;min-height:46px;font-weight:600;gap:10px}
+.google-btn:hover{background:#f3f4f8;color:#1f1f24}
+.g-icon{flex:none}
+.auth-sep{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--muted);font-size:.82rem}
+.auth-sep::before,.auth-sep::after{content:"";flex:1;height:1px;background:var(--border)}
+.ok-note{color:#7ee6b8;font-size:.88rem;display:block}
+.ok-note:empty{display:none}
+.stack-sm{display:grid;gap:10px;margin-top:14px}
+.account-meta{display:grid;gap:6px;padding:14px;border-radius:14px;background:var(--inset,#14141d);border:1px solid var(--border);margin-bottom:14px}
+.account-meta b{font-size:1.05rem}
+.account-meta .left{margin-top:4px;gap:6px;flex-wrap:wrap}
+.ok-pill{background:#49c98524;color:#7ee6b8}
+.entryLinks{flex-wrap:wrap;gap:8px;justify-content:center}
+.entryLinks .text:hover{background:transparent;text-decoration:underline;color:var(--lav)}
+.entryLinks .text:focus-visible{outline:2px solid var(--lav);outline-offset:2px;background:transparent}

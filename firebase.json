@@ -1,0 +1,15 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Odak",
+        "supportEmail": "REPLACE_WITH_SUPPORT_EMAIL",
+        "authorizedRedirectUris": [
+          "https://odak-yks.pages.dev",
+          "http://localhost:8788"
+        ]
+      }
+    }
+  }
+}

@@ -22,7 +22,7 @@ const host='https://example.test'
 function fixture(t){
  const DB=localDB(':memory:')
  t.after(()=>DB.close())
- const env={DB,ALLOW_TRANSFER:'true'}
+ const env={DB,FIREBASE_PROJECT_ID:'odak-test-proj',ODAK_DATA_SECRET:'test-secret-pepper-for-hmac-256-key-derivation'}
  const key='a'.repeat(64)
  const call=(payload,headers={},send)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{'x-odak-key':key,'content-type':'application/json',...headers},body:JSON.stringify(payload)}),env,send)
  return {env,call}
@@ -70,7 +70,7 @@ function client(t){
   window:windowNode,localStorage:{removeItem(){},setItem(){},getItem(){return null}},confirm:()=>true,
   setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
- for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.]+)\?/g))
+ for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.-]+)\?/g))
   vm.runInContext(asset(name),context,{filename:name})
  return {run:s=>vm.runInContext(s,context),set(content){previous=content},calls:()=>readCount,
   intervals,events,document,lastFetch:()=>fetchRequest,fetchCount:()=>fetchCount,setFetch(fn){fetchImpl=fn}}
@@ -306,5 +306,107 @@ test('Güncelleme açık ders oturumunda bekler, oturum bitince kullanıcı eyle
  await p.nodes.get('#pwa-update button').onclick()
  assert.equal(p.window.__messages.length,1)
  assert.equal(p.window.__messages[0].type,'SKIP_WAITING')
+})
+
+function b64url(input){
+ const buf=input instanceof Uint8Array?input:new TextEncoder().encode(input)
+ return Buffer.from(buf).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
+}
+async function makeJwtSigner(){
+ const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify'])
+ const pubJwk=await crypto.subtle.exportKey('jwk',pair.publicKey)
+ pubJwk.kid='test-kid-1'
+ const sign=async(claims,header={alg:'RS256',typ:'JWT',kid:'test-kid-1'})=>{
+  const h=b64url(JSON.stringify(header)),p=b64url(JSON.stringify(claims))
+  const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,new TextEncoder().encode(h+'.'+p))
+  return h+'.'+p+'.'+b64url(new Uint8Array(sig))
+ }
+ return {jwks:[pubJwk],sign}
+}
+const baseClaims=(uid,overrides={})=>{
+ const now=Math.floor(Date.now()/1000)
+ return {iss:'https://securetoken.google.com/odak-test-proj',aud:'odak-test-proj',sub:uid,iat:now-10,auth_time:now-10,exp:now+3600,email_verified:true,email:uid+'@example.test',...overrides}
+}
+test('Firebase RS256 token doğrulama, kullanıcı izolasyonu ve şifreleme anahtarı',async t=>{
+ const {env}=fixture(t)
+ const {jwks,sign}=await makeJwtSigner()
+ const bearerCall=(token,payload)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(payload)}),env,{jwks})
+ const tokenA=await sign(baseClaims('uid-student-a'))
+ const tokenB=await sign(baseClaims('uid-student-b'))
+
+ // Health reports firebaseAuth readiness without leaking secrets
+ const health=await (await apiHandler(new Request(host+'/api/health'),env)).json()
+ assert.equal(health.ready,true)
+ assert.equal(health.firebaseAuth,true)
+ assert.equal(health.transfer,false)
+ assert.equal('FIREBASE_PROJECT_ID' in health,false)
+
+ // Deterministic per-user key, distinct across users
+ const keyA1=await (await bearerCall(tokenA,{action:'key'})).json()
+ const keyA2=await (await bearerCall(tokenA,{action:'key'})).json()
+ const keyB=await (await bearerCall(tokenB,{action:'key'})).json()
+ assert.match(keyA1.key,/^[0-9a-f]{64}$/)
+ assert.equal(keyA1.key,keyA2.key)
+ assert.notEqual(keyA1.key,keyB.key)
+
+ // User A saves data; User B cannot read or delete User A's row
+ const ct='C'.repeat(64)
+ assert.equal((await bearerCall(tokenA,{action:'save',revision:0,content:ct})).status,200)
+ assert.equal((await bearerCall(tokenA,{action:'read'})).status,200)
+ assert.equal((await bearerCall(tokenB,{action:'read'})).status,404)
+ assert.equal((await bearerCall(tokenB,{action:'remove',revision:1})).status,409)
+
+ // Legacy key cannot request Firebase data key and is isolated from Firebase row
+ const legacyKeyRes=await apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{'x-odak-key':'a'.repeat(64),'content-type':'application/json'},body:JSON.stringify({action:'key'})}),env)
+ assert.equal(legacyKeyRes.status,403)
+ const legacyRead=await apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{'x-odak-key':'a'.repeat(64),'content-type':'application/json'},body:JSON.stringify({action:'read'})}),env)
+ assert.equal(legacyRead.status,404)
+
+ // User A can delete own row
+ assert.equal((await bearerCall(tokenA,{action:'remove',revision:1})).status,200)
+ assert.equal((await bearerCall(tokenA,{action:'read'})).status,404)
+})
+test('Firebase token hata senaryoları: doğrulanmamış e-posta, süre dolumu, yanlış aud/iss, bozuk imza, eksik env',async t=>{
+ const {env}=fixture(t)
+ const {jwks,sign}=await makeJwtSigner()
+ const bearerCall=(token,payload,customEnv=env)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(payload)}),customEnv,{jwks})
+
+ const unverified=await sign(baseClaims('uid-unv',{email_verified:false}))
+ const unvRes=await bearerCall(unverified,{action:'read'})
+ assert.equal(unvRes.status,403)
+ assert.equal((await unvRes.json()).error,'email_not_verified')
+
+ const expired=await sign(baseClaims('uid-exp',{exp:Math.floor(Date.now()/1000)-300}))
+ assert.equal((await bearerCall(expired,{action:'read'})).status,401)
+
+ const wrongAud=await sign(baseClaims('uid-aud',{aud:'other-project'}))
+ assert.equal((await bearerCall(wrongAud,{action:'read'})).status,401)
+
+ const wrongIss=await sign(baseClaims('uid-iss',{iss:'https://securetoken.google.com/other-project'}))
+ assert.equal((await bearerCall(wrongIss,{action:'read'})).status,401)
+
+ const valid=await sign(baseClaims('uid-tamper'))
+ const tampered=valid.slice(0,-3)+'AAA'
+ assert.equal((await bearerCall(tampered,{action:'read'})).status,401)
+
+ // Missing FIREBASE_PROJECT_ID -> 503
+ const noProject=await bearerCall(valid,{action:'read'},{DB:env.DB})
+ assert.equal(noProject.status,503)
+ assert.equal((await noProject.json()).error,'firebase_not_configured')
+
+ // Missing ODAK_DATA_SECRET on key action -> 503
+ const noSecret=await bearerCall(valid,{action:'key'},{DB:env.DB,FIREBASE_PROJECT_ID:env.FIREBASE_PROJECT_ID})
+ assert.equal(noSecret.status,503)
+ assert.equal((await noSecret.json()).error,'data_secret_not_configured')
+})
+test('Firebase istemci yapılandırması ve Türkçe hata eşlemeleri',t=>{
+ const c=client(t)
+ assert.equal(c.run('isFirebaseConfigured()'),true)
+ c.run("OD_FIREBASE_CONFIG.apiKey = ''")
+ assert.equal(c.run('isFirebaseConfigured()'),false)
+ assert.equal(c.run('authErrorMessage({code:"auth/wrong-password"})'),'E-posta veya şifre hatalı.')
+ assert.equal(c.run('authErrorMessage({code:"auth/email-already-in-use"})'),'Bu e-posta adresi zaten kayıtlı. Giriş yapmayı dene.')
+ assert.equal(c.run('authErrorMessage({code:"auth/weak-password"})'),'Şifren en az 6 karakter olmalı.')
+ assert.equal(c.run('authErrorMessage({code:"auth/requires-recent-login"})'),'Güvenlik için hesabını silmeden önce çıkış yapıp yeniden giriş yapman gerekiyor.')
 })
 

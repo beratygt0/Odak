@@ -1,0 +1,157 @@
+'use strict'
+// Firebase Authentication Web SDK sarmalayıcısı (build adımı olmadan resmi CDN modülleri).
+const FIREBASE_SDK_VERSION = '11.6.1'
+let _fbPromise = null
+let _fbAuth = null
+let _fbMod = null
+let _fbUser = null
+let _authListener = null
+
+const FIREBASE_ERRORS_TR = {
+  'auth/invalid-email': 'Geçerli bir e-posta adresi gir.',
+  'auth/user-disabled': 'Bu hesap devre dışı bırakılmış.',
+  'auth/user-not-found': 'E-posta veya şifre hatalı.',
+  'auth/wrong-password': 'E-posta veya şifre hatalı.',
+  'auth/invalid-credential': 'E-posta veya şifre hatalı.',
+  'auth/email-already-in-use': 'Bu e-posta adresi zaten kayıtlı. Giriş yapmayı dene.',
+  'auth/weak-password': 'Şifren en az 6 karakter olmalı.',
+  'auth/too-many-requests': 'Çok fazla deneme yapıldı. Biraz bekleyip yeniden dene.',
+  'auth/network-request-failed': 'Bağlantı hatası. İnternet bağlantını kontrol edip yeniden dene.',
+  'auth/popup-closed-by-user': 'Google giriş penceresi kapatıldı.',
+  'auth/cancelled-popup-request': 'Önceki giriş penceresi iptal edildi.',
+  'auth/popup-blocked': 'Tarayıcı açılır pencereyi engelledi. İzin verip tekrar dene.',
+  'auth/unauthorized-domain': 'Bu alan adı Firebase Authentication ayarlarında yetkilendirilmemiş.',
+  'auth/operation-not-allowed': 'Bu giriş yöntemi Firebase Console’da henüz etkinleştirilmemiş.',
+  'auth/requires-recent-login': 'Güvenlik için hesabını silmeden önce çıkış yapıp yeniden giriş yapman gerekiyor.',
+  'auth/missing-email': 'Önce e-posta adresini gir.',
+  'auth/account-exists-with-different-credential': 'Bu e-posta adresi farklı bir giriş yöntemiyle zaten kayıtlı.'
+}
+
+function authErrorMessage(error) {
+  const code = error?.code || ''
+  if (FIREBASE_ERRORS_TR[code]) return FIREBASE_ERRORS_TR[code]
+  if (error?.message && !String(error.message).startsWith('Firebase:')) return error.message
+  return 'Kimlik doğrulama işlemi tamamlanamadı. Yeniden dene.'
+}
+
+async function loadFirebaseAuth() {
+  if (!isFirebaseConfigured()) {
+    const err = new Error('Firebase yapılandırması henüz tamamlanmamış. Eski giriş kodunla devam edebilirsin.')
+    err.code = 'odak/firebase-not-configured'
+    throw err
+  }
+  if (_fbPromise) return _fbPromise
+  _fbPromise = (async () => {
+    const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`
+    const [appMod, authMod] = await Promise.all([
+      import(`${base}/firebase-app.js`),
+      import(`${base}/firebase-auth.js`)
+    ])
+    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(OD_FIREBASE_CONFIG)
+    const auth = authMod.getAuth(app)
+    auth.languageCode = 'tr'
+    _fbAuth = auth
+    _fbMod = authMod
+    if (_authListener) {
+      authMod.onAuthStateChanged(auth, user => {
+        _fbUser = user
+        _authListener(user)
+      })
+    }
+    return { auth, mod: authMod }
+  })().catch(err => {
+    _fbPromise = null
+    throw err
+  })
+  return _fbPromise
+}
+
+function observeFirebaseAuth(callback) {
+  _authListener = callback
+  if (_fbAuth && _fbMod) {
+    return _fbMod.onAuthStateChanged(_fbAuth, user => {
+      _fbUser = user
+      callback(user)
+    })
+  }
+  if (isFirebaseConfigured()) {
+    loadFirebaseAuth().catch(() => callback(null))
+  }
+  return () => { if (_authListener === callback) _authListener = null }
+}
+
+async function applyAuthPersistence(keep) {
+  const { auth, mod } = await loadFirebaseAuth()
+  await mod.setPersistence(auth, keep ? mod.browserLocalPersistence : mod.browserSessionPersistence)
+  return { auth, mod }
+}
+
+async function signInWithGoogle(keep = true) {
+  const { auth, mod } = await applyAuthPersistence(keep)
+  const provider = new mod.GoogleAuthProvider()
+  provider.setCustomParameters({ prompt: 'select_account' })
+  const cred = await mod.signInWithPopup(auth, provider)
+  _fbUser = cred.user
+  return cred.user
+}
+
+async function signUpWithEmail(name, email, password, keep = true) {
+  const { auth, mod } = await applyAuthPersistence(keep)
+  const cred = await mod.createUserWithEmailAndPassword(auth, email, password)
+  if (name) {
+    try { await mod.updateProfile(cred.user, { displayName: name }) } catch {}
+  }
+  try { await mod.sendEmailVerification(cred.user) } catch {}
+  _fbUser = cred.user
+  return cred.user
+}
+
+async function signInWithEmail(email, password, keep = true) {
+  const { auth, mod } = await applyAuthPersistence(keep)
+  const cred = await mod.signInWithEmailAndPassword(auth, email, password)
+  _fbUser = cred.user
+  return cred.user
+}
+
+async function resendVerificationEmail() {
+  const { auth, mod } = await loadFirebaseAuth()
+  if (!auth.currentUser) throw new Error('Önce hesabına giriş yap.')
+  await mod.sendEmailVerification(auth.currentUser)
+}
+
+async function reloadAuthUser() {
+  const { auth } = await loadFirebaseAuth()
+  if (!auth.currentUser) return null
+  await auth.currentUser.reload()
+  _fbUser = auth.currentUser
+  return _fbUser
+}
+
+async function resetPassword(email) {
+  const { auth, mod } = await loadFirebaseAuth()
+  await mod.sendPasswordResetEmail(auth, email)
+}
+
+async function getFirebaseToken(forceRefresh = false) {
+  const { auth } = await loadFirebaseAuth()
+  const user = auth.currentUser || _fbUser
+  if (!user) return ''
+  return user.getIdToken(forceRefresh)
+}
+
+async function signOutFirebase() {
+  if (!_fbAuth || !_fbMod) { _fbUser = null; return }
+  await _fbMod.signOut(_fbAuth)
+  _fbUser = null
+}
+
+async function deleteFirebaseUser() {
+  const { auth, mod } = await loadFirebaseAuth()
+  if (!auth.currentUser) return
+  await mod.deleteUser(auth.currentUser)
+  _fbUser = null
+}
+
+function currentFirebaseUser() {
+  return _fbAuth?.currentUser || _fbUser || null
+}

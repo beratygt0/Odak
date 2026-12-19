@@ -2,6 +2,15 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## Odak V2 (`v2-firebase-auth` dalı) — Firebase Authentication entegrasyonu
+
+- Google ve e-posta/şifre ile kayıt ve giriş, e-posta doğrulama, şifre sıfırlama, oturum kalıcılığı, güvenli çıkış ve hesap silme eklendi (`auth.js`, `firebase-config.js`, `sync.js`).
+- `_worker.js` içine bağımlılıksız Google JWKS RS256 Firebase ID Token doğrulaması, `email_verified` kontrolü, `SHA-256("firebase:" + uid)` satır izolasyonu ve `ODAK_DATA_SECRET` tabanlı `action: "key"` şifreleme anahtarı türetimi eklendi.
+- Mevcut 32 karakterli giriş kodu hesapları geriye uyumlu olarak korundu; Firestore kullanılmadı ve Apple ile giriş kapsam dışı bırakıldı.
+- `_headers` CSP kuralları Firebase Auth için güncellendi; `service-worker.js` bütünlük önbelleği `prepare-pwa.mjs` ile yenilendi.
+- `odak.test.mjs` içine RS256 JWT doğrulama, kullanıcı izolasyonu, hata senaryoları ve Türkçe hata eşleme testleri eklendi (19/19 test başarılı, Node `v25.5.0` ile çalıştırıldı).
+- Bu çalışma ayrı `v2-firebase-auth` dalındadır; `main` dalına gönderilmedi ve canlıya yayımlanmadı.
+
 ## 19 Aralık 2026 — Dokümantasyon güncellemesi (Odak V2 planı ve tutarlılık düzeltmeleri)
 
 - GitHub deposunun halka açık (public) olduğu bilgisi tüm ilgili belgelere (`AGENTS.md`, `README.md`, `ARCHITECTURE.md`, `DEPLOYMENT.md`, `BACKUP.md`) işlendi.

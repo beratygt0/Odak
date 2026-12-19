@@ -64,6 +64,20 @@ PWA kurulumu yalnız HTTPS'te çalışır. `_headers`, service worker ve manifes
 - Başarısızlıkta önce Actions log'larının hata adımını incele. Sırları kopyalama. Aynı sürümü körlemesine tekrar tekrar yükleme.
 - Gerekiyorsa Cloudflare Pages'te önceki çalışan üretim dağıtımına geri dön veya eski kaynak commit'ini geri almak için ayrı bir revert commit'i oluştur. Önceki kod sürümünün mevcut veri şemasıyla uyumluluğunu kontrol et. Kod rollback işlemi D1 verilerinin rollback işlemi değildir.
 
+## Odak V2 Firebase Auth Kurulum Gereksinimleri (`v2-firebase-auth` dalı)
+
+Canlıya almadan önce proje sahibinin tamamlaması gereken adımlar:
+
+1. **Firebase Spark projesi oluştur / seç** (`firebase.json` şablonu eklidir; Firestore etkinleştirilmez).
+2. Firebase Console → Authentication → Sign-in method altında **Google** ve **E-posta/Şifre** sağlayıcılarını etkinleştir.
+3. Authentication → Settings → **Authorized domains** listesine `odak-yks.pages.dev` (ve gerekiyorsa yerel geliştirme için `localhost`) ekle.
+4. Web uygulaması oluşturup herkese açık kimlik bilgilerini (`apiKey`, `authDomain`, `projectId`, `appId`) [`firebase-config.js`](firebase-config.js) içine yaz.
+5. Cloudflare Pages → Settings → Environment variables bölümünde şunları tanımla:
+   - `FIREBASE_PROJECT_ID` (plain variable)
+   - `ODAK_DATA_SECRET` (encrypted **secret**, en az 32 rastgele baytlık değer — Git'e yazılmaz)
+
+Bu ayarlar tamamlanana kadar eski 32 karakterli giriş kodu akışı çalışmaya devam eder.
+
 ## Mevcut doğrulama
 
 17 Aralık 2026 tarihli başarılı Actions çalışması:
