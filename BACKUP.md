@@ -4,11 +4,11 @@
 
 | Yedek | İçerik | Nerede saklanmalı? |
 | --- | --- | --- |
-| Kaynak kod | Git deposu, commit geçmişi, dokümanlar | Özel GitHub ve ayrı güvenli cihaz/depolama |
+| Kaynak kod | Git deposu, commit geçmişi, dokümanlar | Halka açık GitHub ve ayrı güvenli cihaz/depolama |
 | Sistem verisi | D1'deki şifreli kullanıcı kayıtları ve sağlayıcı kurtarma noktaları | Proje sahibinin yetkili Cloudflare hesabı |
 | Altyapı | Pages ayarları, binding ve yapılandırma bilgileri | Proje sahibinin güvenli depolaması, Git dışında |
 
-Kaynak kod ZIP dosyası veritabanı yedeği değildir. Uygulama artık kullanıcıya JSON indirme/yükleme, dışa/içe aktarma veya arşivden geri yükleme sunmaz. Normal erişim şifreli bulut kaydı ve giriş koduyla sağlanır. Cloudflare D1 yedeği kullanıcı giriş kodunu saklamaz veya kurtarmaz. GitHub deposunun private olması sırları veya D1 verisini oraya koymayı güvenli yapmaz.
+Kaynak kod ZIP dosyası veritabanı yedeği değildir. Uygulama artık kullanıcıya JSON indirme/yükleme, dışa/içe aktarma veya arşivden geri yükleme sunmaz. Normal erişim şifreli bulut kaydı ve giriş koduyla sağlanır. Cloudflare D1 yedeği kullanıcı giriş kodunu saklamaz veya kurtarmaz. Depo halka açık olduğundan sırlar veya D1 verisi kesinlikle Git'e eklenmemelidir.
 
 ## Kullanıcı verisi ve çakışma davranışı
 
@@ -50,7 +50,7 @@ D1 export için güncel Cloudflare yönergeleri:
 
 ## Başka sağlayıcıya veya yapay zekâya devir
 
-- Yeni geliştiriciye önce README ve AGENTS, ardından gerekli belge ve kod dosyalarını ver. Özel GitHub üzerinden izin ver veya güvenli kod ZIP'i paylaş. Üretim sırları ve kullanıcı verisi gerekmez.
+- Yeni geliştiriciye önce README ve AGENTS, ardından gerekli belge ve kod dosyalarını ver. Halka açık GitHub üzerinden erişim veya güvenli kod ZIP'i paylaş. Üretim sırları ve kullanıcı verisi gerekmez.
 - Altyapı taşınacaksa _worker.js içindeki Cloudflare API ve D1 arayüzünü hedef platforma uyarlamak gerekir. İstemci API/şifreleme ve kayıt protokolü korunmalıdır. Bu sağlayıcıya özel adaptasyon geliştirme işidir, hazır otomatik taşıma yoktur.
 - Yeni altyapıda ayrı deneme ortamı, şema ve testler kullan. Üretim verilerini aktarırken güvenli iletişim ve depolama kullan, durumu doğrulamadan eski ortamı silme. Sağlayıcıya ait pages.dev adresi başka hosting sağlayıcısında taşınabilir bir özel alan adı değildir; aynı URL için mevcut Pages projesi korunmalıdır.
 - ChatGPT konuşma geçmişi veya Plus hesabı çalıştırma bağımlılığı değildir. Eski ChatGPT Sites aktarımı kaldırıldı; mevcut uygulama tamamen bağımsız çalışır. Kod, belgeler, GitHub/Cloudflare hesapları ve yedekler ile farklı bir geliştirici projeyi sürdürebilir.

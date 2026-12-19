@@ -1,9 +1,10 @@
 # Odak · YKS
 
-Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir yerde planlayıp ölçümleyebildiği, kendi verilerine erişebildiği ve kaynak ilerlemesini takip edebildiği Türkçe bir web uygulamasıdır. Amaç öğrencinin gününü kolaylaştırmak, sürdürülebilir çalışma alışkanlığına yardımcı olmak ve tekrarlarını unutmamasını sağlamaktır.
+Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir yerde planlayıp ölçümleyebildiği, kendi verilerine erişebildiği ve kaynak ilerlemesini takip edebildiği Türkçe bir web uygulamasıdır. Temel ürün felsefesi **yüzeyde sade, derinlikte güçlü** olmaktır.
 
+- Durum: Erken erişim öncesi geliştirme aşamasında (mevcut çalışan sistem korunuyor; **Odak V2** yeniden tasarımı planlanıyor, ayrıntı için [ROADMAP.md](ROADMAP.md)).
 - Canlı uygulama — https://odak-yks.pages.dev
-- Kaynak kodu — [beratygt0/odak-yks](https://github.com/beratygt0/odak-yks) (özel depo, üretim dalı `main`)
+- Kaynak kodu — [beratygt0/odak-yks](https://github.com/beratygt0/odak-yks) (halka açık depo, üretim dalı `main`)
 - Mevcut sürüm 8.2. İstemci veri şeması v3.
 - Barındırma Cloudflare Pages, veritabanı Cloudflare D1, otomatik yayın GitHub Actions.
 
@@ -35,7 +36,7 @@ node --version
 npm test
 ```
 
-Node.js 24 gerekir. Depo özel olduğu için klonlama yetkili GitHub hesabıyla yapılır. Yerel testler geçici SQLite veritabanıyla çalışır ve üretim kayıtlarını kullanmaz. Tarayıcıdan bütün işlevleri denemek için [DEPLOYMENT.md](DEPLOYMENT.md) içindeki yerel ortam bölümüne bak.
+Node.js 24 gerekir. Depo halka açık olduğundan doğrudan klonlanabilir. Yerel testler geçici SQLite veritabanıyla çalışır ve üretim kayıtlarını kullanmaz. Tarayıcıdan bütün işlevleri denemek için [DEPLOYMENT.md](DEPLOYMENT.md) içindeki yerel ortam bölümüne bak.
 
 ## Belge dizini
 
@@ -55,4 +56,4 @@ Node.js 24 gerekir. Depo özel olduğu için klonlama yetkili GitHub hesabıyla 
 
 Normal kullanımda ChatGPT, OpenAI API, başka bir yapay zekâ API'si veya yapay zekâ aboneliği gerekmez. Eski ChatGPT Sites aktarımı kaldırıldı; uygulama dış bir platforma bağlı değildir. GitHub ve Cloudflare hesaplarının yönetimi proje sahibindedir. Ücretsiz planların güncel kotalarına uyulduğunda mevcut altyapı için zorunlu abonelik ücreti yoktur. Sağlayıcı koşulları veya trafik değişebilir.
 
-Proje sahibinin izni olmadan ücretli hizmet, harici analiz aracı, gereksiz hesap, yeni abonelik veya veri paylaşımı eklenmemelidir. Bu özel depoda lisans yayımlanmamış olması kaynakları herkese dağıtma izni anlamına gelmez.
+Proje sahibinin izni olmadan ücretli hizmet, harici analiz aracı, gereksiz hesap, yeni abonelik veya veri paylaşımı eklenmemelidir. Bu depoda henüz bir açık kaynak lisansı yayımlanmamış olması kaynakları izinsiz dağıtma izni anlamına gelmez.

@@ -7,7 +7,7 @@ flowchart TD
   B[Tarayıcı ve Web Crypto] -->|HTTPS ve statik dosyalar| P[Cloudflare Pages]
   B -->|Şifreli hesap JSON'u| W[Pages _worker.js]
   W -->|DB binding| D[(Cloudflare D1 study)]
-  G[Özel GitHub main] --> A[GitHub Actions test ve yayın]
+  G[Halka açık GitHub main] --> A[GitHub Actions test ve yayın]
   A --> P
 ```
 
@@ -35,7 +35,7 @@ Uygulama sade HTML, CSS ve JavaScript ile yazılmıştır. Framework, harici UI 
 | icon.svg, mars.svg, neptune.svg, favicon.svg, night.svg | Gezegen simgeleri ve sahne |
 | _headers | Güvenlik başlıkları; service worker ve manifest yeniden doğrulama |
 | _worker.js | Pages Advanced Mode Worker, /api/health ve /api/cloud |
-| odak.test.mjs | node:test, bellek içi SQLite, gerçek istemci kodu ile senaryolar |
+| odak.test.mjs | node:test, bellek içi SQLite, gerçek istemci kodu ile 14 senaryo (test ortamında kullanılmayan `ALLOW_TRANSFER` değişkeni kalmıştır) |
 | package.json | Node 24 ve npm test |
 | .github/workflows/deploy.yml | CI ve mevcut Pages projesine yayın |
 | .gitignore | Yerel veri, bağımlılık, ortam değişkenleri ve zip dosyalarını dışlama |
@@ -48,7 +48,7 @@ Betikler klasik script olarak yüklenir ve global yardımcıları paylaşır. in
 
 Uygulama `db` adlı bellekteki tek kullanıcı durumunu tutar. URL hash ile Bugün, Kaynaklar, Tekrarlar, Denemeler ve İstatistikler arasında geçiş yapar. render() görevi sayfayı baştan çizmek, tick() zamanla değişen öğeleri güncellemektir. data-act öznitelikleri act() üzerinden olay delegasyonu sağlar. modal() ortak form/girdi/silme akışını yönetir. Kullanıcı metni esc() ile kaçışlanır. Yazılan değişiklik save() ile dirty olarak işaretlenir ve arka planda push() yürütülür. Çakışmada otomatik üzerine yazma olmaz; çakışma çözülene kadar cihazdaki değişiklikler korunur ve eşitleme durur.
 
-Kullanıcıya yönelik JSON yedek dışa/içe aktarma kontrolleri kaldırılmıştır. Eski şemalarda bulunan `archive` alanları doğrulanıp bulut verisinde korunur, ancak arayüzden geri yüklenmez. `upgrade()` bulut verisini mevcut şemaya uyumlu hale getirir; `valid()` eski yedek formatının doğrulanmasına dair yardımcı olarak kalır.
+Kullanıcıya yönelik JSON yedek dışa/içe aktarma kontrolleri kaldırılmıştır. Eski şemalarda bulunan `archive` alanları doğrulanıp bulut verisinde korunur, ancak arayüzden geri yüklenmez. `upgrade()` bulut verisini mevcut şemaya uyumlu hale getirir; `valid()` eski yedek formatının doğrulanmasına dair yardımcı olarak `app.js` içinde durur ancak mevcut akışta çağrılmaz.
 
 Yerel tarihler YYYY-MM-DD, epoch süreleri milisaniye, hedef/görev süreleri dakika, gün içindeki spans değerleri milisaniye kullanır. Yedek kimlikleri UUID'dir. İstatistikler kaynak sürelerini ve dersleri birlikte değerlendirir. Süreyi iki kez sayma. Kaynak adı değişse bile eski oturumun anlamı korunmalı. Ders kimlikleri array indeksleri olduğundan mevcut sıralamayı bozma. Yeni konu katalogları eklenebilir fakat eski indeksler değişmemelidir.
 

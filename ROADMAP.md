@@ -1,6 +1,29 @@
 # Ürün yol haritası
 
-Amaç Türkiye'deki YKS öğrencilerine güvenilir, hızlı ve kolay kullanılan bir çalışma merkezi sunmaktır. Aşağıdaki maddeler öneridir; tamamlanmış özellikler olarak yorumlanmamalıdır. Her yeni özellik ürün sahibinin isteğine, öğrenci yararına, maliyetine ve mevcut kullanıcı verilerine etkisine göre değerlendirilir.
+Amaç Türkiye'deki YKS öğrencilerine **yüzeyde sade, derinlikte güçlü**, güvenilir, hızlı ve mümkün olduğunca sıfır maliyetli bir çalışma merkezi sunmaktır. Aşağıdaki maddeler mevcut çalışan sürüm (8.2) özelliklerinden ayrı olarak **planlanan veya değerlendirme aşamasındaki** konuları gösterir; uygulanmış özellik olarak yorumlanmamalıdır.
+
+## Odak V2 — Değerlendirilecek 16 Sistem
+
+Mevcut çalışan 8.2 sistemi korunacaktır. Odak V2 kapsamında yeniden tasarlanması ve/veya değerlendirilmesi planlanan 16 sistem aşağıdadır (kesin teknik mimari henüz kararlaştırılmamıştır):
+
+1. Kronometre
+2. İstatistik
+3. Görev sistemi
+4. Günlük çalışma hedefi
+5. Bulut senkronizasyonu
+6. Çalışma serisi
+7. Geri bildirim sistemi *(henüz mevcut değil — yeni aday)*
+8. Çalışma grupları *(henüz mevcut değil — yeni aday)*
+9. Tekrar sistemi
+10. Kaynak sistemi
+11. Konu listelemesi
+12. Deneme takip sistemi
+13. YKS'ye kalan süre
+14. Profil özelleştirme
+15. Gezegen temaları
+16. Hesap oluşturma sistemi
+
+> **Kimlik doğrulama notu (kararlaştırılmadı):** Google, Apple ve e-posta ile giriş gibi alternatif hesap yöntemleri V2 kapsamında değerlendirilecektir. **Firebase Authentication** olası bir seçenektir ancak henüz kesinleşmemiştir. Mevcut giriş kodu + uçtan uca şifreleme akışı aktif olarak korunmaktadır.
 
 ## P0 — Güvenilirlik ve sahiplik
 

@@ -2,6 +2,14 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 19 Aralık 2026 — Dokümantasyon güncellemesi (Odak V2 planı ve tutarlılık düzeltmeleri)
+
+- GitHub deposunun halka açık (public) olduğu bilgisi tüm ilgili belgelere (`AGENTS.md`, `README.md`, `ARCHITECTURE.md`, `DEPLOYMENT.md`, `BACKUP.md`) işlendi.
+- Ürün felsefesi (**yüzeyde sade, derinlikte güçlü**), erken erişim öncesi durum ve kalıcı geliştirme kuralları belgelendi.
+- **Odak V2** kapsamında değerlendirilecek 16 sistem ve alternatif hesap giriş seçenekleri (Google, Apple, e-posta; aday olarak Firebase Authentication) [ROADMAP.md](ROADMAP.md) içinde mevcut 8.2 özelliklerinden ayrılarak tanımlandı.
+- Doküman–kod tutarsızlıkları (8.1 → 8.2 `transfer: false` notu, `odak.test.mjs` güncel 14 test sayısı, `profile.js` düzenleme formundaki `university` alanı ve `app.js` içinde çağrılmayan `valid()` yardımcısı) açıklandı.
+- Bu güncelleme yalnız Markdown belgelerini kapsar; kaynak kodu, veritabanı, CI/CD ve canlı yayın değiştirilmedi.
+
 ## 19 Aralık 2026 — PWA kurulumu ve hesap deneyimi
 
 - Odak için Android/iOS ana ekran kurulumu, standalone görünüm, yerel marka simgeleri ve kurulum rehberi eklendi. Kurulumu erteleme tercihi yalnızca mevcut sekme oturumunda saklanır; kurulum uygulama görünümünde rehber gösterilmez.
@@ -22,7 +30,7 @@ Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın 
 
 - Bulut değişikliklerini kontrol eden periyodik istemci yoklaması 1 dakikadan 5 dakikaya çıkarıldı; sekme görünür olduğunda ve bağlantı geri geldiğinde anında kontrol korunur.
 - Kullanıcı değişikliklerinin anında yazılma denemesi, şifreleme, revizyon denetimi ve çakışmada yerel değişikliği koruma davranışı değişmedi.
-- Yerel testler 7/7 başarılıdır. Veritabanı şeması ve üretim yayını değiştirilmedi.
+- Yerel testler 7/7 başarılıdır. Veritabanı şeması ve üretim yayını değiştirilmedi. (Not: Sonraki PWA ve hesap güncellemeleriyle `odak.test.mjs` içindeki test sayısı 14'e ulaşmıştır.)
 
 ## 17 Aralık 2026 — Proje dokümantasyonu
 

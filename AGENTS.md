@@ -4,15 +4,25 @@ Bu dosya, geçmiş sohbetlere erişimi olmayan her geliştirici ve yapay zekâ i
 
 ## Görevimiz
 
-Türkçe, hızlı, şık ve ücretsiz başlanabilen bir YKS çalışma uygulaması geliştirmek. Kullanıcı kendi verilerine ve kaynak koduna hâkim olmalı. Odak bir öğrenciye ait sabit bir kaynak listesi veya hedef ile sınırlı kalmamalı. Türkiye'deki farklı puan türleri ve çalışma tarzlarına hitap etmeli. Çalışmayı yönetmeye yardımcı olmalı, öğrencinin yerine sınava hazırlık sonuçları hakkında kesin vaatler vermemeli.
+Türkçe, hızlı, şık ve ücretsiz başlanabilen bir YKS çalışma uygulaması geliştirmek. Temel ürün felsefesi **yüzeyde sade, derinlikte güçlü** olmaktır. Kullanıcı kendi verilerine ve kaynak koduna hâkim olmalı. Odak bir öğrenciye ait sabit bir kaynak listesi veya hedef ile sınırlı kalmamalı. Türkiye'deki farklı puan türleri ve çalışma tarzlarına hitap etmeli. Çalışmayı yönetmeye yardımcı olmalı, öğrencinin yerine sınava hazırlık sonuçları hakkında kesin vaatler vermemeli.
+
+## Kalıcı çalışma kuralları
+
+1. Geliştirmeye başlamadan önce yalnızca ilgili dokümantasyonu oku; her görevde bütün projeyi gereksiz yere tekrar inceleme.
+2. Yalnızca görevle ilgili dosyalar üzerinde çalış; görev kapsamının dışına çıkma.
+3. Kota ve token kullanımını verimli yönet; gereksiz tarayıcı turu, paket kurulumu ve yinelemeli yayınlardan kaçın.
+4. Önemli mimari ve ürün kararlarında kurucunun (Berat) onayını al.
+5. Her kod değişikliğinde ilgili dokümantasyonu da güncelle.
+6. Çalıştırılmamış testleri veya doğrulanmamış işlemleri başarılı olarak raporlama.
+7. Onaysız canlı yayınlama, ücretli hizmet etkinleştirme veya veritabanı müdahalesi yapma.
+8. Yapılan değişiklikleri ve doğrulama sonuçlarını açıkça raporla.
 
 ## Önce bağlamı oku
 
 1. Bu dosyayı ve README.md'yi oku, ilgili ürün kuralları için PRODUCT.md'ye bak.
-2. Gerekirse ARCHITECTURE.md, DESIGN.md, DATABASE.md veya DEPLOYMENT.md içinden yalnız ilgili bölümü oku.
+2. Gerekirse ARCHITECTURE.md, DESIGN.md, DATABASE.md, DEPLOYMENT.md veya ROADMAP.md içinden yalnız ilgili bölümü oku.
 3. Güncel main dalını ve değişecek modülleri incele. Sohbet hafızasını zorunlu varsayma. Çelişki varsa kodu kontrol et ve belgeyi düzelt.
-4. İstenen işin kapsamını belirle. Birden fazla düzeltme aynı güncellemeye alınabilir. Gereksiz tüm-depo yeniden okuması, tarayıcı turu, paket kurulumu ve yinelemeli yayınlardan kaçın.
-5. Küçük, okunabilir bir değişiklik yap. Kullanıcının mevcut çalışmasını koru. Mümkünse mevcut yardımcıları yeniden kullan.
+4. Küçük, okunabilir bir değişiklik yap. Kullanıcının mevcut çalışmasını koru. Mümkünse mevcut yardımcıları yeniden kullan.
 
 ## Değişmemesi gereken ürün özellikleri
 
@@ -45,4 +55,4 @@ Teslimden önce değişen dosyaları, test durumunu, varsa commit/PR ve yayın s
 
 ## Devralan geliştirici için kısa başlangıç isteği
 
-“Odak özel GitHub deposunu aç. Önce AGENTS.md ve README.md'yi oku. Amacımı PRODUCT.md'den, ilgili dosyaları ARCHITECTURE.md'den öğren. Mevcut siteyi, kullanıcı verilerini ve ücretsiz çalışma hedefini koru. İsteğimi mümkün olan en küçük değişiklikle uygula. Test et ve yetkilendirilmiş değişiklikleri yayımla. Sırları talep etme veya ifşa etme. Güncel kodu ve gerçekte yaptığın işlemleri esas al.”
+“Odak halka açık GitHub deposunu aç. Önce AGENTS.md ve README.md'yi oku. Amacımı PRODUCT.md'den, ilgili dosyaları ARCHITECTURE.md'den, V2 planını ROADMAP.md'den öğren. Mevcut siteyi, kullanıcı verilerini ve ücretsiz çalışma hedefini koru. İsteğimi mümkün olan en küçük değişiklikle uygula. Test et ve yetkilendirilmiş değişiklikleri yayımla. Sırları talep etme veya ifşa etme. Güncel kodu ve gerçekte yaptığın işlemleri esas al.”

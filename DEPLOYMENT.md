@@ -4,7 +4,7 @@
 
 | Bileşen | Değer |
 | --- | --- |
-| Kaynak | Özel GitHub deposu beratygt0/odak-yks, main dalı |
+| Kaynak | Halka açık GitHub deposu beratygt0/odak-yks, main dalı |
 | Adres | https://odak-yks.pages.dev |
 | Pages projesi | odak-yks (Direct Upload) |
 | D1 | Mevcut odak-yks-db, Worker binding adı DB |
@@ -69,11 +69,11 @@ PWA kurulumu yalnız HTTPS'te çalışır. `_headers`, service worker ve manifes
 17 Aralık 2026 tarihli başarılı Actions çalışması:
 https://github.com/beratygt0/odak-yks/actions/runs/50062116229
 
-Canlı /api/health kontrolünde ready true, version 8.1 ve transfer true döndü. Bu, API'nin sağlık kontrolünü geçmesini kanıtlar; tek başına bütün arayüz akışlarını veya güvenlik özelliklerini kanıtlamaz.
+Canlı /api/health kontrolünde ready true, version 8.1 ve transfer true döndü. Bu, API'nin sağlık kontrolünü geçmesini kanıtlar; tek başına bütün arayüz akışlarını veya güvenlik özelliklerini kanıtlamaz. (Not: Mevcut kaynak kodunda `package.json` `8.2.0` ve `_worker.js` `version: '8.2'`, `transfer: false` döndürecek şekilde güncellenmiştir; yukarıdaki satır 17 Aralık 2026 tarihli tarihsel gözlemdir.)
 
 ## Ücretsiz kullanım hedefi
 
-GitHub özel depo, Actions ve Cloudflare Pages/D1 ücretsiz planları temel alınır. Ayrı bir VPS, ücretli domain, yapay zekâ API'si, uygulama içi satın alma veya ChatGPT Plus, Odak'ın normal kullanımı için gerekli değildir. Ancak hizmetlerin kota ve koşullarının gelecekte aynı kalacağı garanti edilemez. Özel depodaki Actions dakika kullanımı, Pages dağıtımları, Worker istekleri, D1 okunan/yazılan satırlar ve depolama düzenli izlenmelidir. Kullanım sınırına yaklaşılırsa önce gereksiz yayın, sorgu ve trafik azaltılır; yeni ücretli plan ancak sahibinin açık kararıyla değerlendirilir. Kart veya abonelik ekleme kararı geliştiriciye ait değildir. Özel alan adı bu mimari için zorunlu değildir.
+GitHub deposu, Actions ve Cloudflare Pages/D1 ücretsiz planları temel alınır. Ayrı bir VPS, ücretli domain, yapay zekâ API'si, uygulama içi satın alma veya ChatGPT Plus, Odak'ın normal kullanımı için gerekli değildir. Ancak hizmetlerin kota ve koşullarının gelecekte aynı kalacağı garanti edilemez. Actions dakika kullanımı, Pages dağıtımları, Worker istekleri, D1 okunan/yazılan satırlar ve depolama düzenli izlenmelidir. Kullanım sınırına yaklaşılırsa önce gereksiz yayın, sorgu ve trafik azaltılır; yeni ücretli plan ancak sahibinin açık kararıyla değerlendirilir. Kart veya abonelik ekleme kararı geliştiriciye ait değildir. Özel alan adı bu mimari için zorunlu değildir.
 
 Güncel şartlar:
 - https://docs.github.com/en/billing/concepts/product-billing/github-actions
@@ -83,7 +83,7 @@ Güncel şartlar:
 
 ## Sahiplik ve devralma
 
-GitHub ve Cloudflare hesabı, depo erişimi, Pages projesi ve D1 binding proje sahibinde kalmalıdır. Yeni geliştiriciye özel depoya gerekli asgari erişim verilir. Yeni bir yapay zekâ aracı için normal Git yetkisi yeterlidir; üretim tokenı vermek zorunlu değildir. Hesap parolası, doğrulama kodu veya giriş kodu paylaşılmaz. GitHub ve Cloudflare sağlayıcılarından biri değiştirilmek istenirse BACKUP.md içindeki ayrı taşıma prosedürünü izle.
+GitHub ve Cloudflare hesabı, depo erişimi, Pages projesi ve D1 binding proje sahibinde kalmalıdır. Yeni geliştiriciye asgari gerekli yetki verilir. Yeni bir yapay zekâ aracı için normal Git yetkisi yeterlidir; üretim tokenı vermek zorunlu değildir. Hesap parolası, doğrulama kodu veya giriş kodu paylaşılmaz. GitHub ve Cloudflare sağlayıcılarından biri değiştirilmek istenirse BACKUP.md içindeki ayrı taşıma prosedürünü izle.
 
 ### PWA varlıklarını güncelleme
 

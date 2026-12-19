@@ -1,8 +1,10 @@
 # Ürün vizyonu ve iş kuralları
 
-## Ürünün aşaması
+## Ürünün aşaması ve felsefesi
 
-Odak henüz resmî olarak yayınlanmamış, test aşamasındadır. Yayından sonra gerçek kullanıcı verilerinin güvenliği temel önceliktir. Türkçe, anlaşılır geri bildirim ve ücretsiz işletim hedefi korunur. Test hesaplarının toplu temizliği yalnızca yayın öncesi ayrı ve yetkili işlemle yapılır.
+Odak henüz **erken erişim öncesi** geliştirme aşamasındadır. Projenin tek kurucusu, geliştiricisi ve yöneticisi Berat'tır. Temel ürün felsefesi **yüzeyde sade, derinlikte güçlü** olmaktır: minimum işlem adımı, gereksiz karmaşıklıktan kaçınma, isteğe bağlı gelişmiş özellikler, veri güvenliği ve mümkün olduğunca sıfır işletme maliyeti.
+
+Mevcut çalışan sürüm (8.2) korunur. Kapsamlı yeniden tasarım ve değerlendirilecek 16 sistem **Odak V2** başlığı altında [ROADMAP.md](ROADMAP.md) içinde izlenir; bu belgedeki diğer bölümler yalnız mevcut sürümde doğrulanmış davranışları anlatır.
 
 ## Kime hizmet ediyoruz?
 
@@ -12,7 +14,7 @@ Odak, YKS öğrencisinin planını, gerçek çalışma süresini, kullandığı 
 
 Takma ad ile kayıt oluşturulur. Rastgele özel giriş kodu gösterilir. E-posta zorunlu değildir. Diğer cihazda kod ile aynı hesaba giriş yapılır. Kullanıcı cihazda hatırlamayı seçebilir. Kodu bilen kişi hesaba erişebilir ve kaybolursa sıfırlama özelliği bulunmaz.
 
-Hedef alanları isteğe bağlıdır. Puan türü, bölüm (özel bölüm yazılabilir), hedef sıralama ve günlük dakika hedefi kaydedilir. Kodda eski üniversite alanı korunmaktadır, güncel formun davranışında profile.js esas alınır. Sıralama 1–9.999.999 arasında tam sayı, günlük hedef 1–1440 dakika veya boş olabilir. Sınav tarihi lessons.js'de sabit 19 Haziran 2027; arayüz AYT/YDT için 20 Haziran bilgisini de gösterir. Bu değer kaynak kodundaki tarihtir, gelecekteki ÖSYM takvimleri ayrıca doğrulanarak güncellenmelidir.
+Hedef alanları isteğe bağlıdır. Puan türü, bölüm (özel bölüm yazılabilir), hedef sıralama ve günlük dakika hedefi kaydedilir. Eski `university` (hedef üniversite) alanı ilk kurulum formunda gizlidir; ancak ayarlar/hedef düzenleme formunda (`profile.js`, `editing=true`) hâlâ isteğe bağlı olarak görünür. Sıralama 1–9.999.999 arasında tam sayı, günlük hedef 1–1440 dakika veya boş olabilir. Sınav tarihi lessons.js'de sabit 19 Haziran 2027; arayüz AYT/YDT için 20 Haziran bilgisini de gösterir. Bu değer kaynak kodundaki tarihtir, gelecekteki ÖSYM takvimleri ayrıca doğrulanarak güncellenmelidir.
 
 Ders grupları seçilen alana bağlıdır. TYT ortak dersler, ilgili AYT dersleri, dil sınavında seçilebilen diller ve genel çalışma kategorisi vardır. Geometri TYT/AYT ortak kategoridir. Ders kimlikleri kaydedilmiş verilere gömülüdür. Alan değiştiğinde uygun olmayan çalışmalar ayrılarak gösterilebilir; verilerini otomatik silme.
 

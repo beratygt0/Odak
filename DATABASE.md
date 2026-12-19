@@ -30,7 +30,7 @@ Her satır bir hesabın şifreli durumudur. id, türetilmiş erişim anahtarın�
 
 | İşlem | İstek | Sonuç |
 | --- | --- | --- |
-| Sağlık | GET /api/health | ready, version, transfer alanları |
+| Sağlık | GET /api/health | `ready: true`, `version: "8.2"`, `transfer: false` |
 | Okuma | POST /api/cloud, action read | revision ve content; yoksa 404 |
 | Oluşturma | action save, revision 0, content | INSERT OR IGNORE; başarırsa revision 1 |
 | Güncelleme | action save, güncel revision, content | UPDATE WHERE id/revision; revizyon +1 |
@@ -59,7 +59,9 @@ PWA service worker yalnızca sabit uygulama kabuğu varlıklarını sürümlü c
 
 outline satırları id, name, chapter, total, n, flat/single/alone tür işaretleri ve isteğe bağlı marks dizisi taşır. Toplam ve tamamlanan miktarı yeniden hesaplanır; numaralar benzersiz olmalıdır. Oturum sources içinde s, bookId, src, worked ve ms bulunur; süre toplamı satır ms ile eşit kalır. Gerçek saat bilinmeyen oturumlarda spans olmayabilir. Kaydedilen kullanıcı durumunun tamamı tek JSON'dur, bağımsız ilişkisel tablolar değildir.
 
-upgrade() buluttan okunan veriyi normalize eder; seed() ve normalizeBook() değişiklikleri beraber düşünülür. v1 kayıtlarının değiştirilmemiş örneklerini legacy uyumluluğu için arşivleyen migrasyon vardır; v2/v3 ve eski geometri id 27 → 2 uyumluluğu korunur. Kullanıcıya arşivden geri yükleme arayüzü sunulmaz; bu alanlar mevcut bulut kayıtlarında korunur.
+upgrade() buluttan okunan veriyi normalize eder; seed() ve normalizeBook() değişiklikleri beraber düşünülür. v1 kayıtlarının değiştirilmemiş örneklerini legacy uyumluluğu için arşivleyen migrasyon vardır; v2/v3 ve eski geometri id 27 → 2 uyumluluğu korunur. Kullanıcıya arşivden geri yükleme arayüzü sunulmaz; bu alanlar mevcut bulut kayıtlarında korunur. Not: `app.js` içindeki `valid()` yardımcısı mevcut bulut okuma akışında çağrılmamaktadır.
+
+Odak V2 için Google, Apple ve e-posta ile giriş gibi alternatif kimlik doğrulama yöntemleri (ve olası aday olarak Firebase Authentication) değerlendirme aşamasındadır; henüz kararlaştırılmamış ve uygulanmamıştır. Mevcut şifreli giriş kodu sistemi aktif olarak korunur.
 
 ## Güvenlik sınırları
 
