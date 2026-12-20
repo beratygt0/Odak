@@ -8,7 +8,7 @@ Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın 
 
 ## 20 Aralık 2026 — Sade mobil kurulum rehberi
 
-- İlk kurulum rehberinde ve sonradan açılan rehberde Android/iOS seçimi, yalnız o cihaza ait kısa yönergeler ve desteklenen Android tarayıcılarında doğrudan yükleme.
+- İlk kurulum rehberinde ve sonradan açılan rehberde Android/iOS seçimi, yalnız o cihaza ait kısa yönergeler ve desteklenen Android tarayıcılarında doğrudan yükleme. Android yönergesi tek cümle; doğrudan düğme yoksa Chrome menüsüne yönlendirir.
 - Mobil giriş, kayıt ve şifre sıfırlama ekranlarına kalıcı “Odak’ı yükle” seçeneği. Rehberin kapanması giriş formunu sıfırlamaz; standalone görünümde bağlantı gösterilmez. İlk otomatik gösterim bir kez kalır; hesap ve güncelleme sistemi değişmedi.
 
 ## 20 Aralık 2026 — Açılış ve otomatik güncelleme

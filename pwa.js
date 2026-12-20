@@ -18,15 +18,19 @@ function rememberInstallDismissal(){
  try{localStorage.setItem(installDismissedKey,'1')}catch{}
  try{sessionStorage.setItem(installDismissedKey,'1')}catch{}
 }
+const androidInstallNote=()=>installPrompt?'Yükle’ye dokun ve onayla. Hepsi bu!':'Chrome’un üç nokta menüsünden yükleme seçeneğine dokun.'
+function refreshAndroidInstall(root,installed=false){
+ const note=root?.querySelector('#androidInstallNote')
+ if(!note)return
+ note.textContent=installed?'Odak yüklendi.':androidInstallNote()
+ const action=root.querySelector('#installAction')
+ if(action)action.hidden=installed||!installPrompt
+}
 function installGuideMarkup(platform=''){
  const steps=platform==='ios'?[
   'Safari’de Odak’ı aç ve <b>Paylaş</b> düğmesine dokun.',
   '<b>Ana Ekrana Ekle</b> seçeneğini seç.',
   'Varsa <b>Web Uygulaması Olarak Aç</b> seçeneğini etkin bırak ve <b>Ekle</b>’ye dokun.'
- ]:platform==='android'?[
-  'Chrome’da Odak’ı aç.',
-  'Üç nokta menüsünden <b>Ana ekrana ekle</b> veya <b>Yükle ve kısayol oluştur</b> menüsündeki yükleme seçeneğini seç.',
-  'Yüklemeyi onayla.'
  ]:[]
  return `<div class="pwa-guide">
   <div class="two" role="group" aria-label="Cihazını seç">
@@ -34,6 +38,7 @@ function installGuideMarkup(platform=''){
    <button type="button" id="installIos" class="${platform==='ios'?'primary':'soft'}" aria-pressed="${platform==='ios'}">iOS</button>
   </div>
   ${steps.length?`<ol class="install-steps">${steps.map((step,i)=>`<li><span class="install-step-number">${i+1}</span><span>${step}</span></li>`).join('')}</ol>`:''}
+  ${platform==='android'?`<p class="install-note" id="androidInstallNote">${androidInstallNote()}</p>`:''}
   <button id="installAction" class="primary full" type="button" ${platform==='android'&&installPrompt?'':'hidden'}>Odak’ı yükle</button>
  </div>`
 }
@@ -48,8 +53,9 @@ function bindInstallGuide(root,platform,render,onAccepted){
   try{
    await prompt.prompt()
    const choice=await prompt.userChoice
-   if(choice.outcome==='accepted'){rememberInstallDismissal();onAccepted()}
-  }catch{} // The displayed browser-menu instructions remain available.
+   if(choice.outcome==='accepted'){rememberInstallDismissal();onAccepted();return}
+  }catch{} // Fall back to the browser menu.
+  refreshAndroidInstall(root)
  }
 }
 function renderInstallScreen(platform=''){
@@ -202,22 +208,13 @@ function registerPwa(){
 window.addEventListener('beforeinstallprompt',event=>{
  event.preventDefault()
  installPrompt=event
- // Do not redraw the current screen or reset the user's device selection.
- for(const root of [document.querySelector('#gate'),document.querySelector('dialog')]){
-  if(root?.querySelector('#installAndroid')?.getAttribute('aria-pressed')==='true'){
-   const action=root.querySelector('#installAction')
-   if(action)action.hidden=false
-  }
- }
+ // Keep the selected device and update the one-line instruction in place.
+ for(const root of [document.querySelector('#gate'),document.querySelector('dialog')])refreshAndroidInstall(root)
 })
 window.addEventListener('appinstalled',()=>{
  installPrompt=null
  rememberInstallDismissal()
- // Hide the consumed native prompt, but keep the user's current guide.
- for(const root of [document.querySelector('#gate'),document.querySelector('dialog')]){
-  const action=root?.querySelector('#installAction')
-  if(action)action.hidden=true
- }
+ for(const root of [document.querySelector('#gate'),document.querySelector('dialog')])refreshAndroidInstall(root,true)
 })
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',registerPwa,{once:true})
 else registerPwa()
