@@ -33,6 +33,10 @@ Metin kontrastları, görünür klavye odağı, aria-label, aria-pressed, aria-c
 
 Motivasyon kısa, samimi ve somut olmalı. Soru ve molayı hatırlatan dil, monoton slogan veya suçluluk hissi yaratan cümleden daha uygundur. Kullanıcılara çalışma sürelerinin sağlık, dinlenme veya uyku ihtiyacının önüne geçmesi gerektiğini ima etme. Zorunlu rekabet, hesap açmaya zorlama ve dikkat dağıtıcı tanıtımlar üründen uzak tutulur.
 
+## Giriş ekranı
+
+Google ve e-posta iki ayrı giriş düğmesidir. E-posta formu yalnız seçildikten sonra açılır; giriş/kayıt sekmeleri ve şifre sıfırlama burada sunulur. Oturum tercihi korunur. Mobil tarayıcıda kurulum düğmesi ayrı, belirgin bir alanda gösterilir. Gereksiz açıklama ve tekrar eden metinler kullanılmaz.
+
 ## Kurulabilir mobil deneyim
 
 Kurulum ekranı “Odak hep yanında.” başlığını kullanır. iOS için paylaşım menüsünden ana ekrana ekleme, Android için desteklenen yükleme düğmesi veya tarayıcı menüsü gösterilir. İlk uygun gösterim tarayıcıda kalıcı hatırlanır; sonrasında rehber giriş/kayıt ekranından veya Ayarlar bölümünden açılır; Android/iOS seçimine göre kısa yönergeler sunar. Mobil standalone görünümde rehber otomatik açılmaz. Kullanıcıya görünen hata ve başarı mesajları anlaşılır Türkçedir.

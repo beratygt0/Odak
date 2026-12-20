@@ -334,8 +334,21 @@ button.goal-bar::before{content:"";position:absolute;z-index:-1;right:-65px;bott
 .google-btn{background:#fff;color:#1f1f24;border:1px solid #dadce0;border-radius:12px;min-height:46px;font-weight:600;gap:10px}
 .google-btn:hover{background:#f3f4f8;color:#1f1f24}
 .g-icon{flex:none}
-.auth-sep{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--muted);font-size:.82rem}
-.auth-sep::before,.auth-sep::after{content:"";flex:1;height:1px;background:var(--border)}
+/* Authentication starts with two clear methods; the email form is opened on demand. */
+.auth-welcome .scenery{height:106px;align-items:center}
+.auth-welcome .welcomeBody{padding:26px 30px}
+.auth-welcome h1{font-size:clamp(1.25rem,4vw,1.5rem);letter-spacing:-.5px;margin-bottom:18px}
+.auth-methods{display:grid;gap:10px}
+.auth-methods button{margin:0;min-height:49px;font-size:.96rem}
+.auth-email{border-radius:12px;font-weight:600}
+.auth-welcome .auth-keep{margin-top:16px;color:var(--muted);font-size:.84rem;gap:9px}
+.auth-welcome form .auth-keep{margin-top:0}
+.auth-welcome #problem:not(:empty),.auth-welcome #info:not(:empty){display:block;margin:0 0 12px}
+.auth-install-area{border-top:1px solid var(--border);margin-top:22px;padding-top:16px}
+.auth-install-area .auth-install{margin:0;min-height:46px;color:var(--lav);border-color:#76649d;background:#bba6ff15;font-weight:650}
+.auth-install-area .auth-install:hover{background:#bba6ff28}
+.auth-welcome .entryLinks{margin:10px 0 0}
+@media(max-width:760px){.auth-welcome .welcomeBody{padding:22px}.auth-welcome .scenery{height:90px;padding:18px 22px}}
 .ok-note{color:#7ee6b8;font-size:.88rem;display:block}
 .ok-note:empty{display:none}
 .stack-sm{display:grid;gap:10px;margin-top:14px}

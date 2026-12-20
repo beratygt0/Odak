@@ -89,7 +89,7 @@ function openInstallGuide(platform=''){
  dlg.scrollTop=0
 }
 function authInstallButton(){
- return isMobileInstallTarget()&&!isStandalone()?'<button type="button" class="text" id="authInstallAction">Odak’ı yükle</button>':''
+ return isMobileInstallTarget()&&!isStandalone()?'<button type="button" class="soft full auth-install" id="authInstallAction">Odak’ı yükle</button>':''
 }
 function installGuideButton(){
  return btn('pwa-guide','Ana ekrana ekleme rehberi','soft')

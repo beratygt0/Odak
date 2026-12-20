@@ -402,50 +402,61 @@ function authScreen(view='signin',err='',info='',draft={}){
  authView=view
  applyTheme('saturn');gate.hidden=false;inside.hidden=true
  const isSignup=view==='signup',isReset=view==='reset'
- const headingText=isReset?'Şifreni sıfırla':isSignup?'Hesabını oluştur':'Tekrar hoş geldin'
- const descText=isReset?'E-posta adresini yaz, şifre sıfırlama bağlantısı gönderelim.':isSignup?'Odak’la YKS’ye hazırlan. Gününü planla, çalışma süreni ve netlerini takip et.':'Çalışma alanına kaldığın yerden devam et.'
- const tabsHtml=isReset?'':`<div class="auth-tabs" role="tablist" aria-label="Hesap işlemi">
+ const emailMode=isSignup||isReset||draft.emailForm===true
+ const keepHtml=`<label class="left auth-keep"><input type="checkbox" id="keepAuth" name="keep" ${draft.keep===false?'':'checked'}>Bu kişisel cihazda oturumu açık tut</label>`
+ const tabsHtml=`<div class="auth-tabs" role="tablist" aria-label="Hesap işlemi">
   <button type="button" role="tab" aria-selected="${!isSignup}" class="${!isSignup?'chosen':''}" data-view="signin">Giriş yap</button>
   <button type="button" role="tab" aria-selected="${isSignup}" class="${isSignup?'chosen':''}" data-view="signup">Kayıt ol</button></div>`
- const googleHtml=isReset?'':`<button type="button" class="google-btn full" id="googleBtn">${googleIcon}<span>Google ile devam et</span></button>
-  <div class="auth-sep"><span>veya e-posta ile</span></div>`
- const fieldsHtml=isReset
-  ?`<label>E-posta<input name="email" type="email" required autocomplete="email" placeholder="ornek@eposta.com" value="${esc(draft.email||'')}"></label>`
-  :`${isSignup?`<label>Sana nasıl hitap edelim?<input name="nickname" maxlength="24" autocomplete="name" placeholder="Adın veya takma adın" value="${esc(draft.name||'')}" required></label>`:''}
-   <label>E-posta<input name="email" type="email" required autocomplete="email" placeholder="ornek@eposta.com" value="${esc(draft.email||'')}"></label>
-   <label>Şifre<input name="password" type="password" required minlength="6" autocomplete="${isSignup?'new-password':'current-password'}" placeholder="${isSignup?'En az 6 karakter':'Şifren'}"></label>
-   <label class="left"><input type="checkbox" name="keep" ${draft.keep===false?'':'checked'}>Bu cihazda oturumu açık tut (çevrimdışı erişim)</label>`
+ const choicesHtml=`<div class="auth-methods">
+  <button type="button" class="google-btn full" id="googleBtn">${googleIcon}<span>Google ile devam et</span></button>
+  <button type="button" class="soft full auth-email" id="emailBtn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><span>E-posta ile devam et</span></button>
+ </div>${keepHtml}`
+ const emailField=`<label>E-posta<input name="email" type="email" required autocomplete="email" value="${esc(draft.email||'')}"></label>`
+ const fieldsHtml=isReset?emailField
+  :`${isSignup?`<label>Adın veya takma adın<input name="nickname" maxlength="24" autocomplete="name" value="${esc(draft.name||'')}" required></label>`:''}
+   ${emailField}
+   <label>Şifre<input name="password" type="password" required minlength="6" autocomplete="${isSignup?'new-password':'current-password'}" placeholder="${isSignup?'En az 6 karakter':''}"></label>
+   ${keepHtml}`
  const btnText=isReset?'Sıfırlama bağlantısı gönder':isSignup?'Hesap oluştur':'Giriş yap'
- gate.innerHTML=`<div class="welcome"><div class="scenery"><div class="left"><img src="/icon.svg" width="41" alt="">Odak</div></div><div class="welcomeBody">
- <h1>${headingText}</h1><p>${descText}</p>
- ${tabsHtml}${googleHtml}
- <form id="entry">${fieldsHtml}
+ const linksHtml=isReset?'<button type="button" class="text" id="backSignin">Giriş ekranına dön</button>':
+  `${isSignup?'':'<button type="button" class="text" id="forgotBtn">Şifremi unuttum</button>'}
+  <button type="button" class="text" id="backMethods">Diğer giriş seçenekleri</button>`
+ const installHtml=authInstallButton()
+ gate.innerHTML=`<div class="welcome auth-welcome"><div class="scenery"><div class="left"><img src="/icon.svg" width="41" alt="">Odak</div></div><div class="welcomeBody">
+ <h1>${isReset?'Şifreni sıfırla':emailMode?'E-posta ile devam et':'Giriş yap veya kayıt ol'}</h1>
  <span role="alert" class="red" id="problem"></span>
  <span role="status" class="ok-note" id="info"></span>
+ ${emailMode?`${isReset?'':tabsHtml}<form id="entry">${fieldsHtml}
  <button class="primary" id="submitAuth">${btnText}</button></form>
- <div class="entryLinks">
-  ${isReset?'<button type="button" class="text" id="backSignin">Giriş ekranına dön</button>':
-    (isSignup?'':'<button type="button" class="text" id="forgotBtn">Şifremi unuttum</button>')}
-  ${authInstallButton()}
- </div>
- <small>Çalışma verilerin şifrelenerek saklanır. Çevrimdışı erişim için yalnızca kendi cihazında oturumu açık tut.</small></div></div>`
+ <div class="entryLinks">${linksHtml}</div>`:choicesHtml}
+ ${installHtml?`<div class="auth-install-area">${installHtml}</div>`:''}
+ </div></div>`
  $('#problem').textContent=err
  $('#info').textContent=info
- for(const tab of gate.querySelectorAll('[data-view]'))tab.onclick=()=>authScreen(tab.dataset.view,'','',draft)
+ const currentDraft=()=>({
+  email:$('#entry')?.elements?.email?.value??draft.email??'',
+  name:$('#entry')?.elements?.nickname?.value??draft.name??'',
+  keep:$('#keepAuth')?.checked??(draft.keep!==false)
+ })
+ for(const tab of gate.querySelectorAll('[data-view]'))tab.onclick=()=>authScreen(tab.dataset.view,'','',{...currentDraft(),emailForm:true})
  if($('#authInstallAction'))$('#authInstallAction').onclick=()=>openInstallGuide()
- if($('#backSignin'))$('#backSignin').onclick=()=>authScreen('signin')
- if($('#forgotBtn'))$('#forgotBtn').onclick=()=>authScreen('reset','','',{email:$('#entry')?.elements.email?.value||''})
+ if($('#emailBtn'))$('#emailBtn').onclick=()=>authScreen('signin','','',{...currentDraft(),emailForm:true})
+ if($('#backMethods'))$('#backMethods').onclick=()=>authScreen('signin','','',currentDraft())
+ if($('#backSignin'))$('#backSignin').onclick=()=>authScreen('signin','','',{...currentDraft(),emailForm:true})
+ if($('#forgotBtn'))$('#forgotBtn').onclick=()=>authScreen('reset','','',currentDraft())
  if($('#googleBtn'))$('#googleBtn').onclick=async()=>{
-  const keep=$('#entry')?.elements.keep?.checked!==false
-  const btn=$('#googleBtn');btn.disabled=true;$('#problem').textContent=''
+  const keep=$('#keepAuth')?.checked!==false
+  const btn=$('#googleBtn'),emailBtn=$('#emailBtn')
+  btn.disabled=true;emailBtn.disabled=true;$('#problem').textContent=''
   try{
    const user=await signInWithGoogle(keep)
    await openFirebaseWorkspace(user)
   }catch(e){
-   btn.disabled=false
+   btn.disabled=false;emailBtn.disabled=false
    $('#problem').textContent=authErrorMessage(e)
   }
  }
+ if(!emailMode)return
  $('#entry').onsubmit=async e=>{
   e.preventDefault()
   const f=new FormData(e.target),btn=$('#submitAuth')
@@ -457,7 +468,7 @@ function authScreen(view='signin',err='',info='',draft={}){
   try{
    if(isReset){
     await resetPassword(email)
-    return authScreen('signin','','Şifre sıfırlama bağlantısı e-posta adresine gönderildi.',{email})
+    return authScreen('signin','','Şifre sıfırlama bağlantısı e-posta adresine gönderildi.',{email,emailForm:true,keep:draft.keep})
    }
    if(isSignup){
     if(!name){btn.disabled=false;$('#problem').textContent='Bir takma ad gir.';return}

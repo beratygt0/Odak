@@ -914,6 +914,48 @@ test('Android kurulum olayı doğrudan yükleme düğmesini sunar',async t=>{
  assert.equal(p.storage.get('odak-install-dismissed'),'1')
  assert.equal(p.window.continued,true)
 })
+test('Giriş yöntemleri ayrı düğmelerdir; e-posta formu seçilince açılır ve oturum tercihi korunur',async t=>{
+ const c=await client(t,{uid:null,storage:new Map([['odak-install-dismissed','1']])})
+ c.navigator.userAgent='Android'
+ const gate=c.run('gate'),original=c.document.querySelector
+ let markup='',nodes=new Map()
+ const select=selector=>{
+  if(!/^#[A-Za-z]+$/.test(selector))return original(selector)
+  if(gate.innerHTML!==markup){markup=gate.innerHTML;nodes=new Map()}
+  const tag=markup.match(new RegExp('<[^>]+id="'+selector.slice(1)+'"[^>]*>'))?.[0]
+  if(!tag)return null
+  if(!nodes.has(selector))nodes.set(selector,{checked:/ checked/.test(tag),elements:{email:{value:''},nickname:{value:''}}})
+  return nodes.get(selector)
+ }
+ c.document.querySelector=select
+ gate.querySelectorAll=selector=>selector==='[data-view]'&&gate.innerHTML.includes('data-view=')?
+  ['signin','signup'].map(view=>({dataset:{view}})):[]
+ await c.authResult(null)
+ assert.match(gate.innerHTML,/id="googleBtn"/)
+ assert.match(gate.innerHTML,/id="emailBtn"/)
+ assert.match(gate.innerHTML,/class="soft full auth-install" id="authInstallAction"/)
+ assert.doesNotMatch(gate.innerHTML,/id="entry"/)
+ select('#keepAuth').checked=false
+ select('#emailBtn').onclick()
+ assert.match(gate.innerHTML,/id="entry"/)
+ assert.match(gate.innerHTML,/data-view="signup"/)
+ assert.doesNotMatch(gate.innerHTML,/id="googleBtn"/)
+ assert.equal(select('#keepAuth').checked,false)
+ select('#entry').elements.email.value='test@example.invalid'
+ select('#forgotBtn').onclick()
+ assert.match(gate.innerHTML,/Şifreni sıfırla/)
+ assert.match(gate.innerHTML,/test@example.invalid/)
+ select('#backSignin').onclick()
+ assert.match(gate.innerHTML,/data-view="signup"/)
+ assert.equal(select('#keepAuth').checked,false)
+ select('#backMethods').onclick()
+ assert.match(gate.innerHTML,/id="googleBtn"/)
+ assert.doesNotMatch(gate.innerHTML,/id="entry"/)
+ assert.equal(select('#keepAuth').checked,false)
+ c.run('signInWithGoogle=async keep=>{window.googleKeep=keep;return {uid:"test"}};openFirebaseWorkspace=async()=>{}')
+ await select('#googleBtn').onclick()
+ assert.equal(c.run('window.googleKeep'),false)
+})
 test('Kurulum rehberi kapatılmış olsa da giriş ve kayıt ekranlarından erişilebilir',async t=>{
  const c=await client(t,{uid:null,storage:new Map([['odak-install-dismissed','1']])})
  c.navigator.userAgent='Android'
