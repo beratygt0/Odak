@@ -4,7 +4,7 @@
 
 | Bileşen | Değer |
 | --- | --- |
-| Kaynak | Halka açık GitHub deposu beratygt0/odak-yks, main dalı |
+| Kaynak | Halka açık GitHub deposu beratygt0/Odak, main dalı |
 | Adres | https://odak-yks.pages.dev |
 | Pages projesi | odak-yks (Direct Upload) |
 | D1 | Mevcut odak-yks-db, Worker binding adı DB |
@@ -51,6 +51,14 @@ npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=mai
 Bu bir üretim komutudur; yalnız yetkili yayın aşamasında çalıştır. Workflow sağlık uç noktasını tekrar deneyerek ready alanının true olduğunu doğrular. GitHub Actions yeşil işaretinin yanı sıra gerçek uygulama davranışını da kontrol etmek gerekir.
 
 PWA kurulumu yalnız HTTPS'te çalışır. `_headers`, service worker ve manifest dosyalarına yeniden doğrulama başlıkları verir; içerik hash'li olmayan kabuk dosyaları service worker sürümüyle yönetilir. Service worker API isteklerini cache etmez. Yeni statik dosya eklenirse `service-worker.js` içindeki `SHELL` allowlist'ine ekle ve cache sürümünü yükselt; hatalı precache yeni cache'i silip önceki sürümü korumalıdır. Gerçek iOS Safari ve Android tarayıcılarında kurulum akışını ayrıca dene.
+
+## Erken erişim öncesi sabit önizleme
+
+Erken erişim onayına kadar üretim adresi https://odak-yks.pages.dev ve main dalı sabit kalır. Geliştirmeler test dalında toplanır. Bu dala yapılan push, mevcut workflow'un otomatik Node 24 testlerini ve preview job'ını başlatır; test geçmezse yeni önizleme dağıtılmaz. Önizleme aynı Cloudflare Pages projesinin test dalı adresinde (https://test.odak-yks.pages.dev) sunulur; her push sonrası adres değişmez. Main birleştirmesi veya üretim dağıtımı yapılmaz.
+
+Bu adres uygulama sürümü açısından ayrıdır; Firebase ve D1 ortamları ayrıca ayrıştırılana kadar kullanıcı verilerinin de ayrı olduğu varsayılmaz. Kullanım testi için ayrı bir test hesabı kullan, gerçek çalışma kayıtlarını değiştirme. Google girişinde önizleme alan adı Firebase yetkili alanlarına eklenmemişse e-posta/şifre ile doğrulanmış test hesabı kullanılabilir; üretim ayarları onaysız değiştirilmez. Önizlemenin sağlık uç noktasını ve yeni sürümün statik dosyalarını dağıtım sonunda kontrol et. Sağlık kontrolü kullanıcı işlevlerini tek başına doğrulamaz.
+
+İş bölümü: geliştirici kod, otomatik test, önizleme dağıtımı ve hata düzeltmelerinden sorumludur. Berat gerçek kullanıcı olarak arayüzü ve günlük kullanım akışlarını test eder; fark ettiği hataları kısa adımlar/ekran görüntüsüyle iletir. Bu sayede aşamalar boyunca gereksiz tekrarlı tarayıcı testleri ve üretim yayınları yapılmaz. Erken erişim öncesinde kapsamlı uçtan uca kontrol ve üretim yayın onayı ayrıca alınır.
 
 ## Güvenli değişiklik akışı
 
