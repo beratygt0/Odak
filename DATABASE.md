@@ -13,18 +13,13 @@ CREATE TABLE study (
 ) WITHOUT ROWID;
 ```
 
-Her satır bir hesabın şifreli durumudur. id, türetilmiş erişim anahtarının SHA-256 hash'idir (hex). revision ilk kayıt için 1 ve sonraki başarılı yazmada +1. content Base64 şifreli veri. changed unixepoch saniye olarak kayıt değişim zamanıdır. D1 düz metin ders kayıtlarını, isim veya e-posta tablosunu barındırmaz.
+Her satır bir hesabın şifreli durumudur. id, SHA-256("firebase:" + uid) (hex) değeridir. revision ilk kayıt için 1 ve sonraki başarılı yazmada +1. content Base64 şifreli veri. changed unixepoch saniye olarak kayıt değişim zamanıdır. D1 düz metin ders kayıtlarını, isim veya e-posta tablosunu barındırmaz.
 
 ## Şifreleme ve hesap
 
-- Yeni kayıt için 16 rastgele bayt (128 bit) crypto.getRandomValues ile üretilir, 32 hex karakterli giriş kodu olur. Arayüz kodu dörderli gruplar halinde gösterir.
-- sync.js derive(), kodun önüne ayrı data: ve access: etiketleri koyup SHA-256 ile veri ve erişim anahtarı türetir. Veri anahtarı AES-GCM için import edilir; erişim anahtarı X-Odak-Key başlığında gönderilir. Sunucu erişim anahtarını bir kez daha SHA-256 ile özetler.
-- Her seal işleminde yeni 12 bayt IV. AES-GCM çıktısı IV ardından şifreli metin ve bütünlük etiketi olarak Base64'e kodlanır. Şifre çözme tarayıcıda yapılır.
-- Normal kullanımda Worker kullanıcı giriş kodunu ya da şifre çözme anahtarını almaz. Erişim başlığı doğrulanmış güçlü rastgele koddan türemelidir.
-- Erişim anahtarı da gizlidir. DB id özetini bilmek tek başına giriş değildir. Erişim anahtarını elde eden kişi şifreli satıra okuma/yazma/silme erişimi kazanabilir. Giriş kodunu bilen kişi şifreyi de çözebilir. Bunların hiçbiri loglanmamalı.
-- Cihazda hatırlama seçildiyse kod origin'e bağlı localStorage anahtarı odak-device altında saklanır. Ortak cihazda hatırlatma seçilmemeli. Çıkış yerel kodu kaldırır. Hesap silme mevcut revizyon ile sunucu kaydını siler.
-- Safari ve ana ekrana yüklenmiş PWA, tarayıcıya göre ayrı yerel depolama alanları kullanabilir. `odak-device` giriş kodu ve tarayıcı tercihleri uygulamaya otomatik aktarılmaz; öğrenci aynı giriş koduyla yeniden giriş yapabilir. Sunucudaki şifreli hesap ve revizyon değişmez.
-- Kod kaybını telafi eden e-posta veya parola sıfırlama yoktur. Kullanıcıya yönelik JSON yedekleme/dışa/içe aktarma yoktur; sistem düzeyindeki D1 yedekleri kullanıcı giriş kodunu sağlamaz. Bu yapı güvenlik denetiminden geçmiş bir ürün iddiası değildir.
+- Firebase kimliği ve kullanıcıya özgü şifreleme anahtarı aşağıdaki Firebase Authentication bölümünde açıklanmıştır. Eski giriş kodu ve X-Odak-Key kaldırılmıştır.
+- Her seal işleminde yeni 12 bayt IV kullanılır. AES-GCM çıktısı IV ardından şifreli metin ve bütünlük etiketi olarak Base64'e kodlanır. Veri şifre çözme işlemi tarayıcıda yapılır. Sunucu, doğrulanmış kullanıcı için anahtarı sunucu sırrından türetir; bu uçtan uca, sunucunun bilmediği anahtarla şifreleme değildir.
+- Kullanıcıya yönelik JSON dışa/içe aktarma yoktur; D1 yedekleri ve anahtar türetme sırrı ayrı, güvenli biçimde yönetilir. Safari ile ana ekrandaki PWA farklı depolama alanları kullanabilir.
 
 ## API sözleşmesi
 
@@ -38,11 +33,19 @@ Her satır bir hesabın şifreli durumudur. id, türetilmiş erişim anahtarın�
 | Silme | action remove, pozitif güncel revision | Yalnız eşleşen satır |
 | Eski taşıma | action transfer | Desteklenmez; 410 |
 
-POST isteğinde content-type application/json ve 64 küçük hex karakterli X-Odak-Key gerekir. Origin mevcutsa aynı origin olmalı, sec-fetch-site varsa same-origin olmalı. Bu kontroller tarayıcı kökeni ve istek biçimini denetler; gerçek hesap koruması erişim anahtarına dayanır. 950.000 bayt üstü body 413, şifreli içerik sınırı 940.000 karakter (Base64 biçimi), geçersiz veri 400, yetkisiz biçim 403, yanlış yöntem 405, çakışma 409, kaldırılan transfer 410, Worker iç hatası 503. Cache-Control no-store, nosniff, no-referrer. Prepared sorgular .bind() kullanır.
+POST isteğinde content-type application/json ve doğrulanmış Firebase Bearer ID token gerekir. Origin mevcutsa aynı origin olmalı, sec-fetch-site varsa same-origin olmalı. Bu kontroller tarayıcı kökeni ve istek biçimini denetler; gerçek hesap koruması doğrulanmış Firebase kimliğine dayanır. 950.000 bayt üstü body 413, şifreli içerik sınırı 940.000 karakter (Base64 biçimi), geçersiz veri 400, yetkisiz biçim 403, yanlış yöntem 405, çakışma 409, kaldırılan transfer 410, Worker iç hatası 503. Cache-Control no-store, nosniff, no-referrer. Prepared sorgular .bind() kullanır.
 
-Oturum güncellemesi karşılaştır-ve-yaz şeklindedir. İlk revizyonun başka cihazda kullanılmış olması veya mevcut revizyonun değişmesi durumunda ikinci yazma başarısız olur. İstemci dirty ve revision bilgisiyle yazmaları sıraya koyar. Açık dialog/dirty/yazma durumunda pull yapılmaz. Görünür sayfada beş dakikada bir yoklama ve tekrar çevrimiçi olma veya sekmenin görünür hale gelmesi okuma/yazma fırsatı verir. Kullanıcı değişiklikleri yine anında yazılmaya çalışır. Çakışmada otomatik üzerine yazma yapılmaz; yerel değişiklikler bellekte korunur ve eşitleme durur. Kullanıcıya yönelik JSON dışa/içe aktarma kaldırıldığı için uygulama içi birleştirme veya yerel kopya indirme seçeneği yoktur. Sayfa yenilemek bekleyen yerel değişiklikleri kaybettirebilir.
+Oturum güncellemesi karşılaştır-ve-yaz şeklindedir. İlk revizyonun başka cihazda kullanılmış olması veya mevcut revizyonun değişmesi durumunda ikinci yazma başarısız olur. Açık dialog/dirty/yazma durumunda pull yapılmaz. Görünür sayfada beş dakikalık yoklama korunur; çevrimiçi olma ve görünürlük tetikleyicileri de eşitlemeyi dener.
 
-PWA service worker yalnızca sabit uygulama kabuğu varlıklarını sürümlü cache'e alır. `/api/` istekleri, kullanıcı verileri ve diğer origin'ler cache dışıdır. Ana sayfa çevrimdışıyken önbellekteki kabuğa dönebilir; bu çevrimdışı hesap erişimi veya kalıcı çevrimdışı yazma kuyruğu sağlamaz. Mevcut istemcide buluta ulaşamayan değişiklikler sayfa belleğinde bekleyebilir ve sekme kapanır/yenilenirse kaybolabilir. Kalıcı şifreli çevrimdışı kuyruk, kota ve cihaz revizyon çakışmaları ayrı bir geliştirme işidir; `ROADMAP.md` içinde izlenir.
+### Bekleyen yerel kayıt ve 409 çözümü (V2, paket 1)
+
+- Oturum açıldıktan sonra her save() çağrısında, son bulut revizyonu, temel görüntü ve güncel yerel görüntü AES-GCM ile hesap anahtarı kullanılarak şifrelenir; localStorage'da `odak.pending.v1.<hesap özeti>.<rastgele kimlik>` altında saklanır. Anahtar, token ve şifresiz çalışma verisi bu kuyruğa yazılmaz. Bir sonraki taslak yerel yazma başarılı olmadan önce eski taslak silinmez.
+- Sunucu yazma isteği yerel yazma girişimini bekler. Ağ kesilse de yeni değişiklikler bağımsız sıraya alınır; yalnız onaylanan revizyonun taslağı temizlenir. Yanıt kaybolmuş ancak bulut kaydı aynıysa tekrar gönderilmez. Hesap değişiminde eski isteğin sonucu yeni oturuma uygulanmaz.
+- Aynı hesapla çevrimiçi yeniden açıldığında bekleyen kayıt bulunur. Birden fazla taslak varsa seçim yapılır; diğer taslaklar korunur. Bozuk/şifresi açılamayan taslak veya bulutta silinmiş hesap otomatik yeni hesapla üzerine yazılmaz. Bu senaryolarda destek gereklidir.
+- 409 sonrası kullanıcı Bulut düğmesini seçer; temel/yerel/bulut üçlü karşılaştırması yapılır. Farklı gruplar ve çakışmayan deneme kayıtları güvenli biçimde birleştirilir. Bağımsız, ortak kronometre veya kaynak değişimi olmayan, çakışmayan ek oturumlar da birleştirilebilir. Birbirine bağlı çalışma kayıtları, kaynaklar, görevler, tekrarlar ve kronometre birlikte ele alınır. Aynı grupta belirsiz değişiklik varsa açık sürüm seçimi ve kayıp uyarısı gerekir; seçilmeyen grubun değişiklikleri kaybolabilir. Son yazma yine sunucu revizyon kontrolünden geçer.
+- Yerel depolama dolu/kapalıysa veya şifreleme tamamlanmadıysa kapanış uyarısı verilir; çevrimiçi bulut yazması yine denenir. Tarayıcı verilerinin silinmesi, tarayıcının/işletim sisteminin depolamayı tahliye etmesi veya şifreleme bitmeden zorla kapanma halinde taslak korunamayabilir. Yeni giriş ve şifre çözme anahtarının alınması ağ gerektirir. Bu mekanizma D1 yedeği değildir.
+
+PWA service worker yalnızca sabit uygulama kabuğunu sürümlü cache'e alır. API istekleri, kullanıcı verileri ve diğer origin'ler cache dışıdır. Gerçek iOS/Android depolama ve çoklu cihaz senaryoları yayın öncesi ayrıca denenmelidir.
 
 ## Şifresi çözülmüş mantıksal durum (v3)
 

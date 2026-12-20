@@ -27,7 +27,7 @@ Türkçe, hızlı, şık ve ücretsiz başlanabilen bir YKS çalışma uygulamas
 ## Değişmemesi gereken ürün özellikleri
 
 - Yeni öğrenciler kişiye özel örnek görev, test veya kaynaklarla doldurulmuş hesap almamalı.
-- Giriş koduyla hesap açma, çoklu cihaz kullanımı ve şifreli bulut eşitlemesi korunmalı. Kullanıcıya yönelik JSON yedekleme, dışa/içe aktarma ve arşivden geri yükleme arayüzü desteklenmez; altyapı düzeyindeki yedekleme/kurtarma süreçleri ayrı tutulur.
+- Firebase Authentication ile Google/e-posta hesabı, çoklu cihaz kullanımı ve şifreli bulut eşitlemesi korunmalı. Eski giriş kodu sistemi geri getirilmemeli. Kullanıcıya yönelik JSON yedekleme, dışa/içe aktarma ve arşivden geri yükleme arayüzü desteklenmez; altyapı düzeyindeki yedekleme/kurtarma süreçleri ayrı tutulur.
 - Tek geometri kategorisi TYT/AYT Geometri olmalı. Dersler ve deneme türleri alan seçimiyle doğru filtrelenmeli. Alan değişikliği eski kayıtları otomatik silmemeli.
 - Tekrarlar 1, 7, 14 ve 28 gün sonra oluşturulmalı. Tamamlama ve geri alma işaretleri bozulmamalı.
 - Kronometre çalışılan gerçek süreyi korumalı. Çoklu kaynaklar için sürelerin toplamı oturumun tam süresine eşit olmalı.

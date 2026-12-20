@@ -10,7 +10,7 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir y
 
 ## Özellikler
 
-- Takma ad ile hesap oluşturma, özel giriş koduyla cihazlar arası erişim.
+- Google veya e-posta/şifre ile Firebase hesabı, cihazlar arası erişim.
 - Görevler, kronometre, manuel oturum, günlük hedef ve YKS geri sayımı.
 - SAY, EA, SÖZ, DİL ve TYT odaklı ders grupları, dil seçimi ve sıralama/bölüm hedefi.
 - Kaynaklar, bölümler, konular, test bazlı işaretleme ve ilerleme.
@@ -22,7 +22,7 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir y
 - Şifreli bulut kaydı ve cihazlar arası senkronizasyon.
 - iOS/Android ana ekrana yüklenebilen PWA, kurulum rehberi ve kullanıcı onaylı uygulama güncellemeleri.
 
-PWA'nın çevrimdışı önbelleği yalnızca statik uygulama kabuğunu kapsar; API verileri veya kaydedilmemiş çevrimdışı değişiklikler kalıcı olarak saklanmaz. Ayrıntı için [DATABASE.md](DATABASE.md) ve [ROADMAP.md](ROADMAP.md) dosyalarına bak.
+PWA'nın çevrimdışı önbelleği yalnızca statik uygulama kabuğunu kapsar. Oturum açıkken kaydedilmemiş değişiklikler hesap anahtarıyla şifrelenerek ilgili tarayıcıda bekletilir; aynı hesapla çevrimiçi açıldığında geri alınabilir. İnternetsiz yeni hesap açma/giriş desteklenmez. Çakışmalar Bulut düğmesinden incelenir. Ayrıntı için [DATABASE.md](DATABASE.md) ve [ROADMAP.md](ROADMAP.md) dosyalarına bak.
 Kullanıcıya yönelik JSON dışa/içe aktarma ve arşiv kurtarma sunulmaz. Şifreli bulut kaydı korunur; sistem düzeyindeki altyapı yedekleme süreci [BACKUP.md](BACKUP.md) içinde açıklanır.
 
 ## Devralma ve geliştirme

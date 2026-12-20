@@ -2,6 +2,13 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 20 Aralık 2026 — Odak V2 senkronizasyon güvenilirliği (Paket 1)
+
+- AES-GCM şifreli, hesap bazlı bekleyen yerel kayıt; çevrimiçi yeniden açılışta kurtarma ve sunucu revizyon onayına bağlı temizleme.
+- 409 durumunda Bulut düğmesinden üçlü karşılaştırma; güvenli ayrı değişiklikler birleştirilir, çakışan bağlı alanlar açık seçim ister.
+- Kaydetme sürerken ikinci düzenleme, ağ yanıtı kaybı, yerel kota hatası, bozuk taslak, silinmiş bulut hesabı ve hesap değişimi senaryolarına otomatik testler.
+- **Node 24.24.0, npm test: 29/29 başarılı.** PWA cache bütünlük bilgisi yenilendi. D1 şeması ve API sözleşmesi değişmedi; yeni paket/servis eklenmedi. Canlı yayın ya da gerçek fiziksel cihaz testi yapılmadı.
+
 ## Odak V2 (`v2-firebase-auth` dalı) — Eski giriş kodu sisteminin kaldırılması
 
 - Eski 32 karakterli giriş kodu arayüzü, `landing()` / `connect()` / `derive()` yardımcıları, `odak-device` hatırlama mantığı ve sunucu tarafı `X-Odak-Key` doğrulaması tamamen kaldırıldı.

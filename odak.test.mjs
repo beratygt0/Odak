@@ -81,8 +81,9 @@ test('Eski hesap aktarımı kapalı; eski sunucuya istek çıkmaz',async t=>{
  assert.equal((await call({action:'transfer'})).status,410)
  assert.equal((await call({action:'read'})).status,404)
 })
-async function client(t){
- const {env,jwks,tokenA}=await fixture(t)
+async function client(t,{storage=new Map(),server,uid='uid-student-a'}={}){
+ const {env,jwks,tokenA,tokenB}=server||await fixture(t)
+ let user={uid,emailVerified:true,displayName:'Test Öğrencisi'},storageFails=false
  let fetchRequest,fetchCount=0,intervals=[],fetchImpl
  fetchImpl=(path,init)=>apiHandler(new Request(host+path,init),env,{jwks})
  const fetch=(path,init)=>{fetchRequest={path,init};fetchCount++;return fetchImpl(path,init)}
@@ -94,13 +95,17 @@ async function client(t){
  const document={...documentNode,documentElement:node,body:node,readyState:'loading',querySelector:()=>node,querySelectorAll:()=>[]}
  const context=vm.createContext({crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,fetch,console,
   document,
-  window:windowNode,localStorage:{removeItem(){},setItem(){},getItem(){return null}},confirm:()=>true,
+  window:windowNode,localStorage:{get length(){return storage.size},key(i){return [...storage.keys()][i]??null},removeItem(k){storage.delete(k)},setItem(k,v){if(storageFails)throw Error('quota');storage.set(k,String(v))},getItem(k){return storage.get(k)??null}},confirm:()=>true,
   setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
- for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.-]+)\?/g))
+ for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.-]+)\?/g)){
+  if(name==='sync.js')context.observeFirebaseAuth=()=>{}
   vm.runInContext(asset(name),context,{filename:name})
- context.getFirebaseToken=async()=>tokenA
- return {run:s=>vm.runInContext(s,context),
+ }
+ context.getFirebaseToken=async()=>user?.uid==='uid-student-b'?tokenB:tokenA
+ context.currentFirebaseUser=()=>user
+ return {run:s=>vm.runInContext(s,context),storage,user,env,jwks,tokenA,tokenB,
+  changeUser(next){user=next},failStorage(v){storageFails=v},
   intervals,events,document,lastFetch:()=>fetchRequest,fetchCount:()=>fetchCount,setFetch(fn){fetchImpl=fn}}
 }
 test('Gerçek istemci koduyla Firebase anahtar türetimi, şifreli kayıt ve okuma',async t=>{
@@ -184,14 +189,20 @@ test('409 çakışmasında yazma kirli kalır, otomatik üzerine yazılmaz',asyn
  await c.run('push()')
  assert.equal(writes,1)
 })
-test('Çakışma yerel değişikliği korur ve yeni istek başlatmaz',async t=>{
+test('Çakışma yerel değişikliği korur ve yalnız inceleme tıklaması yeni okuma başlatır',async t=>{
  const c=await client(t)
  c.run(`db={marker:'local'}; dirty=true; conflict=true`)
- c.run('cloud()')
+ c.setFetch(async(_path,init)=>{
+  assert.equal(JSON.parse(init.body).action,'read')
+  return Response.json({}, {status:404})
+ })
+ await c.run('push()')
+ assert.equal(c.fetchCount(),0)
+ await c.run('cloud()')
  assert.equal(c.run('db.marker'),'local')
  assert.equal(c.run('dirty'),true)
  assert.equal(c.run('conflict'),true)
- assert.equal(c.fetchCount(),0)
+ assert.equal(c.fetchCount(),1)
 })
 test('İstemci ağ ve hesap hatalarını Türkçe eşler',async t=>{
  const c=await client(t)
@@ -229,6 +240,189 @@ test('Silinen hesap oturumu temizlenir ve zamanlayıcı tekrar oluşturmaz',asyn
  await c.events['document:visibilitychange'][0]()
  assert.equal(c.fetchCount(),before)
  assert.equal(exists,false)
+})
+async function prepareWorkspace(c){
+ await c.run('api("key").then(r=>importRawKey(r.key))')
+ await c.run('seal(JSON.stringify(seed())).then(content=>api("save",content,0))')
+ c.run('render=()=>{}; authScreen=()=>{}')
+ await c.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(c.run('revision'),1)
+}
+test('Çevrimdışı düzenleme şifreli diskte kalır, yeni sekmede aynı hesapla gönderilir',async t=>{
+ const server=await fixture(t),storage=new Map(),c=await client(t,{server,storage})
+ await prepareWorkspace(c)
+ c.setFetch(async()=>{throw new TypeError('offline')})
+ await c.run('db.name="Yerel Taslak 123"; save()')
+ assert.equal(c.run('dirty'),true)
+ assert.equal(c.run('durableVersion===draftVersion'),true)
+ assert.equal(storage.size,1)
+ assert.ok(![...storage.values()][0].includes('Yerel Taslak 123'))
+ const other=await client(t,{server,storage,uid:'uid-student-b'})
+ other.run('render=()=>{}; setupProfile=()=>{}; authScreen=()=>{}')
+ await other.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(other.run('db'),undefined)
+ assert.equal(storage.size,1)
+ const reopened=await client(t,{server,storage})
+ reopened.run('render=()=>{}; authScreen=()=>{}')
+ await reopened.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(reopened.run('db.name'),'Yerel Taslak 123')
+ assert.equal(reopened.run('dirty'),false)
+ assert.equal(reopened.run('revision'),2)
+ assert.equal(storage.size,0)
+})
+test('Yerel saklama başarısızsa kapanma uyarısı kalır, çevrimiçi yazma yine denenir',async t=>{
+ const c=await client(t)
+ await prepareWorkspace(c)
+ c.failStorage(true);c.setFetch(async()=>{throw new TypeError('offline')})
+ await c.run('db.name="Test"; save()')
+ let warned=false
+ c.events['window:beforeunload'][0]({preventDefault(){warned=true}})
+ assert.equal(warned,true)
+ assert.equal(c.run('dirty'),true)
+ assert.equal(c.storage.size,0)
+ c.setFetch(async(_path,init)=>apiHandler(new Request(host+_path,init),{...c.env},{jwks:c.jwks}))
+ await c.run('push()')
+ assert.equal(c.run('dirty'),false)
+ assert.equal(c.run('revision'),2)
+})
+test('İstek sürerken yeni düzenleme de şifreli saklanır ve iki revizyonla yazılır',async t=>{
+ const c=await client(t)
+ await prepareWorkspace(c)
+ let release,started
+ const waiting=new Promise(r=>started=r),blocked=new Promise(r=>release=r)
+ let calls=0
+ c.setFetch(async(path,init)=>{
+  if(JSON.parse(init.body).action==='save'&&++calls===1){started();await blocked}
+  return apiHandler(new Request(host+path,init),c.env,{jwks:c.jwks})
+ })
+ const first=c.run('db.name="Birinci"; save()')
+ await waiting
+ await c.run('db.name="İkinci"; save(); draftTail')
+ assert.equal(c.run('dirty'),true)
+ assert.equal(c.run('durableVersion===draftVersion'),true)
+ assert.equal((await c.run('readDraft(draftKey)')).local.name,'İkinci')
+ release();await first
+ assert.equal(c.run('revision'),3)
+ assert.equal((await c.run('api("read").then(r=>unlock(r.content))')).name,'İkinci')
+ assert.equal(c.storage.size,0)
+})
+test('409 sonrası farklı alanlar birleştirilir, aynı alanın çakışması açık seçim gerektirir',async t=>{
+ const server=await fixture(t),c=await client(t,{server}),other=await client(t,{server})
+ await prepareWorkspace(c)
+ other.run('render=()=>{}; authScreen=()=>{}')
+ await other.run('openFirebaseWorkspace(currentFirebaseUser())')
+ await other.run('db.theme="mars"; save()')
+ await c.run('db.name="Yerel"; save()')
+ assert.equal(c.run('conflict'),true)
+ assert.equal(c.storage.size,1)
+ await c.run('resolveConflict()')
+ assert.equal(c.run('conflict'),false)
+ assert.equal(c.run('db.theme'),'mars')
+ assert.equal(c.run('db.name'),'Yerel')
+ assert.equal(c.run('revision'),3)
+ assert.equal(c.storage.size,0)
+ const merged=c.run('(()=>{const b=seed(),l=cloneState(b),r=cloneState(b);l.name="A";r.name="B";return mergeSnapshots(b,l,r)})()')
+ assert.equal(merged.conflicts[0].label,'Profil ve hedefler')
+ const selected=c.run('(()=>{const b=seed(),l=cloneState(b),r=cloneState(b);l.name="A";r.name="B";r.theme="neptune";return mergeSnapshots(b,l,r,{"Profil ve hedefler":"local"})})()')
+ assert.equal(selected.merged.name,'A');assert.equal(selected.merged.theme,'neptune')
+})
+test('Aynı alan çakışmasında açık tercih yokken yazılmaz; onaylanan seçim kaydedilir',async t=>{
+ const server=await fixture(t),c=await client(t,{server}),other=await client(t,{server})
+ await prepareWorkspace(c)
+ other.run('render=()=>{}; authScreen=()=>{}')
+ await other.run('openFirebaseWorkspace(currentFirebaseUser())')
+ await other.run('db.name="Bulut"; save()')
+ await c.run('db.name="Yerel"; save()')
+ await c.run('resolveConflict()')
+ assert.equal(c.run('conflict'),true)
+ assert.equal(c.run('db.name'),'Yerel')
+ assert.equal(c.run('revision'),1)
+ assert.equal(c.storage.size,1)
+ c.run('globalThis.FormData=class{get(){return "local"}}; confirm=()=>false')
+ await c.run('$("#syncChoices").onsubmit({preventDefault(){},target:{}})')
+ assert.equal(c.run('conflict'),true)
+ c.run('confirm=()=>true')
+ await c.run('$("#syncChoices").onsubmit({preventDefault(){},target:{}})')
+ assert.equal(c.run('revision'),3)
+ assert.equal(c.run('conflict'),false)
+ assert.equal((await c.run('api("read").then(r=>unlock(r.content))')).name,'Yerel')
+})
+test('Eski hesabın bekleyen isteği yeni hesap oturumuna uygulanmaz',async t=>{
+ const server=await fixture(t),c=await client(t,{server})
+ await prepareWorkspace(c)
+ let release,started
+ const waiting=new Promise(r=>started=r),blocked=new Promise(r=>release=r)
+ c.setFetch(async(path,init)=>{
+  if(JSON.parse(init.body).action==='save'){started();await blocked}
+  return apiHandler(new Request(host+path,init),c.env,{jwks:c.jwks})
+ })
+ const first=c.run('db.name="Eski hesap"; save()')
+ await waiting
+ c.changeUser({uid:'uid-student-b',emailVerified:true})
+ c.run('logout("",false); setupProfile=()=>{}')
+ await c.run('openFirebaseWorkspace(currentFirebaseUser())')
+ release();await first
+ assert.equal(c.run('workspaceUid'),'uid-student-b')
+ assert.equal(c.run('revision'),0)
+ assert.equal(c.run('db'),null)
+ assert.equal((await server.call({action:'read'},{},server.tokenB)).status,404)
+ assert.equal(c.storage.size,1)
+})
+test('Farklı deneme kayıtları ve çakışmayan bağımsız oturumlar korunur; ortak düzenlemeler seçim ister',async t=>{
+ const c=await client(t)
+ const result=c.run(`(()=>{
+  const b=seed(),l=cloneState(b),r=cloneState(b)
+  l.tests.push({id:'left-test'});r.tests.push({id:'right-test'})
+  l.sessions.push({id:'left',d:'2026-12-19',ms:60000});r.sessions.push({id:'right',d:'2026-12-20',ms:60000})
+  const separate=mergeSnapshots(b,l,r)
+  r.sessions[0].d='2026-12-19'
+  const overlap=mergeSnapshots(b,l,r)
+  return {separate,overlap}
+ })()`)
+ assert.equal(result.separate.conflicts.length,0)
+ assert.equal(result.separate.merged.sessions.length,2)
+ assert.equal(result.separate.merged.tests.length,2)
+ assert.equal(result.overlap.conflicts[0].label,'Çalışma kayıtları ve kronometre')
+})
+test('Bozuk bekleyen kayıt korunur, bulut verisinin üzerine yazılmaz',async t=>{
+ const server=await fixture(t),storage=new Map(),c=await client(t,{server,storage})
+ await prepareWorkspace(c)
+ c.setFetch(async()=>{throw Error('offline')})
+ await c.run('db.name="Bekleyen"; save()')
+ const key=[...storage.keys()][0];storage.set(key,'broken')
+ const reopened=await client(t,{server,storage})
+ reopened.run('render=()=>{}; authScreen=()=>{}')
+ await reopened.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(reopened.run('db'),null)
+ assert.equal(storage.get(key),'broken')
+ assert.equal((await (await server.call({action:'read'})).json()).revision,1)
+})
+test('Sunucu kaydı alıp yanıt kaybolursa yeniden açılış gereksiz yazma yapmaz',async t=>{
+ const server=await fixture(t),storage=new Map(),c=await client(t,{server,storage})
+ await prepareWorkspace(c)
+ c.setFetch(async(path,init)=>{await apiHandler(new Request(host+path,init),c.env,{jwks:c.jwks});throw Error('response lost')})
+ await c.run('db.name="Kaydedilen"; save()')
+ assert.equal(storage.size,1)
+ const reopened=await client(t,{server,storage})
+ reopened.run('render=()=>{}; authScreen=()=>{}')
+ await reopened.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(reopened.run('revision'),2)
+ assert.equal(reopened.run('db.name'),'Kaydedilen')
+ assert.equal(reopened.run('dirty'),false)
+ assert.equal(storage.size,0)
+})
+test('Bulut hesabı silinmişse bekleyen taslak otomatik olarak yeniden hesap oluşturmaz',async t=>{
+ const server=await fixture(t),storage=new Map(),c=await client(t,{server,storage})
+ await prepareWorkspace(c)
+ c.setFetch(async()=>{throw Error('offline')})
+ await c.run('db.name="Bekleyen"; save()')
+ await server.call({action:'remove',revision:1})
+ const reopened=await client(t,{server,storage})
+ reopened.run('render=()=>{}; authScreen=()=>{}; setupProfile=()=>{throw Error("should not recreate")}')
+ await reopened.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(reopened.run('db'),null)
+ assert.equal(storage.size,1)
+ assert.equal((await server.call({action:'read'})).status,404)
 })
 function serviceWorker(t,{failInstall=false,offline=false}={}){
  const listeners={},data=new Map(),deleted=[],requests=[],cacheNames=['odak-shell-old']

@@ -27,7 +27,7 @@ function installGuideMarkup(){
    <li><span class="install-step-number">2</span><span>Menüde <b>Ana Ekrana Ekle</b> seçeneğini bul.</span></li>
    <li><span class="install-step-number">3</span><span><b>Ekle</b>’ye dokun; Odak ana ekranında görünsün.</span></li>
   </ol>
-  <p class="install-note">Giriş kodun Safari ile otomatik paylaşılmayabilir. Kurulumdan sonra aynı kodla hesabına giriş yapabilirsin.</p>
+  <p class="install-note">Safari ile uygulamanın oturum bilgileri ayrı olabilir. Kurulumdan sonra aynı hesabınla giriş yapabilirsin.</p>
  </div>
  <div class="pwa-guide">
   <h2>Android</h2>
