@@ -16,6 +16,7 @@ Türkçe, hızlı, şık ve ücretsiz başlanabilen bir YKS çalışma uygulamas
 6. Çalıştırılmamış testleri veya doğrulanmamış işlemleri başarılı olarak raporlama.
 7. Onaysız canlı yayınlama, ücretli hizmet etkinleştirme veya veritabanı müdahalesi yapma.
 8. Yapılan değişiklikleri ve doğrulama sonuçlarını açıkça raporla.
+9. Ürün deneyiminde sadelik ve erişim kolaylığı önceliklidir. Gereksiz izin, onay, manuel etkinleştirme ve seçim ekranları ekleme. Otomatik yapılabilen işlemleri güvenli varsayılanlarla arka planda gerçekleştir; hesap güvenliği, gizlilik ve geri döndürülemez işlemler için gerçekten gerekli kontrolleri koru.
 
 ## Önce bağlamı oku
 

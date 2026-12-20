@@ -2,6 +2,11 @@
 
 Amaç Türkiye'deki YKS öğrencilerine **yüzeyde sade, derinlikte güçlü**, güvenilir, hızlı ve mümkün olduğunca sıfır maliyetli bir çalışma merkezi sunmaktır. Aşağıdaki maddeler mevcut çalışan sürüm (8.2) özelliklerinden ayrı olarak **planlanan veya değerlendirme aşamasındaki** konuları gösterir; uygulanmış özellik olarak yorumlanmamalıdır.
 
+## Bir sonraki güncelleme — 20 Aralık 2026
+
+- [ ] **Çevrimdışı erişimi otomatikleştir:** Oturumu bu cihazda açık tutan mevcut ve yeni kullanıcılar ek izin veya ayar gerektirmeden çevrimdışı erişim kazanmalı. Geçici oturumlarda ve hesaptan çıkıldığında çevrimdışı erişim kapalı kalmalı. Hesap izolasyonu ve arka plan güvenlik kontrolleri korunmalı. Mevcut oturumların geçişini, yeniden açılışı ve eşitlemeyi test et.
+- [ ] **Erken erişim hesaplarını sıfırla:** Bir sonraki güncellemede o tarihe kadar oluşturulmuş tüm eski hesapların ve ilişkili çalışma verilerinin kontrollü olarak temizlenmesi planlanıyor (Firebase Authentication ve D1). Bu madde bir plan, şimdi silme işlemi yapılmayacak. Üretim projesi, yapılandırma ve D1 şeması korunacak. Silme kapsamını, geri dönüş imkânını ve eski çevrimdışı oturumların veriyi yeniden oluşturmamasını doğrula; geri döndürülemez silme öncesinde kesin kapsamı ve yürütme zamanını onaylat. Rutin dağıtımlara otomatik hesap silme ekleme.
+
 ## Odak V2 — Değerlendirilecek 16 Sistem
 
 Mevcut çalışan 8.2 sistemi korunacaktır. Odak V2 kapsamında yeniden tasarlanması ve/veya değerlendirilmesi planlanan 16 sistem aşağıdadır (kesin teknik mimari henüz kararlaştırılmamıştır):
