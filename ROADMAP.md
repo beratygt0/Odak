@@ -11,7 +11,7 @@ Amaç Türkiye'deki YKS öğrencilerine **yüzeyde sade, derinlikte güçlü**, 
 
 ## Toplu geliştirme aşamaları
 1. Altyapı ve navigasyon — canlıda; gerçek cihaz/hesap çevrimdışı açılış testi bekliyor.
-2. Akademik takip — konu kataloğu, kaynaklar, tekrarlar, denemeler, Çalışma menüsü. Kaynaklar ve tekrarlar önce; denemeler planı ardından. İlgili değişiklikler test dalında önizleme olarak kullanıcı tarafından denenir.
+2. Akademik takip — konu kataloğu, kaynaklar, tekrarlar, denemeler, Çalışma menüsü. Kaynaklar ve tekrarlar önce; denemeler planı ardından. İlgili değişiklikler main dalındaki normal site üzerinden kullanıcı tarafından denenir.
 3. Günlük çalışma — kronometre, oturumlar, günlük hedef, seri ve Bugün; akademik takip ile entegre edilir.
 4. Planlama — görevler, takvim ve YKS geri sayımı.
 5. İstatistik ve performans analizi.
@@ -19,7 +19,7 @@ Amaç Türkiye'deki YKS öğrencilerine **yüzeyde sade, derinlikte güçlü**, 
 7. Gruplar — son işlevsel geliştirme.
 8. Erken erişim hazırlığı — test, performans, güvenlik ve kontrollü hesap temizliği.
 
-Yeni aşama gerektiğinde önceki aşamadaki ilgili işlevleri uyumlu hale getirir; diğer sistemler gereksiz yere değişmez. Otomatik test, dokümantasyon ve test ortamı dağıtımı her geliştirme paketinde yapılır. Berat gerçek kullanım testlerini üstlenir; geliştirici geri bildirimleri düzeltir. Erken erişim onaylanana kadar üretim main dalı ve canlı adres güncellenmez. Tüm geliştirmeler sabit test dalında birikir.
+Yeni aşama gerektiğinde önceki aşamadaki ilgili işlevleri uyumlu hale getirir; diğer sistemler gereksiz yere değişmez. Otomatik test, dokümantasyon ve main dağıtımı her geliştirme paketinde yapılır. Berat normal sitede gerçek kullanım testlerini üstlenir; geliştirici geri bildirimleri düzeltir. Ayrı test ortamı şimdilik beklemede; resmî erken erişim duyurusu ayrı ürün kararıdır.
 
 ## Odak V2 — Değerlendirilecek 16 Sistem
 

@@ -52,19 +52,19 @@ Bu bir üretim komutudur; yalnız yetkili yayın aşamasında çalıştır. Work
 
 PWA kurulumu yalnız HTTPS'te çalışır. `_headers`, service worker ve manifest dosyalarına yeniden doğrulama başlıkları verir; içerik hash'li olmayan kabuk dosyaları service worker sürümüyle yönetilir. Service worker API isteklerini cache etmez. Yeni statik dosya eklenirse `service-worker.js` içindeki `SHELL` allowlist'ine ekle ve cache sürümünü yükselt; hatalı precache yeni cache'i silip önceki sürümü korumalıdır. Gerçek iOS Safari ve Android tarayıcılarında kurulum akışını ayrıca dene.
 
-## Erken erişim öncesi sabit önizleme
+## Erken erişim hazırlığı ve rutin dağıtım
 
-Erken erişim onayına kadar üretim adresi https://odak-yks.pages.dev ve main dalı sabit kalır. Geliştirmeler test dalında toplanır. Bu dala yapılan push, mevcut workflow'un otomatik Node 24 testlerini ve preview job'ını başlatır; test geçmezse yeni önizleme dağıtılmaz. Önizleme aynı Cloudflare Pages projesinin test dalı adresinde (https://test.odak-yks.pages.dev) sunulur; her push sonrası adres değişmez. Main birleştirmesi veya üretim dağıtımı yapılmaz.
+Ürün sahibinin 20 Aralık 2026 tarihli kararıyla geliştirmeler main dalına gönderilir; otomatik testler geçince https://odak-yks.pages.dev adresine yayımlanır. Normal site, henüz duyurulmamış erken erişim hazırlığında kullanım testleri için de kullanılır. Resmî erken erişim duyurusu ve hesap temizliği ayrı kararlardır; rutin dağıtım hesap veya çalışma verilerini silmez.
 
-Bu adres uygulama sürümü açısından ayrıdır; Firebase ve D1 ortamları ayrıca ayrıştırılana kadar kullanıcı verilerinin de ayrı olduğu varsayılmaz. Kullanım testi için ayrı bir test hesabı kullan, gerçek çalışma kayıtlarını değiştirme. Google girişinde önizleme alan adı Firebase yetkili alanlarına eklenmemişse e-posta/şifre ile doğrulanmış test hesabı kullanılabilir; üretim ayarları onaysız değiştirilmez. Önizlemenin sağlık uç noktasını ve yeni sürümün statik dosyalarını dağıtım sonunda kontrol et. Sağlık kontrolü kullanıcı işlevlerini tek başına doğrulamaz.
+Önceden kurulan test dalı, https://test.odak-yks.pages.dev adresi ve odak-yks-preview-db veritabanı yedek test imkânı olarak korunur; normal geliştirme döngüsünde kullanılmaz. Cloudflare panelinde üretim ve önizleme D1 bağlantılarının ayrı olduğu doğrulandı; Firebase Authentication ortak olduğundan hesap silme iki ortamı da etkileyebilir. Test için ayrı bir hesap kullan, gerçek kullanıcı çalışma kayıtlarını değiştirme.
 
-İş bölümü: geliştirici kod, otomatik test, önizleme dağıtımı ve hata düzeltmelerinden sorumludur. Berat gerçek kullanıcı olarak arayüzü ve günlük kullanım akışlarını test eder; fark ettiği hataları kısa adımlar/ekran görüntüsüyle iletir. Bu sayede aşamalar boyunca gereksiz tekrarlı tarayıcı testleri ve üretim yayınları yapılmaz. Erken erişim öncesinde kapsamlı uçtan uca kontrol ve üretim yayın onayı ayrıca alınır.
+İş bölümü: geliştirici kod, otomatik test, main dağıtımı ve hata düzeltmelerinden sorumludur. Berat normal sitede gerçek kullanım akışlarını dener ve geri bildirim verir. Gereksiz yinelenen tarayıcı testleri ve önizleme yayınları yapılmaz. Yayın sonunda otomatik test, dağıtım ve sağlık kontrolü doğrulanır; kapsamlı uçtan uca kontrol resmî erken erişim öncesinde ayrıca yapılır.
 
 ## Güvenli değişiklik akışı
 
 - Önce değişiklikleri yerel bir dalda yap. Küçük, amaçlı değişiklikler tercih et.
 - Testleri çalıştır, diff incele; sırların ve kayıtların stage edilmediğini denetle.
-- Kaynak değişikliklerini main dalına yalnız onaylı yayın olarak birleştir. Önceki çalışan commit'i kaydet.
+- Yetkilendirilmiş rutin geliştirmeleri main dalına gönder; önceki çalışan commit'i kaydet. Test başarılı olmadıkça GitHub Actions dağıtım yapmaz.
 - Sadece Markdown belgesi güncellenecekse main commit mesajına [skip ci] ekle. Mevcut workflow dosyasını yalnız belge için değiştirme. GitHub'ın push tetikleyicisi bu yönergeyle atlanır. Manuel çalışma başlatma.
 - D1 şema değişikliği gerekiyorsa ayrı plan, yedek, geriye uyumluluk ve geri dönüş onayı gerekir.
 - Yayın sonrası herkese açık GET /api/health ile ready ve beklenen version kontrol edilir. Bu kontrol kullanıcı oturumu açmaz ve kayıt yazmaz.

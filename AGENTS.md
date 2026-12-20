@@ -14,7 +14,7 @@ Türkçe, hızlı, şık ve ücretsiz başlanabilen bir YKS çalışma uygulamas
 4. Önemli mimari ve ürün kararlarında kurucunun (Berat) onayını al; kapsamı belirlenmiş geliştirmelerde küçük teknik kararları bağımsız ver. Aşamaları bütünlüklü geliştir, sonraki aşamalarda önceki sistemleri gerektiği kadar uyumlu hale getir.
 5. Her kod değişikliğinde ilgili dokümantasyonu da güncelle.
 6. Çalıştırılmamış testleri veya doğrulanmamış işlemleri başarılı olarak raporlama.
-7. Erken erişim onaylanana kadar üretim (main / odak-yks.pages.dev) sabit kalır; değişiklikler test dalına gönderilir ve yalnız önizleme yayımlanır. Ücretli hizmet veya veritabanı ayarlarını onaysız değiştirme.
+7. Erken erişim hazırlığı dahil rutin geliştirmeler main dalında toplanır; otomatik testler başarılı olunca odak-yks.pages.dev adresine yayımlanır. Ayrı test önizlemesi şimdilik kullanılmaz; test dalı ve ortamı gerektiğinde tekrar kullanılmak üzere korunur. Ücretli hizmet veya veritabanı ayarlarını onaysız değiştirme.
 8. Yapılan değişiklikleri ve doğrulama sonuçlarını açıkça raporla.
 9. Ürün deneyiminde sadelik ve erişim kolaylığı önceliklidir. Gereksiz izin, onay, manuel etkinleştirme ve seçim ekranları ekleme. Otomatik yapılabilen işlemleri güvenli varsayılanlarla arka planda gerçekleştir; hesap güvenliği, gizlilik ve geri döndürülemez işlemler için gerçekten gerekli kontrolleri koru.
 
@@ -48,9 +48,9 @@ Türkçe, hızlı, şık ve ücretsiz başlanabilen bir YKS çalışma uygulamas
 
 ## Test ve yayın
 
-Node 24 ve `npm test` ile yerel testleri çalıştır. İlgili JS sözdizimini kontrol et. Berat test adresinde gerçek kullanıcı olarak arayüzü, mobil/masaüstü deneyimini ve kullanım akışlarını dener; geliştirici otomatik testleri yürütür, gerekiyorsa bir hatayı yeniden üretir ve düzeltir. Gerçek kullanıcı verileriyle deney yapma. Hassas özelliklerde yeni hata senaryoları ekle. Gerçek hesabın kayıtlarıyla deney yapma. Mevcut testler arayüzün bütününü kapsamaz.
+Node 24 ve `npm test` ile yerel testleri çalıştır. İlgili JS sözdizimini kontrol et. Berat normal site adresinde ayrı test hesabıyla gerçek kullanıcı olarak arayüzü, mobil/masaüstü deneyimini ve kullanım akışlarını dener; geliştirici otomatik testleri yürütür, gerekiyorsa bir hatayı yeniden üretir ve düzeltir. Gerçek kullanıcı verileriyle deney yapma. Hassas özelliklerde yeni hata senaryoları ekle. Gerçek hesabın kayıtlarıyla deney yapma. Mevcut testler arayüzün bütününü kapsamaz.
 
-Erken erişim öncesinde uygulama değişikliklerini test dalına gönder; GitHub Actions testleri geçince aynı Pages projesinde test önizlemesini yayımlar. Main’e yalnız erken erişim yayın onayıyla birleştir. Belgeler tek başına değişiyorsa kod/dosya farkını kontrol et, GitHub Actions'ın desteklediği `[skip ci]` commit notuyla gereksiz yayın yapma. Kullanıcı istediğinde veya gerektiğinde gerçek yayın ve sağlık kontrolünü doğrula. Ayrıntı DEPLOYMENT.md'de.
+Rutin uygulama değişikliklerini main dalına gönder; GitHub Actions testleri geçince normal siteye yayımlar. Kullanıcının gerçek kullanım testinden gelen geri bildirimlerle sonraki sürümleri geliştir. Erken erişimin kamuya duyurulması ayrı ürün kararıdır. Belgeler tek başına değişiyorsa kod/dosya farkını kontrol et, GitHub Actions'ın desteklediği `[skip ci]` commit notuyla gereksiz yayın yapma. Kullanıcı istediğinde veya gerektiğinde gerçek yayın ve sağlık kontrolünü doğrula. Ayrıntı DEPLOYMENT.md'de.
 
 Teslimden önce değişen dosyaları, test durumunu, varsa commit/PR ve yayın sonucunu dürüstçe bildir. Birinci elden doğrulanmayan bir işlemi başarılı olarak raporlama. Ürün davranışı, mimari veya devralma prosedürü değişirse ilgili belgeyi ve CHANGELOG.md'yi güncelle. README'de olmayan geniş kapsamlı bir planı uygulanmış özellik gibi gösterme.
 
