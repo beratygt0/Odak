@@ -2,6 +2,20 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 20 Aralık 2026 — Otomatik çoklu cihaz eşitlemesi (auto-v2)
+
+- Yerel/bulut seçim pencereleri yerine revizyon çakışmalarının otomatik kayıt/alan bazlı çözümü; eşzamanlı ayrı görev, kaynak, deneme, tekrar ve oturum değişiklikleri korunur.
+- Aynı alanın uyumsuz düzenlemesinde kabul edilmiş bulut değeri, mevcut kaydın silinmesinde silme önceliklidir. Kaynak ilerleme işaretleri bağımsız birleşir, aynı kronometre koşusu tekilleştirilir.
+- Çoklu şifreli taslak kurtarma, sınırlı 409 tekrarları, açık düzenleyiciyi koruma, bağlantı/odaklanma tetikleyicileri ve son 64 yazma kimliği ile kayıp yanıt tekrarının azaltılması.
+- **Node 24.24.0, npm test: 35/35 başarılı.** PWA bütünlük sürümü yenilendi; sağlık yanıtında `sync: "auto-v2"` işareti eklendi. D1 şeması, ücretsiz altyapı, kullanıcı başı boyut sınırı ve 5 dakikalık periyodik yoklama değişmedi. Fiziksel cihaz testi otomatik testlerden ayrı değerlendirilmelidir.
+
+## 20 Aralık 2026 — Odak V2 senkronizasyon güvenilirliği (Paket 1)
+
+- AES-GCM şifreli, hesap bazlı bekleyen yerel kayıt; çevrimiçi yeniden açılışta kurtarma ve sunucu revizyon onayına bağlı temizleme.
+- 409 durumunda Bulut düğmesinden üçlü karşılaştırma; güvenli ayrı değişiklikler birleştirilir, çakışan bağlı alanlar açık seçim ister.
+- Kaydetme sürerken ikinci düzenleme, ağ yanıtı kaybı, yerel kota hatası, bozuk taslak, silinmiş bulut hesabı ve hesap değişimi senaryolarına otomatik testler.
+- **Node 24.24.0, npm test: 29/29 başarılı.** PWA cache bütünlük bilgisi yenilendi. D1 şeması ve API sözleşmesi değişmedi; yeni paket/servis eklenmedi. Canlı yayın ya da gerçek fiziksel cihaz testi yapılmadı.
+
 ## Odak V2 (`v2-firebase-auth` dalı) — Eski giriş kodu sisteminin kaldırılması
 
 - Eski 32 karakterli giriş kodu arayüzü, `landing()` / `connect()` / `derive()` yardımcıları, `odak-device` hatırlama mantığı ve sunucu tarafı `X-Odak-Key` doğrulaması tamamen kaldırıldı.

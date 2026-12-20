@@ -134,7 +134,7 @@ async function resetPassword(email) {
 
 async function getFirebaseToken(forceRefresh = false) {
   const { auth } = await loadFirebaseAuth()
-  const user = auth.currentUser || _fbUser
+  const user = auth.currentUser
   if (!user) return ''
   return user.getIdToken(forceRefresh)
 }
@@ -153,5 +153,5 @@ async function deleteFirebaseUser() {
 }
 
 function currentFirebaseUser() {
-  return _fbAuth?.currentUser || _fbUser || null
+  return _fbAuth ? _fbAuth.currentUser : _fbUser || null
 }

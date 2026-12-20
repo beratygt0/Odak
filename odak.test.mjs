@@ -81,8 +81,9 @@ test('Eski hesap aktarımı kapalı; eski sunucuya istek çıkmaz',async t=>{
  assert.equal((await call({action:'transfer'})).status,410)
  assert.equal((await call({action:'read'})).status,404)
 })
-async function client(t){
- const {env,jwks,tokenA}=await fixture(t)
+async function client(t,{storage=new Map(),server,uid='uid-student-a'}={}){
+ const {env,jwks,tokenA,tokenB}=server||await fixture(t)
+ let user={uid,emailVerified:true,displayName:'Test Öğrencisi'},storageFails=false
  let fetchRequest,fetchCount=0,intervals=[],fetchImpl
  fetchImpl=(path,init)=>apiHandler(new Request(host+path,init),env,{jwks})
  const fetch=(path,init)=>{fetchRequest={path,init};fetchCount++;return fetchImpl(path,init)}
@@ -94,13 +95,17 @@ async function client(t){
  const document={...documentNode,documentElement:node,body:node,readyState:'loading',querySelector:()=>node,querySelectorAll:()=>[]}
  const context=vm.createContext({crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,fetch,console,
   document,
-  window:windowNode,localStorage:{removeItem(){},setItem(){},getItem(){return null}},confirm:()=>true,
+  window:windowNode,localStorage:{get length(){return storage.size},key(i){return [...storage.keys()][i]??null},removeItem(k){storage.delete(k)},setItem(k,v){if(storageFails)throw Error('quota');storage.set(k,String(v))},getItem(k){return storage.get(k)??null}},confirm:()=>true,
   setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
- for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.-]+)\?/g))
+ for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.-]+)\?/g)){
+  if(name==='sync.js')context.observeFirebaseAuth=()=>{}
   vm.runInContext(asset(name),context,{filename:name})
- context.getFirebaseToken=async()=>tokenA
- return {run:s=>vm.runInContext(s,context),
+ }
+ context.getFirebaseToken=async()=>user?.uid==='uid-student-b'?tokenB:tokenA
+ context.currentFirebaseUser=()=>user
+ return {run:s=>vm.runInContext(s,context),storage,user,env,jwks,tokenA,tokenB,
+  changeUser(next){user=next},failStorage(v){storageFails=v},
   intervals,events,document,lastFetch:()=>fetchRequest,fetchCount:()=>fetchCount,setFetch(fn){fetchImpl=fn}}
 }
 test('Gerçek istemci koduyla Firebase anahtar türetimi, şifreli kayıt ve okuma',async t=>{
@@ -167,31 +172,30 @@ test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikle
  assert.equal(JSON.parse(c.lastFetch().init.body).action,'read')
  assert.equal(c.fetchCount()-base,4)
 })
-test('409 çakışmasında yazma kirli kalır, otomatik üzerine yazılmaz',async t=>{
+test('Sürekli 409 güvenli sayıda tekrar edilir, taslak korunur',async t=>{
  const c=await client(t)
- await c.run('api("key").then(r=>importRawKey(r.key))')
- await c.run('db={v:3}; revision=4; dirty=true; conflict=false')
- let writes=0
+ await prepareWorkspace(c)
+ const old=await c.run('seal(JSON.stringify(seed()))')
+ let writes=0,reads=0
  c.setFetch(async(_path,init)=>{
-  writes++
-  assert.equal(JSON.parse(init.body).action,'save')
-  return Response.json({}, {status:409})
+  if(JSON.parse(init.body).action==='save'){writes++;return Response.json({}, {status:409})}
+  reads++;return Response.json({content:old,revision:1})
  })
- await c.run('push()')
- assert.equal(writes,1)
- assert.equal(c.run('dirty'),true)
- assert.equal(c.run('conflict'),true)
- await c.run('push()')
- assert.equal(writes,1)
+ await c.run('db.name="Yerel"; save()')
+ assert.equal(writes,4);assert.equal(reads,3)
+ assert.equal(c.run('dirty'),true);assert.equal(c.run('conflict'),true)
+ assert.equal(c.storage.size,1)
+ c.run('clearRetry()')
 })
-test('Çakışma yerel değişikliği korur ve yeni istek başlatmaz',async t=>{
- const c=await client(t)
- c.run(`db={marker:'local'}; dirty=true; conflict=true`)
- c.run('cloud()')
- assert.equal(c.run('db.marker'),'local')
+test('Bulutta silinmiş hesap yeniden oluşturulmaz, taslak korunur',async t=>{
+ const server=await fixture(t),c=await client(t,{server})
+ await prepareWorkspace(c)
+ await server.call({action:'remove',revision:1})
+ await c.run('db.name="Yerel"; save()')
+ assert.equal(c.run('db.name'),'Yerel')
  assert.equal(c.run('dirty'),true)
- assert.equal(c.run('conflict'),true)
- assert.equal(c.fetchCount(),0)
+ assert.equal(c.storage.size,1)
+ assert.equal((await server.call({action:'read'})).status,404)
 })
 test('İstemci ağ ve hesap hatalarını Türkçe eşler',async t=>{
  const c=await client(t)
@@ -229,6 +233,246 @@ test('Silinen hesap oturumu temizlenir ve zamanlayıcı tekrar oluşturmaz',asyn
  await c.events['document:visibilitychange'][0]()
  assert.equal(c.fetchCount(),before)
  assert.equal(exists,false)
+})
+async function prepareWorkspace(c){
+ await c.run('api("key").then(r=>importRawKey(r.key))')
+ await c.run('seal(JSON.stringify(seed())).then(content=>api("save",content,0))')
+ c.run('render=()=>{}; authScreen=()=>{}')
+ await c.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(c.run('revision'),1)
+}
+test('Çevrimdışı düzenleme şifreli diskte kalır, yeni sekmede aynı hesapla gönderilir',async t=>{
+ const server=await fixture(t),storage=new Map(),c=await client(t,{server,storage})
+ await prepareWorkspace(c)
+ c.setFetch(async()=>{throw new TypeError('offline')})
+ await c.run('db.name="Yerel Taslak 123"; save()')
+ assert.equal(c.run('dirty'),true)
+ assert.equal(c.run('durableVersion===draftVersion'),true)
+ assert.equal(storage.size,1)
+ assert.ok(![...storage.values()][0].includes('Yerel Taslak 123'))
+ const other=await client(t,{server,storage,uid:'uid-student-b'})
+ other.run('render=()=>{}; setupProfile=()=>{}; authScreen=()=>{}')
+ await other.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(other.run('db'),undefined)
+ assert.equal(storage.size,1)
+ const reopened=await client(t,{server,storage})
+ reopened.run('render=()=>{}; authScreen=()=>{}')
+ await reopened.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(reopened.run('db.name'),'Yerel Taslak 123')
+ assert.equal(reopened.run('dirty'),false)
+ assert.equal(reopened.run('revision'),2)
+ assert.equal(storage.size,0)
+})
+test('Yerel saklama başarısızsa kapanma uyarısı kalır, çevrimiçi yazma yine denenir',async t=>{
+ const c=await client(t)
+ await prepareWorkspace(c)
+ c.failStorage(true);c.setFetch(async()=>{throw new TypeError('offline')})
+ await c.run('db.name="Test"; save()')
+ let warned=false
+ c.events['window:beforeunload'][0]({preventDefault(){warned=true}})
+ assert.equal(warned,true)
+ assert.equal(c.run('dirty'),true)
+ assert.equal(c.storage.size,0)
+ c.setFetch(async(_path,init)=>apiHandler(new Request(host+_path,init),{...c.env},{jwks:c.jwks}))
+ await c.run('push()')
+ assert.equal(c.run('dirty'),false)
+ assert.equal(c.run('revision'),2)
+})
+test('İstek sürerken yeni düzenleme de şifreli saklanır ve iki revizyonla yazılır',async t=>{
+ const c=await client(t)
+ await prepareWorkspace(c)
+ let release,started
+ const waiting=new Promise(r=>started=r),blocked=new Promise(r=>release=r)
+ let calls=0
+ c.setFetch(async(path,init)=>{
+  if(JSON.parse(init.body).action==='save'&&++calls===1){started();await blocked}
+  return apiHandler(new Request(host+path,init),c.env,{jwks:c.jwks})
+ })
+ const first=c.run('db.name="Birinci"; save()')
+ await waiting
+ await c.run('db.name="İkinci"; save(); draftTail')
+ assert.equal(c.run('dirty'),true)
+ assert.equal(c.run('durableVersion===draftVersion'),true)
+ assert.equal((await c.run('readDraft(draftKey)')).local.name,'İkinci')
+ release();await first
+ assert.equal(c.run('revision'),3)
+ assert.equal((await c.run('api("read").then(r=>unlock(r.content))')).name,'İkinci')
+ assert.equal(c.storage.size,0)
+})
+test('İki cihaz aynı gün farklı görev ekler: 409 otomatik birleşir ve iki cihaz da aynı bulut kaydını alır',async t=>{
+ const server=await fixture(t),a=await client(t,{server}),b=await client(t,{server})
+ await prepareWorkspace(a)
+ b.run('render=()=>{}; authScreen=()=>{}')
+ await b.run('openFirebaseWorkspace(currentFirebaseUser())')
+ a.setFetch(async()=>{throw Error('offline')})
+ await a.run('db.tasks.push({id:"a",name:"Matematik",d:now(),done:false}); save()')
+ await b.run('db.tasks.push({id:"b",name:"Türkçe",d:now(),done:false}); save()')
+ assert.equal(a.storage.size,1)
+ a.setFetch((path,init)=>apiHandler(new Request(host+path,init),a.env,{jwks:a.jwks}))
+ await a.events['window:online'][0]()
+ assert.equal(a.run('dirty'),false);assert.equal(a.run('conflict'),false)
+ assert.equal(a.run('revision'),3);assert.equal(a.storage.size,0)
+ await b.run('pull()')
+ assert.equal(b.run('db.tasks.map(t=>t.id).sort().join(",")'),'a,b')
+ assert.equal(a.run('db.tasks.map(t=>t.id).sort().join(",")'),'a,b')
+ assert.equal(b.run('revision'),3)
+})
+test('Aynı alan çakışması seçim gerektirmez: bulut alanı ve bağımsız yerel alan korunur',async t=>{
+ const server=await fixture(t),a=await client(t,{server}),b=await client(t,{server})
+ await prepareWorkspace(a);b.run('render=()=>{}; authScreen=()=>{}')
+ await b.run('openFirebaseWorkspace(currentFirebaseUser())')
+ await b.run('db.name="Bulut"; save()')
+ await a.run('db.name="Yerel"; db.theme="mars"; save()')
+ assert.equal(a.run('dirty'),false);assert.equal(a.run('conflict'),false)
+ assert.equal(a.run('revision'),3);assert.equal(a.storage.size,0)
+ const data=await a.run('api("read").then(r=>unlock(r.content))')
+ assert.equal(data.name,'Bulut');assert.equal(data.theme,'mars')
+ assert.equal(a.run('typeof resolveConflict'),'undefined')
+})
+test('Açık düzenleme formu sırasında çakışma bekler, kapatılınca birleşir',async t=>{
+ const server=await fixture(t),a=await client(t,{server}),b=await client(t,{server})
+ await prepareWorkspace(a);b.run('render=()=>{}; authScreen=()=>{}')
+ await b.run('openFirebaseWorkspace(currentFirebaseUser())')
+ await b.run('db.theme="mars"; save()')
+ await a.run('dlg.open=true; db.name="Yerel"; save()')
+ assert.equal(a.run('dirty'),true);assert.equal(a.run('conflict'),true)
+ assert.equal(a.run('db.name'),'Yerel')
+ await a.run('dlg.open=false; push()')
+ assert.equal(a.run('dirty'),false);assert.equal(a.run('db.theme'),'mars')
+ assert.equal(a.run('db.name'),'Yerel')
+})
+test('Birden çok çevrimdışı taslak aynı hesap açıldığında seçimsiz birleşir',async t=>{
+ const server=await fixture(t),storage=new Map(),a=await client(t,{server,storage}),b=await client(t,{server,storage})
+ await prepareWorkspace(a);b.run('render=()=>{}; authScreen=()=>{}')
+ await b.run('openFirebaseWorkspace(currentFirebaseUser())')
+ for(const c of [a,b])c.setFetch(async()=>{throw Error('offline')})
+ await a.run('db.tasks.push({id:"a",name:"A",done:false}); save()')
+ await b.run('db.tasks.push({id:"b",name:"B",done:false}); save()')
+ assert.equal(storage.size,2)
+ const reopened=await client(t,{server,storage})
+ reopened.run('render=()=>{}; authScreen=()=>{}')
+ await reopened.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(reopened.run('db.tasks.map(t=>t.id).sort().join(",")'),'a,b')
+ assert.equal(reopened.run('dirty'),false);assert.equal(storage.size,0)
+})
+test('Eski hesabın bekleyen isteği yeni hesap oturumuna uygulanmaz',async t=>{
+ const server=await fixture(t),c=await client(t,{server})
+ await prepareWorkspace(c)
+ let release,started
+ const waiting=new Promise(r=>started=r),blocked=new Promise(r=>release=r)
+ c.setFetch(async(path,init)=>{
+  if(JSON.parse(init.body).action==='save'){started();await blocked}
+  return apiHandler(new Request(host+path,init),c.env,{jwks:c.jwks})
+ })
+ const first=c.run('db.name="Eski hesap"; save()')
+ await waiting
+ c.changeUser({uid:'uid-student-b',emailVerified:true})
+ c.run('logout("",false); setupProfile=()=>{}')
+ await c.run('openFirebaseWorkspace(currentFirebaseUser())')
+ release();await first
+ assert.equal(c.run('workspaceUid'),'uid-student-b')
+ assert.equal(c.run('revision'),0)
+ assert.equal(c.run('db'),null)
+ assert.equal((await server.call({action:'read'},{},server.tokenB)).status,404)
+ assert.equal(c.storage.size,1)
+})
+test('Aynı gün bağımsız çalışma kayıtları, denemeler, düzenlemeler ve silme birleşir',async t=>{
+ const c=await client(t)
+ const result=c.run(`(()=>{
+  const b=seed();b.tasks=[{id:'modify',name:'Eski',done:false},{id:'delete',name:'Sil',done:false}]
+  const l=cloneState(b),r=cloneState(b)
+  l.tests.push({id:'left-test'});r.tests.push({id:'right-test'})
+  l.sessions.push({id:'left',d:'2026-12-19',ms:60000});r.sessions.push({id:'right',d:'2026-12-19',ms:60000})
+  l.tasks[0].name='Yeni';r.tasks[0].done=true
+  l.tasks.pop();r.tasks[1].name='Düzenlenen'
+  return mergeSnapshots(b,l,r)
+ })()`)
+ assert.equal(result.sessions.length,2);assert.equal(result.tests.length,2)
+ assert.equal(result.tasks.length,1);assert.equal(result.tasks[0].name,'Yeni');assert.equal(result.tasks[0].done,true)
+})
+test('Kaynak testlerini işaretleme ve geri alma aynı kayıtta birleşir',async t=>{
+ const c=await client(t)
+ const result=c.run(`(()=>{
+  const b=seed();b.books=[{id:'book',name:'Kaynak',outline:[{id:'line',name:'Konu',total:5,n:1,marks:[1]}],total:5,n:1}]
+  const l=cloneState(b),r=cloneState(b)
+  l.books[0].outline[0].marks=[2];r.books[0].outline[0].marks=[1,3]
+  return mergeSnapshots(b,l,r)
+ })()`)
+ assert.equal(result.books[0].outline[0].marks.join(','),'2,3')
+ assert.equal(result.books[0].n,2)
+})
+test('Aynı kronometre iki kez bitirilmez ve eski kronometre yeniden başlamaz',async t=>{
+ const c=await client(t)
+ const result=c.run(`(()=>{
+  const b=seed();b.timer={s:19,start:100,parts:[]}
+  const l=cloneState(b),r=cloneState(b)
+  l.sessions.push({id:'left',timerRun:'timer:100',d:'2026-12-19',ms:1000})
+  r.sessions.push({id:'right',timerRun:'timer:100',d:'2026-12-19',ms:2000})
+  l.timer=zero();r.timer={s:19,start:200,parts:[[100,150]]}
+  return mergeSnapshots(b,l,r)
+ })()`)
+ assert.equal(result.sessions.length,1);assert.equal(result.sessions[0].id,'right')
+ assert.equal(result.timer.start,0);assert.equal(result.timer.parts.length,0)
+})
+test('Bağımsız yeni kronometre önceki oturumun tamamlanmasıyla silinmez',async t=>{
+ const c=await client(t)
+ assert.equal(c.run(`(()=>{const b=seed(),l=cloneState(b),r=cloneState(b);l.timer={s:19,start:200,parts:[]};r.sessions.push({id:'previous',timerRun:'timer:100',d:'2026-12-19',ms:1000});return mergeSnapshots(b,l,r).timer.start})()`),200)
+})
+test('Bozuk bekleyen kayıt korunur, bulut verisinin üzerine yazılmaz',async t=>{
+ const server=await fixture(t),storage=new Map(),c=await client(t,{server,storage})
+ await prepareWorkspace(c)
+ c.setFetch(async()=>{throw Error('offline')})
+ await c.run('db.name="Bekleyen"; save()')
+ const key=[...storage.keys()][0];storage.set(key,'broken')
+ const reopened=await client(t,{server,storage})
+ reopened.run('render=()=>{}; authScreen=()=>{}')
+ await reopened.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(reopened.run('db'),null)
+ assert.equal(storage.get(key),'broken')
+ assert.equal((await (await server.call({action:'read'})).json()).revision,1)
+})
+test('Sunucu kaydı alıp yanıt kaybolursa yeniden açılış gereksiz yazma yapmaz',async t=>{
+ const server=await fixture(t),storage=new Map(),c=await client(t,{server,storage})
+ await prepareWorkspace(c)
+ c.setFetch(async(path,init)=>{await apiHandler(new Request(host+path,init),c.env,{jwks:c.jwks});throw Error('response lost')})
+ await c.run('db.name="Kaydedilen"; save()')
+ assert.equal(storage.size,1)
+ const reopened=await client(t,{server,storage})
+ reopened.run('render=()=>{}; authScreen=()=>{}')
+ await reopened.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(reopened.run('revision'),2)
+ assert.equal(reopened.run('db.name'),'Kaydedilen')
+ assert.equal(reopened.run('dirty'),false)
+ assert.equal(storage.size,0)
+})
+test('Onayı kaybolan yazmadan sonra bulutta silinen kaydı eski taslak geri getirmez',async t=>{
+ const server=await fixture(t),storage=new Map(),a=await client(t,{server,storage}),b=await client(t,{server})
+ await prepareWorkspace(a)
+ a.setFetch(async(path,init)=>{await apiHandler(new Request(host+path,init),a.env,{jwks:a.jwks});throw Error('response lost')})
+ await a.run('db.tasks.push({id:"removed",name:"Geçici",done:false}); save()')
+ assert.equal(storage.size,1)
+ b.run('render=()=>{}; authScreen=()=>{}')
+ await b.run('openFirebaseWorkspace(currentFirebaseUser())')
+ await b.run('db.tasks=[]; save()')
+ const reopened=await client(t,{server,storage})
+ reopened.run('render=()=>{}; authScreen=()=>{}')
+ await reopened.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(reopened.run('db.tasks.length'),0)
+ assert.equal(reopened.run('revision'),3)
+ assert.equal(storage.size,0)
+})
+test('Bulut hesabı silinmişse bekleyen taslak otomatik olarak yeniden hesap oluşturmaz',async t=>{
+ const server=await fixture(t),storage=new Map(),c=await client(t,{server,storage})
+ await prepareWorkspace(c)
+ c.setFetch(async()=>{throw Error('offline')})
+ await c.run('db.name="Bekleyen"; save()')
+ await server.call({action:'remove',revision:1})
+ const reopened=await client(t,{server,storage})
+ reopened.run('render=()=>{}; authScreen=()=>{}; setupProfile=()=>{throw Error("should not recreate")}')
+ await reopened.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(reopened.run('db'),null)
+ assert.equal(storage.size,1)
+ assert.equal((await server.call({action:'read'})).status,404)
 })
 function serviceWorker(t,{failInstall=false,offline=false}={}){
  const listeners={},data=new Map(),deleted=[],requests=[],cacheNames=['odak-shell-old']

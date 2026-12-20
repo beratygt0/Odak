@@ -1,25 +1,25 @@
 'use strict'
 
-const CACHE='odak-shell-62fcefccd7777d17'
-const INTEGRITY={"/":"sha256-yL5l/a6uFpgvTSOcGzzV6O+Ak+3WlYzIkcpVdgFR4PY=","/manifest.webmanifest":"sha256-i7d4K9poJTWoeLoNv6rJzpVnju/ld1te+D2fl+19pEw=","/app.css?v=8i3":"sha256-D86FocgqcJhKLD1tapv66df0TSGZ+5ZOZ1Wg7O2rK3k=","/study.css?v=9a1":"sha256-GgkrOIf6e1Ap918HRM2L4RXkgQEhK7bo96l7wzsYcI8=","/startup.js?v=8i3":"sha256-YMc5BVfsvfS4J02UUJEmb6au2T5Xl7BvQ1PabYEAXIw=","/app.js?v=8i3":"sha256-wVepX5w1q0WRLLziJH+9dc/4iSx69P4B2EzBidGw3kA=","/pwa.js?v=8i3":"sha256-HHrtO2WIlPqrXqtcDRB6aQ9ozU6gDoFCo4gCOl/DcKo=","/profile.js?v=8i3":"sha256-9ll1q+1K9Q2mZJUC+gF0bW3K6mB/b7tqCIvKTt06KRw=","/lessons.js?v=8i3":"sha256-9m/xU1fvXGTXL+X41Q5ikePT41By2FknZ2HbUR897Lo=","/resources.js?v=8i3":"sha256-8KMdnSmd/W0tyT7LEbh3Q02NCVQgOliXa3JX5KHOmdU=","/sessions.js?v=8i3":"sha256-7RLsOHPezqLoFOYKV/pK8GM9WfJh9NEuQkpyO8ZW4nc=","/analytics.js?v=8i3":"sha256-gvZiaHCwXfZVuwNKMEWu7QlB+xTznV1rpMPq+meUsrU=","/exams.js?v=8i3":"sha256-UWQBtyevhvOaDgvaiSvB+Gfw9mK8wnwQ6GwOygqFHuw=","/theme.js?v=8i3":"sha256-drrVR4Yn+ygtg3CD+BCdKD2gMMdQNqu8Xelprf7GLsE=","/firebase-config.js?v=9a1":"sha256-dk3jB4Drdb6jC1hglXtC0aMGtJliuFie2tBn1b5bfjs=","/auth.js?v=9a2":"sha256-FbDW08isESm/AfvYH201P83g0D+73iSWQa9tHsDpp0k=","/sync.js?v=9a2":"sha256-5JaT+Sb6npxOP4wQ48KaLKeJ41eMddC2MJ5rBicKnGo=","/icon.svg":"sha256-G+uOPS8ouKK2Vt5+F9RSk7cMcYweH76Dd9QAXzRLjiA=","/mars.svg":"sha256-5G3lUydT7EMo8PisnypWP3jGRWWt3dq7GIYAHHVHuIg=","/neptune.svg":"sha256-oaVSfJbZR6m5OGz5H6NiVkrPGhjhimzzgq7HSXKn5Lk=","/night.svg?v=3":"sha256-92Ez5zz4wx1cfny8XGOUTg0RmTX8yDYAwKXcfQjpLrQ=","/odak-pwa.svg":"sha256-F2/8bSAVg3yYW6TyCFpUHen5Bw3MH5I2osQbySBgglY=","/odak-180.png":"sha256-TnZW+xGr+vUtlezwW8kKh7KmxDVCaaPUnzpBaORix0A=","/odak-192.png":"sha256-GOq5BUnARCLjOgHPPabkz3ik6NCKu8JceEsLyysPC28=","/odak-512.png":"sha256-/dcstQBGQbPh4knSattOTDOPOeiNOiUUoYqGTL/kKW0=","/odak-maskable-512.png":"sha256-2Uc1l0y8lZzddK8EtVa8utkOVxnOIBXsoPaVVaOZg3Y="}
+const CACHE='odak-shell-36c385ed99a45764'
+const INTEGRITY={"/":"sha256-E2aEGkACo+E+t/I0IsbuhI7DLyFGRT/o/LCiG0QWQwY=","/manifest.webmanifest":"sha256-i7d4K9poJTWoeLoNv6rJzpVnju/ld1te+D2fl+19pEw=","/app.css?v=8i3":"sha256-D86FocgqcJhKLD1tapv66df0TSGZ+5ZOZ1Wg7O2rK3k=","/study.css?v=9a1":"sha256-GgkrOIf6e1Ap918HRM2L4RXkgQEhK7bo96l7wzsYcI8=","/startup.js?v=8i3":"sha256-YMc5BVfsvfS4J02UUJEmb6au2T5Xl7BvQ1PabYEAXIw=","/app.js?v=9b2":"sha256-D/fRkjlHgbJwtFLkgLWAKZpL3dZVOsvGxsOxpEwu+CI=","/pwa.js?v=9b1":"sha256-waHSNcWdq+xx+Ybg7sPsSdzdV3fioho1QQ+sIdGlIrQ=","/profile.js?v=8i3":"sha256-9ll1q+1K9Q2mZJUC+gF0bW3K6mB/b7tqCIvKTt06KRw=","/lessons.js?v=8i3":"sha256-9m/xU1fvXGTXL+X41Q5ikePT41By2FknZ2HbUR897Lo=","/resources.js?v=8i3":"sha256-8KMdnSmd/W0tyT7LEbh3Q02NCVQgOliXa3JX5KHOmdU=","/sessions.js?v=9b2":"sha256-HfaRHLXuSpuMefMptui4KL0z1MCYAWdDid758xDUUwE=","/analytics.js?v=8i3":"sha256-gvZiaHCwXfZVuwNKMEWu7QlB+xTznV1rpMPq+meUsrU=","/exams.js?v=8i3":"sha256-UWQBtyevhvOaDgvaiSvB+Gfw9mK8wnwQ6GwOygqFHuw=","/theme.js?v=8i3":"sha256-drrVR4Yn+ygtg3CD+BCdKD2gMMdQNqu8Xelprf7GLsE=","/firebase-config.js?v=9a1":"sha256-dk3jB4Drdb6jC1hglXtC0aMGtJliuFie2tBn1b5bfjs=","/auth.js?v=9b1":"sha256-yblPNNCAa0yfBVUalbNSsO91KBmXnHX0gULKB4RGcNA=","/sync.js?v=9b2":"sha256-ZJ+Fiy6D8Jt0R33wRX0XqLAU7V5vaXy6YzjQWSal1+s=","/icon.svg":"sha256-G+uOPS8ouKK2Vt5+F9RSk7cMcYweH76Dd9QAXzRLjiA=","/mars.svg":"sha256-5G3lUydT7EMo8PisnypWP3jGRWWt3dq7GIYAHHVHuIg=","/neptune.svg":"sha256-oaVSfJbZR6m5OGz5H6NiVkrPGhjhimzzgq7HSXKn5Lk=","/night.svg?v=3":"sha256-92Ez5zz4wx1cfny8XGOUTg0RmTX8yDYAwKXcfQjpLrQ=","/odak-pwa.svg":"sha256-F2/8bSAVg3yYW6TyCFpUHen5Bw3MH5I2osQbySBgglY=","/odak-180.png":"sha256-TnZW+xGr+vUtlezwW8kKh7KmxDVCaaPUnzpBaORix0A=","/odak-192.png":"sha256-GOq5BUnARCLjOgHPPabkz3ik6NCKu8JceEsLyysPC28=","/odak-512.png":"sha256-/dcstQBGQbPh4knSattOTDOPOeiNOiUUoYqGTL/kKW0=","/odak-maskable-512.png":"sha256-2Uc1l0y8lZzddK8EtVa8utkOVxnOIBXsoPaVVaOZg3Y="}
 const SHELL=[
  '/',
  '/manifest.webmanifest',
  '/app.css?v=8i3',
  '/study.css?v=9a1',
  '/startup.js?v=8i3',
- '/app.js?v=8i3',
- '/pwa.js?v=8i3',
+ '/app.js?v=9b2',
+ '/pwa.js?v=9b1',
  '/profile.js?v=8i3',
  '/lessons.js?v=8i3',
  '/resources.js?v=8i3',
- '/sessions.js?v=8i3',
+ '/sessions.js?v=9b2',
  '/analytics.js?v=8i3',
  '/exams.js?v=8i3',
  '/theme.js?v=8i3',
  '/firebase-config.js?v=9a1',
- '/auth.js?v=9a2',
- '/sync.js?v=9a2',
+ '/auth.js?v=9b1',
+ '/sync.js?v=9b2',
  '/icon.svg',
  '/mars.svg',
  '/neptune.svg',

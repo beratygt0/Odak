@@ -12,7 +12,7 @@ Odak, YKS öğrencisinin planını, gerçek çalışma süresini, kullandığı 
 
 ## İlk kullanım ve profil
 
-Takma ad ile kayıt oluşturulur. Rastgele özel giriş kodu gösterilir. E-posta zorunlu değildir. Diğer cihazda kod ile aynı hesaba giriş yapılır. Kullanıcı cihazda hatırlamayı seçebilir. Kodu bilen kişi hesaba erişebilir ve kaybolursa sıfırlama özelliği bulunmaz.
+Firebase Authentication ile Google veya e-posta/şifre kullanılır; e-posta doğrulaması, şifre sıfırlama ve oturum kalıcılığı desteklenir. Diğer cihazda aynı hesapla giriş yapılır. Eski giriş kodu sistemi kaldırılmıştır.
 
 Hedef alanları isteğe bağlıdır. Puan türü, bölüm (özel bölüm yazılabilir), hedef sıralama ve günlük dakika hedefi kaydedilir. Eski `university` (hedef üniversite) alanı ilk kurulum formunda gizlidir; ancak ayarlar/hedef düzenleme formunda (`profile.js`, `editing=true`) hâlâ isteğe bağlı olarak görünür. Sıralama 1–9.999.999 arasında tam sayı, günlük hedef 1–1440 dakika veya boş olabilir. Sınav tarihi lessons.js'de sabit 19 Haziran 2027; arayüz AYT/YDT için 20 Haziran bilgisini de gösterir. Bu değer kaynak kodundaki tarihtir, gelecekteki ÖSYM takvimleri ayrıca doğrulanarak güncellenmelidir.
 
@@ -50,13 +50,13 @@ TYT 120 soru, AYT puan türü için ilgili 80 soru, YDT 80 soru. TYT sosyal ve f
 
 Haftalık grafik pazartesi–pazar, aylık grafik seçili takvim ayının başından sonuna kadar. Çubuklar ders sürelerinin oranıyla renklenir. Gün seçilince o günün ders dağılımı ve saat aralıkları gösterilir. Eski veya elle eklenmiş kayıtlarda gerçek başlangıç/bitiş bilinmiyorsa kesin saat uydurulmaz. Haftalar ve aylar arasında gezinilebilir. Gelecek günler etkileşim dışıdır.
 
-Ayarlar tema, profil ve hedefleri, ayrıca PWA kurulum rehberini içerir. Kullanıcıya yönelik JSON yedekleme, dışa/içe aktarma ve eski arşivden geri yükleme seçenekleri bulunmaz. Şifreli bulut kaydı ve cihazlar arası senkronizasyon korunur; altyapı düzeyindeki yedekleme/kurtarma ürün içi kayıt dışa aktarmadan ayrıdır. Satürn, Mars ve Neptün temaları vardır. Türkçe, koyu ve telefon uyumlu görünüm ürün kimliğidir.
+Ayarlar tema, profil ve hedefleri, ayrıca PWA kurulum rehberini içerir. Kullanıcıya yönelik JSON yedekleme, dışa/içe aktarma ve eski arşivden geri yükleme seçenekleri bulunmaz. Şifreli bulut kaydı ve cihazlar arası senkronizasyon otomatik çalışır; ayrı kayıtlar birleşir, kullanıcıdan kayıt sürümü seçmesi istenmez; altyapı düzeyindeki yedekleme/kurtarma ürün içi kayıt dışa aktarmadan ayrıdır. Satürn, Mars ve Neptün temaları vardır. Türkçe, koyu ve telefon uyumlu görünüm ürün kimliğidir.
 
 ## PWA kurulumu ve çevrimdışı sınırı
 
-Odak, desteklenen iOS/Android tarayıcılarından ana ekrana eklenebilir. iOS'ta Safari paylaşım menüsünü anlatan rehber, Android'de tarayıcı olayı destekliyorsa doğrudan yükleme düğmesi sunulur. Kurulum ekranı ertelendiğinde tercih yalnızca o sekmenin oturumunda saklanır; uygulama standalone görünümde açılırsa kurulum ekranı gösterilmez. Kurulumun Safari'den ayrı bir depolama alanı kullanması mümkündür: giriş kodu veya cihaz hatırlama ayarı otomatik aktarılmayabilir; aynı kodla giriş yapıldığında şifreli bulut kaydı ve revizyon korunur.
+Odak, desteklenen iOS/Android tarayıcılarından ana ekrana eklenebilir. iOS'ta Safari paylaşım menüsünü anlatan rehber, Android'de tarayıcı olayı destekliyorsa doğrudan yükleme düğmesi sunulur. Kurulum ekranı ertelendiğinde tercih yalnızca o sekmenin oturumunda saklanır; uygulama standalone görünümde açılırsa kurulum ekranı gösterilmez. Kurulumun Safari'den ayrı bir depolama alanı kullanması mümkündür: oturum veya cihaz hatırlama ayarı otomatik aktarılmayabilir; aynı hesapla giriş yapıldığında şifreli bulut kaydı ve revizyon korunur.
 
-Service worker uygulama kabuğunu çevrimdışı açabilmek için önbelleğe alır; API yanıtları ve kullanıcı verileri cache dışıdır. Çevrimdışı hesap erişimi ve sekme kapanınca korunacak kalıcı yazma kuyruğu henüz sağlanmaz. Ağ kesikken değişiklikler bekleyebilir; daha sonra çevrimdışı veri koruma ve çakışma kurtarma ayrıca geliştirilmelidir.
+Service worker uygulama kabuğunu çevrimdışı açabilmek için önbelleğe alır; API yanıtları ve kullanıcı verileri cache dışıdır. Açık oturumda yapılan değişiklikler, tarayıcı depolaması kullanılabiliyorsa şifreli olarak saklanır ve aynı hesapla çevrimiçi yeniden açıldığında geri alınabilir. Çakışan değişiklikler Bulut düğmesinden incelenir. İnternetsiz ilk giriş/hesap açma ve depolamanın zorla silinmesi durumunda kurtarma desteklenmez.
 
 ## Kapsam dışı veya henüz doğrulanmamış
 
