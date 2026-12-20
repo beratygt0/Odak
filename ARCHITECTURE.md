@@ -31,6 +31,7 @@ Uygulama sade HTML, CSS ve JavaScript ile yazılmıştır. Framework, harici UI 
 | theme.js | themes/planets, tema önizleme, meta/icon, saat bazlı gökyüzü SVG üretimi |
 | firebase-config.js | Herkese açık Firebase Web istemci yapılandırma şablonu (`isFirebaseConfigured()`) |
 | auth.js | Firebase Auth Web SDK sarmalayıcısı (Google, e-posta/şifre, e-posta doğrulama, şifre sıfırlama, oturum kalıcılığı, çıkış, hesap silme, Türkçe hata eşleme) |
+| offline.js | Güvenilen cihaz izni, şifreli son onaylı çalışma alanı, IndexedDB CryptoKey, cihaz erişiminin iptali |
 | sync.js | Firebase Auth giriş/kayıt/doğrulama/şifre sıfırlama ekranları, AES-GCM, REST istemcisi, save/push/pull, şifreli bekleyen kayıt ve çakışma birleştirme |
 | app.css | Temel koyu tasarım, sayfa düzeni, bileşenler, mobil navigasyon |
 | study.css | Çalışma akışları, kaynak hiyerarşisi, grafik, temalar, animasyon ve ek mobil kurallar |
@@ -46,7 +47,7 @@ Kaynaklar üretim deposunda düz köktedir. Eski arşivlerde public/ ve tools/ g
 
 ## İstemci akışı
 
-Betikler klasik script olarak yüklenir ve global yardımcıları paylaşır. index.html içindeki sıra app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → firebase-config → auth → sync şeklindedir (startup betiği önce yüklenir). Fonksiyon bildirimleri ve bazı ortak değişkenler diğer betiklere bağlıdır. Yeni kütüphane veya ES module düzenine geçmeden önce bu bağımlılıkları incele. Oturum açma ve ilk çizim sync.js sonundadır.
+Betikler klasik script olarak yüklenir ve global yardımcıları paylaşır. index.html içindeki sıra app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → firebase-config → offline → auth → sync şeklindedir (startup betiği önce yüklenir). Fonksiyon bildirimleri ve bazı ortak değişkenler diğer betiklere bağlıdır. Yeni kütüphane veya ES module düzenine geçmeden önce bu bağımlılıkları incele. Oturum açma ve ilk çizim sync.js sonundadır.
 
 Uygulama `db` adlı bellekteki tek kullanıcı durumunu tutar. URL hash ile Bugün, Kaynaklar, Tekrarlar, Denemeler ve İstatistikler arasında geçiş yapar. render() görevi sayfayı baştan çizmek, tick() zamanla değişen öğeleri güncellemektir. data-act öznitelikleri act() üzerinden olay delegasyonu sağlar. modal() ortak form/girdi/silme akışını yönetir. Kullanıcı metni esc() ile kaçışlanır. Yazılan değişiklik save() ile dirty olarak işaretlenir; scheduleDraft() AES-GCM ile şifreli anlık görüntüyü localStorage içinde hesap bazlı benzersiz anahtarda tutar. push() yerel yazma girişimini bekler, yalnız sunucu revizyon onayından sonra ilgili taslağı temizler. Yeni düzenlemeler ağ isteğinden bağımsız olarak sıraya girer. 409 durumunda push() otomatik olarak güncel bulut kaydını okuyup kimlik ve alan düzeyinde birleştirerek revizyonlu yazmayı tekrar dener. Uyumsuz aynı alanlarda bulut, mevcut kaydın silinmesi karşısında silme kazanır; açık form kapandığında sürdürülür. Ayrıntı DATABASE.md. 
 
@@ -54,7 +55,9 @@ Kullanıcıya yönelik JSON yedek dışa/içe aktarma kontrolleri kaldırılmı�
 
 Yerel tarihler YYYY-MM-DD, epoch süreleri milisaniye, hedef/görev süreleri dakika, gün içindeki spans değerleri milisaniye kullanır. Yedek kimlikleri UUID'dir. İstatistikler kaynak sürelerini ve dersleri birlikte değerlendirir. Süreyi iki kez sayma. Kaynak adı değişse bile eski oturumun anlamı korunmalı. Ders kimlikleri array indeksleri olduğundan mevcut sıralamayı bozma. Yeni konu katalogları eklenebilir fakat eski indeksler değişmemelidir.
 
-PWA kaydı pwa.js içinde yapılır. Service worker yalnızca allowlist'teki statik kabuğu sürümlü cache'e alır; API ve hesap içeriği cache edilmez. Worker kendi bütünlük (SHA-256) doğrulamalı sürümünün önbellekteki ana sayfasını ve varlıklarını kullanır. Yeni sürüm bütün dosyalar başarıyla doğrulandığında hazırlanır. Uygulama güncellemesi yeni worker'ı kendiliğinden etkinleştirmez; kullanıcı eylemi gerekir. Çalışan veya bitmemiş kronometre boyunca yenileme düğmesi devre dışıdır ve controller değişiminde de otomatik yenileme ertelenir. Bu kabuk önbelleği kullanıcı verisi saklamaz; şifreli bekleyen kayıt mekanizması ayrı olarak sync.js tarafından yönetilir.
+PWA kaydı pwa.js içinde yapılır. Service worker yalnızca allowlist'teki statik kabuğu SHA-256 bütünlük denetimiyle sürümlü cache'e alır; API ve hesap içeriği cache edilmez. Ana sayfa çevrimiçi ağ öncelikli, başarısız ağda mevcut doğrulanmış kabuk önceliklidir. Yeni worker dosyalar tamamen hazır olduğunda otomatik etkinleştirilir; açık form, çalışan veya bitmemiş kronometre, bekleyen kayıt ve hesap işlemi boyunca sayfa yenileme ertelenir. Önceki worker'da eski onay düğmesi ilk geçişte görülebilir.
+
+`offline.js` yalnızca oturumu açık tutmayı seçen cihaz için UID/cihaz erişim işareti ve IndexedDB'de son onaylı görüntü/revizyon ile çıkarılamayan CryptoKey saklar. Sync.js çevrimdışı açılışta bu görüntüyü ve şifreli taslakları yükler; kullanıcı oturumunu taklit etmez ve gerçek Firebase token olmadan sunucu isteği göndermez. Ağ dönünce doğrulanmış read → push/pull üzerinden mevcut 409 birleştirmesi kullanılır. Yerel cihaz erişimi iptali ve sonraki çevrimiçi Firebase çıkış işareti auth.js ile birlikte ele alınır. Kullanıcı verilerinin Cache Storage içindeki uygulama kabuğuyla karışmaması gerekir.
 
 ## Arka uç
 

@@ -20,9 +20,11 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir y
 - Haftalık/aylık ders bazlı grafikler, günlük çalışma zaman çizelgesi, seri.
 - Satürn, Mars ve Neptün temaları, çalışma ile değişen gezegen görünümü.
 - Şifreli bulut kaydı ve cihazlar arası senkronizasyon.
-- iOS/Android ana ekrana yüklenebilen PWA, kurulum rehberi ve kullanıcı onaylı uygulama güncellemeleri.
+- iOS/Android ana ekrana yüklenebilen PWA, kurulum rehberi ve güvenli otomatik uygulama güncellemeleri.
 
-PWA'nın çevrimdışı önbelleği yalnızca statik uygulama kabuğunu kapsar. Oturum açıkken kaydedilmemiş değişiklikler hesap anahtarıyla şifrelenerek ilgili tarayıcıda bekletilir; aynı hesapla çevrimiçi açıldığında geri alınabilir. İnternetsiz yeni hesap açma/giriş desteklenmez. Çakışmalar normal kullanımda otomatik birleştirilir; kullanıcıdan cihaz veya bulut sürümü seçmesi istenmez. Aynı alan çakışmasında kabul edilmiş bulut değeri önceliklidir. Ayrıntı için [DATABASE.md](DATABASE.md) ve [ROADMAP.md](ROADMAP.md) dosyalarına bak.
+Oturumu açık tutmayı seçen kullanıcılar, cihaz ilk kez çevrimiçi olarak hazırlandıktan sonra uygulamayı kapatıp internetsiz yeniden açabilir; kronometre, görev, kaynak, tekrar, deneme ve istatistikler yerel çalışır. Yeni giriş, e-posta doğrulama, şifre sıfırlama ve hesap silme ağ gerektirir. Mevcut eski oturumlar için Hesabım → Bu cihazda çevrimdışı erişimi aç seçeneği bir kez kullanılabilir. Son onaylı çalışma alanı, IndexedDB'de çıkarılamayan AES-GCM CryptoKey ile şifreli saklanır; bekleyen düzenlemeler önceki şifreli taslak mekanizmasında tutulur ve bağlantı dönünce gerçek Firebase hesabı doğrulanarak otomatik eşitlenir. Ortak cihazlarda oturumu açık tutma. Tarayıcı verileri silinirse veya cihaz depolamayı tahliye ederse çevrimdışı kopya kaybolabilir.
+
+Bilgisayar ve PWA çevrimiçi açılışlarında en güncel HTML ağdan istenir; bağlantı yoksa bütünlüğü doğrulanmış statik kabuk açılır. Yeni sürüm güvenli olduğunda otomatik etkinleşir; açık form, kronometre ve bekleyen kayıt sürerken sayfa yenilenmez. Önceki sürümden geçişte eski güncelleme düğmesi bir kez görünebilir. Çakışmalar normal kullanımda otomatik birleştirilir; kullanıcıdan cihaz veya bulut sürümü seçmesi istenmez. Aynı alan çakışmasında kabul edilmiş bulut değeri önceliklidir. Ayrıntı için [DATABASE.md](DATABASE.md) ve [ROADMAP.md](ROADMAP.md) dosyalarına bak.
 Kullanıcıya yönelik JSON dışa/içe aktarma ve arşiv kurtarma sunulmaz. Şifreli bulut kaydı korunur; sistem düzeyindeki altyapı yedekleme süreci [BACKUP.md](BACKUP.md) içinde açıklanır.
 
 ## Devralma ve geliştirme

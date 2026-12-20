@@ -9,7 +9,20 @@ const sameState=(a,b)=>{
  const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v
  return JSON.stringify(stable(a))===JSON.stringify(stable(b))
 }
-const sessionCurrent=(sid,uid)=>sid===sessionId&&(!uid||currentFirebaseUser()?.uid===uid)
+const sessionCurrent=(sid,uid)=>sid===sessionId&&(!uid||(
+ offlineOnly?offlineAccessMatches(uid)&&(!currentFirebaseUser()||currentFirebaseUser()?.uid===uid):currentFirebaseUser()?.uid===uid))
+const offlineNow=()=>offlineOnly||networkOffline()
+async function accountDraftPrefix(uid){
+ return 'odak.pending.v1.'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',utf.encode('firebase:'+uid))))+'.'
+}
+function resetWorkspaceOpening(uid){
+ const sid=++sessionId
+ workspaceUid=uid;draftKey='';draftPrefix='';draftVersion=0;durableVersion=-1;baseSnapshot=null;draftTail=Promise.resolve();recoveryKeys=[];syncProblem='';pendingWriteId='';clearRetry()
+ dirty=conflict=writing=reading=false;offlineCacheReady=false
+ gate.hidden=false;inside.hidden=true
+ gate.innerHTML='<p class="opening">Çalışma alanın açılıyor…</p>'
+ return sid
+}
 function pendingKeys(){
  if(!draftPrefix)return []
  return Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k?.startsWith(draftPrefix))
@@ -183,9 +196,10 @@ function mergeSnapshots(base,local,remote){
 }
 function syncStatus(){
  if(writing)return 'Kaydediliyor…'
- if(!dirty)return 'Eşitlendi'
+ if(!dirty)return offlineNow()?'Çevrimdışı':'Eşitlendi'
  if(syncProblem)return syncProblem
  if(durableVersion!==draftVersion)return 'Kaydedilemedi · Tekrar dene'
+ if(offlineNow())return 'Çevrimdışı · Cihaza kaydedildi'
  return conflict?'Eşitleme bekliyor':'Bağlantı bekleniyor'
 }
 function state(t){const n=$('#cloud');if(n){n.textContent=t;n.classList.toggle('retry',/bekliyor|kaydedilemedi|Kaydedilemedi|bulunamadı|sınırına|Eşitleme hatası/.test(t))}}
@@ -209,7 +223,7 @@ async function importRawKey(keyHex,sid=sessionId,uid=workspaceUid){
 async function seal(raw,key=cipher){const iv=bytes(12),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,utf.encode(raw)),out=new Uint8Array(ct.byteLength+12);out.set(iv);out.set(new Uint8Array(ct),12);return b64(out)}
 async function unlock(value,key=cipher){const raw=Uint8Array.from(atob(value),n=>n.charCodeAt(0));return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))))}
 async function buildHeaders(forceRefresh=false,uid=workspaceUid,sid=sessionId){
- if(!sessionCurrent(sid,uid))throw Object.assign(Error('Oturum değişti.'),{status:401})
+ if(!sessionCurrent(sid,uid)||pendingSignout()||uid&&currentFirebaseUser()?.uid!==uid)throw Object.assign(Error('Oturum değişti.'),{status:401})
  const token=await getFirebaseToken(forceRefresh)
  if(!sessionCurrent(sid,uid))throw Object.assign(Error('Oturum değişti.'),{status:401})
  if(!token){const err=new Error('Oturum süresi doldu. Lütfen yeniden giriş yap.');err.status=401;throw err}
@@ -219,7 +233,7 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
  if(content?.length>940000)throw Error('Hesap verisi sınırına ulaştı. Daha fazla kayıt eklenemiyor.')
  let r,headers
  try{headers=await buildHeaders(retried,uid,sid)}
- catch(e){const err=new Error(e.message||'Oturum doğrulanamadı.');err.status=e.status||401;throw err}
+ catch(e){const err=new Error(e.message||'Oturum doğrulanamadı.');err.status=e.status??(e.code==='auth/network-request-failed'?0:401);throw err}
  try{r=await fetch('/api/cloud',{method:'POST',headers,cache:'no-store',body:JSON.stringify({action,content,revision:rev}),signal:AbortSignal.timeout(15000)})}
  catch(e){const error=new Error(e?.name==='TimeoutError'?'Bağlantı zaman aşımına uğradı. Yeniden dene.':'Odak sunucusuna bağlanılamadı. İnternet bağlantını kontrol edip yeniden dene.');error.status=0;throw error}
  if(r.status===401&&!retried)return api(action,content,rev,true,uid,sid)
@@ -249,6 +263,7 @@ function save(){
 }
 async function push(){
  if(writing||deleting||!dirty||!db)return
+ if(offlineNow()){await draftTail;state(syncStatus());return}
  clearRetry()
  writing=true;syncProblem='';state('Kaydediliyor…')
  const sid=sessionId,uid=workspaceUid,key=cipher
@@ -268,6 +283,8 @@ async function push(){
     if(db.track!==merged.track)kind=suggestedExam(merged)
     db=merged;revision=remote.revision;baseSnapshot=cloneState(next);conflict=false
     render()
+    await cacheOfflineBase(next,remote.revision,sid,uid,key)
+    if(!sessionCurrent(sid,uid))return
     if(sameState(db,next)){
      const version=draftVersion
      await draftTail
@@ -289,6 +306,8 @@ async function push(){
    if(r.revision!==rev+1)throw Error('Bulut kaydı doğrulanamadı.')
    revision=r.revision;baseSnapshot=snapshot
    if(writeId)db._syncReceipts=cloneState(snapshot._syncReceipts)
+   await cacheOfflineBase(snapshot,r.revision,sid,uid,key)
+   if(!sessionCurrent(sid,uid))return
    if(version===draftVersion&&sameState(snapshot,db)){
     await draftTail
     if(!sessionCurrent(sid,uid))return
@@ -299,6 +318,7 @@ async function push(){
  }catch(e){
   if(!sessionCurrent(sid,uid))return
   dirty=true
+  if([401,403,404].includes(e.status))revokeOfflineAccess(uid)
   if(e.status===404){conflict=true;syncProblem='Hesap kaydı bulunamadı'}
   else if(e.status!==0)syncProblem=e.status===413||e.message.includes('sınırına')?'Kayıt sınırına ulaşıldı':'Eşitleme hatası · Tekrar dene'
   // Network failures remain queued; explicit non-network errors must be visible.
@@ -309,6 +329,7 @@ async function push(){
 }
 async function pull(){
  if(!db||writing||deleting||dirty||reading||dlg.open||document.hidden)return
+ if(offlineNow()){state(syncStatus());return}
  reading=true;const rev=revision,sid=sessionId,uid=workspaceUid
  try{
   const r=await api('read',undefined,rev,false,uid,sid)
@@ -318,11 +339,12 @@ async function pull(){
    if(!writing&&!dirty&&rev===revision&&sessionCurrent(sid,uid)&&!dlg.open){
     if(db.track!==next.track)kind=suggestedExam(next)
     db=next;revision=r.revision;baseSnapshot=cloneState(next);render();state('Eşitlendi')
+    await cacheOfflineBase(next,r.revision,sid,uid,cipher)
    }
-  }
+  }else if(!offlineCacheReady)await cacheOfflineBase(baseSnapshot,revision,sid,uid,cipher)
  }catch(e){
   if(!sessionCurrent(sid,uid))return
-  if((e.status===404||e.status===401)&&!dirty&&!writing)logout()
+  if([404,401,403].includes(e.status)&&!dirty&&!writing)logout()
   else state('Bağlantıyı denetle')
  }finally{if(sid===sessionId)reading=false}
 }
@@ -373,7 +395,7 @@ function authScreen(view='signin',err='',info='',draft={}){
   :`${isSignup?`<label>Sana nasıl hitap edelim?<input name="nickname" maxlength="24" autocomplete="name" placeholder="Adın veya takma adın" value="${esc(draft.name||'')}" required></label>`:''}
    <label>E-posta<input name="email" type="email" required autocomplete="email" placeholder="ornek@eposta.com" value="${esc(draft.email||'')}"></label>
    <label>Şifre<input name="password" type="password" required minlength="6" autocomplete="${isSignup?'new-password':'current-password'}" placeholder="${isSignup?'En az 6 karakter':'Şifren'}"></label>
-   <label class="left"><input type="checkbox" name="keep" ${draft.keep===false?'':'checked'}>Bu cihazda oturumu açık tut</label>`
+   <label class="left"><input type="checkbox" name="keep" ${draft.keep===false?'':'checked'}>Bu cihazda oturumu açık tut (çevrimdışı erişim)</label>`
  const btnText=isReset?'Sıfırlama bağlantısı gönder':isSignup?'Hesap oluştur':'Giriş yap'
  gate.innerHTML=`<div class="welcome"><div class="scenery"><div class="left"><img src="/icon.svg" width="41" alt="">Odak</div></div><div class="welcomeBody">
  <h1>${headingText}</h1><p>${descText}</p>
@@ -386,7 +408,7 @@ function authScreen(view='signin',err='',info='',draft={}){
   ${isReset?'<button type="button" class="text" id="backSignin">Giriş ekranına dön</button>':
     (isSignup?'':'<button type="button" class="text" id="forgotBtn">Şifremi unuttum</button>')}
  </div>
- <small>Çalışma verilerin şifrelenerek bulutta saklanır. Ortak cihazda oturumu açık bırakma.</small></div></div>`
+ <small>Çalışma verilerin şifrelenerek saklanır. Çevrimdışı erişim için yalnızca kendi cihazında oturumu açık tut.</small></div></div>`
  $('#problem').textContent=err
  $('#info').textContent=info
  for(const tab of gate.querySelectorAll('[data-view]'))tab.onclick=()=>authScreen(tab.dataset.view,'','',draft)
@@ -464,8 +486,10 @@ async function createFirebaseWorkspace(name,goals={}){
   const remote=await api('save',content,0,false,uid,sid)
   if(!sessionCurrent(sid,uid))return
   revision=remote.revision;db=next;baseSnapshot=cloneState(next);kind=suggestedExam(db);selectedDay='';anchor='';period=0;conflict=false;dirty=false
+  await cacheOfflineBase(next,revision,sid,uid,cipher)
+  if(!sessionCurrent(sid,uid))return
   if(location.hash)history.replaceState(null,'','#bugun')
-  gate.hidden=true;inside.hidden=false;render();state('Eşitlendi')
+  gate.hidden=true;inside.hidden=false;render();state(syncStatus())
  }catch(e){
   if(!sessionCurrent(sid,uid))return
   if(e.status===409)return openFirebaseWorkspace(currentFirebaseUser())
@@ -476,7 +500,7 @@ async function createFirebaseWorkspace(name,goals={}){
 function enterWorkspace(next,rev){
  revision=rev;db=next;baseSnapshot=cloneState(next);kind=suggestedExam(db);selectedDay='';anchor='';period=0
  conflict=false;dirty=false
- gate.hidden=true;inside.hidden=false;render();state('Eşitlendi')
+ gate.hidden=true;inside.hidden=false;render();state(syncStatus())
 }
 async function recoverWorkspaces(drafts,remote,next,sid,uid){
  if(!sessionCurrent(sid,uid))return
@@ -497,26 +521,49 @@ async function recoverWorkspaces(drafts,remote,next,sid,uid){
  baseSnapshot=cloneState(next);revision=remote.revision;db=merged
  kind=suggestedExam(db);selectedDay='';anchor='';period=0;dirty=true;conflict=false
  gate.hidden=true;inside.hidden=false;render()
- scheduleDraft()
+ // When reopening the same offline draft, reuse its immutable record instead
+ // of consuming storage on every app launch. Preserve its write receipt.
+ if(offlineOnly&&sorted.length===1&&sameState(sorted[0].record.base,next)&&sameState(sorted[0].record.local,merged)){
+  draftKey=sorted[0].key;recoveryKeys=[];pendingWriteId=sorted[0].record.writeId||crypto.randomUUID()
+  draftVersion=durableVersion=1
+ }else{
+  await scheduleDraft()
+  if(!sessionCurrent(sid,uid))return
+  // A successfully consolidated local draft contains all recovered edits.
+  // Only exact old keys are removed, never a concurrently created draft.
+  if(offlineOnly&&durableVersion===draftVersion){
+   for(const key of recoveryKeys)try{removeDraft(key)}catch{}
+   recoveryKeys=[]
+  }
+ }
  await push()
+}
+async function readWorkspaceDrafts(keys){
+ const drafts=[]
+ for(const key of keys){
+  if(!localStorage.getItem(key))continue
+  try{drafts.push({key,record:await readDraft(key)})}
+  catch{throw Error('Bekleyen şifreli kayıt okunamadı. Üzerine yazmamak için eşitleme durduruldu. Tarayıcı verilerini silmeden destek al.')}
+ }
+ return drafts
 }
 function openFirebaseWorkspace(user){
  if(!user)return Promise.resolve(authScreen('signin'))
  if(!user.emailVerified)return Promise.resolve(verifyScreen(user))
  if(opening?.uid===user.uid)return opening.promise
- if(db&&workspaceUid===user.uid)return Promise.resolve()
+ if(db&&workspaceUid===user.uid)return offlineOnly?resumeOnlineWorkspace(user):Promise.resolve()
  if(db&&workspaceUid!==user.uid)logout('',false)
- const sid=++sessionId,uid=user.uid
- workspaceUid=uid;draftKey='';draftPrefix='';draftVersion=0;durableVersion=-1;baseSnapshot=null;draftTail=Promise.resolve();recoveryKeys=[];syncProblem='';pendingWriteId='';clearRetry()
- gate.hidden=false;inside.hidden=true
- gate.innerHTML='<p class="opening">Çalışma alanın açılıyor…</p>'
+ const uid=user.uid
+ if(offlineAccess()?.uid&&offlineAccess().uid!==uid)revokeOfflineAccess()
+ offlineOnly=false;offlineLease=''
+ const sid=resetWorkspaceOpening(uid)
  const promise=(async()=>{
   try{
    const keyRes=await api('key',undefined,0,false,uid,sid)
    if(!sessionCurrent(sid,uid))return
    await importRawKey(keyRes.key,sid,uid)
    if(!sessionCurrent(sid,uid))return
-   const prefix='odak.pending.v1.'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',utf.encode('firebase:'+uid))))+'.'
+   const prefix=await accountDraftPrefix(uid)
    if(!sessionCurrent(sid,uid))return
    draftPrefix=prefix
    let keys=[]
@@ -526,7 +573,8 @@ function openFirebaseWorkspace(user){
    catch(e){
     if(!sessionCurrent(sid,uid))return
     if(e.status===404){
-     if(keys.length)throw Error('Bulut hesabı bulunamadı. Bu cihazda bekleyen şifreli kayıt var; yeni bir hesapla üzerine yazılmayacak.')
+     if(keys.length){revokeOfflineAccess(uid);throw Error('Bulut hesabı bulunamadı. Bu cihazda bekleyen şifreli kayıt var; yeni bir hesapla üzerine yazılmayacak.')}
+     if(offlineAccess()?.uid===uid){const record=await readOfflineCache(offlineAccess().lease).catch(()=>null);if(!sessionCurrent(sid,uid))return;if(record){revokeOfflineAccess(uid);throw Error('Önceki bulut kaydı bulunamadı. Yeniden giriş yap.')}}
      const fallbackName=(user.displayName||user.email?.split('@')[0]||'Öğrenci').slice(0,24)
      return setupProfile(fallbackName,seed())
     }
@@ -535,13 +583,10 @@ function openFirebaseWorkspace(user){
    if(!sessionCurrent(sid,uid))return
    const next=await upgrade(await unlock(remote.content))
    if(!sessionCurrent(sid,uid))return
+   await cacheOfflineBase(next,remote.revision,sid,uid,cipher)
+   if(!sessionCurrent(sid,uid))return
    if(keys.length){
-    const drafts=[]
-    for(const key of keys){
-     if(!localStorage.getItem(key))continue
-     try{drafts.push({key,record:await readDraft(key)})}
-     catch{throw Error('Bekleyen şifreli kayıt okunamadı. Üzerine yazmamak için eşitleme durduruldu. Tarayıcı verilerini silmeden destek al.')}
-    }
+    const drafts=await readWorkspaceDrafts(keys)
     if(!sessionCurrent(sid,uid))return
     if(drafts.length)return await recoverWorkspaces(drafts,remote,next,sid,uid)
    }
@@ -549,6 +594,8 @@ function openFirebaseWorkspace(user){
   }catch(e){
    if(!sessionCurrent(sid,uid))return
    db=null
+   if([0,502,503].includes(e.status)&&await openOfflineWorkspace(uid))return
+   if([401,403,404].includes(e.status))revokeOfflineAccess(uid)
    if(e.code==='email_not_verified')return verifyScreen(user,e.message)
    authScreen('signin',e.message||'Hesap açılamadı. Bağlantını kontrol edip yeniden dene.')
   }
@@ -558,7 +605,76 @@ function openFirebaseWorkspace(user){
  return promise
 }
 
+// Offline opening uses only the last verified trusted device record. It is
+// never a Firebase login and cannot authorize server requests without a real token.
+function openOfflineWorkspace(expectedUid){
+ if(offlineOpening)return offlineOpening
+ const access=offlineAccess()
+ if(!access||pendingSignout()||expectedUid&&access.uid!==expectedUid)return Promise.resolve(false)
+ const current=currentFirebaseUser()
+ if(current&&(!current.emailVerified||current.uid!==access.uid))return Promise.resolve(false)
+ const uid=access.uid,sid=resetWorkspaceOpening(uid)
+ offlineOnly=true;offlineLease=access.lease
+ const attempt=(async()=>{
+  try{
+   const cached=await readOfflineCache(access.lease)
+   if(!sessionCurrent(sid,uid))return false
+   if(cached?.format!==1||cached.uid!==uid||!Number.isSafeInteger(cached.revision)||cached.revision<1||!cached.key||typeof cached.content!=='string')throw Error('Çevrimdışı kayıt hazır değil.')
+   cipher=cached.key
+   const next=await upgrade(await unlock(cached.content,cipher))
+   draftPrefix=await accountDraftPrefix(uid)
+   const drafts=await readWorkspaceDrafts(pendingKeys())
+   if(!sessionCurrent(sid,uid))return false
+   offlineCacheReady=true
+   if(drafts.length)await recoverWorkspaces(drafts,cached,next,sid,uid)
+   else enterWorkspace(next,cached.revision)
+   state(syncStatus())
+   return true
+  }catch{
+   if(sid===sessionId){offlineOnly=false;offlineLease='';workspaceUid='';cipher=null;db=null;authScreen('signin','Bu cihazda çevrimdışı kayıt hazır değil. İlk açılış için internet bağlantısı gerekiyor.')}
+   return false
+  }
+ })()
+ offlineOpening=attempt
+ attempt.finally(()=>{if(offlineOpening===attempt)offlineOpening=null})
+ return attempt
+}
+async function resumeOnlineWorkspace(user){
+ if(!offlineOnly||networkOffline()||offlineResuming||!db||!user)return
+ if(user.uid!==workspaceUid||!user.emailVerified){logout('Hesap doğrulanamadı. Yeniden giriş yap.',false);return}
+ const sid=sessionId,uid=workspaceUid
+ offlineResuming=true
+ try{
+  // A successful authenticated read validates the current account before any
+  // queued write may run. Expired/revoked accounts cannot reopen cloud data.
+  const remote=await api('read',undefined,revision,true,uid,sid)
+  if(!sessionCurrent(sid,uid))return
+  const next=await upgrade(await unlock(remote.content,cipher))
+  if(!sessionCurrent(sid,uid))return
+  if(remote.revision<revision){logout('Bulut kaydı değişti. Bekleyen kayıtlar korunuyor; yeniden giriş yap.',true);return}
+  if(!dirty&&dlg.open){state('Eşitleme bekliyor');return}
+  offlineOnly=false;offlineLease=''
+  if(dirty){
+   conflict=remote.revision!==revision
+   await push()
+  }else if(!dlg.open){
+   if(db.track!==next.track)kind=suggestedExam(next)
+   db=next;baseSnapshot=cloneState(next);revision=remote.revision
+   render()
+   await cacheOfflineBase(next,revision,sid,uid,cipher)
+  }
+  if(sessionCurrent(sid,uid))state(syncStatus())
+ }catch(e){
+  if(!sessionCurrent(sid,uid))return
+  if([401,403,404].includes(e.status))logout('Bulut hesabı doğrulanamadı. Bekleyen kayıtlar korunuyor; yeniden giriş yap.',true)
+  else state('Çevrimdışı · Bağlantı bekleniyor')
+ }finally{offlineResuming=false}
+}
+
 function logout(message='',signOut=true){
+ const priorUid=workspaceUid
+ if(priorUid)revokeOfflineAccess(priorUid)
+ offlineOnly=false;offlineLease='';offlineCacheReady=false
  sessionId++;db=null;cipher=null;revision=0;dirty=conflict=reading=writing=false;page='';dlg.close();dlg.innerHTML='';main.innerHTML='';$('#prefs').innerHTML='';$('#msg').textContent='';deleting=false
  workspaceUid='';draftPrefix='';draftKey='';baseSnapshot=null;draftVersion=0;durableVersion=-1;draftTail=Promise.resolve();opening=null;recoveryKeys=[];syncProblem='';pendingWriteId='';clearRetry()
  if(signOut&&typeof signOutFirebase==='function')signOutFirebase().catch(()=>{})
@@ -568,22 +684,36 @@ function logout(message='',signOut=true){
 function account(){
  if(!db)return
  const user=typeof currentFirebaseUser==='function'?currentFirebaseUser():null
+ const accessEnabled=offlineAccess()?.uid===workspaceUid
  const provider=user?.providerData?.some(p=>p.providerId==='google.com')?'Google hesabı':'E-posta hesabı'
  dlg.innerHTML=title('Hesabım',icon('close','close','Kapat'))+
   `<div class="account-meta"><b>${esc(user?.displayName||db.name)}</b><small>${esc(user?.email||'')}</small>
   <div class="left"><span class="pill">${provider}</span>${user?.emailVerified?'<span class="pill ok-pill">Doğrulandı</span>':''}</div></div>
   <button class="primary full" id="continue">Çalışmaya dön</button>
+  ${accessEnabled?`<small class="install-note">${offlineCacheReady?'Bu cihazda çevrimdışı erişim hazır.':'Çevrimdışı cihaz kaydı henüz hazır değil.'}</small>`:''}
+  ${!offlineNow()?`<button class="soft full" id="offlineToggle">${accessEnabled?'Bu cihazda çevrimdışı erişimi kapat':'Bu cihazda çevrimdışı erişimi aç'}</button>`:''}
   <button class="text full" id="exit">Çıkış yap</button>
-  <button class="red full" id="erase">Hesabı sil</button>
+  <button class="red full" id="erase" ${offlineNow()?'disabled':''}>Hesabı sil</button>
   <p class="red erase-error" id="eraseError" role="status" aria-live="polite"></p>`
  if(!dlg.open)dlg.showModal()
  $('#continue').onclick=()=>dlg.close()
+ if($('#offlineToggle'))$('#offlineToggle').onclick=async()=>{
+  if(offlineNow())return
+  const sid=sessionId,uid=workspaceUid
+  try{
+   await applyAuthPersistence(!accessEnabled)
+   if(!sessionCurrent(sid,uid))return
+   if(!accessEnabled){setOfflineAccess(uid,true);await cacheOfflineBase(baseSnapshot,revision,sid,uid,cipher)}
+   if(sessionCurrent(sid,uid)){account();toast(accessEnabled?'Çevrimdışı erişim kapatıldı':offlineCacheReady?'Çevrimdışı erişim hazır':'Cihaz kaydı hazırlanamadı. Tekrar dene.')}
+  }catch(e){toast(authErrorMessage(e))}
+ }
  $('#exit').onclick=()=>{
   if(writing||deleting||reading||dirty&&durableVersion!==draftVersion){$('#exit').textContent='Önce kaydı güvene al';return}
   if(confirm(dirty?'Buluta ulaşmayan değişiklikler bu tarayıcıda şifreli saklanıyor. Tarayıcı verilerini silmeden aynı hesapla yeniden giriş yaparak eşitleyebilirsin. Çıkış yapılsın mı?':'Çıkış yapmak istiyor musun? Tekrar giriş yaparak verilerine ulaşabilirsin.'))logout('Güvenli çıkış yapıldı.')
  }
  $('#erase').onclick=async()=>{
   const problem=$('#eraseError')
+  if(offlineNow()){problem.textContent='Hesap silmek için internet bağlantısı gerekiyor.';return}
   if(writing||dirty||reading||deleting){problem.textContent='Bulut eşitlemesi sürüyor. Tamamlanınca yeniden dene.';return}
   if(!confirm('Hesabın ve tüm çalışma kayıtların kalıcı olarak silinecek. Bu işlemi geri alamazsın. Devam edilsin mi?'))return
   deleting=true;$('#erase').disabled=true;problem.textContent='Hesap siliniyor…'
@@ -605,24 +735,52 @@ function cloud(){
  account()
 }
 // A background conflict can wait for an editor to close, never for a user choice.
-dlg.addEventListener('close',()=>{if(dirty&&conflict&&!writing)push()})
-window.addEventListener('focus',()=>dirty?push():pull())
-window.addEventListener('online',()=>dirty?push():pull())
-window.addEventListener('beforeunload',e=>{if(dirty&&durableVersion!==draftVersion||writing&&!draftKey){e.preventDefault();e.returnValue=true}})
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)dirty?push():pull()})
-setInterval(()=>{if(!db)return;if(lastDay!==now()||page==='bugun'&&(db.timer.start||Date.now()%60000<1000))tick();else if(page==='istatistik'&&db.timer.start&&!dlg.open&&Date.now()%60000<1000)render()},1000)
-setInterval(()=>{if(!document.hidden)dirty?push():pull()},300000)
-
-const continueStartup=()=>{
- authScreen('signin')
- if(!fbBooted){
-  fbBooted=true
-  if(typeof observeFirebaseAuth==='function'){
-   observeFirebaseAuth(user=>{
-    if(user&&(!db||workspaceUid!==user.uid))openFirebaseWorkspace(user)
-    else if(!user&&workspaceUid)logout('',false)
-   })
-  }
+async function syncWake(){
+ if(networkOffline()){if(db)state(syncStatus());return}
+ if(offlineOnly){
+  if(offlineOpening)await offlineOpening
+  if(!offlineOnly)return syncWake()
+  const user=currentFirebaseUser()
+  if(user)return resumeOnlineWorkspace(user)
+  startAuthObserver();return
  }
+ if(!db){startAuthObserver();return}
+ return dirty?push():pull()
+}
+dlg.addEventListener('close',()=>{if(db&&!writing)syncWake();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()})
+window.addEventListener('focus',syncWake)
+window.addEventListener('online',syncWake)
+window.addEventListener('offline',()=>{if(db)state(syncStatus())})
+window.addEventListener('storage',event=>{
+ if(event.key===offlineAccessKey&&offlineOnly&&!offlineAccessMatches(workspaceUid))logout('Bu cihazda oturum kapatıldı.',false)
+ if(event.key===offlineSignoutKey&&event.newValue==='1'&&db)logout('Bu cihazda oturum kapatıldı.',false)
+})
+window.addEventListener('beforeunload',e=>{if(dirty&&durableVersion!==draftVersion||writing&&!draftKey){e.preventDefault();e.returnValue=true}})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncWake()})
+setInterval(()=>{if(!db)return;if(lastDay!==now()||page==='bugun'&&(db.timer.start||Date.now()%60000<1000))tick();else if(page==='istatistik'&&db.timer.start&&!dlg.open&&Date.now()%60000<1000)render()},1000)
+setInterval(()=>{if(!document.hidden)syncWake()},300000)
+
+function startAuthObserver(){
+ if(fbBooted||networkOffline())return
+ fbBooted=true
+ if(typeof observeFirebaseAuth==='function'){
+  observeFirebaseAuth(user=>{
+   if(user&&(!db||workspaceUid!==user.uid||offlineOnly))openFirebaseWorkspace(user)
+   else if(!user&&workspaceUid)logout('Oturum kapatıldı.',false)
+   else if(!user)revokeOfflineAccess()
+  },async()=>{
+   fbBooted=false
+   // An SDK network load failure is not a confirmed sign-out.
+   if(!db)await openOfflineWorkspace()
+  })
+ }
+}
+const continueStartup=()=>{
+ if(networkOffline()){
+  openOfflineWorkspace().then(opened=>{if(!opened&&!db)authScreen('signin','İlk giriş için internet bağlantısı gerekiyor.')})
+  return
+ }
+ authScreen('signin')
+ startAuthObserver()
 }
 if(typeof maybeShowInstallScreen!=='function'||!maybeShowInstallScreen(continueStartup))continueStartup()

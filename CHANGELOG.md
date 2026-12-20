@@ -2,6 +2,13 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 20 Aralık 2026 — Çevrimdışı çalışma ve güvenli otomatik güncelleme (trusted-v1)
+
+- Oturumu açık tutulan cihazda son onaylı şifreli çalışma alanı, revizyon ve dışa aktarılamayan CryptoKey IndexedDB'de saklanır; cihaz internetsiz kapatılıp tekrar açılabilir. Mevcut oturumlar için Hesabım'dan tek seferlik erişim açma seçeneği.
+- Çevrimdışı yeni kayıt/giriş veya hesap silme yapılmaz. Yeniden bağlantıda doğrulanmış Firebase hesabı ve sunucu okumasından sonra mevcut otomatik birleştirme ile eşitlenir; farklı/silinmiş hesap engellenir. Çevrimdışı çıkış erişimi kaldırır, şifreli bekleyen taslağı korur. Tek taslağın tekrarlı açılışta kopyalanması engellendi.
+- Masaüstü ve PWA ana sayfalarında ağ önceliği; statik kabuğun bütünlük denetimli çevrimdışı geri dönüşü; güncellemenin güvenli olduğunda otomatik uygulanması, çalışma oturumu/açık form/bekleyen kayıt sırasında yenilemenin ertelenmesi.
+- **Node 24.24.0, npm test: 45/45 başarılı.** Otomatik testler IndexedDB işlem maketi, gerçek WebCrypto ve geçici SQLite kullanır. Fiziksel cihazlarda ve gerçek tarayıcı kapatıp açma testi ayrıca gereklidir. Sağlık yanıtına `offline: "trusted-v1"` eklendi. D1 şeması, API limitleri, ücretsiz plan ve uygulama bağımlılıkları değişmedi.
+
 ## 20 Aralık 2026 — Otomatik çoklu cihaz eşitlemesi (auto-v2)
 
 - Yerel/bulut seçim pencereleri yerine revizyon çakışmalarının otomatik kayıt/alan bazlı çözümü; eşzamanlı ayrı görev, kaynak, deneme, tekrar ve oturum değişiklikleri korunur.

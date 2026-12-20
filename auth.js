@@ -6,6 +6,7 @@ let _fbAuth = null
 let _fbMod = null
 let _fbUser = null
 let _authListener = null
+let _authUnsubscribe = null
 
 const FIREBASE_ERRORS_TR = {
   'auth/invalid-email': 'Geçerli bir e-posta adresi gir.',
@@ -52,8 +53,13 @@ async function loadFirebaseAuth() {
     auth.languageCode = 'tr'
     _fbAuth = auth
     _fbMod = authMod
+    if (pendingSignout()) {
+      await authMod.signOut(auth)
+      clearPendingSignout()
+    }
     if (_authListener) {
-      authMod.onAuthStateChanged(auth, user => {
+      _authUnsubscribe?.()
+      _authUnsubscribe=authMod.onAuthStateChanged(auth, user => {
         _fbUser = user
         _authListener(user)
       })
@@ -61,27 +67,33 @@ async function loadFirebaseAuth() {
     return { auth, mod: authMod }
   })().catch(err => {
     _fbPromise = null
+    _fbAuth = null
+    _fbMod = null
     throw err
   })
   return _fbPromise
 }
 
-function observeFirebaseAuth(callback) {
+function observeFirebaseAuth(callback, onError=()=>{}) {
   _authListener = callback
   if (_fbAuth && _fbMod) {
-    return _fbMod.onAuthStateChanged(_fbAuth, user => {
+    _authUnsubscribe?.()
+    _authUnsubscribe=_fbMod.onAuthStateChanged(_fbAuth, user => {
       _fbUser = user
       callback(user)
     })
+    return _authUnsubscribe
   }
   if (isFirebaseConfigured()) {
-    loadFirebaseAuth().catch(() => callback(null))
+    loadFirebaseAuth().catch(onError)
   }
   return () => { if (_authListener === callback) _authListener = null }
 }
 
 async function applyAuthPersistence(keep) {
   const { auth, mod } = await loadFirebaseAuth()
+  if (pendingSignout()) { await mod.signOut(auth); clearPendingSignout() }
+  if (!keep) revokeOfflineAccess()
   await mod.setPersistence(auth, keep ? mod.browserLocalPersistence : mod.browserSessionPersistence)
   return { auth, mod }
 }
@@ -92,6 +104,7 @@ async function signInWithGoogle(keep = true) {
   provider.setCustomParameters({ prompt: 'select_account' })
   const cred = await mod.signInWithPopup(auth, provider)
   _fbUser = cred.user
+  await rememberOfflineChoice(cred.user,keep)
   return cred.user
 }
 
@@ -103,6 +116,7 @@ async function signUpWithEmail(name, email, password, keep = true) {
   }
   try { await mod.sendEmailVerification(cred.user) } catch {}
   _fbUser = cred.user
+  await rememberOfflineChoice(cred.user,keep)
   return cred.user
 }
 
@@ -110,6 +124,7 @@ async function signInWithEmail(email, password, keep = true) {
   const { auth, mod } = await applyAuthPersistence(keep)
   const cred = await mod.signInWithEmailAndPassword(auth, email, password)
   _fbUser = cred.user
+  await rememberOfflineChoice(cred.user,keep)
   return cred.user
 }
 
@@ -140,9 +155,12 @@ async function getFirebaseToken(forceRefresh = false) {
 }
 
 async function signOutFirebase() {
+  markPendingSignout()
+  revokeOfflineAccess()
   if (!_fbAuth || !_fbMod) { _fbUser = null; return }
   await _fbMod.signOut(_fbAuth)
   _fbUser = null
+  clearPendingSignout()
 }
 
 async function deleteFirebaseUser() {
