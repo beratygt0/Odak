@@ -2,6 +2,11 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 20 Aralık 2026 — Sade mobil kurulum rehberi
+
+- İlk kurulum rehberinde ve sonradan açılan rehberde Android/iOS seçimi, yalnız o cihaza ait kısa yönergeler ve desteklenen Android tarayıcılarında doğrudan yükleme.
+- Mobil giriş, kayıt ve şifre sıfırlama ekranlarına kalıcı “Odak’ı yükle” seçeneği. Rehberin kapanması giriş formunu sıfırlamaz; standalone görünümde bağlantı gösterilmez. İlk otomatik gösterim bir kez kalır; hesap ve güncelleme sistemi değişmedi.
+
 ## 20 Aralık 2026 — Açılış ve otomatik güncelleme
 
 - Kayıtlı Firebase oturumu doğrulanana kadar giriş formu yerine ilk açılış ekranı sabit kalır. Oturum yoksa giriş, kayıtlı hesap varsa çalışma alanı, SDK bağlantı hatasında mevcut doğrulanmış çevrimdışı kopya açılır. Uzayan açılışta yeniden deneme vardır; DOM hazır olur olmaz hata yazılmaz.

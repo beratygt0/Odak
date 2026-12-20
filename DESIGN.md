@@ -35,4 +35,4 @@ Motivasyon kısa, samimi ve somut olmalı. Soru ve molayı hatırlatan dil, mono
 
 ## Kurulabilir mobil deneyim
 
-Kurulum ekranı “Odak hep yanında.” başlığını kullanır. iOS için paylaşım menüsünden ana ekrana ekleme, Android için desteklenen yükleme düğmesi veya tarayıcı menüsü gösterilir. İlk uygun gösterim tarayıcıda kalıcı hatırlanır; sonrasında rehber Ayarlar bölümünden açılır. Mobil standalone görünümde rehber otomatik açılmaz. Kullanıcıya görünen hata ve başarı mesajları anlaşılır Türkçedir.
+Kurulum ekranı “Odak hep yanında.” başlığını kullanır. iOS için paylaşım menüsünden ana ekrana ekleme, Android için desteklenen yükleme düğmesi veya tarayıcı menüsü gösterilir. İlk uygun gösterim tarayıcıda kalıcı hatırlanır; sonrasında rehber giriş/kayıt ekranından veya Ayarlar bölümünden açılır; Android/iOS seçimine göre kısa yönergeler sunar. Mobil standalone görünümde rehber otomatik açılmaz. Kullanıcıya görünen hata ve başarı mesajları anlaşılır Türkçedir.

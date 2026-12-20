@@ -857,23 +857,37 @@ function pwaClient({ua='iPhone',standalone=false,storage=new Map(),session=new M
    querySelector:selector=>makeNode(name+' '+selector)}
   nodes.set(name,node);return node
  }
- const gate=makeNode('#gate'),notice=makeNode('#pwa-update'),inside=makeNode('#inside')
+ const gate=makeNode('#gate'),notice=makeNode('#pwa-update'),inside=makeNode('#inside'),dialog=makeNode('dialog')
+ dialog.open=false;dialog.showModal=()=>{dialog.open=true};dialog.close=()=>{dialog.open=false}
+ for(const root of [gate,dialog]){
+  const original=root.querySelector
+  root.querySelector=selector=>{
+   const tag=root.innerHTML.match(new RegExp('<[^>]+id="'+selector.slice(1)+'"[^>]*>'))?.[0]
+   if(!tag)return null
+   const node=original(selector)
+   node.getAttribute=key=>tag.match(new RegExp(key+'="([^"]*)"'))?.[1]??null
+   return node
+  }
+ }
  notice.hidden=true
- const document={readyState:'loading',hidden:false,querySelector:selector=>selector==='#gate'?gate:selector==='#pwa-update'?notice:selector==='#inside'?inside:selector==='meta[name="odak-release"]'?{getAttribute:()=>release}:selector==='.install-screen'&&gate.innerHTML.includes('install-screen')?gate:null,
+ const document={readyState:'loading',hidden:false,querySelector:selector=>selector==='#gate'?gate:selector==='#pwa-update'?notice:selector==='#inside'?inside:selector==='dialog'?dialog:selector==='meta[name="odak-release"]'?{getAttribute:()=>release}:selector==='.install-screen'&&gate.innerHTML.includes('install-screen')?gate:null,
   addEventListener:(name,fn)=>{events['document:'+name]=fn}}
  const window={__messages:[],addEventListener:(name,fn)=>{events['window:'+name]=fn}}
  const registration={waiting,update:async()=>{},addEventListener:(name,fn)=>{events['registration:'+name]=fn}}
  const serviceWorker={controller,register:async()=>registration,addEventListener:(name,fn)=>{events['worker:'+name]=fn}}
- const context=vm.createContext({document,window,navigator:{userAgent:ua,platform:'iPhone',maxTouchPoints:5,standalone:false,serviceWorker,onLine:true},
+ const context=vm.createContext({document,window,dlg:dialog,navigator:{userAgent:ua,platform:'iPhone',maxTouchPoints:5,standalone:false,serviceWorker,onLine:true},
   matchMedia:()=>({matches:standalone}),localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},sessionStorage:{getItem:key=>session.get(key)||null,setItem:(key,value)=>session.set(key,value)},
   isSecureContext:secure,location:{reload(){reloads.push(true)}},setTimeout,clearTimeout,setInterval(){},URL,MessageChannel})
  vm.runInContext(readFileSync(new URL('./pwa.js',import.meta.url),'utf8'),context)
- return {run:source=>vm.runInContext(source,context),events,gate,notice,nodes,storage,reloads,window,serviceWorker,registration}
+ return {run:source=>vm.runInContext(source,context),events,gate,dialog,notice,nodes,storage,reloads,window,serviceWorker,registration}
 }
 test('Kurulum ekranı bir kez görünür, tarayıcı yeniden açıldığında hatırlanır ve standalone’da gizlenir',async t=>{
  const p=pwaClient()
  assert.equal(p.run('maybeShowInstallScreen(()=>{})'),true)
  assert.match(p.gate.innerHTML,/Odak hep yanında\./)
+ assert.match(p.gate.innerHTML,/Android/);assert.match(p.gate.innerHTML,/iOS/)
+ assert.doesNotMatch(p.gate.innerHTML,/Paylaş/)
+ p.nodes.get('#gate #installIos').onclick()
  assert.match(p.gate.innerHTML,/Paylaş/)
  assert.match(p.gate.innerHTML,/Ana Ekrana Ekle/)
  assert.equal(p.storage.get('odak-install-dismissed'),'1')
@@ -890,12 +904,50 @@ test('Android kurulum olayı doğrudan yükleme düğmesini sunar',async t=>{
  const p=pwaClient({ua:'Android'})
  let prompted=false
  p.run('maybeShowInstallScreen(()=>window.continued=true)')
+ p.nodes.get('#gate #installAndroid').onclick()
  p.events['window:beforeinstallprompt']({preventDefault(){},async prompt(){prompted=true},userChoice:Promise.resolve({outcome:'accepted'})})
- assert.match(p.gate.innerHTML,/id="installAction" class="primary" type="button" >Ana ekrana yükle/)
+ assert.equal(p.nodes.get('#gate #installAction').hidden,false)
+ assert.match(p.gate.innerHTML,/Chrome/)
+ assert.doesNotMatch(p.gate.innerHTML,/Paylaş/)
  await p.nodes.get('#gate #installAction').onclick()
  assert.equal(prompted,true)
  assert.equal(p.storage.get('odak-install-dismissed'),'1')
  assert.equal(p.window.continued,true)
+})
+test('Kurulum rehberi kapatılmış olsa da giriş ve kayıt ekranlarından erişilebilir',async t=>{
+ const c=await client(t,{uid:null,storage:new Map([['odak-install-dismissed','1']])})
+ c.navigator.userAgent='Android'
+ await c.authResult(null)
+ assert.match(c.run('gate.innerHTML'),/id="authInstallAction"/)
+ c.run("authScreen('signup')")
+ assert.match(c.run('gate.innerHTML'),/id="authInstallAction"/)
+ c.run("authScreen('reset')")
+ assert.match(c.run('gate.innerHTML'),/id="authInstallAction"/)
+ assert.equal(pwaClient({standalone:true}).run('authInstallButton()'),'')
+})
+test('Girişten açılan rehber iki cihaz seçeneği sunar ve giriş formunu korur',async()=>{
+ const p=pwaClient({ua:'Android',storage:new Map([['odak-install-dismissed','1']])})
+ p.gate.innerHTML='<form>Giriş formu</form>'
+ p.run('openInstallGuide()')
+ assert.equal(p.dialog.open,true)
+ assert.match(p.dialog.innerHTML,/Android/)
+ assert.match(p.dialog.innerHTML,/iOS/)
+ p.nodes.get('dialog #installIos').onclick()
+ assert.match(p.dialog.innerHTML,/Paylaş/)
+ assert.doesNotMatch(p.dialog.innerHTML,/Chrome/)
+ p.nodes.get('dialog #installAndroid').onclick()
+ assert.match(p.dialog.innerHTML,/Chrome/)
+ assert.doesNotMatch(p.dialog.innerHTML,/Paylaş/)
+ let prompted=0
+ p.events['window:beforeinstallprompt']({preventDefault(){},async prompt(){prompted++},userChoice:Promise.resolve({outcome:'dismissed'})})
+ assert.equal(p.nodes.get('dialog #installAction').hidden,false)
+ await p.nodes.get('dialog #installAction').onclick()
+ assert.equal(prompted,1)
+ assert.equal(p.dialog.open,true)
+ assert.equal(p.nodes.get('dialog #installAction').hidden,true)
+ p.nodes.get('dialog #closeInstallGuide').onclick()
+ assert.equal(p.dialog.open,false)
+ assert.equal(p.gate.innerHTML,'<form>Giriş formu</form>')
 })
 test('Güncelleme açık ders oturumunda bekler ve bitince kendiliğinden etkinleşir',async t=>{
  const p=pwaClient()
@@ -910,7 +962,7 @@ test('Güncelleme açık ders oturumunda bekler ve bitince kendiliğinden etkinl
 })
 test('Yeni worker etkinleşse bile açık form veya bekleyen kayıt varken yenilenmez',async t=>{
  const p=pwaClient()
- p.run('let dlg={open:true},dirty=false; reloadReady=true; pwaTimerStateChanged()')
+ p.run('dlg.open=true; let dirty=false; reloadReady=true; pwaTimerStateChanged()')
  assert.equal(p.reloads.length,0)
  p.run('dlg.open=false; dirty=true; pwaTimerStateChanged()')
  assert.equal(p.reloads.length,0)

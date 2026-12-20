@@ -426,11 +426,13 @@ function authScreen(view='signin',err='',info='',draft={}){
  <div class="entryLinks">
   ${isReset?'<button type="button" class="text" id="backSignin">Giriş ekranına dön</button>':
     (isSignup?'':'<button type="button" class="text" id="forgotBtn">Şifremi unuttum</button>')}
+  ${authInstallButton()}
  </div>
  <small>Çalışma verilerin şifrelenerek saklanır. Çevrimdışı erişim için yalnızca kendi cihazında oturumu açık tut.</small></div></div>`
  $('#problem').textContent=err
  $('#info').textContent=info
  for(const tab of gate.querySelectorAll('[data-view]'))tab.onclick=()=>authScreen(tab.dataset.view,'','',draft)
+ if($('#authInstallAction'))$('#authInstallAction').onclick=()=>openInstallGuide()
  if($('#backSignin'))$('#backSignin').onclick=()=>authScreen('signin')
  if($('#forgotBtn'))$('#forgotBtn').onclick=()=>authScreen('reset','','',{email:$('#entry')?.elements.email?.value||''})
  if($('#googleBtn'))$('#googleBtn').onclick=async()=>{

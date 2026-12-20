@@ -18,60 +18,56 @@ function rememberInstallDismissal(){
  try{localStorage.setItem(installDismissedKey,'1')}catch{}
  try{sessionStorage.setItem(installDismissedKey,'1')}catch{}
 }
-function installGuideMarkup(){
+function installGuideMarkup(platform=''){
+ const steps=platform==='ios'?[
+  'Safari’de Odak’ı aç ve <b>Paylaş</b> düğmesine dokun.',
+  '<b>Ana Ekrana Ekle</b> seçeneğini seç.',
+  'Varsa <b>Web Uygulaması Olarak Aç</b> seçeneğini etkin bırak ve <b>Ekle</b>’ye dokun.'
+ ]:platform==='android'?[
+  'Chrome’da Odak’ı aç.',
+  'Üç nokta menüsünden <b>Ana ekrana ekle</b> veya <b>Yükle ve kısayol oluştur</b> menüsündeki yükleme seçeneğini seç.',
+  'Yüklemeyi onayla.'
+ ]:[]
  return `<div class="pwa-guide">
-  <svg viewBox="0 0 280 172" role="img" aria-labelledby="shareTitle shareDesc">
-   <title id="shareTitle">Ana ekrana ekleme adımları</title>
-   <desc id="shareDesc">Safari paylaşım düğmesinden ana ekrana ekleme seçeneğine ulaşma çizimi.</desc>
-   <rect x="64" y="7" width="152" height="158" rx="24" fill="#242332" stroke="#756a99" stroke-width="2"/>
-   <rect x="78" y="24" width="124" height="122" rx="13" fill="#14141d"/>
-   <circle cx="140" cy="82" r="27" fill="#b6a1ff"/><ellipse cx="140" cy="82" rx="42" ry="13" fill="none" stroke="#151422" stroke-width="8" transform="rotate(-34 140 82)"/><ellipse cx="140" cy="82" rx="42" ry="13" fill="none" stroke="#b6a1ff" stroke-width="4" transform="rotate(-34 140 82)"/>
-   <rect x="88" y="118" width="104" height="19" rx="7" fill="#302b45"/>
-   <path d="M140 130v-16m-7 6 7-7 7 7m-17 10h20" fill="none" stroke="#ded5ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-   <path d="M218 33h34v42h-34z" fill="#302b45" stroke="#8274ac" stroke-width="2"/>
-   <path d="M235 65V44m-7 7 7-7 7 7" fill="none" stroke="#bba6ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-   <path d="m215 91 18 18 31-31" fill="none" stroke="#bba6ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>
-  <h2>iPhone veya iPad</h2>
-  <ol class="install-steps">
-   <li><span class="install-step-number">1</span><span>Safari’de <b>Paylaş</b> düğmesine dokun.</span></li>
-   <li><span class="install-step-number">2</span><span>Menüde <b>Ana Ekrana Ekle</b> seçeneğini bul.</span></li>
-   <li><span class="install-step-number">3</span><span><b>Ekle</b>’ye dokun; Odak ana ekranında görünsün.</span></li>
-  </ol>
-  <p class="install-note">Safari ile uygulamanın oturum bilgileri ayrı olabilir. Kurulumdan sonra aynı hesabınla giriş yapabilirsin.</p>
- </div>
- <div class="pwa-guide">
-  <h2>Android</h2>
-  <ol class="install-steps">
-   <li><span class="install-step-number">1</span><span>Desteklenen tarayıcıda Odak sayfasını aç.</span></li>
-   <li><span class="install-step-number">2</span><span>Yükleme düğmesi görünüyorsa dokun; görünmüyorsa tarayıcı menüsündeki <b>Uygulamayı yükle</b> seçeneğini kullan.</span></li>
-  </ol>
+  <div class="two" role="group" aria-label="Cihazını seç">
+   <button type="button" id="installAndroid" class="${platform==='android'?'primary':'soft'}" aria-pressed="${platform==='android'}">Android</button>
+   <button type="button" id="installIos" class="${platform==='ios'?'primary':'soft'}" aria-pressed="${platform==='ios'}">iOS</button>
+  </div>
+  ${steps.length?`<ol class="install-steps">${steps.map((step,i)=>`<li><span class="install-step-number">${i+1}</span><span>${step}</span></li>`).join('')}</ol>`:''}
+  <button id="installAction" class="primary full" type="button" ${platform==='android'&&installPrompt?'':'hidden'}>Odak’ı yükle</button>
  </div>`
 }
-function renderInstallScreen(){
+function bindInstallGuide(root,platform,render,onAccepted){
+ root.querySelector('#installAndroid').onclick=()=>render('android')
+ root.querySelector('#installIos').onclick=()=>render('ios')
+ const button=root.querySelector('#installAction')
+ button.onclick=async()=>{
+  if(platform!=='android'||!installPrompt)return
+  const prompt=installPrompt
+  installPrompt=null;button.hidden=true
+  try{
+   await prompt.prompt()
+   const choice=await prompt.userChoice
+   if(choice.outcome==='accepted'){rememberInstallDismissal();onAccepted()}
+  }catch{} // The displayed browser-menu instructions remain available.
+ }
+}
+function renderInstallScreen(platform=''){
  const gate=document.querySelector('#gate')
  gate.hidden=false
  gate.innerHTML=`<section class="install-screen" aria-labelledby="installTitle">
   <div class="install-brand"><img src="/odak-pwa.svg" alt=""><span>Odak · YKS Takip</span></div>
   <h1 id="installTitle">Odak hep yanında.</h1>
-  <p>Çalışma planın ve kronometren, ana ekranında uygulama gibi açılsın.</p>
-  ${installGuideMarkup()}
-  <button id="installAction" class="primary" type="button" ${installPrompt?'':'hidden'}>Ana ekrana yükle</button>
-  <p id="installUnavailable" class="install-note" ${installPrompt?'hidden':''}>Yükleme bu tarayıcıda menü üzerinden yapılabilir.</p>
+  <p>Telefonuna yüklemek için cihazını seç.</p>
+  ${installGuideMarkup(platform)}
   <button id="continueBrowser" class="text" type="button">Şimdilik tarayıcıdan devam et</button>
  </section>`
- const continueButton=gate.querySelector('#continueBrowser')
- continueButton.onclick=()=>{rememberInstallDismissal();installContinue()}
- const installButton=gate.querySelector('#installAction')
- installButton.onclick=async()=>{
-  if(!installPrompt)return
-  const prompt=installPrompt
-  installPrompt=null
-  await prompt.prompt()
-  const choice=await prompt.userChoice
-  if(choice.outcome==='accepted'){rememberInstallDismissal();installContinue()}
-  else renderInstallScreen()
+ const finish=()=>{
+  if(!document.querySelector('.install-screen'))return
+  rememberInstallDismissal();installContinue()
  }
+ gate.querySelector('#continueBrowser').onclick=finish
+ bindInstallGuide(gate,platform,renderInstallScreen,finish)
 }
 function maybeShowInstallScreen(continueAction){
  if(typeof navigator==='undefined'||navigator.onLine===false||isStandalone()||!isMobileInstallTarget()||installDismissed())return false
@@ -80,10 +76,20 @@ function maybeShowInstallScreen(continueAction){
  renderInstallScreen()
  return true
 }
-function openInstallGuide(){
- dlg.innerHTML=title('Ana ekrana ekle',icon('close','close','Kapat'))+installGuideMarkup()+
-  '<button type="button" class="soft full" data-act="close">Kapat</button>'
+function openInstallGuide(platform=''){
+ dlg.innerHTML=`<section id="installGuideDialog" aria-labelledby="installGuideTitle">
+  <h2 id="installGuideTitle">Odak’ı yükle</h2>
+  ${installGuideMarkup(platform)}
+  <button id="closeInstallGuide" type="button" class="text full">Kapat</button>
+ </section>`
+ const close=()=>{if(dlg.open&&dlg.querySelector('#installGuideDialog'))dlg.close()}
+ dlg.querySelector('#closeInstallGuide').onclick=close
+ bindInstallGuide(dlg,platform,openInstallGuide,close)
  if(!dlg.open)dlg.showModal()
+ dlg.scrollTop=0
+}
+function authInstallButton(){
+ return isMobileInstallTarget()&&!isStandalone()?'<button type="button" class="text" id="authInstallAction">Odak’ı yükle</button>':''
 }
 function installGuideButton(){
  return btn('pwa-guide','Ana ekrana ekleme rehberi','soft')
@@ -196,11 +202,22 @@ function registerPwa(){
 window.addEventListener('beforeinstallprompt',event=>{
  event.preventDefault()
  installPrompt=event
- if(document.querySelector('.install-screen'))renderInstallScreen()
+ // Do not redraw the current screen or reset the user's device selection.
+ for(const root of [document.querySelector('#gate'),document.querySelector('dialog')]){
+  if(root?.querySelector('#installAndroid')?.getAttribute('aria-pressed')==='true'){
+   const action=root.querySelector('#installAction')
+   if(action)action.hidden=false
+  }
+ }
 })
 window.addEventListener('appinstalled',()=>{
+ installPrompt=null
  rememberInstallDismissal()
- if(document.querySelector('.install-screen'))installContinue()
+ // Hide the consumed native prompt, but keep the user's current guide.
+ for(const root of [document.querySelector('#gate'),document.querySelector('dialog')]){
+  const action=root?.querySelector('#installAction')
+  if(action)action.hidden=true
+ }
 })
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',registerPwa,{once:true})
 else registerPwa()
