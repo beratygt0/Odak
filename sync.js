@@ -485,7 +485,7 @@ async function createFirebaseWorkspace(name,goals={}){
   if(!sessionCurrent(sid,uid))return
   const remote=await api('save',content,0,false,uid,sid)
   if(!sessionCurrent(sid,uid))return
-  revision=remote.revision;db=next;baseSnapshot=cloneState(next);kind=suggestedExam(db);selectedDay='';anchor='';period=0;conflict=false;dirty=false
+  revision=remote.revision;db=next;baseSnapshot=cloneState(next);kind=suggestedExam(db);selectedDay='';anchor='';period=0;planDate='';conflict=false;dirty=false
   await cacheOfflineBase(next,revision,sid,uid,cipher)
   if(!sessionCurrent(sid,uid))return
   if(location.hash)history.replaceState(null,'','#bugun')
@@ -498,7 +498,7 @@ async function createFirebaseWorkspace(name,goals={}){
 }
 
 function enterWorkspace(next,rev){
- revision=rev;db=next;baseSnapshot=cloneState(next);kind=suggestedExam(db);selectedDay='';anchor='';period=0
+ revision=rev;db=next;baseSnapshot=cloneState(next);kind=suggestedExam(db);selectedDay='';anchor='';period=0;planDate=''
  conflict=false;dirty=false
  gate.hidden=true;inside.hidden=false;render();state(syncStatus())
 }
@@ -519,7 +519,7 @@ async function recoverWorkspaces(drafts,remote,next,sid,uid){
  }
  recoveryKeys=sorted.map(d=>d.key)
  baseSnapshot=cloneState(next);revision=remote.revision;db=merged
- kind=suggestedExam(db);selectedDay='';anchor='';period=0;dirty=true;conflict=false
+ kind=suggestedExam(db);selectedDay='';anchor='';period=0;planDate='';dirty=true;conflict=false
  gate.hidden=true;inside.hidden=false;render()
  // When reopening the same offline draft, reuse its immutable record instead
  // of consuming storage on every app launch. Preserve its write receipt.
@@ -562,6 +562,8 @@ function openFirebaseWorkspace(user){
    const keyRes=await api('key',undefined,0,false,uid,sid)
    if(!sessionCurrent(sid,uid))return
    await importRawKey(keyRes.key,sid,uid)
+   if(!sessionCurrent(sid,uid))return
+   if(!offlineAccess()&&await firebaseRememberedSession(user)&&sessionCurrent(sid,uid))setOfflineAccess(uid,true)
    if(!sessionCurrent(sid,uid))return
    const prefix=await accountDraftPrefix(uid)
    if(!sessionCurrent(sid,uid))return
@@ -675,7 +677,7 @@ function logout(message='',signOut=true){
  const priorUid=workspaceUid
  if(priorUid)revokeOfflineAccess(priorUid)
  offlineOnly=false;offlineLease='';offlineCacheReady=false
- sessionId++;db=null;cipher=null;revision=0;dirty=conflict=reading=writing=false;page='';dlg.close();dlg.innerHTML='';main.innerHTML='';$('#prefs').innerHTML='';$('#msg').textContent='';deleting=false
+ sessionId++;db=null;cipher=null;revision=0;dirty=conflict=reading=writing=false;page='';planDate='';dlg.close();dlg.innerHTML='';main.innerHTML='';$('#prefs').innerHTML='';$('#msg').textContent='';deleting=false
  workspaceUid='';draftPrefix='';draftKey='';baseSnapshot=null;draftVersion=0;durableVersion=-1;draftTail=Promise.resolve();opening=null;recoveryKeys=[];syncProblem='';pendingWriteId='';clearRetry()
  if(signOut&&typeof signOutFirebase==='function')signOutFirebase().catch(()=>{})
  authScreen('signin','',message)
@@ -691,22 +693,11 @@ function account(){
   <div class="left"><span class="pill">${provider}</span>${user?.emailVerified?'<span class="pill ok-pill">Doğrulandı</span>':''}</div></div>
   <button class="primary full" id="continue">Çalışmaya dön</button>
   ${accessEnabled?`<small class="install-note">${offlineCacheReady?'Bu cihazda çevrimdışı erişim hazır.':'Çevrimdışı cihaz kaydı henüz hazır değil.'}</small>`:''}
-  ${!offlineNow()?`<button class="soft full" id="offlineToggle">${accessEnabled?'Bu cihazda çevrimdışı erişimi kapat':'Bu cihazda çevrimdışı erişimi aç'}</button>`:''}
   <button class="text full" id="exit">Çıkış yap</button>
   <button class="red full" id="erase" ${offlineNow()?'disabled':''}>Hesabı sil</button>
   <p class="red erase-error" id="eraseError" role="status" aria-live="polite"></p>`
  if(!dlg.open)dlg.showModal()
  $('#continue').onclick=()=>dlg.close()
- if($('#offlineToggle'))$('#offlineToggle').onclick=async()=>{
-  if(offlineNow())return
-  const sid=sessionId,uid=workspaceUid
-  try{
-   await applyAuthPersistence(!accessEnabled)
-   if(!sessionCurrent(sid,uid))return
-   if(!accessEnabled){setOfflineAccess(uid,true);await cacheOfflineBase(baseSnapshot,revision,sid,uid,cipher)}
-   if(sessionCurrent(sid,uid)){account();toast(accessEnabled?'Çevrimdışı erişim kapatıldı':offlineCacheReady?'Çevrimdışı erişim hazır':'Cihaz kaydı hazırlanamadı. Tekrar dene.')}
-  }catch(e){toast(authErrorMessage(e))}
- }
  $('#exit').onclick=()=>{
   if(writing||deleting||reading||dirty&&durableVersion!==draftVersion){$('#exit').textContent='Önce kaydı güvene al';return}
   if(confirm(dirty?'Buluta ulaşmayan değişiklikler bu tarayıcıda şifreli saklanıyor. Tarayıcı verilerini silmeden aynı hesapla yeniden giriş yaparak eşitleyebilirsin. Çıkış yapılsın mı?':'Çıkış yapmak istiyor musun? Tekrar giriş yaparak verilerine ulaşabilirsin.'))logout('Güvenli çıkış yapıldı.')

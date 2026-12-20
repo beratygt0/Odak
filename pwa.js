@@ -5,8 +5,18 @@ let dismissedInMemory=false
 let installPrompt=null,installContinue=()=>{},workerRegistration=null,waitingWorker=null,reloadReady=false,reloadStarted=false
 const isStandalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
 const isMobileInstallTarget=()=>/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
-const installDismissed=()=>{try{return dismissedInMemory||sessionStorage.getItem(installDismissedKey)==='1'}catch{return dismissedInMemory}}
-function rememberInstallDismissal(){dismissedInMemory=true;try{sessionStorage.setItem(installDismissedKey,'1')}catch{}}
+function installDismissed(){
+ if(dismissedInMemory)return true
+ try{if(localStorage.getItem(installDismissedKey)==='1')return true}catch{}
+ // Migrate a dismissal from previous versions in the current browser session.
+ try{if(sessionStorage.getItem(installDismissedKey)==='1'){rememberInstallDismissal();return true}}catch{}
+ return false
+}
+function rememberInstallDismissal(){
+ dismissedInMemory=true
+ try{localStorage.setItem(installDismissedKey,'1')}catch{}
+ try{sessionStorage.setItem(installDismissedKey,'1')}catch{}
+}
 function installGuideMarkup(){
  return `<div class="pwa-guide">
   <svg viewBox="0 0 280 172" role="img" aria-labelledby="shareTitle shareDesc">
@@ -65,6 +75,7 @@ function renderInstallScreen(){
 function maybeShowInstallScreen(continueAction){
  if(typeof navigator==='undefined'||navigator.onLine===false||isStandalone()||!isMobileInstallTarget()||installDismissed())return false
  installContinue=continueAction
+ rememberInstallDismissal()
  renderInstallScreen()
  return true
 }

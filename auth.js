@@ -90,6 +90,47 @@ function observeFirebaseAuth(callback, onError=()=>{}) {
   return () => { if (_authListener === callback) _authListener = null }
 }
 
+// Firebase may migrate a legacy LOCAL session from localStorage to IndexedDB
+// during initialization. Inspect only storage key existence in the pinned SDK;
+// never read credentials or alter Firebase persistence. Unknown => no migration.
+function firebaseIndexedKeyExists(storageKey) {
+  return new Promise(resolve=>{
+    if(typeof indexedDB==='undefined')return resolve(false)
+    let settled=false
+    const finish=result=>{if(!settled){settled=true;clearTimeout(timeout);resolve(result)}}
+    const timeout=setTimeout(()=>finish(false),800)
+    try{
+      const request=indexedDB.open('firebaseLocalStorageDb')
+      request.onupgradeneeded=()=>{request.transaction.abort();finish(false)}
+      request.onerror=request.onblocked=()=>finish(false)
+      request.onsuccess=()=>{
+        const connection=request.result
+        if(settled){connection.close();return}
+        try{
+          const transaction=connection.transaction('firebaseLocalStorage','readonly')
+          // getKey returns only the primary key, never the credential object.
+          const lookup=transaction.objectStore('firebaseLocalStorage').getKey(storageKey)
+          let exists=false
+          lookup.onsuccess=()=>{exists=lookup.result!==undefined}
+          transaction.oncomplete=()=>{connection.close();finish(exists)}
+          transaction.onerror=transaction.onabort=()=>{connection.close();finish(false)}
+        }catch{connection.close();finish(false)}
+      }
+    }catch{finish(false)}
+  })
+}
+async function firebaseRememberedSession(user) {
+  if (!user?.uid || pendingSignout() || currentFirebaseUser()?.uid !== user.uid) return false
+  try {
+    const appName = _fbAuth?.app?.name || '[DEFAULT]'
+    const storageKey = 'firebase:authUser:' + OD_FIREBASE_CONFIG.apiKey + ':' + appName
+    const hasKey = storage => Array.from({length:storage.length},(_,i)=>storage.key(i)).includes(storageKey)
+    if(hasKey(sessionStorage))return false
+    const remembered=hasKey(localStorage)||await firebaseIndexedKeyExists(storageKey)
+    return remembered&&!hasKey(sessionStorage)&&!pendingSignout()&&currentFirebaseUser()?.uid===user.uid
+  } catch { return false }
+}
+
 async function applyAuthPersistence(keep) {
   const { auth, mod } = await loadFirebaseAuth()
   if (pendingSignout()) { await mod.signOut(auth); clearPendingSignout() }

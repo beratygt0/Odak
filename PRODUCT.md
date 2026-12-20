@@ -18,10 +18,14 @@ Hedef alanları isteğe bağlıdır. Puan türü, bölüm (özel bölüm yazıla
 
 Ders grupları seçilen alana bağlıdır. TYT ortak dersler, ilgili AYT dersleri, dil sınavında seçilebilen diller ve genel çalışma kategorisi vardır. Geometri TYT/AYT ortak kategoridir. Ders kimlikleri kaydedilmiş verilere gömülüdür. Alan değiştiğinde uygun olmayan çalışmalar ayrılarak gösterilebilir; verilerini otomatik silme.
 
+## Gezinme ve planlayıcı
+
+Beş alt menü: Bugün; Çalışma (Kaynaklar, Tekrarlar ve Denemeler alt sekmeleri); İstatistik; Planlayıcı; Gruplar (yalnız başlık, henüz işlev yok). Eski kaynak/tekrar/deneme bağlantıları ilgili alt sekmeye yönlenir. Planlayıcı mevcut görevlerin takvimini gösterir, ay ve gün seçimiyle görevleri listeler; seçilen tarihe yeni görev eklenebilir. Bugün günün görevlerini, kronometreyi, hedefi ve özetleri gösterir. Veri şeması ve mevcut modüllerin iş kuralları değişmez.
+
 ## Bugün
 
 - Kronometre başlat, duraklat, devam et, bitir. Aktif süre ölçümü milisaniye cinsinden zaman damgalarıyla yapılır. Gece yarısını aşan çalışma günlere ayrılır. Manuel süre girişi de vardır.
-- Görevler tarih, ders, ad, hedef süre ve isteğe bağlı kayıtlı kaynak/konu taşır. Geri kalan ve sonraki görevler ayrılır. Görev tamamlanabilir veya geri alınabilir.
+- Görevler tarih, ders, ad, hedef süre ve isteğe bağlı kayıtlı kaynak/konu taşır. Bugün yalnız günün görevleri gösterilir; planlayıcıda diğer günlere ve geciken görevlere erişilir. Görev tamamlanabilir veya geri alınabilir.
 - Görevde “Bitirince tekrar planla” varsayılan olarak seçilidir. Tamamlanan görevden bağlantılı konu ve tekrar kayıtları oluşturulur. İşaretlenmiş tekrar varsa görevi geri alırken ilgili tekrarların da kaldırılacağı uyarısı gösterilir.
 - Hedef çemberinde çalışılan süre ve derslere göre renkli oranlar gösterilir. Hedef aşılabilir. Hedef yokken toplam süre gösterilir.
 - Seri, günlük en az 60 dakika ile bir gün artar. Pazartesi başlayan haftada, devam eden bir serinin geçmiş ve yetersiz çalışılan günlerine en fazla iki dinlenme günü otomatik tanınır. Üçüncü yetersiz gün seriyi sıfırlar. Bugün tamamlanmadan seri yanmaz. Bu süre hedefin yarısına bağlı değildir.
@@ -54,9 +58,9 @@ Ayarlar tema, profil ve hedefleri, ayrıca PWA kurulum rehberini içerir. Kullan
 
 ## PWA kurulumu ve çevrimdışı sınırı
 
-Odak, desteklenen iOS/Android tarayıcılarından ana ekrana eklenebilir. iOS'ta Safari paylaşım menüsünü anlatan rehber, Android'de tarayıcı olayı destekliyorsa doğrudan yükleme düğmesi sunulur. Kurulum ekranı ertelendiğinde tercih yalnızca o sekmenin oturumunda saklanır; uygulama standalone görünümde açılırsa kurulum ekranı gösterilmez. Kurulumun Safari'den ayrı bir depolama alanı kullanması mümkündür: oturum veya cihaz hatırlama ayarı otomatik aktarılmayabilir; aynı hesapla giriş yapıldığında şifreli bulut kaydı ve revizyon korunur.
+Odak, desteklenen iOS/Android tarayıcılarından ana ekrana eklenebilir. iOS'ta Safari paylaşım menüsünü anlatan rehber, Android'de tarayıcı olayı destekliyorsa doğrudan yükleme düğmesi sunulur. Kurulum ekranı ilk uygun mobil açılışta bir kez gösterilir; gösterildiği bilgisi tarayıcıda kalıcı saklanır. Daha sonra Ayarlar bölümünden açılabilir. Standalone görünümde otomatik açılmaz. Kurulumun Safari'den ayrı bir depolama alanı kullanması mümkündür: oturum veya cihaz hatırlama ayarı otomatik aktarılmayabilir; aynı hesapla giriş yapıldığında şifreli bulut kaydı ve revizyon korunur.
 
-Service worker uygulama kabuğunu çevrimdışı açabilmek için önbelleğe alır; API yanıtları ve kullanıcı verileri cache dışıdır. Açık oturumda yapılan değişiklikler, tarayıcı depolaması kullanılabiliyorsa şifreli olarak saklanır ve aynı hesapla çevrimiçi yeniden açıldığında geri alınabilir. Çakışan değişiklikler Bulut düğmesinden incelenir. İnternetsiz ilk giriş/hesap açma ve depolamanın zorla silinmesi durumunda kurtarma desteklenmez.
+Service worker uygulama kabuğunu çevrimdışı açabilmek için önbelleğe alır; API yanıtları ve kullanıcı verileri cache dışıdır. Açık oturumda yapılan değişiklikler, tarayıcı depolaması kullanılabiliyorsa şifreli olarak saklanır ve aynı hesapla çevrimiçi yeniden açıldığında geri alınabilir. Çakışan kayıtlar otomatik birleştirilir. Kalıcı oturumda çevrimdışı erişim otomatik hazırlanır. İnternetsiz ilk giriş/hesap açma ve depolamanın zorla silinmesi durumunda kurtarma desteklenmez.
 
 ## Kapsam dışı veya henüz doğrulanmamış
 

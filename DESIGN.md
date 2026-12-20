@@ -12,7 +12,7 @@ Odak'ın görsel kimliği koyu renkli modern bir çalışma alanı ile gezegen t
 
 ## Düzen
 
-Masaüstünde üst gezinme ve dengeli iki sütun, telefonda alt gezinme ve tek sütun. Kartların kalınlığı, yuvarlak köşeleri, boşlukları, form hizaları ve mevcut anlam hiyerarşisi korunur. Mobil safe-area ve alt navigasyon boşluğu gözetilir. 800px ve daha dar ekranlardaki responsive kuralları, 600px ve 370px gibi ek kompakt kuralları dikkate al.
+Masaüstü ve telefonda sabit beşli alt gezinme: Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar. Masaüstünde dengeli iki sütun, telefonda tek sütun. Çalışma alt sekmeleri sabit alt menüden ayrı, sayfa içindedir. Kartların kalınlığı, yuvarlak köşeleri, boşlukları, form hizaları ve mevcut anlam hiyerarşisi korunur. Mobil safe-area ve alt navigasyon boşluğu gözetilir. 800px ve daha dar ekranlardaki responsive kuralları, 600px ve 370px gibi ek kompakt kuralları dikkate al.
 
 Bugün ekranı ilk bakışta “şimdi ne yapıyorum, bugün hedefim ne, sırada ne var?” sorularına cevap vermeli. Sıralama hedefi ve motivasyon hedef satırında kalmalı. Kronometre okunaklı, büyük, az kontrolle yönetilebilir. Duraklat ve bitir farklı işlevlerdir, kullanıcı yanlışlıkla oturumu kaybetmemeli.
 
@@ -35,4 +35,4 @@ Motivasyon kısa, samimi ve somut olmalı. Soru ve molayı hatırlatan dil, mono
 
 ## Kurulabilir mobil deneyim
 
-Kurulum ekranı “Odak hep yanında.” başlığını kullanır. iOS için paylaşım menüsünden ana ekrana ekleme, Android için desteklenen yükleme düğmesi veya tarayıcı menüsü gösterilir. Erteleme yalnız sekme oturumunda hatırlanır. Mobil standalone görünümde rehber otomatik açılmaz. Kullanıcıya görünen hata ve başarı mesajları anlaşılır Türkçedir.
+Kurulum ekranı “Odak hep yanında.” başlığını kullanır. iOS için paylaşım menüsünden ana ekrana ekleme, Android için desteklenen yükleme düğmesi veya tarayıcı menüsü gösterilir. İlk uygun gösterim tarayıcıda kalıcı hatırlanır; sonrasında rehber Ayarlar bölümünden açılır. Mobil standalone görünümde rehber otomatik açılmaz. Kullanıcıya görünen hata ve başarı mesajları anlaşılır Türkçedir.

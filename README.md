@@ -11,6 +11,7 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir y
 ## Özellikler
 
 - Google veya e-posta/şifre ile Firebase hesabı, cihazlar arası erişim.
+- Beş ana menü: Bugün, Çalışma (Kaynaklar, Tekrarlar, Denemeler), İstatistik, Planlayıcı (takvim ve görevler), Gruplar (şimdilik boş).
 - Görevler, kronometre, manuel oturum, günlük hedef ve YKS geri sayımı.
 - SAY, EA, SÖZ, DİL ve TYT odaklı ders grupları, dil seçimi ve sıralama/bölüm hedefi.
 - Kaynaklar, bölümler, konular, test bazlı işaretleme ve ilerleme.
@@ -22,7 +23,9 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir y
 - Şifreli bulut kaydı ve cihazlar arası senkronizasyon.
 - iOS/Android ana ekrana yüklenebilen PWA, kurulum rehberi ve güvenli otomatik uygulama güncellemeleri.
 
-Oturumu açık tutmayı seçen kullanıcılar, cihaz ilk kez çevrimiçi olarak hazırlandıktan sonra uygulamayı kapatıp internetsiz yeniden açabilir; kronometre, görev, kaynak, tekrar, deneme ve istatistikler yerel çalışır. Yeni giriş, e-posta doğrulama, şifre sıfırlama ve hesap silme ağ gerektirir. Mevcut eski oturumlar için Hesabım → Bu cihazda çevrimdışı erişimi aç seçeneği bir kez kullanılabilir. Son onaylı çalışma alanı, IndexedDB'de çıkarılamayan AES-GCM CryptoKey ile şifreli saklanır; bekleyen düzenlemeler önceki şifreli taslak mekanizmasında tutulur ve bağlantı dönünce gerçek Firebase hesabı doğrulanarak otomatik eşitlenir. Ortak cihazlarda oturumu açık tutma. Tarayıcı verileri silinirse veya cihaz depolamayı tahliye ederse çevrimdışı kopya kaybolabilir.
+Oturumu açık tutmayı seçen kullanıcılar, cihaz ilk kez çevrimiçi olarak hazırlandıktan sonra uygulamayı kapatıp internetsiz yeniden açabilir; kronometre, görev, kaynak, tekrar, deneme ve istatistikler yerel çalışır. Yeni giriş, e-posta doğrulama, şifre sıfırlama ve hesap silme ağ gerektirir. Eski kalıcı tarayıcı oturumları ilk başarılı çevrimiçi açılışta otomatik hazırlanır; ekstra etkinleştirme veya ayar gerekmez. Geçici oturumlar çevrimdışı erişim kazanmaz. Son onaylı çalışma alanı, IndexedDB'de çıkarılamayan AES-GCM CryptoKey ile şifreli saklanır; bekleyen düzenlemeler önceki şifreli taslak mekanizmasında tutulur ve bağlantı dönünce gerçek Firebase hesabı doğrulanarak otomatik eşitlenir. Ortak cihazlarda oturumu açık tutma. Tarayıcı verileri silinirse veya cihaz depolamayı tahliye ederse çevrimdışı kopya kaybolabilir.
+
+Mobil kurulum rehberi ilk uygun açılışta yalnız bir kez gösterilir, sonraki açılışlarda Ayarlar bölümünden erişilebilir. Tarayıcı depolaması silinirse rehber tekrar gösterilebilir.
 
 Bilgisayar ve PWA çevrimiçi açılışlarında en güncel HTML ağdan istenir; bağlantı yoksa bütünlüğü doğrulanmış statik kabuk açılır. Yeni sürüm güvenli olduğunda otomatik etkinleşir; açık form, kronometre ve bekleyen kayıt sürerken sayfa yenilenmez. Önceki sürümden geçişte eski güncelleme düğmesi bir kez görünebilir. Çakışmalar normal kullanımda otomatik birleştirilir; kullanıcıdan cihaz veya bulut sürümü seçmesi istenmez. Aynı alan çakışmasında kabul edilmiş bulut değeri önceliklidir. Ayrıntı için [DATABASE.md](DATABASE.md) ve [ROADMAP.md](ROADMAP.md) dosyalarına bak.
 Kullanıcıya yönelik JSON dışa/içe aktarma ve arşiv kurtarma sunulmaz. Şifreli bulut kaydı korunur; sistem düzeyindeki altyapı yedekleme süreci [BACKUP.md](BACKUP.md) içinde açıklanır.

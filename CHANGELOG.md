@@ -2,6 +2,14 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 20 Aralık 2026 — Beş ana menü ve planlayıcı (9b4)
+
+- Masaüstü ve mobilde Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar ana menüleri. Kaynaklar, Tekrarlar ve Denemeler Çalışma alt sekmelerinde; eski bağlantılar desteklenir. Gruplar yalnız başlık gösterir.
+- Mevcut görevler üzerinden aylık takvim, gün seçimi, seçilen güne görev ekleme ve geciken görevler. Bugün günün görevlerini ve çalışma özetlerini korur. Kronometre, kaynak, tekrar, deneme, istatistik iş kuralları ve D1 şeması değişmedi.
+- Önceki kalıcı Firebase oturumunda çevrimdışı erişim ilk çevrimiçi açılışta otomatik hazırlanır; geçici oturum veya çıkışta kapalıdır. Eski SDK localStorage/IndexedDB depolama anahtarının yalnız varlığı incelenir, token değeri okunmaz.
+- Mobil PWA kurulum rehberi ilk uygun açılışta bir kez gösterilir. Sonrasında Ayarlar’dan açılır.
+- Node 24.24.0: 48/48 otomatik test başarılı. Gerçek cihazda hesaplı arayüz ve eski Firebase oturumunun geçiş testi ayrıca doğrulanmalı. Hesap sıfırlama bu kod değişikliğinde yapılmadı; yol haritasında ayrı yönetim işlemi.
+
 ## 20 Aralık 2026 — Çevrimdışı çalışma ve güvenli otomatik güncelleme (trusted-v1)
 
 - Oturumu açık tutulan cihazda son onaylı şifreli çalışma alanı, revizyon ve dışa aktarılamayan CryptoKey IndexedDB'de saklanır; cihaz internetsiz kapatılıp tekrar açılabilir. Mevcut oturumlar için Hesabım'dan tek seferlik erişim açma seçeneği.

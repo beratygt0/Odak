@@ -4,7 +4,9 @@ Amaç Türkiye'deki YKS öğrencilerine **yüzeyde sade, derinlikte güçlü**, 
 
 ## Bir sonraki güncelleme — 20 Aralık 2026
 
-- [ ] **Çevrimdışı erişimi otomatikleştir:** Oturumu bu cihazda açık tutan mevcut ve yeni kullanıcılar ek izin veya ayar gerektirmeden çevrimdışı erişim kazanmalı. Geçici oturumlarda ve hesaptan çıkıldığında çevrimdışı erişim kapalı kalmalı. Hesap izolasyonu ve arka plan güvenlik kontrolleri korunmalı. Mevcut oturumların geçişini, yeniden açılışı ve eşitlemeyi test et.
+- [x] **Beş ana menü ve takvimli planlayıcı:** Bugün, Çalışma (Kaynaklar/Tekrarlar/Denemeler), İstatistik, Planlayıcı, Gruplar (boş). Mevcut veri şeması ve modül iş kuralları korunuyor.
+- [x] **Kurulum rehberi tek seferlik:** İlk uygun mobil açılışta göster; sonra Ayarlar’dan erişilebilir.
+- [x] **Çevrimdışı erişimi otomatikleştir:** Oturumu bu cihazda açık tutan mevcut ve yeni kullanıcılar ek izin veya ayar gerektirmeden çevrimdışı erişim kazanmalı. Geçici oturumlarda ve hesaptan çıkıldığında çevrimdışı erişim kapalı kalmalı. Hesap izolasyonu ve arka plan güvenlik kontrolleri korunmalı. Mevcut oturumların geçişini, yeniden açılışı ve eşitlemeyi test et.
 - [ ] **Erken erişim hesaplarını sıfırla:** Bir sonraki güncellemede o tarihe kadar oluşturulmuş tüm eski hesapların ve ilişkili çalışma verilerinin kontrollü olarak temizlenmesi planlanıyor (Firebase Authentication ve D1). Bu madde bir plan, şimdi silme işlemi yapılmayacak. Üretim projesi, yapılandırma ve D1 şeması korunacak. Silme kapsamını, geri dönüş imkânını ve eski çevrimdışı oturumların veriyi yeniden oluşturmamasını doğrula; geri döndürülemez silme öncesinde kesin kapsamı ve yürütme zamanını onaylat. Rutin dağıtımlara otomatik hesap silme ekleme.
 
 ## Odak V2 — Değerlendirilecek 16 Sistem
@@ -52,7 +54,7 @@ Mevcut çalışan 8.2 sistemi korunacaktır. Odak V2 kapsamında yeniden tasarla
 
 ## P2 — Daha iyi deneyim (tercihe bağlı)
 
-- PWA manifesti, ana ekrana ekleme rehberi ve kullanıcı onaylı güvenli service worker güncellemesi uygulandı. Sonraki iyileştirmelerde tarayıcı/cihaz uyumluluğu ve çevrimdışı davranış gerçek mobil cihazlarda doğrulanmalı; hassas API cevapları önbelleğe alınmamalıdır.
+- PWA manifesti, tek seferlik ana ekrana ekleme rehberi ve güvenli otomatik service worker güncellemesi uygulandı. Sonraki iyileştirmelerde tarayıcı/cihaz uyumluluğu ve çevrimdışı davranış gerçek mobil cihazlarda doğrulanmalı; hassas API cevapları önbelleğe alınmamalıdır.
 - D1 sistem yedeklerinin saklama, erişim ve geri yükleme koşullarını doğrula. Kullanıcı verisini ürün içinden dışa aktarma özelliği planlanmamaktadır.
 - Kullanıcının kendi haftalık değerlendirmesi, hedef dengesi ve konu tekrarlarını görmesi için sade araçlar değerlendir. Dinlenme ve uyku sürelerini feda etmeye yönlendiren tasarımlardan kaçın.
 - İsteğe bağlı bildirim ve ilerleme geri alma özelliklerini kullanıcı kontrolüyle planla.

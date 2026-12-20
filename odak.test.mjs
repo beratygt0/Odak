@@ -81,8 +81,9 @@ test('Eski hesap aktarımı kapalı; eski sunucuya istek çıkmaz',async t=>{
  assert.equal((await call({action:'transfer'})).status,410)
  assert.equal((await call({action:'read'})).status,404)
 })
-function fakeIndexedDB(records){
- return {open(){
+function fakeIndexedDB(records,authKeys=new Set()){
+ return {open(name){
+  const values=name==='firebaseLocalStorageDb'?new Map([...authKeys].map(k=>[k,true])):records
   const req={}
   queueMicrotask(()=>{
    req.result={close(){},createObjectStore(){},transaction(_name,mode){
@@ -98,9 +99,9 @@ function fakeIndexedDB(records){
      return r
     }
     tx.objectStore=()=>({
-     get:k=>request(()=>structuredClone(records.get(k))),
-     put:(v,k)=>request(()=>{if(mode!=='readwrite')throw Error('readonly');records.set(k,structuredClone(v))}),
-     delete:k=>request(()=>records.delete(k))
+     get:k=>request(()=>structuredClone(values.get(k))),getKey:k=>request(()=>values.has(k)?k:undefined),
+     put:(v,k)=>request(()=>{if(mode!=='readwrite')throw Error('readonly');values.set(k,structuredClone(v))}),
+     delete:k=>request(()=>values.delete(k))
     })
     return tx
    }}
@@ -109,7 +110,7 @@ function fakeIndexedDB(records){
   return req
  }}
 }
-async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRecords=new Map(),offline=false}={}){
+async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRecords=new Map(),offline=false,sessionRecords=new Map(),authKeys=new Set()}={}){
  const {env,jwks,tokenA,tokenB}=server||await fixture(t)
  let user=uid?{uid,emailVerified:true,displayName:'Test Öğrencisi'}:null,storageFails=false
  let fetchRequest,fetchCount=0,intervals=[],fetchImpl
@@ -122,8 +123,8 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
  documentNode.hidden=false
  const document={...documentNode,documentElement:node,body:node,readyState:'loading',querySelector:()=>node,querySelectorAll:()=>[]}
  const navigator={userAgent:'Desktop',platform:'Linux',onLine:!offline}
- const context=vm.createContext({indexedDB:fakeIndexedDB(offlineRecords),navigator,matchMedia:()=>({matches:false}),isSecureContext:false,crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,fetch,console,
-  document,
+ const context=vm.createContext({indexedDB:fakeIndexedDB(offlineRecords,authKeys),navigator,matchMedia:()=>({matches:false}),isSecureContext:false,crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,fetch,console,
+  document,sessionStorage:{get length(){return sessionRecords.size},key(i){return [...sessionRecords.keys()][i]??null},getItem(k){return sessionRecords.get(k)??null},setItem(k,v){sessionRecords.set(k,String(v))}},
   window:windowNode,localStorage:{get length(){return storage.size},key(i){return [...storage.keys()][i]??null},removeItem(k){storage.delete(k)},setItem(k,v){if(storageFails)throw Error('quota');storage.set(k,String(v))},getItem(k){return storage.get(k)??null}},confirm:()=>true,
   setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
@@ -550,6 +551,59 @@ test('Oturumu açık tutmayan cihaz ve hiç giriş yapılmamış cihaz çevrimd�
  await b.run('offlineOpening')
  assert.equal(b.run('!!db'),false);assert.equal(b.fetchCount(),0)
 })
+test('Eski kalıcı Firebase oturumu ek ayar olmadan çevrimdışı hazırlanır, geçici oturum hazırlanmaz',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ const key=a.run("'firebase:authUser:'+OD_FIREBASE_CONFIG.apiKey+':[DEFAULT]'")
+ storage.set(key,'synthetic-test-marker')
+ // Construct a real stored workspace before reopening the legacy login.
+ await prepareWorkspace(a)
+ assert.equal(await a.run('firebaseRememberedSession(currentFirebaseUser())'),true)
+ assert.equal(a.run('offlineCacheReady'),true)
+ assert.equal(a.run('offlineAccess().uid'),'uid-student-a')
+ const b=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
+ await b.run('offlineOpening')
+ assert.equal(b.run('offlineOnly'),true)
+ const temporary=new Map([[key,'synthetic-test-marker']])
+ const c=await client(t,{server,storage:temporary,sessionRecords:new Map([[key,'synthetic-session']])})
+ c.run('render=()=>{};authScreen=()=>{}')
+ await c.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(c.run('offlineAccess()'),null)
+ assert.equal(c.run('offlineCacheReady'),false)
+ const migrated=await client(t,{server,authKeys:new Set([key])})
+ migrated.run('render=()=>{};authScreen=()=>{}')
+ await migrated.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(migrated.run('offlineCacheReady'),true)
+ assert.equal(migrated.run('offlineAccess().uid'),'uid-student-a')
+})
+test('Beş ana menü, Çalışma alt sekmeleri, eski bağlantılar ve boş Gruplar ekranı',async t=>{
+ const c=await client(t)
+ assert.deepEqual(Array.from(c.run('Object.keys(nav)')),['bugun','calisma','istatistik','planlayici','gruplar'])
+ for(const [hash,section] of [['#calisma','kaynaklar'],['#calisma/kaynaklar','kaynaklar'],['#calisma/tekrarlar','tekrarlar'],['#calisma/denemeler','denemeler'],['#denemeler','denemeler'],['#tekrarlar','tekrarlar'],['#kaynaklar','kaynaklar'],['#planlayici','planlayici'],['#gruplar','gruplar'],['#bilinmeyen','bugun']]){
+  assert.equal(c.run('routePage('+JSON.stringify(hash)+')'),section)
+  if(['kaynaklar','tekrarlar','denemeler'].includes(section))assert.equal(c.run('activeNav('+JSON.stringify(section)+')'),'calisma')
+ }
+ const tabs=c.run('studyTabs("tekrarlar")')
+ assert.match(tabs,/href="#calisma\/kaynaklar"/)
+ assert.match(tabs,/href="#calisma\/tekrarlar" class="selected" aria-current="page"/)
+ assert.match(tabs,/href="#calisma\/denemeler"/)
+ assert.equal(c.run('groupsPage()'),'<div class="heading"><h1>Gruplar</h1></div>')
+})
+test('Planlayıcı mevcut görevleri tarihe göre gösterir ve yeni görev seçili günü kullanır',async t=>{
+ const c=await client(t)
+ c.run('db=seed(); db.track="EA"; planDate="2026-12-20"; db.tasks=[{id:"task-a",name:"Seçili görev",d:planDate,s:19,min:30,done:false},{id:"task-b",name:"Gelecek görev",d:"2099-01-01",s:19,min:15,done:false}]')
+ const before=c.run('JSON.stringify(db)')
+ const html=c.run('planner()')
+ assert.match(html,/Seçili görev/)
+ assert.doesNotMatch(html,/Gelecek görev/)
+ assert.match(html,/data-act="plan-day:2026-12-20" aria-pressed="true"/)
+ assert.match(html,/data-act="plan-task"/)
+ assert.equal(c.run('JSON.stringify(db)'),before)
+ c.run('edit=(a,k,preset)=>window.chosen=preset.d; act("plan-task")')
+ assert.equal(c.run('window.chosen'),'2026-12-20')
+ c.run('render=()=>{};act("plan-shift","1")')
+ assert.equal(c.run('planDate'),'2027-01-01')
+})
 test('Çevrimdışı çıkış cihaz erişimini iptal eder, bekleyen şifreli düzenlemeyi silmez',async t=>{
  const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
  const a=await client(t,{server,storage,offlineRecords})
@@ -701,8 +755,8 @@ test('Service worker başarısız precache sırasında eski sürümü bırakır'
  assert.match(sw.deleted[0],/^odak-shell-[a-f0-9]{16}$/)
  assert.deepEqual(sw.cacheNames,['odak-shell-old'])
 })
-function pwaClient({ua='iPhone',standalone=false}={}){
- const events={},nodes=new Map(),attributes=new Map(),storage=new Map(),reloads=[]
+function pwaClient({ua='iPhone',standalone=false,storage=new Map(),session=new Map()}={}){
+ const events={},nodes=new Map(),attributes=new Map(),reloads=[]
  const makeNode=name=>{
   if(nodes.has(name))return nodes.get(name)
   const node={innerHTML:'',hidden:false,disabled:false,onclick:null,children:[],
@@ -716,20 +770,24 @@ function pwaClient({ua='iPhone',standalone=false}={}){
   addEventListener:(name,fn)=>{events['document:'+name]=fn}}
  const window={__messages:[],addEventListener:(name,fn)=>{events['window:'+name]=fn}}
  const context=vm.createContext({document,window,navigator:{userAgent:ua,platform:'iPhone',maxTouchPoints:5,standalone:false},
-  matchMedia:()=>({matches:standalone}),sessionStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},
+  matchMedia:()=>({matches:standalone}),localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},sessionStorage:{getItem:key=>session.get(key)||null,setItem:(key,value)=>session.set(key,value)},
   isSecureContext:false,location:{reload(){reloads.push(true)}},setTimeout,clearTimeout,URL})
  vm.runInContext(readFileSync(new URL('./pwa.js',import.meta.url),'utf8'),context)
  return {run:source=>vm.runInContext(source,context),events,gate,notice,nodes,storage,reloads,window}
 }
-test('Kurulum ekranı mobilde görünür, oturum tercihini saklar ve standalone’da gizlenir',async t=>{
+test('Kurulum ekranı bir kez görünür, tarayıcı yeniden açıldığında hatırlanır ve standalone’da gizlenir',async t=>{
  const p=pwaClient()
  assert.equal(p.run('maybeShowInstallScreen(()=>{})'),true)
  assert.match(p.gate.innerHTML,/Odak hep yanında\./)
  assert.match(p.gate.innerHTML,/Paylaş/)
  assert.match(p.gate.innerHTML,/Ana Ekrana Ekle/)
- p.run(`sessionStorage.setItem('odak-install-dismissed','1')`)
+ assert.equal(p.storage.get('odak-install-dismissed'),'1')
  assert.equal(p.run('maybeShowInstallScreen(()=>{})'),false)
+ assert.equal(pwaClient({storage:p.storage}).run('maybeShowInstallScreen(()=>{})'),false)
  assert.equal(pwaClient().run('maybeShowInstallScreen(()=>{})'),true)
+ const legacy=pwaClient({session:new Map([['odak-install-dismissed','1']])})
+ assert.equal(legacy.run('maybeShowInstallScreen(()=>{})'),false)
+ assert.equal(legacy.storage.get('odak-install-dismissed'),'1')
  const installed=pwaClient({standalone:true})
  assert.equal(installed.run('maybeShowInstallScreen(()=>{})'),false)
 })

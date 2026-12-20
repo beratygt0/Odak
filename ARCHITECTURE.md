@@ -19,9 +19,9 @@ Uygulama sade HTML, CSS ve JavaScript ile yazılmıştır. Framework, harici UI 
 | --- | --- |
 | index.html | Tek HTML kabuğu, PWA manifest/meta, giriş ve içerik alanları, başlık, nav, dialog, betik sırası |
 | pwa.js | Kurulum rehberi, Android yükleme olayı, standalone algılama, service worker kaydı ve kronometre sırasında güncelleme bekletme |
-| service-worker.js | Statik kabuğun sürümlü önbelleği, API bypass ve kullanıcı onaylı sürüm etkinleştirme |
+| service-worker.js | Statik kabuğun sürümlü önbelleği, API bypass ve güvenli otomatik sürüm etkinleştirme |
 | manifest.webmanifest, odak-pwa.svg, odak-*.png | PWA görünümü ve yerel uygulama simgeleri |
-| app.js | seed, ortak yardımcılar, yerel tarihler, timer capture/split, sayfa çizimi, görev/tekrar işaretleri ve bulut/legacy veri doğrulaması |
+| app.js | seed, ortak yardımcılar, yerel tarihler, timer capture/split, beş ana rota ve üç Çalışma alt rotası, takvimli planlayıcı, sayfa çizimi, görev/tekrar işaretleri ve bulut/legacy veri doğrulaması |
 | profile.js | Puan türü ve programlar, hedef formu, rank/goal doğrulaması, geçmiş şema yükseltme ve arşiv |
 | lessons.js | Sabit ders kimlikleri, renk/ikon/katalog, alan filtreleri, geometri eşleştirme, kaynak seçicisi, manuel süre ve konu arama |
 | resources.js | Kaynak oluşturma/düzenleme, bölüm/konu yapısı, normalizeBook/recalc, işaretleme, sayfalama |

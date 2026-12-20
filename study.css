@@ -346,3 +346,25 @@ button.goal-bar::before{content:"";position:absolute;z-index:-1;right:-65px;bott
 .entryLinks{flex-wrap:wrap;gap:8px;justify-content:center}
 .entryLinks .text:hover{background:transparent;text-decoration:underline;color:var(--lav)}
 .entryLinks .text:focus-visible{outline:2px solid var(--lav);outline-offset:2px;background:transparent}
+
+/* Odak navigation: five destinations, scoped so nested study tabs never float. */
+#primary-nav{position:fixed;bottom:0;left:0;right:0;height:auto;justify-content:center;background:color-mix(in srgb,var(--surface) 97%,transparent);backdrop-filter:blur(14px);padding:7px max(5px,calc((100% - 720px)/2)) calc(7px + env(safe-area-inset-bottom));border-top:1px solid var(--border);z-index:4;gap:0}
+#primary-nav a{height:54px;flex-direction:column;flex:1;min-width:0;font-size:.82rem;gap:3px;white-space:nowrap}
+#primary-nav a .ic{width:22px;height:22px}
+#primary-nav a.active:after{display:none}
+main{padding-bottom:116px}
+#msg{bottom:100px}
+.study-sections{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:static;inset:auto;height:auto;z-index:auto;gap:6px;padding:5px;background:var(--card);border:1px solid var(--border);border-radius:15px;margin-bottom:23px;backdrop-filter:none}
+.study-sections a{display:flex;flex-direction:row;height:auto;position:static;gap:7px;padding:10px 5px;border-radius:10px;font-size:.94rem;justify-content:center;min-width:0}
+.study-sections a.selected{background:var(--soft);color:var(--lav);font-weight:650}
+.planner-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);margin-top:0}
+.planner-calendar .calendar-nav{margin-top:0;margin-bottom:18px}
+.planner-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:12px}
+.planner-weekday{text-align:center;color:var(--muted);font-size:.77rem;padding:4px 0}
+.planner-day{padding:5px 1px;min-width:0;min-height:50px;display:flex;flex-direction:column;justify-content:center;gap:2px;color:var(--white);border:1px solid transparent}
+.planner-day.today{border-color:var(--lav)}
+.planner-day.selected{background:var(--soft);border-color:var(--lav);color:var(--lav)}
+.planner-count{font-size:.68rem;min-width:16px;line-height:16px;padding:0 4px;border-radius:6px;background:var(--lav);color:#181229}
+.planner-count.complete{background:var(--border);color:var(--white)}
+@media(max-width:800px){#primary-nav a{font-size:.74rem}.study-sections a{font-size:.84rem;gap:4px}.study-sections .ic{height:17px;width:17px}.study-sections{margin-bottom:17px}.planner-grid{grid-template-columns:1fr}.planner-days{gap:3px}}
+@media(max-width:370px){#primary-nav a{font-size:.69rem}.study-sections a{font-size:.79rem;gap:3px}.planner-day{min-height:44px}}
