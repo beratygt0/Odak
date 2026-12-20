@@ -72,12 +72,11 @@ const net=([a,b])=>a-b/4,score=t=>sum(t.rows.map(net)),tr=n=>n.toLocaleString('t
 function chart(data){let high=Math.max(1,...data.map(x=>Math.abs(x[1])));return '<div class="plot">'+data.map(([d,n,label])=>`<div class="column"><span>${esc(label)}</span><div style="height:${Math.abs(n)*73/high}%;${n<0?'background:#ec8895':''}"></div>${esc(d)}</div>`).join('')+'</div>'}
 function render(){if(!db)return
  applyTheme(db.theme)
- if(!active())db.timer.s=19
  page=location.hash.slice(1);if(!Object.hasOwn(nav,page))page='bugun'
  $('nav').innerHTML=Object.entries(nav).map(([k,l])=>`<a href="#${k}" ${k===page?'class="active" aria-current="page"':''}>${ic(k)}${l}</a>`).join('')
- $('#prefs').innerHTML='<button id="cloud" data-act="cloud">'+(conflict?'Kayıt çakışması · İncele':writing?'Kaydediliyor…':dirty?'Kaydedilemedi · Tekrar dene':'Bulut kaydı')+'</button>'+icon('settings','settings','Ayarlar')+btn('account',esc(db.name[0].toLocaleUpperCase('tr')),'avatar','Hesabım')
+ $('#prefs').innerHTML='<button id="cloud" data-act="cloud">'+syncStatus()+'</button>'+icon('settings','settings','Ayarlar')+btn('account',esc(db.name[0].toLocaleUpperCase('tr')),'avatar','Hesabım')
  const opened=page==='kaynaklar'?openParts():[]
- main.innerHTML=({bugun:home,kaynaklar:resources,tekrarlar:repeats,denemeler:tests,istatistik:stats})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null;if(dirty||conflict)state(conflict?'Kayıt çakışması · İncele':writing?'Kaydediliyor…':durableVersion===draftVersion?'Cihazda saklandı · Tekrar dene':'Kaydedilemedi · Tekrar dene');tick()
+ main.innerHTML=({bugun:home,kaynaklar:resources,tekrarlar:repeats,denemeler:tests,istatistik:stats})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null;state(syncStatus());tick()
 }
 const field=(l,k,v='',t='text',extra='required')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" maxlength="100" ${extra}></label>`,num=(l,k,v,min,max)=>field(l,k,v,'number',`required min="${min}" max="${max}" step="1" inputmode="numeric"`),when=(v,max=true)=>field('Tarih','d',v||now(),'date','required min="2020-01-01" max="'+(max?now():'2099-12-31')+'"'),subject=(v=db.timer.s)=>`<label>Ders<select name="s">${courseOptions(v)}</select></label>`,duo=(a,b)=>'<div class="two">'+a+b+'</div>'
 function modal(h,html,submit,remove='',label='Kaydet'){

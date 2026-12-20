@@ -50,7 +50,7 @@ TYT 120 soru, AYT puan türü için ilgili 80 soru, YDT 80 soru. TYT sosyal ve f
 
 Haftalık grafik pazartesi–pazar, aylık grafik seçili takvim ayının başından sonuna kadar. Çubuklar ders sürelerinin oranıyla renklenir. Gün seçilince o günün ders dağılımı ve saat aralıkları gösterilir. Eski veya elle eklenmiş kayıtlarda gerçek başlangıç/bitiş bilinmiyorsa kesin saat uydurulmaz. Haftalar ve aylar arasında gezinilebilir. Gelecek günler etkileşim dışıdır.
 
-Ayarlar tema, profil ve hedefleri, ayrıca PWA kurulum rehberini içerir. Kullanıcıya yönelik JSON yedekleme, dışa/içe aktarma ve eski arşivden geri yükleme seçenekleri bulunmaz. Şifreli bulut kaydı ve cihazlar arası senkronizasyon korunur; altyapı düzeyindeki yedekleme/kurtarma ürün içi kayıt dışa aktarmadan ayrıdır. Satürn, Mars ve Neptün temaları vardır. Türkçe, koyu ve telefon uyumlu görünüm ürün kimliğidir.
+Ayarlar tema, profil ve hedefleri, ayrıca PWA kurulum rehberini içerir. Kullanıcıya yönelik JSON yedekleme, dışa/içe aktarma ve eski arşivden geri yükleme seçenekleri bulunmaz. Şifreli bulut kaydı ve cihazlar arası senkronizasyon otomatik çalışır; ayrı kayıtlar birleşir, kullanıcıdan kayıt sürümü seçmesi istenmez; altyapı düzeyindeki yedekleme/kurtarma ürün içi kayıt dışa aktarmadan ayrıdır. Satürn, Mars ve Neptün temaları vardır. Türkçe, koyu ve telefon uyumlu görünüm ürün kimliğidir.
 
 ## PWA kurulumu ve çevrimdışı sınırı
 

@@ -22,7 +22,7 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir y
 - Şifreli bulut kaydı ve cihazlar arası senkronizasyon.
 - iOS/Android ana ekrana yüklenebilen PWA, kurulum rehberi ve kullanıcı onaylı uygulama güncellemeleri.
 
-PWA'nın çevrimdışı önbelleği yalnızca statik uygulama kabuğunu kapsar. Oturum açıkken kaydedilmemiş değişiklikler hesap anahtarıyla şifrelenerek ilgili tarayıcıda bekletilir; aynı hesapla çevrimiçi açıldığında geri alınabilir. İnternetsiz yeni hesap açma/giriş desteklenmez. Çakışmalar Bulut düğmesinden incelenir. Ayrıntı için [DATABASE.md](DATABASE.md) ve [ROADMAP.md](ROADMAP.md) dosyalarına bak.
+PWA'nın çevrimdışı önbelleği yalnızca statik uygulama kabuğunu kapsar. Oturum açıkken kaydedilmemiş değişiklikler hesap anahtarıyla şifrelenerek ilgili tarayıcıda bekletilir; aynı hesapla çevrimiçi açıldığında geri alınabilir. İnternetsiz yeni hesap açma/giriş desteklenmez. Çakışmalar normal kullanımda otomatik birleştirilir; kullanıcıdan cihaz veya bulut sürümü seçmesi istenmez. Aynı alan çakışmasında kabul edilmiş bulut değeri önceliklidir. Ayrıntı için [DATABASE.md](DATABASE.md) ve [ROADMAP.md](ROADMAP.md) dosyalarına bak.
 Kullanıcıya yönelik JSON dışa/içe aktarma ve arşiv kurtarma sunulmaz. Şifreli bulut kaydı korunur; sistem düzeyindeki altyapı yedekleme süreci [BACKUP.md](BACKUP.md) içinde açıklanır.
 
 ## Devralma ve geliştirme

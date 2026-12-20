@@ -47,7 +47,7 @@ function timeShares(total,weights){
 }
 function finishTimer(){
  pause()
- const parts=capture(),ms=sum(parts.map(x=>x.ms))
+ const timerRun=timerIdentity(db.timer),parts=capture(),ms=sum(parts.map(x=>x.ms))
  if(!ms){db.timer=zero();render();save();return toast('Oturum bitirildi')}
  render();save()
  const chosen=new Map()
@@ -116,7 +116,7 @@ function finishTimer(){
     if(!items.length)manualSubject=+f.subject
     const sources=items.map(({book,picks,s})=>({s,bookId:book.id,src:book.name,worked:recordWork(book,picks)}))
     const records=parts.map(row=>{
-     const record={id:id(),...row,s:sources[0]?.s??manualSubject}
+     const record={id:id(),...row,s:sources[0]?.s??manualSubject,timerRun}
      if(sources.length){
       const times=timeShares(row.ms,weights)
       record.sources=sources.map((source,i)=>({...source,ms:times[i]}))

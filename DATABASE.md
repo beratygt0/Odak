@@ -25,7 +25,7 @@ Her satır bir hesabın şifreli durumudur. id, SHA-256("firebase:" + uid) (hex)
 
 | İşlem | İstek | Sonuç |
 | --- | --- | --- |
-| Sağlık | GET /api/health | `ready: true`, `version: "8.2"`, `transfer: false`, `firebaseAuth` (bool) |
+| Sağlık | GET /api/health | `ready: true`, `version: "8.2"`, `sync: "auto-v2"`, `transfer: false`, `firebaseAuth` (bool) |
 | Anahtar türetme | POST /api/cloud, `action: "key"` (yalnız Firebase Bearer) | `HMAC-SHA-256(ODAK_DATA_SECRET, "data:" + uid)` tabanlı 64 hex karakterli istemci şifreleme anahtarı |
 | Okuma | POST /api/cloud, action read | revision ve content; yoksa 404 |
 | Oluşturma | action save, revision 0, content | INSERT OR IGNORE; başarırsa revision 1 |
@@ -35,14 +35,15 @@ Her satır bir hesabın şifreli durumudur. id, SHA-256("firebase:" + uid) (hex)
 
 POST isteğinde content-type application/json ve doğrulanmış Firebase Bearer ID token gerekir. Origin mevcutsa aynı origin olmalı, sec-fetch-site varsa same-origin olmalı. Bu kontroller tarayıcı kökeni ve istek biçimini denetler; gerçek hesap koruması doğrulanmış Firebase kimliğine dayanır. 950.000 bayt üstü body 413, şifreli içerik sınırı 940.000 karakter (Base64 biçimi), geçersiz veri 400, yetkisiz biçim 403, yanlış yöntem 405, çakışma 409, kaldırılan transfer 410, Worker iç hatası 503. Cache-Control no-store, nosniff, no-referrer. Prepared sorgular .bind() kullanır.
 
-Oturum güncellemesi karşılaştır-ve-yaz şeklindedir. İlk revizyonun başka cihazda kullanılmış olması veya mevcut revizyonun değişmesi durumunda ikinci yazma başarısız olur. Açık dialog/dirty/yazma durumunda pull yapılmaz. Görünür sayfada beş dakikalık yoklama korunur; çevrimiçi olma ve görünürlük tetikleyicileri de eşitlemeyi dener.
+Oturum güncellemesi karşılaştır-ve-yaz şeklindedir. İlk revizyonun başka cihazda kullanılmış olması veya mevcut revizyonun değişmesi durumunda ikinci yazma başarısız olur. Açık dialog/dirty/yazma durumunda pull yapılmaz. Görünür sayfada beş dakikalık yoklama korunur; çevrimiçi olma, odaklanma ve görünürlük tetikleyicileri de eşitlemeyi dener.
 
-### Bekleyen yerel kayıt ve 409 çözümü (V2, paket 1)
+### Bekleyen yerel kayıt ve otomatik 409 çözümü (V2)
 
 - Oturum açıldıktan sonra her save() çağrısında, son bulut revizyonu, temel görüntü ve güncel yerel görüntü AES-GCM ile hesap anahtarı kullanılarak şifrelenir; localStorage'da `odak.pending.v1.<hesap özeti>.<rastgele kimlik>` altında saklanır. Anahtar, token ve şifresiz çalışma verisi bu kuyruğa yazılmaz. Bir sonraki taslak yerel yazma başarılı olmadan önce eski taslak silinmez.
 - Sunucu yazma isteği yerel yazma girişimini bekler. Ağ kesilse de yeni değişiklikler bağımsız sıraya alınır; yalnız onaylanan revizyonun taslağı temizlenir. Yanıt kaybolmuş ancak bulut kaydı aynıysa tekrar gönderilmez. Hesap değişiminde eski isteğin sonucu yeni oturuma uygulanmaz.
-- Aynı hesapla çevrimiçi yeniden açıldığında bekleyen kayıt bulunur. Birden fazla taslak varsa seçim yapılır; diğer taslaklar korunur. Bozuk/şifresi açılamayan taslak veya bulutta silinmiş hesap otomatik yeni hesapla üzerine yazılmaz. Bu senaryolarda destek gereklidir.
-- 409 sonrası kullanıcı Bulut düğmesini seçer; temel/yerel/bulut üçlü karşılaştırması yapılır. Farklı gruplar ve çakışmayan deneme kayıtları güvenli biçimde birleştirilir. Bağımsız, ortak kronometre veya kaynak değişimi olmayan, çakışmayan ek oturumlar da birleştirilebilir. Birbirine bağlı çalışma kayıtları, kaynaklar, görevler, tekrarlar ve kronometre birlikte ele alınır. Aynı grupta belirsiz değişiklik varsa açık sürüm seçimi ve kayıp uyarısı gerekir; seçilmeyen grubun değişiklikleri kaybolabilir. Son yazma yine sunucu revizyon kontrolünden geçer.
+- Aynı hesapla çevrimiçi yeniden açıldığında bekleyen kayıt bulunur. Birden fazla taslak varsa en yeniden başlayarak ortak temel görüntüler üzerinden ayrı değişiklikler otomatik birleştirilir. Taslaklar ancak sonuç bulutta onaylanınca kaldırılır. Bozuk/şifresi açılamayan taslak veya bulutta silinmiş hesap otomatik yeni hesapla üzerine yazılmaz. Bu senaryolarda destek gereklidir.
+- 409 sonrası istemci güncel bulut verisini okuyup otomatik üçlü birleştirme (temel/yerel/bulut) yapar. Görev, tekrar, kaynak, çalışma oturumu ve denemeler kimliklerine göre birleştirilir; farklı kayıt ekleme ve farklı alan değişiklikleri korunur. Aynı alanda iki belirsiz değişiklik varsa önceden kabul edilmiş bulut değeri kazanır; silinmiş mevcut kayıt eski düzenlemeyle geri gelmez. İlişkili alanlar tutarlı bir grup olarak birleşir. Kaynak testleri ve tekrar işaretleri bağımsız olarak birleştirilir. Aynı kronometre koşusundan gelen yeni çalışma kayıtları gün bazında tekilleştirilir. Açık form varsa yeniden birleştirme form kapanana dek ertelenir; 409 tekrarlarında sınırlı yeniden deneme ve daha sonra otomatik retry kullanılır. Kullanıcıdan yerel/bulut seçimi istenmez.
+- Şifreli durumdaki isteğe bağlı `_syncReceipts` alanı son 64 yazma kimliğini tutar. Onayı kaybolan aynı taslağın daha yeni bulut değişikliklerini geri almasını engeller; eski istemcilerin/taslakların bu bilgiyi içermediği veya 64 yazmadan eski durumlar için garanti değildir. Aynı alanın eşzamanlı ve uyumsuz düzenlemesinde iki değerin birden saklanması mümkün değildir; kullanıcı saati sıralama için kullanılmaz.
 - Yerel depolama dolu/kapalıysa veya şifreleme tamamlanmadıysa kapanış uyarısı verilir; çevrimiçi bulut yazması yine denenir. Tarayıcı verilerinin silinmesi, tarayıcının/işletim sisteminin depolamayı tahliye etmesi veya şifreleme bitmeden zorla kapanma halinde taslak korunamayabilir. Yeni giriş ve şifre çözme anahtarının alınması ağ gerektirir. Bu mekanizma D1 yedeği değildir.
 
 PWA service worker yalnızca sabit uygulama kabuğunu sürümlü cache'e alır. API istekleri, kullanıcı verileri ve diğer origin'ler cache dışıdır. Gerçek iOS/Android depolama ve çoklu cihaz senaryoları yayın öncesi ayrıca denenmelidir.
@@ -54,11 +55,12 @@ PWA service worker yalnızca sabit uygulama kabuğunu sürümlü cache'e alır. 
 | v, theme, name | Şema, tema, kullanıcı görünen adı |
 | track, lang, program, university, rank, goal, examDay, goalLog | Profil ve hedefler, eski uyumluluk alanları, hedef geçmişi |
 | timer | s ders kimliği, start epoch ms, parts tamamlanmış zaman aralıkları |
-| sessions | id, s, d, ms, isteğe bağlı spans, src/bookId/worked, çoklu sources |
+| sessions | id, s, d, ms, isteğe bağlı spans, timerRun, src/bookId/worked, çoklu sources |
 | tasks | id, s, d, name, min, done, review, isteğe bağlı kaynak/konu bağlantısı |
 | topics | id, s, d, name, checks (dört işaret), isteğe bağlı link ve kaynak bağlantısı |
 | books | id, s, name, unit, total, n, outline ve varsa legacyOrder |
 | tests | id, d, name, type, rows ([doğru, yanlış]), eski weak/lang alanları |
+| _syncReceipts | Son 64 onaylı yazmanın rastgele kimlikleri; eski durumlarda bulunmayabilir. |
 | archive | Eski şemadan dönüştürülmüş starter kayıtları/hedefler. Bulut kaydıyla uyumluluk için korunur; kullanıcı arayüzünde geri yüklenmez. |
 
 outline satırları id, name, chapter, total, n, flat/single/alone tür işaretleri ve isteğe bağlı marks dizisi taşır. Toplam ve tamamlanan miktarı yeniden hesaplanır; numaralar benzersiz olmalıdır. Oturum sources içinde s, bookId, src, worked ve ms bulunur; süre toplamı satır ms ile eşit kalır. Gerçek saat bilinmeyen oturumlarda spans olmayabilir. Kaydedilen kullanıcı durumunun tamamı tek JSON'dur, bağımsız ilişkisel tablolar değildir.

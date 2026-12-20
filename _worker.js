@@ -84,7 +84,7 @@ async function apiHandler(r,env,deps={}){
  const u=new URL(r.url)
  if(u.pathname==='/api/health'&&r.method==='GET'){
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'8.2',transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'8.2',sync:'auto-v2',transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)
