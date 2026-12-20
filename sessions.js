@@ -7,7 +7,7 @@ function editTask(o,put,remove,topic=false){
   field('Görev adı','name',o.name,'text','required placeholder="Örn. İlk iki testi çöz"')+
   '<div class="task-plan">'+when(o.d,false)+
   '<label>Hedef süre<div class="task-min"><input type="number" min="1" max="1440" required inputmode="numeric" name="min" value="'+(o.min||30)+'"><span>dk</span></div></label></div>'+
-  `<label class="left repeat-switch"><input type="checkbox" name="review" ${o.review!==false?'checked':''}>Bitirince tekrar planla</label>`,
+  `<label class="left repeat-switch"><input type="checkbox" name="review" ${o.review===true?'checked':''}>Bitirince tekrar planla</label>`,
   f=>{
    const book=oneBook(f.bookId),line=book?.outline?.find(x=>x.id===f.lineId)
    const row={...f,...linkBook(f,o),lineId:line?.id||'',lineLabel:line?lineName(line):'',min:+f.min,review:!!f.review,done:!!o.done}
@@ -176,61 +176,111 @@ function finishTimer(){
  chooseSources()
 }
 
-// Use the same topic editor in the timer and the review calendar.
+// One topic input accepts free text, catalog suggestions or a source topic.
+// Exact source suggestions carry IDs; the same form is reused from the timer
+// and on completion of a task that explicitly requested a review.
+function reviewSuggestions(s,bookId,query){
+ const chosenBook=bookId&&oneBook(bookId),books=chosenBook?[chosenBook]:matching(s)
+ const sources=books.flatMap(b=>(b.outline||[]).filter(x=>!x.flat).map(x=>({name:x.name,s:b.s===19?s:b.s,bookId:b.id,lineId:x.id,detail:b.name+(x.chapter?' · '+x.chapter:'')})))
+ const ids=s===19?[...new Set(groups().flatMap(([,ids])=>ids))]:[s]
+ const catalog=ids.flatMap(i=>topicList(i).map(name=>({name,s:i,detail:subjects[i]})))
+ return [...sources,...catalog].filter(x=>topicMatches(x.name,query)||topicMatches(x.name+' '+x.detail,query))
+}
+function reviewCalendarHTML(month,chosen,original,today){
+ const cal=calendar(1,month),head=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(name=>'<span class="planner-weekday">'+name+'</span>').join('')
+ const blank='<span aria-hidden="true"></span>'.repeat((date(cal.from).getDay()+6)%7)
+ const cells=cal.dates.map(d=>{
+  const selected=chosen.has(d),done=chosen.get(d)===true
+  const disabled=done||d<today&&!original.has(d)
+  return `<button type="button" class="review-day planner-day ${selected?'selected':''} ${d===today?'today':''} ${done?'review-done':''}" data-review-date="${d}" aria-pressed="${selected}" aria-label="${esc(fmt(d,{day:'numeric',month:'long',year:'numeric'})+(done?' · Tamamlandı':''))}" ${disabled?'disabled':''}>${date(d).getDate()}${done?ic('check'):''}</button>`
+ }).join('')
+ const earliest=[today,...original.keys()].sort()[0]
+ const min=periodStart(1,earliest)
+ return `<div class="calendar-nav"><button type="button" class="soft" data-review-month="-1" aria-label="Önceki ay" ${cal.from<=min?'disabled':''}>‹</button><b>${esc(cal.label)}</b><button type="button" class="soft" data-review-month="1" aria-label="Sonraki ay" ${cal.from>='2099-12-01'?'disabled':''}>›</button></div><div class="planner-days review-days">${head+blank+cells}</div>`
+}
 function planReview(o,put,remove='',flow=null){
- let s=o.s??19,mode=o.lineId&&oneBook(o.bookId)?.outline.some(x=>x.id===o.lineId)?'book':'write'
- const draft={write:o.name||'',list:'',book:o.bookId||'',line:o.lineId||''}
- const methods=[['write','Elle yaz'],['list','Listeden seç'],['book','Kaynaktan seç']]
- modal(flow?'Neyi tekrar edeceksin?':remove?'Tekrarı düzenle':'Yeni tekrar',
-  (flow?flow.header:subject(s))+
-  `<div class="method-switch" role="group" aria-label="Konu ekleme yöntemi">${methods.map(([key,label])=>`<button type="button" data-mode="${key}">${label}</button>`).join('')}</div>
-  <div id="reviewFields"></div>`+(flow?'':when(o.d))+
-  '<small>Bu konuyu 1, 7, 14 ve 28 gün sonra tekrar edeceksin.</small>',f=>{
-   const book=oneBook(f.bookId),line=mode==='book'?book?.outline.find(x=>x.id===f.lineId&&!x.flat):null
-   if(mode==='book'&&!line)return error('Kaynak ve konu seç. Konu yoksa “Elle yaz” seçeneğini kullanabilirsin.')
-   const name=line?.name||f.name
-   if(!name)return error('Tekrar etmek istediğin konuyu seç.')
-   const info=linkBook({...f,s},o)
-   return put({...info,name,d:flow?o.d:f.d,checks:o.checks||days.map(()=>false),lineId:line?.id||'',lineLabel:line?lineName(line):''})
+ const oldBook=oneBook(o.bookId),oldLine=oldBook?.outline?.find(x=>x.id===o.lineId&&!x.flat)
+ const original=reviewMap(o),chosen=new Map(original)
+ let month=periodStart(1,[...chosen.keys()].find(d=>d>=now())||now())
+ let s=o.s??19,lineId=oldLine?.id||'',lineNameValue=oldLine?.name||'',oldLineMissing=!!o.lineId&&!oldLine
+ modal(remove?'Tekrarı düzenle':'Yeni tekrar',
+  (flow?flow.header:'')+subject(s)+
+  '<div class="review-topic-field">'+field('Konu','name',o.name||oldLine?.name||'','text','required autocomplete="off" placeholder="Konu ara veya yaz" aria-describedby="reviewTopicHelp"')+
+  '<small id="reviewTopicHelp">Yazabilir, önerilerden veya eklediğin kaynaklardan seçebilirsin.</small><div id="reviewSuggestions" class="review-suggestions" hidden></div></div>'+
+  sourcePicker(s,o)+
+  '<section class="review-calendar"><div class="row"><b>Tekrar günleri</b><span id="reviewDateCount" class="pill" aria-live="polite"></span></div><small>Takvimden istediğin günleri seç.</small><div id="reviewCalendar"></div><div id="reviewChosen" class="review-chosen"></div></section>',
+  f=>{
+   if(!chosen.size)return error('En az bir tekrar günü seç.')
+   const book=oneBook(f.bookId),rows=book?.outline?.filter(x=>!x.flat&&simpleText(x.name)===simpleText(f.name))||[]
+   const line=book?.outline?.find(x=>x.id===lineId&&!x.flat&&simpleText(x.name)===simpleText(lineNameValue)&&simpleText(x.name)===simpleText(f.name))||(rows.length===1?rows[0]:null)
+   const info=linkBook({...f,s:+f.s},o)
+   if(f.bookId==='previous'&&o.bookId)info.bookId=o.bookId
+   const keepMissing=oldLineMissing&&info.bookId===o.bookId&&f.name===o.name
+   return put({...info,name:f.name,d:o.d||now(),...reviewRecord(chosen),lineId:line?.id||(keepMissing?o.lineId:''),lineLabel:line?lineName(line):keepMissing?o.lineLabel:''})
   },remove,flow?'Tekrarı kaydet':'Kaydet')
- const form=dlg.querySelector('form'),fields=$('#reviewFields')
+ const form=dlg.querySelector('form'),els=form.elements,topic=els.namedItem('name'),panel=$('#reviewSuggestions')
  if(flow){
   const back=document.createElement('button')
   back.type='button';back.className='soft';back.textContent='Geri';back.onclick=flow.back
   form.lastElementChild.prepend(back)
  }
- function draw(){
-  $('#error').hidden=true
-  for(const el of form.querySelectorAll('[data-mode]'))el.setAttribute('aria-pressed',el.dataset.mode===mode)
-  const old=(draft.book&&draft.book===o.bookId)||draft.book==='previous'?o:{bookId:draft.book}
-  const submit=form.querySelector('button.primary')
-  submit.disabled=false
-  if(mode==='book'){
-   fields.innerHTML=`<label>Kaynak<select required name="bookId"><option value="">Kaynak seç</option>${matching(s).map(b=>`<option value="${b.id}" ${b.id===draft.book?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label><div id="fromBook"></div>`
-   function refreshTopic(){
-    const book=oneBook(form.elements.bookId.value)
-    const rows=book?.outline.filter(x=>!x.flat)||[]
-    $('#fromBook').innerHTML=rows.length?`<label>Kaynak konusu<select name="lineId" required><option value="">Konu seç</option>${rows.map(x=>`<option value="${x.id}" ${draft.line===x.id?'selected':''}>${esc(lineName(x))}</option>`).join('')}</select></label>`:
-     book?'<small>Bu kaynakta kayıtlı konu yok. “Elle yaz” ile konuyu yazıp aynı kaynağı ekleyebilirsin.</small>':!matching(s).length?'<small>Bu derse henüz kaynak eklemedin. Konuyu elle yazabilir veya listeden seçebilirsin.</small>':''
-    submit.disabled=!rows.length
-    if(rows.length)form.elements.lineId.onchange=e=>draft.line=e.target.value
+ function refreshSource(keep=''){
+  const prev=keep===o.bookId||keep==='previous'?o:{bookId:keep}
+  els.bookId.innerHTML=sourceOptions(+els.s.value,prev)
+ }
+ function suggest(showEmpty=false){
+  if(!topic.value.trim()&&!showEmpty){panel.hidden=true;return}
+  const rows=reviewSuggestions(+els.s.value,els.bookId.value,topic.value).slice(0,8)
+  panel.hidden=!rows.length
+  panel.innerHTML=rows.map((x,i)=>`<button type="button" data-suggestion="${i}"><span>${esc(x.name)}</span><small>${esc(x.detail)}</small></button>`).join('')
+  for(const button of panel.querySelectorAll('button')){
+   button.onpointerdown=e=>e.preventDefault()
+   button.onclick=()=>{
+   const item=rows[+button.dataset.suggestion]
+   if(+els.s.value===19&&item.s!==19){els.s.value=String(item.s);refreshSource(item.bookId||els.bookId.value)}
+   if(item.bookId){
+    els.bookId.value=item.bookId;lineId=item.lineId;lineNameValue=item.name;oldLineMissing=false
+   }else {lineId='';lineNameValue=''}
+   topic.value=item.name;panel.hidden=true
    }
-   form.elements.bookId.onchange=e=>{draft.book=e.target.value;draft.line='';refreshTopic()}
-   refreshTopic()
-  }else{
-   const topics=topicList(s)
-   const all=mode==='list'&&s===19
-   const catalog=all?groups().flatMap(([,ids])=>ids.map(i=>`<optgroup label="${esc(subjects[i])}">${topicList(i).map(x=>`<option ${draft.list===x?'selected':''}>${esc(x)}</option>`).join('')}</optgroup>`)).join(''):topics.map(x=>`<option ${draft.list===x?'selected':''}>${esc(x)}</option>`).join('')
-   fields.innerHTML=(mode==='write'?field('Konu adı','name',draft.write,'text','required placeholder="Örn. Üçgenlerde alan"'):
-    `<div><label>Konu ara<input type="search" id="filterTopics" autocomplete="off" placeholder="Konu veya anahtar kelime"></label><div id="topicMatches"></div></div><label>Ders konuları<select name="name" required><option value="">Konu seç</option>${catalog}</select></label>`)+sourcePicker(s,old)
-   form.elements.namedItem('name').oninput=e=>draft[mode]=e.target.value
-   if(mode==='list')filterCatalog($('#filterTopics'),form.elements.namedItem('name'))
-   form.elements.bookId.onchange=e=>{draft.book=e.target.value;draft.line=''}
   }
  }
- for(const el of form.querySelectorAll('[data-mode]'))el.onclick=()=>{mode=el.dataset.mode;draw()}
- if(!flow)form.elements.s.onchange=e=>{s=+e.target.value;draft.book='';draft.line='';draft.list='';draw()}
- draw()
+ topic.oninput=()=>{if(topic.value!==lineNameValue){lineId='';lineNameValue=''}suggest()}
+ topic.onfocus=()=>suggest(true)
+ panel.addEventListener('focusout',e=>{if(e.relatedTarget!==topic&&!panel.contains(e.relatedTarget))panel.hidden=true})
+ topic.onblur=e=>{if(!panel.contains(e.relatedTarget))panel.hidden=true}
+ els.s.onchange=()=>{lineId='';lineNameValue='';oldLineMissing=false;refreshSource();panel.hidden=true}
+ els.bookId.onchange=()=>{
+  lineId='';lineNameValue='';oldLineMissing=false;panel.hidden=true
+  const b=oneBook(els.bookId.value)
+  if(b&&+els.s.value===19&&b.s!==19){els.s.value=String(b.s);refreshSource(b.id)}
+  if(b&&!topic.value.trim())suggest(true)
+ }
+ function drawDates(focus=''){
+  const cal=$('#reviewCalendar')
+  cal.innerHTML=reviewCalendarHTML(month,chosen,original,now())
+  $('#reviewDateCount').textContent=chosen.size+' gün'
+  $('#reviewChosen').innerHTML=[...chosen].sort(([a],[b])=>a.localeCompare(b)).map(([d,done])=>
+   `<button type="button" class="review-chip" data-review-remove="${d}" ${done?'disabled':''} aria-label="${esc(fmt(d,{day:'numeric',month:'long',year:'numeric'})+(done?' · Tamamlandı':' · Tarihi kaldır'))}">${esc(fmt(d,{day:'numeric',month:'short',year:date(d).getFullYear()===date(now()).getFullYear()?undefined:'numeric'}))}${done?ic('check'):ic('close')}</button>`).join('')||'<small>Henüz tarih seçilmedi.</small>'
+  for(const button of cal.querySelectorAll('[data-review-date]'))button.onclick=()=>{
+   const d=button.dataset.reviewDate
+   if(chosen.get(d)===true)return
+   if(chosen.has(d))chosen.delete(d);else chosen.set(d,false)
+   drawDates('[data-review-date="'+d+'"]')
+  }
+  for(const button of cal.querySelectorAll('[data-review-month]'))button.onclick=()=>{
+   const shift=button.dataset.reviewMonth;month=periodStart(1,month,+shift)
+   drawDates('[data-review-month="'+shift+'"]')
+  }
+  for(const button of $('#reviewChosen').querySelectorAll('[data-review-remove]'))button.onclick=()=>{
+   const d=button.dataset.reviewRemove
+   if(chosen.get(d)===true)return
+   chosen.delete(d);drawDates()
+  }
+  if(focus)cal.querySelector(focus)?.focus({preventScroll:true})
+  if(chosen.size)$('#error').hidden=true
+ }
+ drawDates()
 }
 function selectedRanges(numbers){
  const out=[]

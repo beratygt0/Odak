@@ -20,7 +20,7 @@ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',goal:'M22 12a10 10 0 1 1
 const ic=k=>`<svg aria-hidden="true" class="ic" viewBox="0 0 24 24" fill="${['play','pause','stop'].includes(k)?'currentColor':'none'}" stroke="currentColor" stroke-width="${k=='more'?3.5:1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const btn=(a,v,c='soft',label='')=>`<button type="button" data-act="${esc(a)}" class="${c}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${v}</button>`,icon=(a,k,l)=>btn(a,ic(k),'icon',l),plus=(a,l,c='primary')=>btn(a,ic('plus')+l,c)
-const pad=n=>String(n).padStart(2,'0'),day=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),now=()=>day(new Date()),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let t=date(d);t.setDate(t.getDate()+n);return day(t)},fmt=(d,op={day:'numeric',month:'long'})=>date(d).toLocaleDateString('tr-TR',op),id=()=>crypto.randomUUID(),days=[1,7,14,28],zero=()=>({s:19,start:0,parts:[]})
+const pad=n=>String(n).padStart(2,'0'),day=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),now=()=>day(new Date()),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let t=date(d);t.setDate(t.getDate()+n);return day(t)},fmt=(d,op={day:'numeric',month:'long'})=>date(d).toLocaleDateString('tr-TR',op),id=()=>crypto.randomUUID(),legacyReviewDays=[1,7,14,28],zero=()=>({s:19,start:0,parts:[]})
 const seed=()=>({v:3,theme:'saturn',goalLog:[],lang:null,name:'Öğrenci',track:'',program:'',university:'',goal:null,examDay:examDate,rank:null,timer:zero(),sessions:[],tests:[],topics:[],books:[],tasks:[]})
 let db,page,period=0,kind='TYT',lastDay=now(),messageTimer
 const toast=t=>{clearTimeout(messageTimer);$('#msg').textContent=t;messageTimer=setTimeout(()=>$('#msg').textContent='',3100)}
@@ -85,12 +85,20 @@ function capture(t=db.timer){
 }
 function split(t=db.timer){return Object.fromEntries(capture(t).map(r=>[r.d,r.ms]))}
 const sum=a=>a.reduce((s,x)=>s+x,0),total=d=>sum(db.sessions.filter(r=>r.d===d).map(r=>r.ms))+(split()[d]||0)
-function reviews(visible=true){return db.topics.filter(t=>relevant(t.s)===visible).flatMap(t=>days.map((n,i)=>({...t,d:add(t.d,n),i,done:t.checks[i]}))).sort((a,b)=>a.d.localeCompare(b.d))}
+// Existing four-check records retain their original calendar dates. New
+// schedules store explicit dates; completion follows dates, not shifted indexes.
+function reviewDates(t){return t.reviewDates||(t.checks?legacyReviewDays.map(n=>add(t.d,n)):[])}
+function reviewMap(t){return new Map(reviewDates(t).map((d,i)=>[d,!!t.checks?.[i]]))}
+function reviewRecord(values){
+ const dates=[...values.keys()].sort()
+ return {reviewDates:dates,checks:dates.map(d=>!!values.get(d))}
+}
+function reviews(visible=true){return db.topics.filter(t=>relevant(t.s)===visible).flatMap(t=>reviewDates(t).map((d,i)=>({...t,d,i,done:!!t.checks[i]}))).sort((a,b)=>a.d.localeCompare(b.d))}
 function heading(h,sub,actions=''){return `<div class="row heading"><div><h1>${esc(h)}</h1><div class="sub">${esc(sub)}</div></div>${actions}</div>`}
 const title=(h,r='',count='')=>`<div class="row title"><div class="left"><h2>${h}</h2>${count!==''?'<span class="pill">'+count+'</span>':''}</div>${r}</div>`
 const empty=t=>'<div class="empty">'+esc(t)+'</div>',check=(a,t)=>btn(a,t.done?ic('check'):'','check'+(t.done?' on':''),(t.done?'Geri al · ':'Tamamla · ')+t.name)
 function task(t){return `<div class="item row task ${t.done?'done':''}">${check('toggle:'+t.id,t)}${tile(t.s)}<div class="grow"><b>${esc(t.name)}</b><small>${subjects[t.s]+(sourceLabel(t)?' · '+esc(sourceLabel(t)):'')}${t.d!==now()?' · '+fmt(t.d):''}</small></div><span class="time">${t.min} dk</span>${icon('task:'+t.id,'more','Görevi düzenle · '+t.name)}</div>`}
-function review(t){return `<div class="item row ${t.done?'done':''}">${check('mark:'+t.id+':'+t.i,t)}<div class="grow"><b>${esc(t.name)}</b><small>${dot(t.s)}${subjects[t.s]} · ${days[t.i]}. gün</small>${sourceLabel(t)?'<small class="review-source">'+ic('book')+esc(sourceLabel(t))+'</small>':''}</div><span class="time ${t.d<now()&&!t.done?'red':''}">${t.d===now()?'Bugün':fmt(t.d)}</span>${icon('topic:'+t.id,'more','Konuyu düzenle')}</div>`}
+function review(t){return `<div class="item row ${t.done?'done':''}">${check('mark:'+t.id+':'+t.d,t)}<div class="grow"><b>${esc(t.name)}</b><small>${dot(t.s)}${subjects[t.s]}</small>${sourceLabel(t)?'<small class="review-source">'+ic('book')+esc(sourceLabel(t))+'</small>':''}</div><span class="time ${t.d<now()&&!t.done?'red':''}">${t.d===now()?'Bugün':fmt(t.d)}</span>${icon('topic:'+t.id,'more','Konuyu düzenle')}</div>`}
 function otherWork(label,items,draw){
  if(!items.length)return ''
  return `<details class="card outside"><summary>Diğer derslerdeki ${label} (${items.length})</summary><small>Dersini düzenleyerek bu kayıtları planına taşıyabilirsin.</small>${items.map(draw).join('')}</details>`
@@ -105,9 +113,9 @@ function home(){
  <div class="stack"><section class="card">${title(db.goal?'Günlük hedef':'Bugünkü çalışman',db.goal?icon('goals','edit','Günlük hedefi düzenle'):'')}
  ${db.goal?`<div class="target"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="#323140" stroke-width="10" fill="none"/><g id="arcs"></g></svg><b id="pct"></b></div><div><div class="sub">Çalışılan süre</div><div id="studied" class="amount"></div><div class="sub" style="margin-top:12px">Hedef</div><div class="amount">${duration(db.goal*60000)}</div></div></div>
  <div id="ring-list"></div><div class="foot row"><span class="left">${ic('clock')}Kalan süre</span><b id="remain"></b></div>`:`<div class="daily-empty"><span class="tile">${ic('clock')}</span><div class="grow"><span id="studied" class="amount"></span><small>Çalışılan süre</small></div>${btn('goals','Süre hedefi belirle','text')}</div>`}</section><section id="weekly" class="card"></section>
- <section class="card">${title('Sıradaki tekrar')}${reviews().filter(r=>!r.done).slice(0,1).map(review).join('')||'<p class="sub">Bir görevi tamamladığında ilk tekrarın burada görünecek.</p>'}${plus('topic','Konu ekle','text mt')}</section></div></div>`
+ <section class="card">${title('Sıradaki tekrar')}${reviews().filter(r=>!r.done).slice(0,1).map(review).join('')||'<p class="sub">Planladığın ilk tekrar burada görünecek.</p>'}${plus('topic','Tekrar ekle','text mt')}</section></div></div>`
 }
-function repeats(){let all=reviews(),list=(h,a,t)=>'<section class="card">'+title(h,'',a.length)+(a.map(review).join('')||empty(t))+'</section>';return heading('Tekrarlar','1, 7, 14 ve 28 gün sonra',plus('topic','Konu ekle'))+'<div class="stack">'+list('Bugün ve gecikenler',all.filter(t=>!t.done&&t.d<=now()),'Bekleyen tekrarın yok.')+list('Yaklaşanlar',all.filter(t=>!t.done&&t.d>now()),'Yeni bir konu ekle veya bir görev tamamla.')+list('Tamamlananlar',all.filter(t=>t.done).reverse(),'Henüz tekrar tamamlamadın.')+otherWork('tekrarlar',reviews(false),review)+'</div>'}
+function repeats(){let all=reviews(),list=(h,a,t)=>'<section class="card">'+title(h,'',a.length)+(a.map(review).join('')||empty(t))+'</section>';return heading('Tekrarlar','Kendi tekrar takvimini oluştur.',plus('topic','Tekrar ekle'))+'<div class="stack">'+list('Bugün ve gecikenler',all.filter(t=>!t.done&&t.d<=now()),'Bekleyen tekrarın yok.')+list('Yaklaşanlar',all.filter(t=>!t.done&&t.d>now()),'Yeni bir tekrar tarihi seç.')+list('Tamamlananlar',all.filter(t=>t.done).reverse(),'Henüz tekrar tamamlamadın.')+otherWork('tekrarlar',reviews(false),review)+'</div>'}
 const net=([a,b])=>a-b/4,score=t=>sum(t.rows.map(net)),tr=n=>n.toLocaleString('tr-TR'),tabs=(a,list,v)=>'<div class="left tabs">'+list.map((name,i)=>btn(a+':'+i,name,i===v?'chosen':'')).join('')+'</div>'
 function chart(data){let high=Math.max(1,...data.map(x=>Math.abs(x[1])));return '<div class="plot">'+data.map(([d,n,label])=>`<div class="column"><span>${esc(label)}</span><div style="height:${Math.abs(n)*73/high}%;${n<0?'background:#ec8895':''}"></div>${esc(d)}</div>`).join('')+'</div>'}
 function render(){if(!db)return
@@ -163,7 +171,11 @@ function valid(b){
    if(list==='sessions'&&o.sources!=null&&(!Array.isArray(o.sources)||!o.sources.length||!o.sources.every(x=>x&&str(x.bookId)&&str(x.src)&&sub(x)&&pos(x.ms)&&Array.isArray(x.worked)&&x.worked.every(w=>typeof w==='string'))||sum(o.sources.map(x=>x.ms))!==o.ms))return false
    if(list==='sessions'&&o.worked!=null&&(!Array.isArray(o.worked)||!o.worked.every(x=>typeof x==='string')))return false
    if(list==='sessions'&&(!pos(o.ms)||o.spans!=null&&(!Array.isArray(o.spans)||!o.spans.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>pos(x)&&x<=86400000)))))return false
-   if(list==='topics'&&(!Array.isArray(o.checks)||o.checks.length!==days.length))return false
+   if(list==='topics'){
+    if(!Array.isArray(o.checks)||!o.checks.every(v=>typeof v==='boolean'))return false
+    if(o.reviewDates===undefined){if(o.checks.length!==legacyReviewDays.length)return false}
+    else if(!Array.isArray(o.reviewDates)||!o.reviewDates.length||o.reviewDates.length!==o.checks.length||!o.reviewDates.every((d,i)=>ok(d)&&(!i||d>o.reviewDates[i-1])))return false
+   }
    if(list==='tests'&&(!str(o.type)||!Object.hasOwn(exams,o.type)||!str(o.weak)||!Array.isArray(o.rows)||
      o.rows.length!==schema(o).length||!o.rows.every((row,i)=>Array.isArray(row)&&row.length===2&&row.every(pos)&&sum(row)<=schema(o)[i][1])))return false
   }
@@ -186,11 +198,25 @@ function act(a,k,j,index){
  if(a==='finish')return finishTimer()
  if(a==='toggle'){
  const x=db.tasks.find(x=>x.id===k)
- const toggle=()=>{x.done=!x.done;if(x.done&&x.review){db.topics.push({id:id(),link:k,bookId:x.bookId,src:x.src,lineId:x.lineId,lineLabel:x.lineLabel,name:x.name,d:now(),s:x.s,checks:[false,false,false,false]});return 'İlk tekrar · '+fmt(add(now(),1))}else if(!x.done){db.topics=db.topics.filter(y=>y.link!==k);return 'Görev geri alındı'}return 'Görev tamamlandı'}
+ if(!x)return
+ const toggle=()=>{x.done=!x.done;if(!x.done){db.topics=db.topics.filter(y=>y.link!==k);return 'Görev geri alındı'}return 'Görev tamamlandı'}
  if(x.done&&db.topics.some(y=>y.link===k&&y.checks.some(Boolean)))return modal('Görevi geri al','<p>Bu görevle birlikte oluşturulan tekrarlar ve işaretlerin de silinecek.</p>',toggle,'','Geri al')
+ const completed=!x.done
  toast(toggle())
+ if(completed&&x.review&&!db.topics.some(y=>y.link===k)){
+  // Finish the task even if the student closes the optional review editor.
+  save();render()
+  return planReview({s:x.s,bookId:x.bookId,src:x.src,lineId:x.lineId,lineLabel:x.lineLabel,name:x.name,d:now()},data=>{
+   if(x.done&&!db.topics.some(y=>y.link===k))db.topics.push({id:id(),link:k,...data})
+   return 'Tekrar planı kaydedildi'
+  })
  }
- if(a==='mark'){const x=db.topics.find(x=>x.id===k);x.checks[j]=!x.checks[j];toast(x.checks[j]?'Tekrar tamamlandı':'Tekrar geri alındı')}
+ }
+ if(a==='mark'){
+  const x=db.topics.find(x=>x.id===k),i=x?reviewDates(x).indexOf(j):-1
+  if(i<0)return
+  x.checks[i]=!x.checks[i];toast(x.checks[i]?'Tekrar tamamlandı':'Tekrar geri alındı')
+ }
  if(['testPage','testMark','addLine','addTopic','lineTask'].includes(a))return resourceAction(a,k,j,index)
  if(a==='period'){selectedDay='';anchor='';period=+k;render();return}
  if(a==='shift'){selectedDay='';anchor=k==='reset'?'':periodStart(period,anchor||now(),+k);render();return}

@@ -25,7 +25,7 @@ Uygulama sade HTML, CSS ve JavaScript ile yazılmıştır. Framework, harici UI 
 | profile.js | Puan türü ve programlar, hedef formu, rank/goal doğrulaması, geçmiş şema yükseltme ve arşiv |
 | lessons.js | Sabit ders kimlikleri, renk/ikon/katalog, alan filtreleri, geometri eşleştirme, kaynak seçicisi, manuel süre ve konu arama |
 | resources.js | Kaynak oluşturma/düzenleme, bölüm/konu yapısı, normalizeBook/recalc, işaretleme, sayfalama |
-| sessions.js | Görev düzenleme, finishTimer, kaynak seçimi, süre paylaştırma, sessionProgress, planReview |
+| sessions.js | Görev düzenleme, finishTimer, kaynak seçimi, süre paylaştırma, sessionProgress, ortak konu öneri alanı + çoklu tarih seçilen planReview |
 | analytics.js | dailyData, seri, günlük hedef, motivasyon, hafta/ay grafik ve zaman çizelgesi |
 | exams.js | Sınav şemaları, soru sayıları, eski TYT uyumluluğu, deneme düzenleme ve trendler |
 | theme.js | themes/planets, tema önizleme, meta/icon, saat bazlı gökyüzü SVG üretimi |
@@ -53,7 +53,7 @@ Uygulama `db` adlı bellekteki tek kullanıcı durumunu tutar. URL hash ile Bug�
 
 Kullanıcıya yönelik JSON yedek dışa/içe aktarma kontrolleri kaldırılmıştır. Eski şemalarda bulunan `archive` alanları doğrulanıp bulut verisinde korunur, ancak arayüzden geri yüklenmez. `upgrade()` bulut verisini mevcut şemaya uyumlu hale getirir; `valid()` eski yedek formatının doğrulanmasına dair yardımcı olarak `app.js` içinde durur ancak mevcut akışta çağrılmaz.
 
-Yerel tarihler YYYY-MM-DD, epoch süreleri milisaniye, hedef/görev süreleri dakika, gün içindeki spans değerleri milisaniye kullanır. Yedek kimlikleri UUID'dir. İstatistikler kaynak sürelerini ve dersleri birlikte değerlendirir. Süreyi iki kez sayma. Kaynak adı değişse bile eski oturumun anlamı korunmalı. Ders kimlikleri array indeksleri olduğundan mevcut sıralamayı bozma. Yeni konu katalogları eklenebilir fakat eski indeksler değişmemelidir.
+Tekrar programı her yeni kayıtta açık tarih dizisi reviewDates ve eş uzunluktaki checks ile temsil edilir. Legacy dört işaretli kayıtlar reviewDates()/reviewMap() ile okunur; mergeTopic() işaretleri indeks yerine tarihe göre birleştirir. Yerel tarihler YYYY-MM-DD, epoch süreleri milisaniye, hedef/görev süreleri dakika, gün içindeki spans değerleri milisaniye kullanır. Yedek kimlikleri UUID'dir. İstatistikler kaynak sürelerini ve dersleri birlikte değerlendirir. Süreyi iki kez sayma. Kaynak adı değişse bile eski oturumun anlamı korunmalı. Ders kimlikleri array indeksleri olduğundan mevcut sıralamayı bozma. Yeni konu katalogları eklenebilir fakat eski indeksler değişmemelidir.
 
 PWA kaydı pwa.js içinde yapılır. Service worker yalnızca allowlist'teki statik kabuğu SHA-256 bütünlük denetimiyle sürümlü cache'e alır; API ve hesap içeriği cache edilmez. Ana sayfa çevrimiçi ağ öncelikli, başarısız ağda mevcut doğrulanmış kabuk önceliklidir. Yeni worker dosyalar tamamen hazır olduğunda otomatik etkinleştirilir; açık form, çalışan veya bitmemiş kronometre, bekleyen kayıt ve hesap işlemi boyunca sayfa yenileme ertelenir. Önceki worker'da eski onay düğmesi ilk geçişte görülebilir.
 

@@ -2,6 +2,14 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 20 Aralık 2026 — Akademik takip geliştirmesi (9c1, yerel taslak)
+
+- TYT matematik, Türkçe, geometri ve bazı AYT fen/matematik konu adları yaygın soru bankası başlıkları ve YKS hazırlık rehberleri karşılaştırılarak ayrıntılandırıldı. Mevcut ders kimlikleri ve kullanıcı konu kayıtları değişmedi.
+- Yeni kaynak formunda isteğe bağlı içindekiler bölümü ve katalogdan toplu konu seçimi; tek tek özel bölüm ve konu ekleme ve mevcut test işaretleri korunuyor.
+- Tek tekrar konu alanı, kaynak/katalog önerileri, serbest çoklu tarih takvimi; sabit aralık zorunluluğu kaldırıldı. Eski tekrarlar aynen korunur. Görev tamamlandıktan sonra isteğe bağlı tekrar planlanır.
+- Eşitlemede tekrar işaretleri tarih bazında birleştirilir; yeni tarihler ve eski kontroller hizalanır. D1 şeması ve API değişmedi.
+- Bu paket yerel geliştirme dalındadır; denemeler düzenlemesi ve aşama sonu yayını ayrıca planlanacak.
+
 ## 20 Aralık 2026 — Beş ana menü ve planlayıcı (9b4)
 
 - Masaüstü ve mobilde Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar ana menüleri. Kaynaklar, Tekrarlar ve Denemeler Çalışma alt sekmelerinde; eski bağlantılar desteklenir. Gruplar yalnız başlık gösterir.

@@ -40,15 +40,23 @@ function topicSelect(book,selected=''){
  })
  return groups.length?`<label>Kaynak konusu (isteğe bağlı)<select name="lineId"><option value="">Konu seçmeden devam et</option>${groups.join('')}</select></label>`:''
 }
+function availableResourceTopics(s,names,query=''){
+ const occupied=new Set(names.map(simpleText))
+ return topicList(s).filter(name=>!occupied.has(simpleText(name))&&topicMatches(name,query))
+}
 function editBook(o,put,remove,after,addLine=false){
  const flat=o.outline?.find(x=>x.flat)
  const fixed=after&&o.s!==19?`<input name="s" type="hidden" value="${o.s}"><div class="left">${tile(o.s)}${subjects[o.s]}</div>`:subject(o.s)
  modal(remove?'Kaynağı düzenle':'Yeni kaynak',field('Kaynak adı','name',o.name,'text','required placeholder="Kitap, kamp veya soru bankası"')+fixed+
   `<div class="editor-base">${unitPicker(o.unit||'test')}<label id="flatLabel"><span>Toplam</span><input type="number" min="1" max="99999" name="flatTotal" inputmode="numeric" placeholder="İsteğe bağlı" value="${flat&&!flat.single?flat.total:''}"></label></div>
-  <section class="builder"><div class="row"><b>İçindekiler</b><small>İsteğe bağlı</small></div>
-  <datalist id="topicSuggestions"></datalist><small id="buildHint"></small><div id="directTopics" class="topic-rows"></div><div id="sections"></div>
+  <details class="builder resource-builder" ${o.outline?.some(x=>!x.flat)||addLine?'open':''}>
+  <summary><span><b>İçindekiler</b><small>İsteğe bağlı · konu ve testlerle takip et</small></span><span class="builder-summary" id="builderCount"></span></summary>
+  <datalist id="topicSuggestions"></datalist><small id="buildHint"></small>
   <div class="build-actions"><button type="button" id="newDirect" class="soft">${ic('plus')}Konu ekle</button><button type="button" id="newSection" class="soft">${ic('plus')}Bölüm ekle</button></div>
-  <small id="builderCount"></small></section>`,f=>{
+  <details id="bulkTopics" class="bulk-topics" hidden><summary>Ders konularından seç</summary>
+  <label>Konu ara<input id="bulkFilter" type="search" placeholder="Örn. denklemler" autocomplete="off"></label>
+  <div id="bulkList" class="bulk-list"></div><button id="bulkAdd" type="button" class="soft full" disabled>Konu ekle</button></details>
+  <div id="directTopics" class="topic-rows"></div><div id="sections"></div></details>`,f=>{
    const outline=[],names=new Set()
    function push(old,chapter,name,count,flags={}){
     const total=count||1
@@ -76,7 +84,7 @@ function editBook(o,put,remove,after,addLine=false){
       push(row.old,chapter,name,+row.querySelector('.topic-count').value)
      }
     }
-    if(f.flatTotal||!outline.length)push(flat,'','Genel',+f.flatTotal||0,{flat:true})
+    if(f.flatTotal||!outline.length||flat?.single&&flat.n)push(flat,'','Genel',+f.flatTotal||0,{flat:true})
     else if(flat?.n)return error('Önceki ilerlemeyi korumak için bölüm dışı toplamı gir.')
    }catch(e){return error(e.message)}
    const data={name:f.name,s:+f.s,unit:f.unit,outline,legacyOrder:!!o.legacyOrder}
@@ -89,17 +97,44 @@ function editBook(o,put,remove,after,addLine=false){
    return 'Kaynak kaydedildi'
   },remove,remove?'Kaydet':'Kaynağı ekle')
  const list=$('#sections'),direct=$('#directTopics'),els=dlg.querySelector('form').elements,flatLabel=$('#flatLabel')
+ const bulk=$('#bulkTopics'),bulkSearch=$('#bulkFilter'),bulkList=$('#bulkList'),bulkAdd=$('#bulkAdd'),selectedTopics=new Set()
+ let lastCourse
+ function drawBulk(){
+  const names=[...dlg.querySelectorAll('.topic-title')].map(input=>input.value)
+  const options=availableResourceTopics(+els.s.value,names)
+  const allowed=new Set(options)
+  for(const name of selectedTopics)if(!allowed.has(name))selectedTopics.delete(name)
+  const matches=options.filter(name=>topicMatches(name,bulkSearch.value))
+  bulk.hidden=!topicList(+els.s.value).length
+  bulkList.innerHTML=matches.map(name=>`<label class="bulk-option"><input type="checkbox" value="${esc(name)}" ${selectedTopics.has(name)?'checked':''}><span>${esc(name)}</span></label>`).join('')||'<small>Eklenebilecek eşleşen konu yok.</small>'
+  bulkAdd.disabled=!selectedTopics.size
+  bulkAdd.textContent=selectedTopics.size?selectedTopics.size+' konuyu ekle':'Konu ekle'
+ }
+ bulkList.onchange=e=>{
+  const input=e.target
+  if(input.type!=='checkbox')return
+  if(input.checked)selectedTopics.add(input.value);else selectedTopics.delete(input.value)
+  bulkAdd.disabled=!selectedTopics.size
+  bulkAdd.textContent=selectedTopics.size?selectedTopics.size+' konuyu ekle':'Konu ekle'
+ }
+ bulkSearch.oninput=drawBulk
+ bulkAdd.onclick=()=>{
+  for(const name of topicList(+els.s.value))if(selectedTopics.has(name))appendTopic(direct,{name},false)
+  selectedTopics.clear();bulkSearch.value='';bulk.open=false;update()
+ }
+
  function update(){
   const count=list.children.length+direct.children.length,unit=els.unit.value
   const course=+els.s.value
-  if($('#topicSuggestions').dataset.course!==String(course)){
+  if(lastCourse!==course){
+   lastCourse=course;selectedTopics.clear();bulkSearch.value=''
    $('#topicSuggestions').dataset.course=course
    $('#topicSuggestions').innerHTML=topicList(course).map(x=>`<option value="${esc(x)}"></option>`).join('')
   }
   flatLabel.hidden=!!count&&!flat?.n
   els.flatTotal.disabled=flatLabel.hidden
-  flatLabel.querySelector('span').textContent=count?'Bölüm dışı toplam':'Toplam'
-  $('#buildHint').textContent=!count?'Doğrudan konu ekleyebilir veya konuları bölümlere ayırabilirsin.':
+  flatLabel.querySelector('span').textContent=count?'Bölüm dışı toplam':'Toplam '+unit+' sayısı'
+  $('#buildHint').textContent=!count?'Konu eklemezsen toplam üzerinden ilerleyebilirsin.':
    (flat?.n?'Eski ilerleme bölüm dışında korunur. ':'')+unit[0].toLocaleUpperCase('tr')+unit.slice(1)+' sayısını boş bırakırsan konuyu tek dokunuşla tamamlayabilirsin.'
   let topics=0,total=0
   for(const [i,el] of [direct,...list.children].entries()){
@@ -110,6 +145,7 @@ function editBook(o,put,remove,after,addLine=false){
    })
   }
   $('#builderCount').textContent=count?[list.children.length?list.children.length+' bölüm':'',topics?topics+' konu':'',total?total+' '+unit:''].filter(Boolean).join(' · '):''
+  drawBulk()
  }
  function removeRow(el,button){
   button.onclick=()=>{
@@ -124,7 +160,7 @@ function editBook(o,put,remove,after,addLine=false){
  }
  function appendTopic(el,t,focus=true){
   const row=document.createElement('div')
-  row.old=t;row.className='builder-topic'
+  row.old=t?.id?t:undefined;row.className='builder-topic'
   row.innerHTML=`<label>Konu adı<input class="topic-title" list="topicSuggestions" maxlength="100" placeholder="Örn. Üçgenler" required value="${esc(t?.name)}"></label>
   <label><span></span><input class="topic-count" type="number" inputmode="numeric" min="1" max="99999" placeholder="Yok" value="${t?.single?'':t?.total||''}"></label>
   <button type="button" class="icon" aria-label="Konuyu kaldır">${ic('close')}</button>`

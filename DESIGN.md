@@ -25,7 +25,7 @@ Bugün ekranı ilk bakışta “şimdi ne yapıyorum, bugün hedefim ne, sırada
 
 ## Formlar ve erişilebilirlik
 
-Hedef süre ve tarih birbirine girmemeli. Form elemanları mobilde taşmamalı, belirgin etiket taşımalı. Kaynak/birim listeleri seçilebilir; gereksiz serbest metin alanları eklenmez. Uzun konu listesinde arama, kaynakla ilişkili konu seçimi ve kullanıcı kendi konusunu yazma olanağı korunur. Onay pencereleri, ana/ikincil aksiyon, geri ve çıkış seçenekleri anlaşılır olsun.
+Hedef süre ve tarih birbirine girmemeli. Form elemanları mobilde taşmamalı, belirgin etiket taşımalı. Kaynak/birim listeleri seçilebilir; gereksiz serbest metin alanları eklenmez. Tekrar düzenleyicisinde ayrı yöntem düğmeleri yoktur: ders, tek konu giriş alanı (aranabilir katalog/kaynak önerileri), isteğe bağlı kaynak ve çoklu tarih takvimi. Seçilmiş tarihler takvimin altında özetlenir. Yeni kaynak formunda içindekiler başlangıçta kapalıdır, açıkken ders listesinden toplu konu seçimi ve özel bölüm/konu ekleme bulunur. Onay pencereleri, ana/ikincil aksiyon, geri ve çıkış seçenekleri anlaşılır olsun.
 
 Metin kontrastları, görünür klavye odağı, aria-label, aria-pressed, aria-current, durum mesajları ve dokunulabilir hedefler korunmalı. Form veya buton için ikon tek başına yeterli olmayabilir. Hareket azaltma tercihinin etkisini yeni animasyonlarda değerlendir. Testte dar iPhone ekranı, Android genişlikleri ve masaüstü, uzun Türkçe ders adları, büyük istatistik sayıları ve boş durumlar görülmeli. Ekran okuyucu/kontrast açısından kapsamlı denetim henüz yapılmış kabul edilmemelidir.
 

@@ -64,11 +64,13 @@ PWA service worker yalnızca sabit uygulama kabuğunu bütünlük denetimli sür
 | timer | s ders kimliği, start epoch ms, parts tamamlanmış zaman aralıkları |
 | sessions | id, s, d, ms, isteğe bağlı spans, timerRun, src/bookId/worked, çoklu sources |
 | tasks | id, s, d, name, min, done, review, isteğe bağlı kaynak/konu bağlantısı |
-| topics | id, s, d, name, checks (dört işaret), isteğe bağlı link ve kaynak bağlantısı |
+| topics | id, s, d, name, checks (tarihlere karşılık gelen işaretler), isteğe bağlı sıralı reviewDates, isteğe bağlı link ve kaynak bağlantısı |
 | books | id, s, name, unit, total, n, outline ve varsa legacyOrder |
 | tests | id, d, name, type, rows ([doğru, yanlış]), eski weak/lang alanları |
 | _syncReceipts | Son 64 onaylı yazmanın rastgele kimlikleri; eski durumlarda bulunmayabilir. |
 | archive | Eski şemadan dönüştürülmüş starter kayıtları/hedefler. Bulut kaydıyla uyumluluk için korunur; kullanıcı arayüzünde geri yüklenmez. |
+
+Eski konu kayıtlarında reviewDates yoktur; checks dizisi başlangıç d + 1, 7, 14 ve 28 güne karşılık gelir. Yeni veya düzenlenen kayıtlar benzersiz ve artan YYYY-MM-DD reviewDates dizisi taşır; checks aynı uzunlukta ve aynı tarihlere karşılık gelir. Üçlü birleştirme tarih anahtarıyla yapılır; bağımsız ekleme/işaretleme birleşir, tarih silinmesi eski değişiklikle geri gelmez. İki cihaz kalan bütün tarihleri birbirinden farklı silerse boş ve geçersiz plan oluşturmamak için kabul edilmiş bulut planı korunur. Eski istemciler yeni serbest tarih planlarını doğru gösteremez; yeni sürüm ağdan güncellenmelidir. D1 fiziksel şeması ve API değişmez.
 
 outline satırları id, name, chapter, total, n, flat/single/alone tür işaretleri ve isteğe bağlı marks dizisi taşır. Toplam ve tamamlanan miktarı yeniden hesaplanır; numaralar benzersiz olmalıdır. Oturum sources içinde s, bookId, src, worked ve ms bulunur; süre toplamı satır ms ile eşit kalır. Gerçek saat bilinmeyen oturumlarda spans olmayabilir. Kaydedilen kullanıcı durumunun tamamı tek JSON'dur, bağımsız ilişkisel tablolar değildir.
 

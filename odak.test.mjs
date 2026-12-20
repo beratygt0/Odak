@@ -884,3 +884,112 @@ test('Firebase istemci yapılandırması ve Türkçe hata eşlemeleri',async t=>
  assert.equal(c.run('authErrorMessage({code:"auth/weak-password"})'),'Şifren en az 6 karakter olmalı.')
  assert.equal(c.run('authErrorMessage({code:"auth/requires-recent-login"})'),'Güvenlik için hesabını silmeden önce çıkış yapıp yeniden giriş yapman gerekiyor.')
 })
+
+test('Konu kataloğu kitap odaklı ayrıntıları içerir ve ders kimlikleri değişmez',async t=>{
+ const c=await client(t)
+ assert.equal(c.run('subjects[0]'),'TYT Matematik')
+ assert.equal(c.run('subjects[2]'),'TYT/AYT Geometri')
+ assert.equal(c.run('subjects[27]'),'TYT/AYT Geometri')
+ for(const [s,names] of [[0,['Tek ve Çift Sayılar','Ardışık Sayılar','Faktöriyel','Kesir Problemleri']],[1,['Zamirler','Zarflar','Ek Fiil']],[2,['Yamuk','Dik Üçgen','Paralelkenar','Kare']],[3,['Permütasyon','Kombinasyon','Limit','Süreklilik']],[29,['Hidrokarbonlar','Alkoller ve Eterler']]]){
+  const list=c.run('topicList('+s+')')
+  for(const name of names)assert.ok(list.includes(name),name)
+  assert.equal(new Set(list).size,list.length)
+ }
+ assert.equal(c.run('topicMatches("Birinci Dereceden Eşitsizlikler","basit esitsizlik")'),true)
+})
+test('Tek konu alanı kaynaktaki konuları ve katalog eşleşmelerini birlikte bulur',async t=>{
+ const c=await client(t)
+ const rows=c.run(`(()=>{
+  db=seed();db.track='EA';db.books=[{id:'aaa',s:0,name:'Test kitabı',outline:[{id:'line',name:'Üslü Sayılar',chapter:'Sayılar'},{id:'flat',name:'Genel',flat:true}]},{id:'bbb',s:1,name:'Türkçe',outline:[{id:'other',name:'Üslü Sayılar'}]}]
+  return reviewSuggestions(0,'','uslu sayi')
+ })()`)
+ assert.equal(rows.length,2)
+ assert.equal(rows[0].bookId,'aaa');assert.equal(rows[0].lineId,'line')
+ assert.equal(rows[1].name,'Üslü Sayılar');assert.equal(rows[1].bookId,undefined)
+ assert.equal(c.run('reviewSuggestions(0,"aaa","Genel").length'),0)
+ assert.ok(c.run('reviewSuggestions(0,"","esitsizlik").some(x=>x.name==="Birinci Dereceden Eşitsizlikler")'))
+})
+test('Eski dört tekrar yıl geçişinde korunur, yeni tarihler bağımsız ve sıralı',async t=>{
+ const c=await client(t)
+ const result=c.run(`(()=>{
+  db=seed()
+  const old={id:id(),s:0,name:'Eski konu',d:'2026-12-28',checks:[true,false,true,false]}
+  const custom={id:id(),s:0,name:'Yeni konu',d:'2026-12-28',...reviewRecord(new Map([['2027-03-02',false],['2026-12-30',true],['2027-01-17',false]]))}
+  db.topics.push(old,custom)
+  return {legacy:reviewDates(old),custom:reviewDates(custom),checks:custom.checks,valid:valid(db),rows:reviews().map(x=>[x.d,x.done]),html:review(reviews().find(t=>t.name==='Yeni konu'))}
+ })()`)
+ assert.equal(result.legacy.join(','),'2026-12-29,2027-01-04,2027-01-11,2027-01-25')
+ assert.equal(result.custom.join(','),'2026-12-30,2027-01-17,2027-03-02')
+ assert.equal(result.checks.join(','),'true,false,false');assert.equal(result.valid,true)
+ assert.equal(result.rows.length,7)
+ assert.match(result.html,/mark:[a-f0-9-]+:2026-12-30/)
+ assert.doesNotMatch(result.html,/\. gün/)
+ assert.equal(c.run('db.topics[1].reviewDates.reverse();valid(db)'),false)
+})
+test('Takvim geçmişi, tamamlanan günleri, çoklu seçimi ve ay geçişini doğru gösterir',async t=>{
+ const c=await client(t)
+ const html=c.run(`reviewCalendarHTML('2027-01-01',new Map([['2027-01-03',true],['2027-01-08',false],['2027-01-11',false]]),new Map([['2027-01-03',true]]),'2027-01-05')`)
+ assert.equal((html.match(/data-review-date=/g)||[]).length,31)
+ assert.match(html,/data-review-date="2027-01-03" aria-pressed="true"[^>]+disabled/)
+ assert.match(html,/data-review-date="2027-01-04" aria-pressed="false"[^>]+disabled/)
+ assert.match(html,/data-review-date="2027-01-08" aria-pressed="true"[^>]+>/)
+ assert.doesNotMatch(html,/data-review-date="2027-01-08"[^>]+disabled/)
+ assert.match(html,/Ocak 2027/)
+ assert.equal(c.run('periodStart(1,"2026-12-01",1)'),'2027-01-01')
+})
+test('Eşzamanlı tarih ekleme ve tamamlama farklı günlere kaymaz; silinen tarih dönmez',async t=>{
+ const c=await client(t)
+ const result=c.run(`(()=>{
+  const b={id:'topic',s:0,name:'Konu',d:'2026-12-20',checks:[false,false,false,false]}
+  const l={...b,...reviewRecord(new Map([['2026-12-22',false],['2026-12-27',false],['2027-01-03',false],['2027-01-17',false]]))}
+  const r={...b,checks:[true,true,false,true]}
+  return mergeTopic(b,l,r)
+ })()`)
+ assert.equal(result.reviewDates.join(','),'2026-12-22,2026-12-27,2027-01-03,2027-01-17')
+ assert.equal(result.checks.join(','),'false,true,false,true')
+})
+test('Aynı göreve iki cihazdan eklenen özel tekrarlar gün bazında tekilleşir',async t=>{
+ const c=await client(t)
+ const result=c.run(`(()=>{
+  const b=seed();b.tasks=[{id:'task',done:true}]
+  const l=cloneState(b),r=cloneState(b)
+  l.topics.push({id:'left',link:'task',d:'2026-12-20',...reviewRecord(new Map([['2027-01-01',true],['2027-01-05',false]]))})
+  r.topics.push({id:'right',link:'task',d:'2026-12-20',...reviewRecord(new Map([['2027-01-01',false],['2027-01-02',false]]))})
+  return mergeSnapshots(b,l,r)
+ })()`)
+ assert.equal(result.topics.length,1)
+ assert.equal(result.topics[0].reviewDates.join(','),'2027-01-01,2027-01-02,2027-01-05')
+ assert.equal(result.topics[0].checks.join(','),'true,false,false')
+})
+test('Eşzamanlı birbirini tamamlayan silmeler geçersiz boş tekrar oluşturmaz',async t=>{
+ const c=await client(t)
+ const result=c.run(`(()=>{
+  const b={name:'Konu',d:'2026-12-20',reviewDates:['2027-01-01','2027-01-02'],checks:[false,false]}
+  return mergeTopic(b,{...b,reviewDates:['2027-01-01'],checks:[false]},{...b,reviewDates:['2027-01-02'],checks:[true]})
+ })()`)
+ assert.equal(result.reviewDates.join(','),'2027-01-02')
+ assert.equal(result.checks.join(','),'true')
+})
+test('Görev bitirme tekrar günlerini dayatmaz ve görev tamamlanmasını korur',async t=>{
+ const c=await client(t)
+ const result=c.run(`(()=>{
+  db=seed();db.tasks=[{id:'task',s:0,name:'Konu',d:now(),review:true,done:false}]
+  save=()=>{};render=()=>{};planReview=(o,put)=>{globalThis.reviewInput=o;globalThis.reviewPut=put}
+  act('toggle','task')
+  const before={done:db.tasks[0].done,topics:db.topics.length,name:reviewInput.name}
+  reviewPut({s:0,name:reviewInput.name,d:now(),...reviewRecord(new Map([[add(now(),3),false]]))})
+  return {before,topic:db.topics[0]}
+ })()`)
+ assert.equal(result.before.done,true);assert.equal(result.before.topics,0);assert.equal(result.before.name,'Konu')
+ assert.equal(result.topic.link,'task');assert.equal(result.topic.reviewDates.length,1)
+})
+
+test('Kaynak toplu konu seçimi önceden eklenmişleri gizler ve Türkçe aramayı destekler',async t=>{
+ const c=await client(t)
+ const result=c.run('availableResourceTopics(0,["  ÜSLÜ SAYILAR ","Köklu Sayılar"],"sayilar")')
+ assert.ok(result.includes('Tek ve Çift Sayılar'))
+ assert.ok(result.includes('Ardışık Sayılar'))
+ assert.ok(!result.includes('Üslü Sayılar'))
+ assert.ok(!result.includes('Köklü Sayılar'))
+ assert.equal(new Set(result).size,result.length)
+})

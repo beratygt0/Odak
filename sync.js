@@ -109,10 +109,28 @@ function mergeTask(b,l,r){
  return mergeObject(b,l,r,['s','bookId','src','lineId','lineLabel'])
 }
 function mergeTopic(b,l,r){
- const row=mergeObject(b,l,r,['s','bookId','src','lineId','lineLabel','link'])
- if(Array.isArray(b.checks)&&Array.isArray(l.checks)&&Array.isArray(r.checks)&&b.checks.length===l.checks.length&&b.checks.length===r.checks.length)
-  row.checks=b.checks.map((v,i)=>mergeValue(v,l.checks[i],r.checks[i]))
- return row
+ if(sameState(l,b))return copyValue(r)
+ if(sameState(r,b)||sameState(l,r))return copyValue(l)
+ const row=mergeObject(b,l,r,['s','bookId','src','lineId','lineLabel','link','d','reviewDates','checks'])
+ // Date-keyed merging means adding/removing a date never shifts a check
+ // onto a different day. Legacy schedules participate by their actual dates.
+ const bm=reviewMap(b),lm=reviewMap(l),rm=reviewMap(r),merged=new Map()
+ for(const d of new Set([...bm.keys(),...lm.keys(),...rm.keys()])){
+  if(bm.has(d)&&(!lm.has(d)||!rm.has(d)))continue
+  const done=mergeValue(bm.get(d),lm.get(d),rm.get(d))
+  if(done!==undefined)merged.set(d,done)
+ }
+ // A record must have at least one date. Concurrent complementary
+ // removals keep the committed cloud schedule rather than invalid data.
+ const schedule=reviewRecord(merged.size?merged:rm)
+ if(!b.reviewDates&&!l.reviewDates&&!r.reviewDates&&sameState(schedule.reviewDates,legacyReviewDays.map(n=>add(row.d,n))))
+  return {...row,checks:schedule.checks}
+ return {...row,...schedule}
+}
+function combineLinkedTopics(a,b){
+ const merged=reviewMap(a)
+ for(const [d,done] of reviewMap(b))merged.set(d,!!merged.get(d)||done)
+ return {...a,...reviewRecord(merged)}
 }
 function mergeOutline(b,l,r){
  const row=mergeObject(b,l,r,['chapter','name','flat','alone','single','total'])
@@ -175,7 +193,7 @@ function mergeSnapshots(base,local,remote){
  else delete result._syncReceipts
  result.tasks=mergeRows(base.tasks,local.tasks,remote.tasks,mergeTask)
  result.topics=uniqueLinked(mergeRows(base.topics,local.topics,remote.topics,mergeTopic),
-  t=>t.link?'task:'+t.link:'',(a,b)=>({...a,checks:a.checks.map((v,i)=>v||b.checks[i])}))
+  t=>t.link?'task:'+t.link:'',combineLinkedTopics)
  // If a completed task was undone on either device, do not restore its
  // associated automatic review from an older snapshot.
  const undone=new Set(result.tasks.filter(t=>!t.done).map(t=>t.id))

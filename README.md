@@ -4,7 +4,7 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir y
 
 - Durum: Erken erişim öncesi geliştirme aşamasında (mevcut çalışan sistem korunuyor; **Odak V2** yeniden tasarımı planlanıyor, ayrıntı için [ROADMAP.md](ROADMAP.md)).
 - Canlı uygulama — https://odak-yks.pages.dev
-- Kaynak kodu — [beratygt0/odak-yks](https://github.com/beratygt0/odak-yks) (halka açık depo, üretim dalı `main`)
+- Kaynak kodu — [beratygt0/Odak](https://github.com/beratygt0/Odak) (halka açık depo, üretim dalı `main`)
 - Mevcut sürüm 8.2. İstemci veri şeması v3.
 - Barındırma Cloudflare Pages, veritabanı Cloudflare D1, otomatik yayın GitHub Actions.
 
@@ -14,9 +14,9 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir y
 - Beş ana menü: Bugün, Çalışma (Kaynaklar, Tekrarlar, Denemeler), İstatistik, Planlayıcı (takvim ve görevler), Gruplar (şimdilik boş).
 - Görevler, kronometre, manuel oturum, günlük hedef ve YKS geri sayımı.
 - SAY, EA, SÖZ, DİL ve TYT odaklı ders grupları, dil seçimi ve sıralama/bölüm hedefi.
-- Kaynaklar, bölümler, konular, test bazlı işaretleme ve ilerleme.
+- Kaynaklar, isteğe bağlı bölümler ve konular, ders kataloğundan toplu konu ekleme, test bazlı işaretleme ve ilerleme.
 - Kaynak seçimi, çoklu kaynaklarla oturum sürelerinin paylaşımı, isteğe bağlı tekrar planlama.
-- 1, 7, 14 ve 28 gün tekrar takvimi, tamamlanma kayıtları.
+- Takvimden serbest tekrar tarihleri seçme, tek aranabilir konu alanı ve tamamlanma kayıtları. Eski dört tarihli planlar korunur.
 - TYT, ilgili AYT puan türleri ve YDT denemeleri, net hesaplama.
 - Haftalık/aylık ders bazlı grafikler, günlük çalışma zaman çizelgesi, seri.
 - Satürn, Mars ve Neptün temaları, çalışma ile değişen gezegen görünümü.
@@ -35,8 +35,8 @@ Kullanıcıya yönelik JSON dışa/içe aktarma ve arşiv kurtarma sunulmaz. Şi
 İlk olarak [AGENTS.md](AGENTS.md) ve [PRODUCT.md](PRODUCT.md) dosyalarını oku. Gereken modülleri belirlemek için [ARCHITECTURE.md](ARCHITECTURE.md) kullanılabilir. Kaynak kodu güncel davranışın birincil referansıdır. Bu belgeler 17 Aralık 2026 itibarıyla mevcut kaynaklardan ve doğrulanmış yayın geçmişinden derlenmiştir.
 
 ```bash
-git clone https://github.com/beratygt0/odak-yks.git
-cd odak-yks
+git clone https://github.com/beratygt0/Odak.git
+cd Odak
 node --version
 npm test
 ```

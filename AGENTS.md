@@ -11,7 +11,7 @@ Türkçe, hızlı, şık ve ücretsiz başlanabilen bir YKS çalışma uygulamas
 1. Geliştirmeye başlamadan önce yalnızca ilgili dokümantasyonu oku; her görevde bütün projeyi gereksiz yere tekrar inceleme.
 2. Yalnızca görevle ilgili dosyalar üzerinde çalış; görev kapsamının dışına çıkma.
 3. Kota ve token kullanımını verimli yönet; gereksiz tarayıcı turu, paket kurulumu ve yinelemeli yayınlardan kaçın.
-4. Önemli mimari ve ürün kararlarında kurucunun (Berat) onayını al.
+4. Önemli mimari ve ürün kararlarında kurucunun (Berat) onayını al; kapsamı belirlenmiş geliştirmelerde küçük teknik kararları bağımsız ver. Aşamaları bütünlüklü geliştir, sonraki aşamalarda önceki sistemleri gerektiği kadar uyumlu hale getir.
 5. Her kod değişikliğinde ilgili dokümantasyonu da güncelle.
 6. Çalıştırılmamış testleri veya doğrulanmamış işlemleri başarılı olarak raporlama.
 7. Onaysız canlı yayınlama, ücretli hizmet etkinleştirme veya veritabanı müdahalesi yapma.
@@ -30,7 +30,7 @@ Türkçe, hızlı, şık ve ücretsiz başlanabilen bir YKS çalışma uygulamas
 - Yeni öğrenciler kişiye özel örnek görev, test veya kaynaklarla doldurulmuş hesap almamalı.
 - Firebase Authentication ile Google/e-posta hesabı, çoklu cihaz kullanımı ve şifreli bulut eşitlemesi korunmalı. Eski giriş kodu sistemi geri getirilmemeli. Kullanıcıya yönelik JSON yedekleme, dışa/içe aktarma ve arşivden geri yükleme arayüzü desteklenmez; altyapı düzeyindeki yedekleme/kurtarma süreçleri ayrı tutulur.
 - Tek geometri kategorisi TYT/AYT Geometri olmalı. Dersler ve deneme türleri alan seçimiyle doğru filtrelenmeli. Alan değişikliği eski kayıtları otomatik silmemeli.
-- Tekrarlar 1, 7, 14 ve 28 gün sonra oluşturulmalı. Tamamlama ve geri alma işaretleri bozulmamalı.
+- Yeni tekrarlar kullanıcı tarafından takvimden seçilen tarihlere göre oluşturulmalı; sabit aralık veya sayı dayatılmamalı. Eski 1, 7, 14 ve 28 günlük kayıtların tarihleri ve işaretleri korunmalı.
 - Kronometre çalışılan gerçek süreyi korumalı. Çoklu kaynaklar için sürelerin toplamı oturumun tam süresine eşit olmalı.
 - Seri yeterliliği 60 dakika. Pazartesi başlayan haftada aktif seri için iki otomatik dinlenme günü mantığı korunmalı. Dinlenme günü için öğrenciyi cezalandıran veya utandıran yeni mekanizmalar ekleme.
 - Denemelerde net = doğru - yanlış/4. Eski dört alanlı TYT kayıtları geçerli kalmalı.
