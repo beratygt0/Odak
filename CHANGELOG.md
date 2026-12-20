@@ -2,6 +2,12 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 20 Aralık 2026 — Açılış ve otomatik güncelleme
+
+- Kayıtlı Firebase oturumu doğrulanana kadar giriş formu yerine ilk açılış ekranı sabit kalır. Oturum yoksa giriş, kayıtlı hesap varsa çalışma alanı, SDK bağlantı hatasında mevcut doğrulanmış çevrimdışı kopya açılır. Uzayan açılışta yeniden deneme vardır; DOM hazır olur olmaz hata yazılmaz.
+- İçerik hash'li JS/CSS URL'leri ve ortak HTML/service worker sürüm kimliği otomatik üretilir. Aynı sürümde worker sessiz etkinleşir; gereksiz sayfa yenilemesi ve kronometre uyarısı yoktur. Gerçek farklı sürümde açılış, düzenleme ve kayıt işlemleri sessizce korunur; yalnız gerçek açık/bitmemiş kronometre güncellemeyi bekletiyorsa uyarı gösterilir.
+- Çevrimdışı destek, veri/hesap izolasyonu, D1 şeması ve eşitleme kotaları değişmedi. Eski protokoldeki worker'dan ilk geçişte önceki uyarı bir kez görülebilir; gerçek mobil ve masaüstü tarayıcı testleri kullanım testinde doğrulanmalıdır.
+
 ## 20 Aralık 2026 — Geliştirme ve yayın akışı
 
 - Ürün sahibi ayrı test ortamını şimdilik beklemeye aldı. Rutin geliştirmeler main dalında toplanır; otomatik testlerden sonra normal siteye yayımlanır. Berat gerçek kullanım testlerini normal adres üzerinden yapar. Test dalı ve ayrı önizleme veritabanı silinmez.

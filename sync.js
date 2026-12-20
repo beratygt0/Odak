@@ -1,7 +1,7 @@
 'use strict'
 const gate=$('#gate'),inside=$('#inside'),utf=new TextEncoder()
 let cipher,revision=0,writing=false,dirty=false,conflict=false,reading=false,deleting=false,sessionId=0
-let authView='signin',fbBooted=false
+let authView='signin',fbBooted=false,authStartupPending=true,startupStarted=false
 // Pending changes are encrypted with the existing account key, never stored as plaintext.
 let workspaceUid='',draftPrefix='',draftKey='',draftTail=Promise.resolve(),draftVersion=0,durableVersion=-1,baseSnapshot=null,opening=null,recoveryKeys=[],retryTimer=null,syncProblem='',pendingWriteId=''
 const cloneState=value=>JSON.parse(JSON.stringify(value))
@@ -20,7 +20,8 @@ function resetWorkspaceOpening(uid){
  workspaceUid=uid;draftKey='';draftPrefix='';draftVersion=0;durableVersion=-1;baseSnapshot=null;draftTail=Promise.resolve();recoveryKeys=[];syncProblem='';pendingWriteId='';clearRetry()
  dirty=conflict=writing=reading=false;offlineCacheReady=false
  gate.hidden=false;inside.hidden=true
- gate.innerHTML='<p class="opening">Çalışma alanın açılıyor…</p>'
+ // Preserve the initial splash while restoring an existing account.
+ if(!gate.querySelector('#startup'))gate.innerHTML='<p class="opening">Çalışma alanın açılıyor…</p>'
  return sid
 }
 function pendingKeys(){
@@ -769,27 +770,49 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncWake()
 setInterval(()=>{if(!db)return;if(lastDay!==now()||page==='bugun'&&(db.timer.start||Date.now()%60000<1000))tick();else if(page==='istatistik'&&db.timer.start&&!dlg.open&&Date.now()%60000<1000)render()},1000)
 setInterval(()=>{if(!document.hidden)syncWake()},300000)
 
+function finishAuthStartup(){
+ authStartupPending=false
+ if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
+}
 function startAuthObserver(){
- if(fbBooted||networkOffline())return
+ if(!startupStarted||fbBooted||networkOffline())return
  fbBooted=true
  if(typeof observeFirebaseAuth==='function'){
-  observeFirebaseAuth(user=>{
-   if(user&&(!db||workspaceUid!==user.uid||offlineOnly))openFirebaseWorkspace(user)
-   else if(!user&&workspaceUid)logout('Oturum kapatıldı.',false)
-   else if(!user)revokeOfflineAccess()
-  },async()=>{
+  observeFirebaseAuth(async user=>{
+   const initial=authStartupPending
+   try{
+    if(user&&(!db||workspaceUid!==user.uid||offlineOnly))await openFirebaseWorkspace(user)
+    else if(!user&&workspaceUid)logout('Oturum kapatıldı.',false)
+    else if(!user){
+     revokeOfflineAccess()
+     // Firebase's first result confirms there is no restored session.
+     // Do not reset an already visible login/reset/signup form on later null events.
+     if(initial)authScreen('signin')
+    }
+   }finally{if(initial)finishAuthStartup()}
+  },async error=>{
    fbBooted=false
-   // An SDK network load failure is not a confirmed sign-out.
-   if(!db)await openOfflineWorkspace()
+   // A failed SDK load is not a confirmed sign-out. Retain the local copy.
+   try{
+    if(!db){
+     const opened=await openOfflineWorkspace()
+     if(!opened&&!db&&authStartupPending)authScreen('signin',error?.code==='odak/firebase-not-configured'?authErrorMessage(error):'Oturum doğrulanamadı. Bağlantını kontrol edip yeniden dene.')
+    }
+   }finally{finishAuthStartup()}
   })
  }
 }
 const continueStartup=()=>{
+ startupStarted=true
  if(networkOffline()){
-  openOfflineWorkspace().then(opened=>{if(!opened&&!db)authScreen('signin','İlk giriş için internet bağlantısı gerekiyor.')})
+  openOfflineWorkspace().then(opened=>{
+   if(!opened&&!db&&!networkOffline()){startAuthObserver();return}
+   if(!opened&&!db)authScreen('signin','İlk giriş için internet bağlantısı gerekiyor.')
+   finishAuthStartup()
+  })
   return
  }
- authScreen('signin')
+ // Keep the loading screen, not the sign-in form, while Firebase restores its session.
  startAuthObserver()
 }
 if(typeof maybeShowInstallScreen!=='function'||!maybeShowInstallScreen(continueStartup))continueStartup()

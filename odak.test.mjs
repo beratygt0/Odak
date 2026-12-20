@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import {DatabaseSync} from 'node:sqlite'
 function localDB(filename){
@@ -113,10 +114,10 @@ function fakeIndexedDB(records,authKeys=new Set()){
 async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRecords=new Map(),offline=false,sessionRecords=new Map(),authKeys=new Set()}={}){
  const {env,jwks,tokenA,tokenB}=server||await fixture(t)
  let user=uid?{uid,emailVerified:true,displayName:'Test Öğrencisi'}:null,storageFails=false
- let fetchRequest,fetchCount=0,intervals=[],fetchImpl
+ let fetchRequest,fetchCount=0,intervals=[],fetchImpl,authObserved,authFailed
  fetchImpl=(path,init)=>apiHandler(new Request(host+path,init),env,{jwks})
  const fetch=(path,init)=>{fetchRequest={path,init};fetchCount++;return fetchImpl(path,init)}
- const node={classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},addEventListener(){},close(){},showModal(){},select(){},scrollIntoView(){},querySelector(){return node},querySelectorAll(){return []}}
+ const node={innerHTML:'<section id="startup">Odak açılıyor…</section>',classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},removeAttribute(){},addEventListener(){},close(){},showModal(){},select(){},scrollIntoView(){},querySelector(selector){return selector==='#startup'&&!node.innerHTML.includes('id="startup"')?null:node},querySelectorAll(){return []}}
  const events={}
  const listen=target=>({...node,addEventListener:(name,fn)=>{(events[target+':'+name]||=[]).push(fn)}})
  const documentNode=listen('document'),windowNode=listen('window')
@@ -129,15 +130,88 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
   setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
  for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.-]+)\?/g)){
-  if(name==='sync.js')context.observeFirebaseAuth=()=>{}
+  if(name==='sync.js')context.observeFirebaseAuth=(success,failure)=>{authObserved=success;authFailed=failure}
   vm.runInContext(asset(name),context,{filename:name})
  }
  context.getFirebaseToken=async()=>user?.uid==='uid-student-b'?tokenB:tokenA
  context.currentFirebaseUser=()=>user
  return {run:s=>vm.runInContext(s,context),storage,offlineRecords,user,env,jwks,tokenA,tokenB,navigator,
   changeUser(next){user=next},failStorage(v){storageFails=v},
+  authResult(next=user){user=next;return authObserved(next)},authFailure(error){return authFailed(error)},
   intervals,events,document,lastFetch:()=>fetchRequest,fetchCount:()=>fetchCount,setFetch(fn){fetchImpl=fn}}
 }
+test('İlk giriş ekranı yalnız Firebase oturum yok sonucunu verdiğinde çizilir',async t=>{
+ const c=await client(t,{uid:null})
+ assert.match(c.run('gate.innerHTML'),/id="startup"/)
+ assert.equal(c.run('authStartupPending'),true)
+ c.run('let loginScreens=0; authScreen=()=>{loginScreens++}')
+ await c.authResult(null)
+ assert.equal(c.run('loginScreens'),1)
+ assert.equal(c.run('authStartupPending'),false)
+ await c.authResult(null)
+ assert.equal(c.run('loginScreens'),1)
+})
+test('Kayıtlı çevrimiçi oturum yüklenirken giriş ekranı çizilmez',async t=>{
+ const server=await fixture(t),a=await client(t,{server})
+ await prepareWorkspace(a)
+ const b=await client(t,{server})
+ b.run('let loginScreens=0; authScreen=()=>{loginScreens++}; render=()=>{}')
+ let release,started
+ const awaiting=new Promise(r=>started=r),blocked=new Promise(r=>release=r)
+ b.setFetch(async(path,init)=>{
+  if(JSON.parse(init.body).action==='read'){started();await blocked}
+  return apiHandler(new Request(host+path,init),b.env,{jwks:b.jwks})
+ })
+ const opening=b.authResult()
+ await awaiting
+ assert.equal(b.run('loginScreens'),0)
+ assert.match(b.run('gate.innerHTML'),/id="startup"/)
+ assert.equal(b.run('authStartupPending'),true)
+ release()
+ await opening
+ assert.equal(b.run('revision'),1)
+ assert.equal(b.run('loginScreens'),0)
+ assert.equal(b.run('authStartupPending'),false)
+})
+test('SDK yüklenemezse kayıtlı cihaz yokken Türkçe giriş uyarısı gösterilir',async t=>{
+ const c=await client(t,{uid:null})
+ c.run('let loginMessage=null; authScreen=(view,error)=>{loginMessage=error}')
+ assert.equal(c.run('loginMessage'),null)
+ await c.authFailure(new Error('failed to fetch'))
+ assert.match(c.run('loginMessage'),/Oturum doğrulanamadı/)
+ assert.equal(c.run('authStartupPending'),false)
+ assert.equal(c.run('fbBooted'),false)
+})
+test('SDK yükleme hatasında önceden doğrulanmış cihaz verisi giriş ekranı göstermeden açılır',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ assert.equal(offlineRecords.size,1)
+ const b=await client(t,{server,storage,offlineRecords,uid:null})
+ b.run('let loginScreens=0; authScreen=()=>{loginScreens++}; render=()=>{}')
+ await b.authFailure(new Error('network failure'))
+ assert.equal(b.run('loginScreens'),0)
+ assert.equal(b.run('offlineOnly'),true)
+ assert.equal(b.run('revision'),1)
+ assert.equal(b.run('authStartupPending'),false)
+})
+test('Açılış ekranı DOM hazır olduğunda hata göstermez; yalnız uzun beklemede yeniden deneme sunar',()=>{
+ const messages={textContent:'Odak açılıyor…'},retry={hidden:true,onclick:null,getAttribute(){},setAttribute(){},addEventListener(_event,fn){this.onclick=fn}}
+ const panel={isConnected:true,closest:()=>null}
+ let timeout,reloads=0
+ vm.runInNewContext(readFileSync(new URL('./startup.js',import.meta.url),'utf8'),{
+  document:{getElementById:id=>({startup:panel,starting:messages,'retry-start':retry})[id]},
+  location:{reload(){reloads++}},setTimeout(fn,ms){assert.equal(ms,12000);timeout=fn}
+ })
+ assert.equal(messages.textContent,'Odak açılıyor…')
+ assert.equal(retry.hidden,true)
+ timeout()
+ assert.match(messages.textContent,/beklenenden uzun/)
+ assert.equal(retry.hidden,false)
+ retry.onclick({preventDefault(){}})
+ assert.equal(reloads,1)
+})
 test('Gerçek istemci koduyla Firebase anahtar türetimi, şifreli kayıt ve okuma',async t=>{
  const c=await client(t)
  assert.equal(c.run('typeof derive'),'undefined')
@@ -746,6 +820,24 @@ test('Service worker yalnız sabit uygulama kabuğunu yönetir ve API isteklerin
  offline.listeners.fetch({request:{method:'GET',url:host+'/',mode:'navigate'},respondWith(p){fallback=p}})
  assert.equal(await (await fallback).text(),'shell')
 })
+test('Service worker sürüm kimliği HTML meta etiketiyle eşleşir',t=>{
+ const sw=serviceWorker(t)
+ let version
+ sw.listeners.message({data:{type:'GET_RELEASE'},ports:[{postMessage(value){version=value.release}}]})
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8')
+ assert.equal(version,html.match(/<meta name="odak-release" content="([^"]+)">/)[1])
+ assert.match(version,/^odak-shell-[a-f0-9]{16}$/)
+})
+test('HTML betik ve stil URL sürümleri gerçek dosya içeriğinden üretilir',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8')
+ const worker=readFileSync(new URL('./service-worker.js',import.meta.url),'utf8')
+ const matches=[...html.matchAll(/(?:src|href)="\/([\w.-]+\.(?:js|css))\?v=([a-f0-9]{16})"/g)]
+ assert.ok(matches.length>=15)
+ for(const [_,file,version] of matches){
+  assert.equal(version,createHash('sha256').update(readFileSync(new URL('./'+file,import.meta.url))).digest('hex').slice(0,16))
+  assert.ok(worker.includes("'/"+file+'?v='+version+"'"))
+ }
+})
 test('Service worker başarısız precache sırasında eski sürümü bırakır',async t=>{
  const sw=serviceWorker(t,{failInstall:true})
  let install
@@ -755,25 +847,28 @@ test('Service worker başarısız precache sırasında eski sürümü bırakır'
  assert.match(sw.deleted[0],/^odak-shell-[a-f0-9]{16}$/)
  assert.deepEqual(sw.cacheNames,['odak-shell-old'])
 })
-function pwaClient({ua='iPhone',standalone=false,storage=new Map(),session=new Map()}={}){
+function pwaClient({ua='iPhone',standalone=false,storage=new Map(),session=new Map(),release='odak-shell-current',controller=null,waiting=null,secure=false}={}){
  const events={},nodes=new Map(),attributes=new Map(),reloads=[]
  const makeNode=name=>{
   if(nodes.has(name))return nodes.get(name)
   const node={innerHTML:'',hidden:false,disabled:false,onclick:null,children:[],
-   setAttribute:(key,value)=>attributes.set(name+':'+key,value),
-   removeAttribute:key=>attributes.delete(name+':'+key),
+   setAttribute(key,value){attributes.set(name+':'+key,value);if(key==='hidden')this.hidden=true},
+   removeAttribute(key){attributes.delete(name+':'+key);if(key==='hidden')this.hidden=false},
    querySelector:selector=>makeNode(name+' '+selector)}
   nodes.set(name,node);return node
  }
- const gate=makeNode('#gate'),notice=makeNode('#pwa-update')
- const document={readyState:'loading',querySelector:selector=>selector==='#gate'?gate:selector==='#pwa-update'?notice:selector==='.install-screen'&&gate.innerHTML.includes('install-screen')?gate:null,
+ const gate=makeNode('#gate'),notice=makeNode('#pwa-update'),inside=makeNode('#inside')
+ notice.hidden=true
+ const document={readyState:'loading',hidden:false,querySelector:selector=>selector==='#gate'?gate:selector==='#pwa-update'?notice:selector==='#inside'?inside:selector==='meta[name="odak-release"]'?{getAttribute:()=>release}:selector==='.install-screen'&&gate.innerHTML.includes('install-screen')?gate:null,
   addEventListener:(name,fn)=>{events['document:'+name]=fn}}
  const window={__messages:[],addEventListener:(name,fn)=>{events['window:'+name]=fn}}
- const context=vm.createContext({document,window,navigator:{userAgent:ua,platform:'iPhone',maxTouchPoints:5,standalone:false},
+ const registration={waiting,update:async()=>{},addEventListener:(name,fn)=>{events['registration:'+name]=fn}}
+ const serviceWorker={controller,register:async()=>registration,addEventListener:(name,fn)=>{events['worker:'+name]=fn}}
+ const context=vm.createContext({document,window,navigator:{userAgent:ua,platform:'iPhone',maxTouchPoints:5,standalone:false,serviceWorker,onLine:true},
   matchMedia:()=>({matches:standalone}),localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},sessionStorage:{getItem:key=>session.get(key)||null,setItem:(key,value)=>session.set(key,value)},
-  isSecureContext:false,location:{reload(){reloads.push(true)}},setTimeout,clearTimeout,URL})
+  isSecureContext:secure,location:{reload(){reloads.push(true)}},setTimeout,clearTimeout,setInterval(){},URL,MessageChannel})
  vm.runInContext(readFileSync(new URL('./pwa.js',import.meta.url),'utf8'),context)
- return {run:source=>vm.runInContext(source,context),events,gate,notice,nodes,storage,reloads,window}
+ return {run:source=>vm.runInContext(source,context),events,gate,notice,nodes,storage,reloads,window,serviceWorker,registration}
 }
 test('Kurulum ekranı bir kez görünür, tarayıcı yeniden açıldığında hatırlanır ve standalone’da gizlenir',async t=>{
  const p=pwaClient()
@@ -804,7 +899,7 @@ test('Android kurulum olayı doğrudan yükleme düğmesini sunar',async t=>{
 })
 test('Güncelleme açık ders oturumunda bekler ve bitince kendiliğinden etkinleşir',async t=>{
  const p=pwaClient()
- p.run('let studyBusy=true; function active(){return studyBusy}; waitingWorker={postMessage:m=>window.__messages.push(m)}; pwaTimerStateChanged()')
+ p.run('let db={},studyBusy=true; function active(){return studyBusy}; waitingRelease="use-other-release"; waitingWorker={postMessage:m=>window.__messages.push(m)}; pwaTimerStateChanged()')
  assert.match(p.notice.innerHTML,/otomatik güncellenecek/)
  assert.equal(p.window.__messages.length,0)
  p.run('studyBusy=false; pwaTimerStateChanged()')
@@ -821,6 +916,65 @@ test('Yeni worker etkinleşse bile açık form veya bekleyen kayıt varken yenil
  assert.equal(p.reloads.length,0)
  p.run('dirty=false; pwaTimerStateChanged()')
  assert.equal(p.reloads.length,1)
+})
+function testWorker(release,messages=[],onActivate=()=>{}){
+ return {postMessage(message,ports=[]){
+  if(message.type==='GET_RELEASE')ports[0].postMessage({release})
+  else{messages.push(message);onActivate()}
+ }}
+}
+test('Sayfa zaten yeni sürümdeyse worker etkinleşir, uygulama açılırken uyarı veya yenileme olmaz',{timeout:2000},async()=>{
+ let activated;const activation=new Promise(resolve=>activated=resolve)
+ const messages=[],old=testWorker('old'),current=testWorker('odak-shell-current',messages,activated)
+ const p=pwaClient({controller:old,waiting:current,secure:true})
+ p.run('let db={},authStartupPending=true; function active(){return true}')
+ p.events['document:DOMContentLoaded']()
+ await activation
+ assert.equal(p.notice.hidden,true)
+ assert.equal(messages.length,1)
+ assert.equal(messages[0].type,'SKIP_WAITING')
+ p.serviceWorker.controller=current
+ await p.events['worker:controllerchange']()
+ assert.equal(p.reloads.length,0)
+ assert.equal(p.notice.hidden,true)
+ p.run('authStartupPending=false; pwaTimerStateChanged()')
+ assert.equal(p.reloads.length,0)
+})
+test('Gerçek yeni sürüm oturum açılırken sessiz bekler; kronometre yoksa güvenle yenilenir',async()=>{
+ const p=pwaClient({controller:testWorker('odak-shell-current'),secure:true})
+ p.run('let db={},authStartupPending=true; function active(){return false}')
+ p.events['document:DOMContentLoaded']()
+ p.serviceWorker.controller=testWorker('different')
+ await p.events['worker:controllerchange']()
+ assert.equal(p.notice.hidden,true)
+ assert.equal(p.reloads.length,0)
+ p.run('authStartupPending=false; pwaTimerStateChanged(); pwaTimerStateChanged()')
+ assert.equal(p.reloads.length,1)
+})
+test('Gerçek farklı sürüm etkinleştiğinde çalışan kronometre korunur; bitince tek yenileme',async()=>{
+ const p=pwaClient({controller:testWorker('odak-shell-current'),secure:true})
+ p.run('let db={},timerBusy=true; function active(){return timerBusy}')
+ p.events['document:DOMContentLoaded']()
+ p.serviceWorker.controller=testWorker('different')
+ await p.events['worker:controllerchange']()
+ assert.equal(p.notice.hidden,false)
+ assert.match(p.notice.innerHTML,/Çalışman bitince/)
+ assert.equal(p.reloads.length,0)
+ p.run('timerBusy=false; pwaTimerStateChanged(); pwaTimerStateChanged()')
+ assert.equal(p.reloads.length,1)
+ assert.equal(p.notice.hidden,true)
+})
+test('Sürümü bilinmeyen eski worker ve ilk kurulum gereksiz yenileme yapmaz',async()=>{
+ const p=pwaClient({controller:testWorker('old'),secure:true})
+ p.events['document:DOMContentLoaded']()
+ p.serviceWorker.controller=testWorker(undefined)
+ await p.events['worker:controllerchange']()
+ assert.equal(p.reloads.length,0)
+ const first=pwaClient({secure:true})
+ first.events['document:DOMContentLoaded']()
+ first.serviceWorker.controller=testWorker('different')
+ await first.events['worker:controllerchange']()
+ assert.equal(first.reloads.length,0)
 })
 test('Firebase RS256 token doğrulama, kullanıcı izolasyonu ve şifreleme anahtarı',async t=>{
  const {env,call,tokenA,tokenB}=await fixture(t)

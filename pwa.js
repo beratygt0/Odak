@@ -2,7 +2,8 @@
 
 const installDismissedKey='odak-install-dismissed'
 let dismissedInMemory=false
-let installPrompt=null,installContinue=()=>{},workerRegistration=null,waitingWorker=null,reloadReady=false,reloadStarted=false
+let installPrompt=null,installContinue=()=>{},workerRegistration=null,waitingWorker=null,waitingRelease=null,reloadReady=false,reloadStarted=false
+const pageRelease=document.querySelector('meta[name="odak-release"]')?.getAttribute?.('content')||''
 const isStandalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
 const isMobileInstallTarget=()=>/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
 function installDismissed(){
@@ -87,59 +88,109 @@ function openInstallGuide(){
 function installGuideButton(){
  return btn('pwa-guide','Ana ekrana ekleme rehberi','soft')
 }
+// A navigation may already have fetched the latest HTML and scripts while an
+// older service worker still controls it. Compare the actual page release
+// with the installing/controlling worker before considering a page refresh.
+function requestWorkerRelease(worker){
+ return new Promise(resolve=>{
+  if(!worker||typeof MessageChannel==='undefined')return resolve('')
+  const channel=new MessageChannel()
+  let finished=false,timeout
+  const finish=release=>{
+   if(finished)return
+   finished=true;clearTimeout(timeout);channel.port1.close();resolve(release)
+  }
+  channel.port1.onmessage=event=>finish(typeof event.data?.release==='string'?event.data.release:'')
+  timeout=setTimeout(()=>finish(''),1000)
+  try{worker.postMessage({type:'GET_RELEASE'},[channel.port2])}catch{finish('')}
+ })
+}
+const releaseDiffers=release=>!!release&&!!pageRelease&&release!==pageRelease
+function accountOpening(){
+ return !!((typeof authStartupPending!=='undefined'&&authStartupPending)||
+  (typeof opening!=='undefined'&&opening)||(typeof offlineOpening!=='undefined'&&offlineOpening))
+}
 function studySessionActive(){
  try{
-  // Editing forms, active/paused timers, auth opening and outstanding changes
-  // all make page reload unsafe, including in a second open tab.
+  // A reload must not interrupt a timer, form, account opening or write.
   return !!((typeof active==='function'&&(typeof db==='undefined'||db)&&active())||
-   (typeof dlg!=='undefined'&&dlg.open)||document.activeElement?.closest?.('form')&&document.activeElement?.value||(typeof opening!=='undefined'&&opening)||
-   (typeof offlineOpening!=='undefined'&&offlineOpening)||(typeof offlineResuming!=='undefined'&&offlineResuming)||
-   (typeof dirty!=='undefined'&&dirty)||(typeof writing!=='undefined'&&writing)||
-   (typeof deleting!=='undefined'&&deleting)||(typeof reading!=='undefined'&&reading))
+   (typeof dlg!=='undefined'&&dlg.open)||document.activeElement?.closest?.('form')&&document.activeElement?.value||accountOpening()||
+   (typeof offlineResuming!=='undefined'&&offlineResuming)||(typeof dirty!=='undefined'&&dirty)||
+   (typeof writing!=='undefined'&&writing)||(typeof deleting!=='undefined'&&deleting)||(typeof reading!=='undefined'&&reading))
  }catch{return true}
+}
+function visibleStudyTimer(){
+ try{return !document.hidden&&!accountOpening()&&typeof db!=='undefined'&&!!db&&!!active()&&!document.querySelector('#inside')?.hidden}
+ catch{return false}
 }
 function renderUpdateNotice(){
  const node=document.querySelector('#pwa-update')
  if(!node)return
- // There is no confirmation step. Only display a small status when a live
- // session needs to finish before the automatic, safe refresh.
- if((waitingWorker||reloadReady)&&studySessionActive()){
+ // Only a genuinely different release delayed by an actual study timer
+ // warrants this notice. Account restoration and ordinary saves are silent.
+ if((reloadReady||waitingWorker&&releaseDiffers(waitingRelease))&&navigator.onLine!==false&&visibleStudyTimer()){
   node.removeAttribute('hidden')
   node.setAttribute('aria-busy','true')
   const message='<p>Çalışman bitince Odak otomatik güncellenecek.</p>'
   if(node.innerHTML!==message)node.innerHTML=message
- }else node.setAttribute('hidden','')
+ }else{
+  node.setAttribute('hidden','')
+  node.removeAttribute('aria-busy')
+ }
 }
 function pwaTimerStateChanged(){
  renderUpdateNotice()
- if(studySessionActive()||reloadStarted||typeof navigator!=='undefined'&&navigator.onLine===false)return
- if(reloadReady){reloadReady=false;location.reload();return}
- if(waitingWorker){reloadStarted=true;waitingWorker.postMessage({type:'SKIP_WAITING'})}
+ if(reloadStarted||navigator.onLine===false)return
+ if(reloadReady){
+  if(studySessionActive())return
+  reloadReady=false;reloadStarted=true;location.reload();return
+ }
+ if(waitingWorker&&waitingRelease!==null){
+  // Installing the cache for a page already on that exact release doesn't
+  // require a reload or a timer warning. Unknown legacy workers remain silent.
+  if(!(waitingRelease&&waitingRelease===pageRelease)&&studySessionActive())return
+  reloadStarted=true
+  try{waitingWorker.postMessage({type:'SKIP_WAITING'})}
+  catch{reloadStarted=false}
+ }
+}
+async function queueWaitingWorker(worker){
+ if(!worker||waitingWorker===worker)return
+ waitingWorker=worker;waitingRelease=null;reloadStarted=false
+ renderUpdateNotice()
+ const release=await requestWorkerRelease(worker)
+ if(waitingWorker!==worker)return
+ waitingRelease=release;pwaTimerStateChanged()
 }
 function registerPwa(){
  if(typeof navigator==='undefined'||!('serviceWorker'in navigator)||!isSecureContext)return
- let hadController=!!navigator.serviceWorker.controller
+ let hadController=!!navigator.serviceWorker.controller,controllerGeneration=0
  navigator.serviceWorker.register('/service-worker.js',{updateViaCache:'none'}).then(registration=>{
   workerRegistration=registration
-  if(registration.waiting&&navigator.serviceWorker.controller){waitingWorker=registration.waiting;pwaTimerStateChanged()}
+  if(registration.waiting&&navigator.serviceWorker.controller)void queueWaitingWorker(registration.waiting)
   registration.addEventListener('updatefound',()=>{
    const worker=registration.installing
    worker?.addEventListener('statechange',()=>{
-    if(worker.state==='installed'&&navigator.serviceWorker.controller){waitingWorker=registration.waiting||worker;pwaTimerStateChanged()}
+    if(worker.state==='installed'&&navigator.serviceWorker.controller)void queueWaitingWorker(registration.waiting||worker)
    })
   })
-  // Browser registration already checks for updates. Explicit checks when
-  // returning to the app cover long-lived tabs and reconnection.
   const check=()=>{if(!document.hidden&&navigator.onLine!==false)registration.update().catch(()=>{})}
   window.addEventListener('online',check)
   document.addEventListener('visibilitychange',check)
  }).catch(error=>console.error('Odak service worker kaydı yapılamadı.',error))
- navigator.serviceWorker.addEventListener('controllerchange',()=>{
-  if(!hadController){hadController=true;return}
-  reloadStarted=false;waitingWorker=null;reloadReady=true;pwaTimerStateChanged()
+ navigator.serviceWorker.addEventListener('controllerchange',async()=>{
+  const generation=++controllerGeneration,first=!hadController
+  hadController=true;reloadStarted=false;waitingWorker=null;waitingRelease=null;reloadReady=false
+  renderUpdateNotice()
+  if(first)return
+  const release=await requestWorkerRelease(navigator.serviceWorker.controller)
+  if(generation!==controllerGeneration)return
+  // A worker without this protocol (old installed versions) is not evidence
+  // that this page is outdated. The next navigation remains network-first.
+  reloadReady=releaseDiffers(release)
+  pwaTimerStateChanged()
  })
- // Some save/pull and dialog paths finish asynchronously without a timer event.
- // Re-evaluate locally without additional network polling.
+ // Re-evaluate locally after asynchronous saves/opens without extra API requests.
  setInterval(()=>{if(waitingWorker||reloadReady)pwaTimerStateChanged()},1000)
 }
 window.addEventListener('beforeinstallprompt',event=>{

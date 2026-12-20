@@ -50,7 +50,7 @@ npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=mai
 
 Bu bir üretim komutudur; yalnız yetkili yayın aşamasında çalıştır. Workflow sağlık uç noktasını tekrar deneyerek ready alanının true olduğunu doğrular. GitHub Actions yeşil işaretinin yanı sıra gerçek uygulama davranışını da kontrol etmek gerekir.
 
-PWA kurulumu yalnız HTTPS'te çalışır. `_headers`, service worker ve manifest dosyalarına yeniden doğrulama başlıkları verir; içerik hash'li olmayan kabuk dosyaları service worker sürümüyle yönetilir. Service worker API isteklerini cache etmez. Yeni statik dosya eklenirse `service-worker.js` içindeki `SHELL` allowlist'ine ekle ve cache sürümünü yükselt; hatalı precache yeni cache'i silip önceki sürümü korumalıdır. Gerçek iOS Safari ve Android tarayıcılarında kurulum akışını ayrıca dene.
+PWA kurulumu yalnız HTTPS'te çalışır. `_headers`, service worker ve manifest dosyalarına yeniden doğrulama başlıkları verir; JS/CSS URL'leri ve ortak HTML/worker sürüm kimliği prepare-pwa.mjs ile içerik hash'li üretilir; diğer kabuk dosyaları service worker sürümüyle yönetilir. Service worker API isteklerini cache etmez. Yeni statik dosya eklenirse `service-worker.js` içindeki `SHELL` allowlist'ine ekle ve `node prepare-pwa.mjs` çalıştır; hatalı precache yeni cache'i silip önceki sürümü korumalıdır. Gerçek iOS Safari ve Android tarayıcılarında kurulum akışını ayrıca dene.
 
 ## Erken erişim hazırlığı ve rutin dağıtım
 
@@ -109,4 +109,4 @@ GitHub ve Cloudflare hesabı, depo erişimi, Pages projesi ve D1 binding proje s
 
 ### PWA varlıklarını güncelleme
 
-Statik uygulama varlıkları değiştiğinde `node prepare-pwa.mjs` çalıştır ve üretilen service-worker.js dosyasını aynı commit’e ekle. `npm test` öncesinde bütünlük kontrolü çalışır. Her yeni paket kendi içerik imzalı önbelleğini oluşturur.
+Statik uygulama varlıkları değiştiğinde `node prepare-pwa.mjs` çalıştır ve üretilen index.html ile service-worker.js dosyalarını aynı commit’e ekle. Betik JS/CSS URL sürümlerini, HTML ile worker'ın ortak sürüm kimliğini ve bütünlük değerlerini otomatik üretir. Elle sürüm numarası vermek gerekmez. `npm test` kapsama ve bütünlük kontrolü yapar. Canlıya yayımlanan sayfanın kimliği yeni worker ile aynı ise yalnız önbellek sessizce etkinleşir; sayfa yeniden yüklenmez.

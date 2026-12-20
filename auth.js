@@ -84,9 +84,7 @@ function observeFirebaseAuth(callback, onError=()=>{}) {
     })
     return _authUnsubscribe
   }
-  if (isFirebaseConfigured()) {
-    loadFirebaseAuth().catch(onError)
-  }
+  loadFirebaseAuth().catch(onError)
   return () => { if (_authListener === callback) _authListener = null }
 }
 

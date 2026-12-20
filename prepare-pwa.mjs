@@ -1,15 +1,36 @@
-// Regenerate precache fingerprints whenever a static application file changes.
+// Generate asset URL fingerprints, page/worker release ID and precache integrity together.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-const file=new URL('./service-worker.js',import.meta.url)
-const source=readFileSync(file,'utf8')
-const paths=[...source.match(/const SHELL=\[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m=>m[1])
-const integrity=Object.fromEntries(paths.map(path=>{
- const name=path==='/'?'index.html':path.slice(1).split('?')[0]
- return [path,'sha256-'+createHash('sha256').update(readFileSync(new URL('./'+name,import.meta.url))).digest('base64')]
-}))
-const signature=createHash('sha256').update(JSON.stringify(integrity)).update(source.replace(/^const (CACHE|INTEGRITY)=.*$/gm,'')).digest('hex').slice(0,16)
-const updated=source.replace(/^const CACHE=.*$/m,"const CACHE='odak-shell-"+signature+"'").replace(/^const INTEGRITY=.*$/m,'const INTEGRITY='+JSON.stringify(integrity))
+const file=new URL('./service-worker.js',import.meta.url),indexFile=new URL('./index.html',import.meta.url)
+const source=readFileSync(file,'utf8'),html=readFileSync(indexFile,'utf8')
+const marker=/<meta name="odak-release" content="[^"]*">/
+if(!marker.test(html))throw Error('index.html: odak-release meta etiketi eksik.')
+const digest=data=>'sha256-'+createHash('sha256').update(data).digest('base64')
+const assetFile=path=>readFileSync(new URL('./'+path.slice(1).split('?')[0],import.meta.url))
+// A changed JS/CSS URL must bypass the previous worker's cache even when
+// the new page arrives before the new worker has finished installing.
+const versionPath=path=>{
+ const name=path.split('?')[0]
+ return name+'?v='+createHash('sha256').update(assetFile(name)).digest('hex').slice(0,16)
+}
+const shell=source.match(/const SHELL=\[([\s\S]*?)\]/)[0]
+const updatedShell=shell.replace(/'(\/[\w.-]+\.(?:js|css))(?:\?v=[^']*)?'/g,(_match,path)=>"'"+versionPath(path)+"'")
+const versionedSource=source.replace(shell,updatedShell)
+const stableHtml=html.replace(marker,'<meta name="odak-release" content="">')
+ .replace(/(src|href)="(\/[\w.-]+\.(?:js|css))(?:\?v=[^"]*)?"/g,(_match,attr,path)=>attr+'="'+versionPath(path)+'"')
+const paths=[...updatedShell.matchAll(/'([^']+)'/g)].map(m=>m[1])
+for(const [,path] of stableHtml.matchAll(/(?:src|href)="(\/[\w.-]+\.(?:js|css)\?v=[^"]+)"/g)){
+ if(!paths.includes(path))throw Error('PWA önbellek listesinde eksik varlık: '+path)
+}
+const assets=Object.fromEntries(paths.filter(path=>path!=='/').map(path=>[path,digest(assetFile(path))]))
+const signature=createHash('sha256').update(JSON.stringify(assets)).update(stableHtml).update(versionedSource.replace(/^const (CACHE|INTEGRITY)=.*$/gm,'')).digest('hex').slice(0,16)
+const release='odak-shell-'+signature
+const updatedHtml=stableHtml.replace(marker,'<meta name="odak-release" content="'+release+'">')
+const integrity=Object.fromEntries(paths.map(path=>[path,path==='/'?digest(updatedHtml):assets[path]]))
+const updated=versionedSource.replace(/^const CACHE=.*$/m,"const CACHE='"+release+"'").replace(/^const INTEGRITY=.*$/m,'const INTEGRITY='+JSON.stringify(integrity))
 if(process.argv.includes('--check')){
- if(updated!==source){console.error('PWA önbelleği güncel değil. node prepare-pwa.mjs çalıştır.');process.exitCode=1}
-}else writeFileSync(file,updated)
+ if(updated!==source||updatedHtml!==html){console.error('PWA sürümü güncel değil. node prepare-pwa.mjs çalıştır.');process.exitCode=1}
+}else{
+ if(updatedHtml!==html)writeFileSync(indexFile,updatedHtml)
+ if(updated!==source)writeFileSync(file,updated)
+}
