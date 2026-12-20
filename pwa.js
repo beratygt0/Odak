@@ -63,7 +63,7 @@ function renderInstallScreen(){
  }
 }
 function maybeShowInstallScreen(continueAction){
- if(typeof navigator==='undefined'||isStandalone()||!isMobileInstallTarget()||installDismissed())return false
+ if(typeof navigator==='undefined'||navigator.onLine===false||isStandalone()||!isMobileInstallTarget()||installDismissed())return false
  installContinue=continueAction
  renderInstallScreen()
  return true
@@ -77,44 +77,59 @@ function installGuideButton(){
  return btn('pwa-guide','Ana ekrana ekleme rehberi','soft')
 }
 function studySessionActive(){
- try{return (typeof active==='function'&&(typeof db==='undefined'||db)&&active())||(typeof dirty!=='undefined'&&dirty)||(typeof writing!=='undefined'&&writing)||(typeof deleting!=='undefined'&&deleting)||(typeof reading!=='undefined'&&reading)}catch{return false}
+ try{
+  // Editing forms, active/paused timers, auth opening and outstanding changes
+  // all make page reload unsafe, including in a second open tab.
+  return !!((typeof active==='function'&&(typeof db==='undefined'||db)&&active())||
+   (typeof dlg!=='undefined'&&dlg.open)||document.activeElement?.closest?.('form')&&document.activeElement?.value||(typeof opening!=='undefined'&&opening)||
+   (typeof offlineOpening!=='undefined'&&offlineOpening)||(typeof offlineResuming!=='undefined'&&offlineResuming)||
+   (typeof dirty!=='undefined'&&dirty)||(typeof writing!=='undefined'&&writing)||
+   (typeof deleting!=='undefined'&&deleting)||(typeof reading!=='undefined'&&reading))
+ }catch{return true}
 }
 function renderUpdateNotice(){
  const node=document.querySelector('#pwa-update')
- if(!node||(!waitingWorker&&!reloadReady)){node?.setAttribute('hidden','');return}
- node.removeAttribute('hidden')
- node.setAttribute('aria-busy',String(studySessionActive()))
- node.innerHTML=reloadReady
-  ?'<p>Odak güncellendi. Değişiklikleri görmek için uygulamayı yeniden aç.</p><button id="reloadOdak" class="primary" type="button">Odak’ı yenile</button>'
-  :`<p>${studySessionActive()?'Yeni sürüm hazır. Çalışma oturumun bitince güvenle yenileyebilirsin.':'Odak için yeni bir sürüm hazır.'}</p><button id="updateOdak" class="primary" type="button" ${studySessionActive()?'disabled':''}>${studySessionActive()?'Oturumu bitirince güncelle':'Güncelle ve yeniden aç'}</button>`
- const button=node.querySelector('button')
- if(button)button.onclick=()=>{
-  if(studySessionActive()){renderUpdateNotice();return}
-  if(reloadReady){location.reload();return}
-  if(!waitingWorker)return
-  reloadStarted=true
-  waitingWorker.postMessage({type:'SKIP_WAITING'})
- }
+ if(!node)return
+ // There is no confirmation step. Only display a small status when a live
+ // session needs to finish before the automatic, safe refresh.
+ if((waitingWorker||reloadReady)&&studySessionActive()){
+  node.removeAttribute('hidden')
+  node.setAttribute('aria-busy','true')
+  const message='<p>Çalışman bitince Odak otomatik güncellenecek.</p>'
+  if(node.innerHTML!==message)node.innerHTML=message
+ }else node.setAttribute('hidden','')
 }
-function pwaTimerStateChanged(){renderUpdateNotice()}
+function pwaTimerStateChanged(){
+ renderUpdateNotice()
+ if(studySessionActive()||reloadStarted||typeof navigator!=='undefined'&&navigator.onLine===false)return
+ if(reloadReady){reloadReady=false;location.reload();return}
+ if(waitingWorker){reloadStarted=true;waitingWorker.postMessage({type:'SKIP_WAITING'})}
+}
 function registerPwa(){
  if(typeof navigator==='undefined'||!('serviceWorker'in navigator)||!isSecureContext)return
- navigator.serviceWorker.register('/service-worker.js').then(registration=>{
+ let hadController=!!navigator.serviceWorker.controller
+ navigator.serviceWorker.register('/service-worker.js',{updateViaCache:'none'}).then(registration=>{
   workerRegistration=registration
-  if(registration.waiting&&navigator.serviceWorker.controller){waitingWorker=registration.waiting;renderUpdateNotice()}
+  if(registration.waiting&&navigator.serviceWorker.controller){waitingWorker=registration.waiting;pwaTimerStateChanged()}
   registration.addEventListener('updatefound',()=>{
    const worker=registration.installing
    worker?.addEventListener('statechange',()=>{
-    if(worker.state==='installed'&&navigator.serviceWorker.controller){waitingWorker=registration.waiting||worker;renderUpdateNotice()}
+    if(worker.state==='installed'&&navigator.serviceWorker.controller){waitingWorker=registration.waiting||worker;pwaTimerStateChanged()}
    })
   })
+  // Browser registration already checks for updates. Explicit checks when
+  // returning to the app cover long-lived tabs and reconnection.
+  const check=()=>{if(!document.hidden&&navigator.onLine!==false)registration.update().catch(()=>{})}
+  window.addEventListener('online',check)
+  document.addEventListener('visibilitychange',check)
  }).catch(error=>console.error('Odak service worker kaydı yapılamadı.',error))
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-  if(!reloadStarted)return
-  reloadStarted=false;waitingWorker=null
-  if(studySessionActive()){reloadReady=true;renderUpdateNotice();return}
-  location.reload()
+  if(!hadController){hadController=true;return}
+  reloadStarted=false;waitingWorker=null;reloadReady=true;pwaTimerStateChanged()
  })
+ // Some save/pull and dialog paths finish asynchronously without a timer event.
+ // Re-evaluate locally without additional network polling.
+ setInterval(()=>{if(waitingWorker||reloadReady)pwaTimerStateChanged()},1000)
 }
 window.addEventListener('beforeinstallprompt',event=>{
  event.preventDefault()

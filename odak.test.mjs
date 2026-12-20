@@ -81,9 +81,37 @@ test('Eski hesap aktarımı kapalı; eski sunucuya istek çıkmaz',async t=>{
  assert.equal((await call({action:'transfer'})).status,410)
  assert.equal((await call({action:'read'})).status,404)
 })
-async function client(t,{storage=new Map(),server,uid='uid-student-a'}={}){
+function fakeIndexedDB(records){
+ return {open(){
+  const req={}
+  queueMicrotask(()=>{
+   req.result={close(){},createObjectStore(){},transaction(_name,mode){
+    let pending=0,completed=false
+    const tx={}
+    function request(fn){
+     const r={};pending++
+     queueMicrotask(()=>{
+      try{r.result=fn();r.onsuccess?.()}
+      catch(error){tx.error=error;tx.onabort?.();completed=true}
+      finally{pending--;if(!pending&&!completed)setImmediate(()=>{if(!pending&&!completed){completed=true;tx.oncomplete?.()}})}
+     })
+     return r
+    }
+    tx.objectStore=()=>({
+     get:k=>request(()=>structuredClone(records.get(k))),
+     put:(v,k)=>request(()=>{if(mode!=='readwrite')throw Error('readonly');records.set(k,structuredClone(v))}),
+     delete:k=>request(()=>records.delete(k))
+    })
+    return tx
+   }}
+   req.onsuccess?.()
+  })
+  return req
+ }}
+}
+async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRecords=new Map(),offline=false}={}){
  const {env,jwks,tokenA,tokenB}=server||await fixture(t)
- let user={uid,emailVerified:true,displayName:'Test Öğrencisi'},storageFails=false
+ let user=uid?{uid,emailVerified:true,displayName:'Test Öğrencisi'}:null,storageFails=false
  let fetchRequest,fetchCount=0,intervals=[],fetchImpl
  fetchImpl=(path,init)=>apiHandler(new Request(host+path,init),env,{jwks})
  const fetch=(path,init)=>{fetchRequest={path,init};fetchCount++;return fetchImpl(path,init)}
@@ -93,7 +121,8 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a'}={}){
  const documentNode=listen('document'),windowNode=listen('window')
  documentNode.hidden=false
  const document={...documentNode,documentElement:node,body:node,readyState:'loading',querySelector:()=>node,querySelectorAll:()=>[]}
- const context=vm.createContext({crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,fetch,console,
+ const navigator={userAgent:'Desktop',platform:'Linux',onLine:!offline}
+ const context=vm.createContext({indexedDB:fakeIndexedDB(offlineRecords),navigator,matchMedia:()=>({matches:false}),isSecureContext:false,crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,fetch,console,
   document,
   window:windowNode,localStorage:{get length(){return storage.size},key(i){return [...storage.keys()][i]??null},removeItem(k){storage.delete(k)},setItem(k,v){if(storageFails)throw Error('quota');storage.set(k,String(v))},getItem(k){return storage.get(k)??null}},confirm:()=>true,
   setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
@@ -104,7 +133,7 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a'}={}){
  }
  context.getFirebaseToken=async()=>user?.uid==='uid-student-b'?tokenB:tokenA
  context.currentFirebaseUser=()=>user
- return {run:s=>vm.runInContext(s,context),storage,user,env,jwks,tokenA,tokenB,
+ return {run:s=>vm.runInContext(s,context),storage,offlineRecords,user,env,jwks,tokenA,tokenB,navigator,
   changeUser(next){user=next},failStorage(v){storageFails=v},
   intervals,events,document,lastFetch:()=>fetchRequest,fetchCount:()=>fetchCount,setFetch(fn){fetchImpl=fn}}
 }
@@ -474,6 +503,150 @@ test('Bulut hesabı silinmişse bekleyen taslak otomatik olarak yeniden hesap ol
  assert.equal(storage.size,1)
  assert.equal((await server.call({action:'read'})).status,404)
 })
+test('Güvenilen cihaz gerçek anahtarı çıkarılamaz biçimde saklar; tamamen kapatılıp internet olmadan tekrar açılır',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ await a.run('db.tasks.push({id:"first",name:"Çevrimiçi görev",s:1,min:30,d:now(),done:false}); save()')
+ assert.equal(a.run('offlineCacheReady'),true)
+ const retained=[...offlineRecords.values()][0]
+ assert.equal(retained.key.extractable,false)
+ await assert.rejects(crypto.subtle.exportKey('raw',retained.key))
+ assert.ok(!retained.content.includes('Çevrimiçi görev'))
+ // No Firebase user or network is available in the new runtime.
+ const b=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
+ await b.run('offlineOpening')
+ b.run('render=()=>{}; authScreen=()=>{}')
+ assert.equal(b.run('offlineOnly'),true)
+ assert.equal(b.run('db.tasks[0].name'),'Çevrimiçi görev')
+ assert.equal(b.fetchCount(),0)
+ await b.run('db.tasks.push({id:"second",name:"Çevrimdışı görev",s:1,min:30,d:now(),done:false}); save()')
+ assert.equal(b.run('dirty'),true);assert.equal(b.fetchCount(),0)
+ const c=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
+ await c.run('offlineOpening')
+ c.run('render=()=>{}; authScreen=()=>{}')
+ assert.equal(c.run('db.tasks.map(x=>x.id).join(",")'),'first,second')
+ assert.equal(c.fetchCount(),0)
+ // Another device edits while the first device is offline.
+ const d=await client(t,{server})
+ d.run('render=()=>{}; authScreen=()=>{}')
+ await d.run('openFirebaseWorkspace(currentFirebaseUser())')
+ await d.run('db.tasks.push({id:"third",name:"Diğer cihaz",s:1,min:30,d:now(),done:false}); save()')
+ c.changeUser({uid:'uid-student-a',emailVerified:true})
+ c.navigator.onLine=true
+ await c.events['window:online'][0]()
+ assert.equal(c.run('offlineOnly'),false);assert.equal(c.run('dirty'),false)
+ assert.equal(c.run('db.tasks.map(x=>x.id).sort().join(",")'),'first,second,third')
+ assert.equal(c.run('revision'),4)
+ assert.equal([...storage.keys()].filter(k=>k.startsWith('odak.pending.')).length,0)
+})
+test('Oturumu açık tutmayan cihaz ve hiç giriş yapılmamış cihaz çevrimdışı hesap açamaz',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ await prepareWorkspace(a)
+ assert.equal(offlineRecords.size,0)
+ const b=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
+ await b.run('offlineOpening')
+ assert.equal(b.run('!!db'),false);assert.equal(b.fetchCount(),0)
+})
+test('Çevrimdışı çıkış cihaz erişimini iptal eder, bekleyen şifreli düzenlemeyi silmez',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ const b=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
+ await b.run('offlineOpening')
+ b.run('render=()=>{};authScreen=()=>{}')
+ await b.run('db.name="Bekleyen"; save()')
+ b.run('logout("Çıkış")')
+ assert.equal(b.run('offlineAccess()'),null)
+ assert.equal(b.run('pendingSignout()'),true)
+ assert.equal([...storage.keys()].filter(k=>k.startsWith('odak.pending.')).length,1)
+ const c=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
+ await c.run('offlineOpening')
+ assert.equal(c.run('!!db'),false)
+})
+test('Farklı kullanıcı çevrimdışı cache açamaz veya eski hesabın taslaklarını gönderemez',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ const b=await client(t,{server,storage,offlineRecords,uid:'uid-student-b',offline:true})
+ await b.run('offlineOpening')
+ assert.equal(b.run('!!db'),false);assert.equal(b.fetchCount(),0)
+})
+test('Bulutta silinen hesap çevrimdışı yeniden bağlantıda kilitlenir, taslak saklanır ve hesap yaratılmaz',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ const b=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
+ await b.run('offlineOpening')
+ b.run('render=()=>{};authScreen=()=>{}')
+ await b.run('db.name="Bekleyen"; save()')
+ await server.call({action:'remove',revision:1})
+ b.changeUser({uid:'uid-student-a',emailVerified:true});b.navigator.onLine=true
+ await b.events['window:online'][0]()
+ assert.equal(b.run('!!db'),false)
+ assert.equal(b.run('offlineAccess()'),null)
+ assert.equal([...storage.keys()].filter(k=>k.startsWith('odak.pending.')).length,1)
+ assert.equal((await server.call({action:'read'})).status,404)
+})
+test('Çevrimdışı açılışta aynı taslak tekrar tekrar kopyalanmaz',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ const b=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
+ await b.run('offlineOpening')
+ b.run('render=()=>{};authScreen=()=>{}')
+ await b.run('db.name="Yerel"; save()')
+ const keys=[...storage.keys()].filter(k=>k.startsWith('odak.pending.'))
+ for(let i=0;i<3;i++){
+  const c=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
+  await c.run('offlineOpening')
+  assert.equal(c.run('db.name'),'Yerel')
+  assert.deepEqual([...storage.keys()].filter(k=>k.startsWith('odak.pending.')),keys)
+ }
+})
+test('Bağlantı açık görünse bile sunucu erişilemiyorsa güvenilen hesap cihaz kaydından açılır',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ await a.run('db.name="Son bulut kaydı"; save()')
+ const b=await client(t,{server,storage,offlineRecords})
+ b.run('render=()=>{};authScreen=()=>{}')
+ b.setFetch(async()=>{throw Error('network unavailable')})
+ await b.run('openFirebaseWorkspace(currentFirebaseUser())')
+ assert.equal(b.run('offlineOnly'),true)
+ assert.equal(b.run('db.name'),'Son bulut kaydı')
+})
+test('Eski sekmenin geciken cihaz kaydı daha yeni onaylı revizyonu ezemez',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ await a.run('db.name="Yeni"; save()')
+ await a.run('cacheOfflineBase(seed(),1,sessionId,workspaceUid,cipher)')
+ assert.equal([...offlineRecords.values()][0].revision,2)
+ const b=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
+ await b.run('offlineOpening')
+ assert.equal(b.run('db.name'),'Yeni')
+})
+test('Bozuk çevrimdışı cache hesap oluşturmaz ve API çağrısı yapmaz',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ const [key,cache]=[...offlineRecords.entries()][0]
+ offlineRecords.set(key,{...cache,content:'broken'})
+ const b=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
+ await b.run('offlineOpening')
+ assert.equal(b.run('!!db'),false);assert.equal(b.fetchCount(),0)
+ assert.equal((await (await server.call({action:'read'})).json()).revision,1)
+})
 function serviceWorker(t,{failInstall=false,offline=false}={}){
  const listeners={},data=new Map(),deleted=[],requests=[],cacheNames=['odak-shell-old']
  const key=request=>request instanceof URL?request.href:new URL(typeof request==='string'?request:request.url,host).href
@@ -493,7 +666,7 @@ function serviceWorker(t,{failInstall=false,offline=false}={}){
  }
  const self={location:{origin:host},clients:{claim:async()=>{}},skipWaiting(){},addEventListener:(name,fn)=>{listeners[name]=fn}}
  const fetch=async request=>{requests.push(request.url);if(offline)throw Error('offline');return new Response('fresh',{status:200})}
- const context=vm.createContext({self,caches,fetch,URL,Promise,Request,Response})
+ const context=vm.createContext({self,caches,fetch,URL,Promise,Request,Response,AbortSignal})
  vm.runInContext(readFileSync(new URL('./service-worker.js',import.meta.url),'utf8'),context)
  return {listeners,data,deleted,requests,cacheNames}
 }
@@ -509,7 +682,8 @@ test('Service worker yalnız sabit uygulama kabuğunu yönetir ve API isteklerin
  assert.equal(apiIntercepted,false)
  let navigation
  sw.listeners.fetch({request:{method:'GET',url:host+'/',mode:'navigate'},respondWith(p){navigation=p}})
- assert.equal(await (await navigation).text(),'shell')
+ assert.equal(await (await navigation).text(),'fresh')
+ assert.equal(sw.requests.length,1)
  const offline=serviceWorker(t,{offline:true})
  let offlineInstall
  offline.listeners.install({waitUntil(p){offlineInstall=p}})
@@ -570,16 +744,25 @@ test('Android kurulum olayı doğrudan yükleme düğmesini sunar',async t=>{
  assert.equal(p.storage.get('odak-install-dismissed'),'1')
  assert.equal(p.window.continued,true)
 })
-test('Güncelleme açık ders oturumunda bekler, oturum bitince kullanıcı eylemi ister',async t=>{
+test('Güncelleme açık ders oturumunda bekler ve bitince kendiliğinden etkinleşir',async t=>{
  const p=pwaClient()
- p.run('let studyBusy=true; function active(){return studyBusy}; waitingWorker={postMessage:m=>window.__messages.push(m)}; renderUpdateNotice()')
- assert.match(p.notice.innerHTML,/Oturumu bitirince güncelle/)
- assert.match(p.notice.innerHTML,/disabled/)
+ p.run('let studyBusy=true; function active(){return studyBusy}; waitingWorker={postMessage:m=>window.__messages.push(m)}; pwaTimerStateChanged()')
+ assert.match(p.notice.innerHTML,/otomatik güncellenecek/)
+ assert.equal(p.window.__messages.length,0)
  p.run('studyBusy=false; pwaTimerStateChanged()')
- assert.match(p.notice.innerHTML,/Güncelle ve yeniden aç/)
- await p.nodes.get('#pwa-update button').onclick()
  assert.equal(p.window.__messages.length,1)
  assert.equal(p.window.__messages[0].type,'SKIP_WAITING')
+ p.run('pwaTimerStateChanged()')
+ assert.equal(p.window.__messages.length,1)
+})
+test('Yeni worker etkinleşse bile açık form veya bekleyen kayıt varken yenilenmez',async t=>{
+ const p=pwaClient()
+ p.run('let dlg={open:true},dirty=false; reloadReady=true; pwaTimerStateChanged()')
+ assert.equal(p.reloads.length,0)
+ p.run('dlg.open=false; dirty=true; pwaTimerStateChanged()')
+ assert.equal(p.reloads.length,0)
+ p.run('dirty=false; pwaTimerStateChanged()')
+ assert.equal(p.reloads.length,1)
 })
 test('Firebase RS256 token doğrulama, kullanıcı izolasyonu ve şifreleme anahtarı',async t=>{
  const {env,call,tokenA,tokenB}=await fixture(t)
