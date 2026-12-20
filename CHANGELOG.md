@@ -2,6 +2,10 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 20 Aralık 2026 — Kaynaklar açılış düzeltmesi
+
+- Kaynak içeren hesaplar doğrudan Çalışma sayfasında açıldığında ve sayfalar arasında geçişte oluşan opened.has tür hatası giderildi. Açık kaynak bölümleri aynı sayfa yeniden çizildiğinde korunuyor; hesap ve veritabanı verileri değişmedi.
+
 ## 20 Aralık 2026 — Sade giriş ekranı
 
 - Google ve e-posta ayrı giriş düğmeleri oldu; e-posta formu seçimden sonra açılıyor. Giriş, kayıt, sıfırlama ve oturum tercihi korunuyor. Uzun açıklamalar kaldırıldı; mobil Odak kurulum düğmesi daha görünür.

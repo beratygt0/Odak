@@ -663,6 +663,28 @@ test('Beş ana menü, Çalışma alt sekmeleri, eski bağlantılar ve boş Grupl
  assert.match(tabs,/href="#calisma\/denemeler"/)
  assert.equal(c.run('groupsPage()'),'<div class="heading"><h1>Gruplar</h1></div>')
 })
+test('Kaynaklı hesap doğrudan Çalışma sayfasında açılır ve menü geçişinde kaynak kartları çizilir',async t=>{
+ const server=await fixture(t),a=await client(t,{server})
+ await a.run(`(async()=>{
+  await api('key').then(r=>importRawKey(r.key))
+  const next=seed()
+  next.books=[{id:id(),name:'Deneme kaynağı',s:19,unit:'test',n:0,total:2,outline:[{id:id(),name:'Genel',chapter:'',flat:true,n:0,total:2}]}]
+  await api('save',await seal(JSON.stringify(next)),0)
+ })()`)
+ const b=await client(t,{server})
+ // Simulate the details element present in a non-empty rendered resource list.
+ b.run(`location.hash='#calisma/kaynaklar';tick=()=>{}
+  window.part={dataset:{part:'book'},open:false,querySelector:()=>null}
+  main.querySelectorAll=selector=>selector==='details[data-part]'?[window.part]:selector==='details[data-part][open]'&&window.part.open?[window.part]:[]`)
+ await b.authResult()
+ assert.equal(b.run('db?.books.length'),1)
+ assert.equal(b.run('revision'),1)
+ assert.match(b.run('main.innerHTML'),/Deneme kaynağı/)
+ b.run('location.hash="#gruplar";render();location.hash="#calisma";render()')
+ assert.match(b.run('main.innerHTML'),/Deneme kaynağı/)
+ b.run('window.part.open=true;render()')
+ assert.equal(b.run('window.part.open'),true)
+})
 test('Planlayıcı mevcut görevleri tarihe göre gösterir ve yeni görev seçili günü kullanır',async t=>{
  const c=await client(t)
  c.run('db=seed(); db.track="EA"; planDate="2026-12-20"; db.tasks=[{id:"task-a",name:"Seçili görev",d:planDate,s:19,min:30,done:false},{id:"task-b",name:"Gelecek görev",d:"2099-01-01",s:19,min:15,done:false}]')
