@@ -12,6 +12,8 @@ details>summary::-webkit-details-marker{display:none}
 .outside summary{font-size:.94rem;font-weight:600}
 .outside>small{margin-top:8px}
 header{background:var(--surface);border-color:var(--border)}
+/* iOS standalone draws under the translucent status bar (viewport-fit=cover). */
+#inside>header{padding-top:env(safe-area-inset-top,0px)}
 .top nav a.active,.text,.tag:not(.fire) .ic,.change,#cloud,.guide summary:hover,.lesson:hover,.paper b:last-child{color:var(--lav)}
 nav .active:after{background:var(--lav)}
 .primary{color:#121120}.primary:hover{background:var(--focus)}.soft,.divider{border-color:var(--edge)}

@@ -1267,3 +1267,12 @@ test('Kaynak toplu konu seçimi önceden eklenmişleri gizler ve Türkçe aramay
  assert.ok(!result.includes('Köklü Sayılar'))
  assert.equal(new Set(result).size,result.length)
 })
+
+test('PWA üst ve alt menüleri güvenli ekran alanlarını korur',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8')
+ const css=readFileSync(new URL('./study.css',import.meta.url),'utf8')
+ assert.match(html,/viewport-fit=cover/)
+ assert.match(html,/<div id="inside" hidden><header>/)
+ assert.match(css,/#inside>header\s*\{[^}]*padding-top:env\(safe-area-inset-top,0px\)/)
+ assert.match(css,/#primary-nav\s*\{[^}]*env\(safe-area-inset-bottom\)/)
+})

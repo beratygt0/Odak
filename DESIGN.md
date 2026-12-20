@@ -40,3 +40,5 @@ Google ve e-posta iki ayrı giriş düğmesidir. E-posta formu yalnız seçildik
 ## Kurulabilir mobil deneyim
 
 Kurulum ekranı “Odak hep yanında.” başlığını kullanır. iOS için paylaşım menüsünden ana ekrana ekleme, Android için desteklenen yükleme düğmesi veya tarayıcı menüsü gösterilir. İlk uygun gösterim tarayıcıda kalıcı hatırlanır; sonrasında rehber giriş/kayıt ekranından veya Ayarlar bölümünden açılır; Android/iOS seçimine göre kısa yönergeler sunar. Mobil standalone görünümde rehber otomatik açılmaz. Kullanıcıya görünen hata ve başarı mesajları anlaşılır Türkçedir.
+
+Özellikle iOS standalone modunda üst menü, saydam durum çubuğunun altında kalmaması için güvenli üst ekran boşluğunu kullanır; alt menü mevcut güvenli alt boşluğu korur.

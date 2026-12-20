@@ -2,6 +2,10 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 20 Aralık 2026 — iOS PWA üst menü düzeltmesi
+
+- Tam ekran PWA görünümünde üst menü durum çubuğunun güvenli alanının altına yerleştirildi. Odak logosu, bulut durumu, profil ve ayarlar artık ekranın üst sınırında gizlenmemelidir. Alt menü ve masaüstü düzeni korunur.
+
 ## 20 Aralık 2026 — Kaynaklar açılış düzeltmesi
 
 - Kaynak içeren hesaplar doğrudan Çalışma sayfasında açıldığında ve sayfalar arasında geçişte oluşan opened.has tür hatası giderildi. Açık kaynak bölümleri aynı sayfa yeniden çizildiğinde korunuyor; hesap ve veritabanı verileri değişmedi.
