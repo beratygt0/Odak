@@ -254,13 +254,74 @@ async function readBinary(message){
  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
  return bytes
 }
+const realtimeProtocol='odak-sync-v1'
+function roomFor(env,id){return env.REALTIME.get(env.REALTIME.idFromName(id))}
+const roomName=(origin,id)=>origin+":"+id
+async function roomEvent(room,path,payload){
+ const response=await room.fetch('https://odak.internal/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+ if(!response.ok)throw Error('realtime_unavailable')
+}
+async function notifyRevision(env,id,revision){
+ if(!env.REALTIME)return false
+ // The committed D1 write is authoritative even if notification fails.
+ // One event-driven retry; no additional D1 write or scheduled polling.
+ for(let attempt=0;attempt<2;attempt++){
+  try{await roomEvent(roomFor(env,id),'changed',{revision});return true}catch{}
+ }
+ return false
+}
+async function realtimeReady(env){
+ if(!env.REALTIME)return false
+ try{
+  const response=await roomFor(env,'health-v1').fetch('https://odak.internal/health')
+  return response.ok&&await response.text()===realtimeProtocol
+ }catch{return false}
+}
+async function socketConnect(r,env,deps){
+ const u=new URL(r.url)
+ if(r.method!=='GET'||r.headers.get('upgrade')?.toLowerCase()!=='websocket')return json({},426)
+ // A browser cannot set Authorization on a WebSocket. Use the offered
+ // subprotocol only on this same-origin authenticated handshake, never in URLs.
+ if(r.headers.get('origin')!==u.origin||u.search)return json({},403)
+ const protocols=(r.headers.get('sec-websocket-protocol')||'').split(',').map(x=>x.trim())
+ if(protocols.length!==2||protocols[0]!==realtimeProtocol||!protocols[1]||protocols[1].length>8192)return json({},403)
+ if(!env.REALTIME||!env.FIREBASE_PROJECT_ID)return json({},503)
+ let claims
+ try{claims=await verifyFirebaseToken(protocols[1],env.FIREBASE_PROJECT_ID,deps)}catch{return json({},503)}
+ const now=Math.floor((deps.now?deps.now():Date.now())/1000)
+ if(!claims||claims.exp<=now)return json({},401)
+ if(claims.email_verified!==true)return json({},403)
+ const id=await sha256('firebase:'+claims.sub),db=env.DB
+ if(claims.auth_time<await storageEpoch(db))return json({},401)
+ try{await vaultReady(env)}catch{return json({},503)}
+ const wait=await consumeRate(db,id,now)
+ if(wait)return json({error:'rate_limited'},429,{'Retry-After':String(wait)})
+ const connection=crypto.randomUUID(),room=roomFor(env,roomName(u.origin,id))
+ // Subscribe first. Reading the revision AFTER registration closes the gap
+ // between the initial workspace read and the live connection, without
+ // a client's second HTTP request or a second rate-counter write.
+ const response=await room.fetch('https://odak.internal/subscribe',{headers:{
+  Upgrade:'websocket','Sec-WebSocket-Protocol':realtimeProtocol,
+  'X-Odak-Connection':connection,'X-Odak-Expires':String(claims.exp)
+ }})
+ if(response.status!==101)return json({},response.status===429?429:503)
+ try{
+  const row=await db.prepare('SELECT revision FROM study WHERE id=?').bind(id).first()
+  await roomEvent(room,'initial',{id:connection,revision:row?.revision??0})
+ }catch{
+  try{response.webSocket?.close(1011,'initial sync failed')}catch{}
+  return json({},503)
+ }
+ return response
+}
 async function apiHandler(r,env,deps={}){
  const u=new URL(r.url)
+ if(u.pathname==='/api/live')return socketConnect(r,env,deps)
  if(u.pathname==='/api/health'&&r.method==='GET'){
   const resetAt=await storageEpoch(env.DB)
   try{await vaultReady(env)}catch{return json({ready:false,error:'storage_unavailable'},503)}
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'8.5.1',transport:'binary-v1',sync:'auto-v2',offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:'account-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'8.6.0',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:'account-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)
@@ -312,14 +373,19 @@ async function apiHandler(r,env,deps={}){
  if(b.action==='remove'){
   if(!b.revision)return json({},400)
   const a=await db.prepare('DELETE FROM study WHERE id=? AND revision=?').bind(id,b.revision).run()
-  return json({},a.meta.changes?200:409)
+  if(!a.meta.changes)return json({},409)
+  await notifyRevision(env,roomName(u.origin,id),0)
+  return json({})
  }
  if(b.action!=='save')return json({},400)
  const content=validatePacked(b.content)
  if(!content)return json({},400)
  try{
   const result=await saveVault(env,id,b.revision,content)
-  return result.meta.changes?json({revision:b.revision+1}):json({},409)
+  if(!result.meta.changes)return json({},409)
+  const nextRevision=b.revision+1
+  const live=await notifyRevision(env,roomName(u.origin,id),nextRevision)
+  return json({revision:nextRevision,...(env.REALTIME?{live}:{})})
  }catch(e){return vaultError(e)}
 }
 

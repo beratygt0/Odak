@@ -72,6 +72,7 @@ Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptü
 - Safari ve ana ekran PWA'sı ayrı depolama kullanabilir; ilk PWA girişinde aynı hesapla yeniden giriş gerekebilir. Sonrasında kalıcı oturum cihazda otomatik hatırlanır.
 - Hatırlanan, önceden hazırlanmış cihaz geçerli yerel kayıtla önce açılır; ağ/auth bağlantısı arka planda doğrulanır. İlk giriş/yerel kaydı olmayan cihazda geçerli oturum sonucu beklenir; giriş ekranı gereksiz yere yanıp sönmez.
 - İnternetsiz kronometre, manuel süre, görev, kaynak, tekrar, deneme ve istatistik kullanılabilir; yeni hesap/giriş, e-posta doğrulama, şifre sıfırlama, hesap silme ağ gerektirir. Cihaz kaydı silinir/tahliye edilirse yeniden çevrimiçi hazırlık gerekir.
+- Görünür, çevrimiçi cihazlar başarılı kayıt sonrasında WebSocket üzerinden anında değişiklik bildirimi alır; periyodik bulut yoklaması yoktur. Kronometre zamanı cihazda hesaplanır. Gizli/çevrimdışı cihazlar açıldığında güncel revizyonu alır.
 - Tek hesap, tek mantıksal bulut kaydı: ayrı cihaz değişiklikleri otomatik birleştirilir. Normal çakışmada kullanıcıya veri sürümü seçtirilmez. Eşitleme yapılmadan “eşitlendi” denmez.
 - Güncel statik sürüm çevrimiçi ağ önceliğiyle açılır; çevrimdışı doğrulanmış kabuk kullanılır. Farklı sürümde çalışan veya bitmemiş kronometre, kayıt, açık form ve hesap işlemi korunur; gereksiz güncelleme bildirimleri yoktur.
 - Gerçek cihaz kısıtları için [DATABASE.md](DATABASE.md) ve ROADMAP'in kabul testleri geçerlidir.

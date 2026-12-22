@@ -41,7 +41,8 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 
 | İstek | Sonuç |
 | --- | --- |
-| GET /api/health | ready, version 8.5.1, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit account-v1, resetAt, sync auto-v2, offline trusted-v2, firebaseAuth |
+| GET /api/health | ready, version 8.6.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit account-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
+| GET /api/live | Doğrulanmış aynı kökenli WebSocket, ready/change revizyon bildirimi; kullanıcı verisi taşımaz |
 | POST /api/cloud · read | Accept: application/octet-stream ile ikili içerik ve X-Odak-Revision; satır yoksa 404 |
 | POST /api/cloud · save, revision 0 | INSERT OR IGNORE; başarılıysa revision 1 |
 | POST /api/cloud · save, güncel revision | UPDATE id + revision şartı, yeni revision |
@@ -53,7 +54,7 @@ Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octe
 ### Kapasite
 
 - Hesap başına azami **1.800.000 bayt (1,8 MB) sıkıştırılmış ikili veri**; yeni ikili yazma gövdesi azami 1.800.000 bayt, okuma/silme JSON gövdesi azami 4.096 bayt. D1 aktif BLOB üst sınırı şifreleme dahil 1.800.030 bayttır. Ayrı sunucu yedek satırı yoktur. D1 satır üst sınırının altında pay bırakılır. Sabit alan ayrılmaz; verinin gerçek boyutu kullanılır. Sıkıştırma kazancı içeriğe göre değişir.
-- Görünür sayfada 5 dakikalık yoklama, focus/online/görünürlük tetikleyicileri. Kronometre için saniyelik çağrı yok. Doğrulanmış hesap başına sabit UTC dakika penceresinde 60, UTC gününde 1.000 sunucu işlemi; D1 atomik sayaçları cihazlar/Worker örnekleri arasında ortaktır. 429 sonrasında istemci Retry-After bekler ve taslak korunur. Sayaç satırı hesabın silinmesinde aynı gün yeniden oluşturma yoluyla sınırın aşılmasını önlemek için geçici tutulur; sonraki gün ilk yetkili işlem eski sayaçları temizler. Her kabul edilen API çağrısı bir ek D1 sayaç yazmasıdır; reddedilmiş çağrı da Worker kotasına sayılabilir. Bu bir DDoS koruması değildir.
+- Görünür sayfada tek canlı bağlantı; veri değişmiyorsa periyodik API isteği veya D1 yoklaması yok. Bağlantı açılışında Firebase doğrulaması, mevcut rate sayacı ve tek revizyon sorgusu. Başarılı D1 yazımı sonrası ayrı DO Worker yalnız revizyon bildirir; bağlı diğer cihazlar gerekirse güncel veriyi okur. Kendi yazdığı revizyon tekrar okunmaz. Açık düzenleyici ve bekleyen yazmalar sırasında eşitleme ertelenir. Arka planda soket kapanır, tekrar açılışta güncel revizyon kontrol edilir. Kronometre için saniyelik çağrı yok; başlatma/durdurma ve oturum bilgisi değişikliklerinde mevcut kayıt işlemleri korunur. Doğrulanmış hesap başına sabit UTC dakika penceresinde 60, UTC gününde 1.000 sunucu işlemi; D1 atomik sayaçları cihazlar/Worker örnekleri arasında ortaktır. 429 sonrasında istemci Retry-After bekler ve taslak korunur. Sayaç satırı hesabın silinmesinde aynı gün yeniden oluşturma yoluyla sınırın aşılmasını önlemek için geçici tutulur; sonraki gün ilk yetkili işlem eski sayaçları temizler. Her kabul edilen API çağrısı bir ek D1 sayaç yazmasıdır; reddedilmiş çağrı da Worker kotasına sayılabilir. Bu bir DDoS koruması değildir.
 - Gerçek ücretsiz plan kapasitesi, trafik ve büyük veride CPU süresi ayrıca ölçülmeli. BLOB ve doğrudan ikili aktarım Base64 depolama/ağ ek yükünü kaldırır (Base64 gövdesine göre yaklaşık %25 daha az ağ verisi); tüm hesap durumu revizyon başına hâlâ tek satırdır.
 
 ## Otomatik eşitleme

@@ -14,7 +14,7 @@ flowchart TD
   W --> D[(Cloudflare D1 / study)]
 ```
 
-Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e GZIP/ham UTF-8 ikili kayıt 8.5 ile Worker tarafında AES-GCM şifrelenerek yazılır ve 8.4 istemcisi paketi ağda doğrudan ikili biçimde taşır; 8.4.1 eski JSON/Base64 aktarım desteğini kaldırır. _routes.json yalnız /api/* isteklerini Worker yoluna alır, statik dosyalar doğrudan Pages üzerinden sunulur. Protokol, rate limit ve kurtarma sınırları [DATABASE.md](DATABASE.md).
+Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar; ayrı özel `odak-realtime` Worker, Durable Object Hibernation WebSocket ile yalnız bildirimleri taşır. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e GZIP/ham UTF-8 ikili kayıt 8.5 ile Worker tarafında AES-GCM şifrelenerek yazılır ve 8.4 istemcisi paketi ağda doğrudan ikili biçimde taşır; 8.4.1 eski JSON/Base64 aktarım desteğini kaldırır. _routes.json yalnız /api/* isteklerini Worker yoluna alır, statik dosyalar doğrudan Pages üzerinden sunulur. Protokol, rate limit ve kurtarma sınırları [DATABASE.md](DATABASE.md).
 
 ## Dosya haritası
 
@@ -65,7 +65,7 @@ Klasik script'ler ortak global yardımcıları kullanır. index.html yükleme s�
 
 Uygulamanın açılmış hesabı `db` içinde tek durumdur. URL hash'leri: #bugun, #calisma (kaynaklar/tekrarlar/denemeler), #istatistik, #planlayici, #gruplar. Eski #kaynaklar, #tekrarlar, #denemeler ilgili aktif alt sayfaya taşınır. `render()` sayfayı çizer, `tick()` zaman değişimi öğelerini günceller; data-act → `act()` delegasyonu ve `modal()` ortak form akışı. Kullanıcı metni `esc()` ile kaçışlanır.
 
-`save()` → dirty → `scheduleDraft()` sıkıştırılmış yerel taslak → `push()` revizyonlu yazma. Sunucu onayı ilgili taslağı temizler; 409 durumunda `mergeSnapshots()` güncel bulut ve ortak temel üzerinden birleşir. `pull()`/focus/online/görünürlük/5 dakikalık yoklama günceller. Çevrimdışı veya doğrulanmamış durumdayken yazma yok; hesap değişiminde eski ağ sonucunu uygulama.
+`save()` → dirty → `scheduleDraft()` sıkıştırılmış yerel taslak → `push()` revizyonlu yazma. Sunucu onayı ilgili taslağı temizler; 409 durumunda `mergeSnapshots()` güncel bulut ve ortak temel üzerinden birleşir. `/api/live` üzerinden yalnız revizyon bildirimleri gelir; `pull()` yalnız daha yeni revizyon bildirildiğinde veya silme/geri dönüş doğrulaması gerektiğinde çalışır. Soket kapanırsa sınırlı geri çekilmeli tekrar veya görünürlük/online tetikleyicisi ile yeniden bağlanılır. Sunucu bağlantı kaydından sonra D1 güncel revizyonunu bildirir. Açık düzenleyici/geçerli yazma bitene dek bildirim birleştirilip bekletilir. Periyodik API yoklaması yoktur. Çevrimdışı veya doğrulanmamış durumdayken yazma yok; hesap değişiminde eski ağ sonucunu uygulama.
 
 ### Uyumluluk
 
