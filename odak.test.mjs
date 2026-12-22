@@ -12,14 +12,20 @@ function localDB(filename){
  return {
   close:()=>db.close(),
   prepare(sql){
-   const query=db.prepare(sql)
-   return {bind:(...args)=>({first:()=>query.get(...args),run:()=>({meta:query.run(...args)})}),first:()=>query.get()}
+   const statement=(args=[])=>({bind:(...values)=>statement(values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v)),first:()=>db.prepare(sql).get(...args),run:()=>({meta:db.prepare(sql).run(...args)})})
+   return statement()
+  },
+  batch(statements){
+   db.exec('BEGIN')
+   try{const results=statements.map(s=>s.run());db.exec('COMMIT');return results}
+   catch(e){db.exec('ROLLBACK');throw e}
   }
  }
 }
 
 const source=readFileSync(new URL('./_worker.js',import.meta.url),'utf8').replace('async function apiHandler','export async function apiHandler'); const {apiHandler}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
 const host='https://example.test'
+const packRaw=(raw='{}')=>Buffer.concat([Buffer.from([0]),Buffer.from(raw)]).toString('base64')
 
 function b64url(input){
  const buf=input instanceof Uint8Array?input:new TextEncoder().encode(input)
@@ -38,24 +44,25 @@ async function makeJwtSigner(){
 }
 const baseClaims=(uid,overrides={})=>{
  const now=Math.floor(Date.now()/1000)
- return {iss:'https://securetoken.google.com/odak-test-proj',aud:'odak-test-proj',sub:uid,iat:now-10,auth_time:now-10,exp:now+3600,email_verified:true,email:uid+'@example.test',...overrides}
+ return {iss:'https://securetoken.google.com/odak-test-proj',aud:'odak-test-proj',sub:uid,iat:now-10,auth_time:now,exp:now+3600,email_verified:true,email:uid+'@example.test',...overrides}
 }
 const signerPromise=makeJwtSigner()
 
 async function fixture(t){
  const DB=localDB(':memory:')
  t.after(()=>DB.close())
- const env={DB,FIREBASE_PROJECT_ID:'odak-test-proj',ODAK_DATA_SECRET:'test-secret-pepper-for-hmac-256-key-derivation'}
+ const env={DB,FIREBASE_PROJECT_ID:'odak-test-proj'}
+ await apiHandler(new Request(host+'/api/health'),env)
  const {jwks,sign}=await signerPromise
  const tokenA=await sign(baseClaims('uid-student-a'))
  const tokenB=await sign(baseClaims('uid-student-b'))
- const call=(payload,headers={},token=tokenA)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json',...headers},body:JSON.stringify(payload)}),env,{jwks})
+ const call=(payload,headers={},token=tokenA)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json',...headers},body:JSON.stringify({format:"packed-v2",...payload})}),env,{jwks})
  return {env,call,jwks,sign,tokenA,tokenB}
 }
 
 test('İlk kayıt, farklı hesaplar, eşzamanlı güncelleme, silme',async t=>{
  const {call,tokenB}=await fixture(t)
- const save={action:'save',revision:0,content:'B'.repeat(64)}
+ const save={action:'save',revision:0,content:packRaw()}
  const read={action:'read'},remove={action:'remove',revision:1}
  assert.equal((await call(read)).status,404)
  assert.equal((await call(save)).status,200)
@@ -75,7 +82,70 @@ test('Farklı köken, eski X-Odak-Key reddi, düz metin ve boyut sınırı',asyn
  const legacyRes=await apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{'x-odak-key':'a'.repeat(64),'content-type':'application/json'},body:JSON.stringify({action:'read'})}),env)
  assert.equal(legacyRes.status,403)
  assert.equal((await call({action:'save',revision:0,content:'{}'})).status,400)
- assert.equal((await call({action:'save',revision:0,content:'A'.repeat(960000)})).status,413)
+ assert.equal((await call({action:'save',revision:0,content:'A'.repeat(2420000)})).status,413)
+})
+
+test('Depolama geçişi yalnız bir kez eski kayıtları temizler; eski istemci ve oturum kayıt yazamaz',async t=>{
+ const DB=localDB(':memory:');t.after(()=>DB.close())
+ const env={DB,FIREBASE_PROJECT_ID:'odak-test-proj'}
+ const {jwks,sign}=await signerPromise
+ const oldId=createHash('sha256').update('firebase:old-uid').digest('hex')
+ DB.prepare('INSERT INTO study VALUES(?,1,?,unixepoch())').bind(oldId,'legacy-text').run()
+ const health=async()=> (await apiHandler(new Request(host+'/api/health'),env)).json()
+ const first=await health()
+ assert.equal(first.ready,true);assert.equal(first.storage,'packed-v2')
+ assert.equal(DB.prepare('SELECT count(*) AS n FROM study').first().n,0)
+ const oldToken=await sign(baseClaims('old-uid',{auth_time:first.resetAt-3600}))
+ const newToken=await sign(baseClaims('new-uid',{auth_time:first.resetAt}))
+ const call=(body,token=newToken)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)}),env,{jwks})
+ const save={format:'packed-v2',action:'save',revision:0,content:packRaw('{"name":"Yeni"}')}
+ assert.equal((await call({...save,format:undefined},oldToken)).status,426)
+ const denied=await call(save,oldToken)
+ assert.equal(denied.status,401);assert.equal((await denied.json()).error,'reauth_required')
+ assert.equal((await call(save)).status,200)
+ assert.equal(DB.prepare('SELECT typeof(content) AS storage FROM study').first().storage,'blob')
+ assert.equal(DB.prepare('SELECT length(content) AS size FROM study').first().size,Buffer.from(save.content,'base64').length)
+ assert.throws(()=>DB.prepare('INSERT INTO study VALUES(?,1,?,unixepoch())').bind(oldId,'old-write').run(),/legacy_storage/)
+ assert.equal((await health()).resetAt,first.resetAt)
+ assert.equal(DB.prepare('SELECT count(*) AS n FROM study').first().n,1)
+ assert.equal((await call({format:'packed-v2',action:'read'})).status,200)
+})
+test('GZIP gerçek çalışma kayıtlarını kayıpsız küçültür, BLOB saklar ve sıkıştırma sınırını denetler',async t=>{
+ const c=await client(t)
+ const example=await c.run(`(async()=>{
+  const next=seed()
+  for(let i=0;i<3000;i++)next.sessions.push({id:crypto.randomUUID(),s:i%20,d:'2026-12-'+String(i%28+1).padStart(2,'0'),ms:3600000,src:'Orijinal TYT Matematik',worked:30})
+  const raw=JSON.stringify(next), packed=await packState(raw)
+  const result=await unpackState(packed)
+  const encoded=atob(packed)
+  return {raw:utf.encode(raw).length,packed:encoded.length,mode:encoded.charCodeAt(0),equal:sameState(next,result),content:packed}
+ })()`)
+ assert.equal(example.mode,1);assert.equal(example.equal,true)
+ assert.ok(example.packed<example.raw*.5)
+ const response=await c.run('api("save",'+JSON.stringify(example.content)+',0)')
+ assert.equal(response.revision,1)
+ assert.equal(c.env.DB.prepare('SELECT length(content) AS size FROM study').first().size,example.packed)
+ assert.equal((await c.run('api("read").then(r=>unpackState(r.content))')).sessions.length,3000)
+ await assert.rejects(c.run('unpackState('+JSON.stringify(example.content)+','+Math.floor((example.raw+example.packed)/2)+')'),/sınırına/)
+ console.log('Sentetik 3000 oturum: '+example.raw+' -> '+example.packed+' bayt')
+})
+test('Eski cihaz erişim işareti ve taslaklar yeni istemcide silinir, diğer tercihler korunur',async t=>{
+ const storage=new Map([['odak.offline.access.v1','old'],['odak.pending.v1.old.draft','old'],['theme','saturn']])
+ const c=await client(t,{storage,uid:null,offline:true})
+ await c.run('offlineOpening')
+ assert.equal(storage.has('odak.offline.access.v1'),false)
+ assert.equal(storage.has('odak.pending.v1.old.draft'),false)
+ assert.equal(storage.get('theme'),'saturn')
+ assert.ok(!c.run('db'))
+})
+test('1,8 MB BLOB kabul edilir, üst sınır ve geçersiz biçim reddedilir',async t=>{
+ const {env,call}=await fixture(t)
+ const packed=packRaw('{"x":"'+ 'A'.repeat(1799991)+'"}')
+ assert.equal(Buffer.from(packed,'base64').length,1800000)
+ assert.equal((await call({action:'save',revision:0,content:packed})).status,200)
+ assert.equal(env.DB.prepare('SELECT length(content) AS size FROM study').first().size,1800000)
+ assert.equal((await call({action:'save',revision:1,content:packRaw('{"x":"'+ 'A'.repeat(1799992)+'"}')})).status,413)
+ assert.equal((await call({action:'save',revision:1,content:'AAAA'})).status,400)
 })
 test('Eski hesap aktarımı kapalı; eski sunucuya istek çıkmaz',async t=>{
  const {call}=await fixture(t)
@@ -125,7 +195,7 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
  const insideNode={...node,hidden:true}
  const document={...documentNode,documentElement:node,body:node,readyState:'loading',querySelector:selector=>selector==='#inside'?insideNode:node,querySelectorAll:()=>[]}
  const navigator={userAgent:'Desktop',platform:'Linux',onLine:!offline}
- const context=vm.createContext({indexedDB:fakeIndexedDB(offlineRecords,authKeys),navigator,matchMedia:()=>({matches:false}),isSecureContext:false,crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,fetch,console,
+ const context=vm.createContext({indexedDB:fakeIndexedDB(offlineRecords,authKeys),navigator,matchMedia:()=>({matches:false}),isSecureContext:false,crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,Response,Blob,CompressionStream,DecompressionStream,fetch,console,
   document,sessionStorage:{get length(){return sessionRecords.size},key(i){return [...sessionRecords.keys()][i]??null},getItem(k){return sessionRecords.get(k)??null},setItem(k,v){sessionRecords.set(k,String(v))}},
   window:windowNode,localStorage:{get length(){return storage.size},key(i){return [...storage.keys()][i]??null},removeItem(k){storage.delete(k)},setItem(k,v){if(storageFails)throw Error('quota');storage.set(k,String(v))},getItem(k){return storage.get(k)??null}},confirm:()=>true,
   setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
@@ -231,7 +301,7 @@ test('Uzun süre kapalı kalan güvenilen cihaz Firebase yanıtı olmadan açıl
  assert.equal(b.run('offlineOnly'),false)
  assert.equal(b.run('dirty'),false)
  assert.equal(b.run('revision'),3)
- assert.equal((await b.run('api("read").then(r=>unlock(r.content))')).tasks[0].id,'cold-start')
+ assert.equal((await b.run('api("read").then(r=>unpackState(r.content))')).tasks[0].id,'cold-start')
 })
 test('Cihaz kaydı eksikse giriş ekranı yanıp sönmeden normal Firebase açılışı devam eder',async t=>{
  const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
@@ -302,25 +372,23 @@ test('Açılış ekranı DOM hazır olduğunda hata göstermez; yalnız uzun bek
  retry.onclick({preventDefault(){}})
  assert.equal(reloads,1)
 })
-test('Gerçek istemci koduyla Firebase anahtar türetimi, şifreli kayıt ve okuma',async t=>{
+test('Gerçek istemci koduyla sıkıştırılmış kayıt ve okuma',async t=>{
  const c=await client(t)
  assert.equal(c.run('typeof derive'),'undefined')
  assert.equal(c.run('typeof connect'),'undefined')
  assert.equal(c.run('typeof landing'),'undefined')
- await c.run('api("key").then(r=>importRawKey(r.key))')
  const data=c.run('seed()')
  data.sessions.push({id:crypto.randomUUID(),s:1,d:'2026-12-15',ms:3600000})
  data.timer={s:1,start:Date.now()-60000,parts:[]}
- const encrypted=await c.run('seal('+JSON.stringify(JSON.stringify(data))+')')
+ const encrypted=await c.run('packState('+JSON.stringify(JSON.stringify(data))+')')
  const saved=await c.run('api("save",'+JSON.stringify(encrypted)+',0)')
  assert.equal(saved.revision,1)
- assert.equal((await c.run('api("read").then(r=>unlock(r.content))')).sessions[0].id,data.sessions[0].id)
- assert.equal((await c.run('api("read").then(r=>unlock(r.content)).then(upgrade)')).timer.start,data.timer.start)
+ assert.equal((await c.run('api("read").then(r=>unpackState(r.content))')).sessions[0].id,data.sessions[0].id)
+ assert.equal((await c.run('api("read").then(r=>unpackState(r.content)).then(upgrade)')).timer.start,data.timer.start)
 })
-test('Yanlış şifreli kayıt çözülemez ve yeni kayıt oluşturmaz',async t=>{
+test('Bozuk sıkıştırılmış kayıt açılamaz ve yeni kayıt oluşturmaz',async t=>{
  const c=await client(t)
- await c.run('api("key").then(r=>importRawKey(r.key))')
- await assert.rejects(c.run('unlock("'+ 'A'.repeat(64)+'")'))
+ await assert.rejects(c.run('unpackState("'+ 'A'.repeat(64)+'")'))
  await assert.rejects(c.run('api("read")'),{status:404})
 })
 test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikleyicileri korur',async t=>{
@@ -328,7 +396,6 @@ test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikle
  const syncInterval=c.intervals.find(x=>x.ms!==1000)
  assert.ok(syncInterval)
  assert.equal(syncInterval.ms,300000)
- await c.run('api("key").then(r=>importRawKey(r.key))')
  await c.run('db={track:""}; revision=8; dlg.open=false')
  const base=c.fetchCount()
  c.setFetch(async(_path,init)=>JSON.parse(init.body).action==='save'
@@ -369,7 +436,7 @@ test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikle
 test('Sürekli 409 güvenli sayıda tekrar edilir, taslak korunur',async t=>{
  const c=await client(t)
  await prepareWorkspace(c)
- const old=await c.run('seal(JSON.stringify(seed()))')
+ const old=await c.run('packState(JSON.stringify(seed()))')
  let writes=0,reads=0
  c.setFetch(async(_path,init)=>{
   if(JSON.parse(init.body).action==='save'){writes++;return Response.json({}, {status:409})}
@@ -409,7 +476,6 @@ test('Manuel yedek aktarımı ve arşiv kurtarma arayüzü kaldırıldı',async 
 })
 test('Silinen hesap oturumu temizlenir ve zamanlayıcı tekrar oluşturmaz',async t=>{
  const c=await client(t)
- await c.run('api("key").then(r=>importRawKey(r.key))')
  let exists=false
  c.setFetch(async(_path,init)=>{
   const action=JSON.parse(init.body).action
@@ -417,10 +483,10 @@ test('Silinen hesap oturumu temizlenir ve zamanlayıcı tekrar oluşturmaz',asyn
   if(action==='remove'){exists=false;return Response.json({})}
   return exists?Response.json({revision:1,content:'sealed'}):Response.json({}, {status:404})
  })
- await c.run(`(async()=>{db=seed(); await api('save',await seal(JSON.stringify(db)),0).then(r=>revision=r.revision)})()`)
+ await c.run(`(async()=>{db=seed(); await api('save',await packState(JSON.stringify(db)),0).then(r=>revision=r.revision)})()`)
  await c.run('(async()=>{await api("remove"); logout()})()')
  assert.equal(c.run('db'),null)
- assert.equal(c.run('cipher'),null)
+ assert.equal(c.run('typeof cipher'),'undefined')
  const before=c.fetchCount()
  for(const timer of c.intervals)await timer.fn()
  await c.events['window:online'][0]()
@@ -429,13 +495,12 @@ test('Silinen hesap oturumu temizlenir ve zamanlayıcı tekrar oluşturmaz',asyn
  assert.equal(exists,false)
 })
 async function prepareWorkspace(c){
- await c.run('api("key").then(r=>importRawKey(r.key))')
- await c.run('seal(JSON.stringify(seed())).then(content=>api("save",content,0))')
+ await c.run('packState(JSON.stringify(seed())).then(content=>api("save",content,0))')
  c.run('render=()=>{}; authScreen=()=>{}')
  await c.run('openFirebaseWorkspace(currentFirebaseUser())')
  assert.equal(c.run('revision'),1)
 }
-test('Çevrimdışı düzenleme şifreli diskte kalır, yeni sekmede aynı hesapla gönderilir',async t=>{
+test('Çevrimdışı düzenleme sıkıştırılmış diskte kalır, yeni sekmede aynı hesapla gönderilir',async t=>{
  const server=await fixture(t),storage=new Map(),c=await client(t,{server,storage})
  await prepareWorkspace(c)
  c.setFetch(async()=>{throw new TypeError('offline')})
@@ -472,7 +537,7 @@ test('Yerel saklama başarısızsa kapanma uyarısı kalır, çevrimiçi yazma y
  assert.equal(c.run('dirty'),false)
  assert.equal(c.run('revision'),2)
 })
-test('İstek sürerken yeni düzenleme de şifreli saklanır ve iki revizyonla yazılır',async t=>{
+test('İstek sürerken yeni düzenleme de sıkıştırılmış saklanır ve iki revizyonla yazılır',async t=>{
  const c=await client(t)
  await prepareWorkspace(c)
  let release,started
@@ -490,7 +555,7 @@ test('İstek sürerken yeni düzenleme de şifreli saklanır ve iki revizyonla y
  assert.equal((await c.run('readDraft(draftKey)')).local.name,'İkinci')
  release();await first
  assert.equal(c.run('revision'),3)
- assert.equal((await c.run('api("read").then(r=>unlock(r.content))')).name,'İkinci')
+ assert.equal((await c.run('api("read").then(r=>unpackState(r.content))')).name,'İkinci')
  assert.equal(c.storage.size,0)
 })
 test('İki cihaz aynı gün farklı görev ekler: 409 otomatik birleşir ve iki cihaz da aynı bulut kaydını alır',async t=>{
@@ -519,7 +584,7 @@ test('Aynı alan çakışması seçim gerektirmez: bulut alanı ve bağımsız y
  await a.run('db.name="Yerel"; db.theme="mars"; save()')
  assert.equal(a.run('dirty'),false);assert.equal(a.run('conflict'),false)
  assert.equal(a.run('revision'),3);assert.equal(a.storage.size,0)
- const data=await a.run('api("read").then(r=>unlock(r.content))')
+ const data=await a.run('api("read").then(r=>unpackState(r.content))')
  assert.equal(data.name,'Bulut');assert.equal(data.theme,'mars')
  assert.equal(a.run('typeof resolveConflict'),'undefined')
 })
@@ -668,7 +733,7 @@ test('Bulut hesabı silinmişse bekleyen taslak otomatik olarak yeniden hesap ol
  assert.equal(storage.size,1)
  assert.equal((await server.call({action:'read'})).status,404)
 })
-test('Güvenilen cihaz gerçek anahtarı çıkarılamaz biçimde saklar; tamamen kapatılıp internet olmadan tekrar açılır',async t=>{
+test('Güvenilen cihaz anahtarsız sıkıştırılmış kayıt saklar; tamamen kapatılıp internet olmadan tekrar açılır',async t=>{
  const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
  const a=await client(t,{server,storage,offlineRecords})
  a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
@@ -676,8 +741,8 @@ test('Güvenilen cihaz gerçek anahtarı çıkarılamaz biçimde saklar; tamamen
  await a.run('db.tasks.push({id:"first",name:"Çevrimiçi görev",s:1,min:30,d:now(),done:false}); save()')
  assert.equal(a.run('offlineCacheReady'),true)
  const retained=[...offlineRecords.values()][0]
- assert.equal(retained.key.extractable,false)
- await assert.rejects(crypto.subtle.exportKey('raw',retained.key))
+ assert.equal(retained.format,2)
+ assert.equal('key' in retained,false)
  assert.ok(!retained.content.includes('Çevrimiçi görev'))
  // No Firebase user or network is available in the new runtime.
  const b=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
@@ -756,10 +821,9 @@ test('Beş ana menü, Çalışma alt sekmeleri, eski bağlantılar ve boş Grupl
 test('Kaynaklı hesap doğrudan Çalışma sayfasında açılır ve menü geçişinde kaynak kartları çizilir',async t=>{
  const server=await fixture(t),a=await client(t,{server})
  await a.run(`(async()=>{
-  await api('key').then(r=>importRawKey(r.key))
   const next=seed()
   next.books=[{id:id(),name:'Deneme kaynağı',s:19,unit:'test',n:0,total:2,outline:[{id:id(),name:'Genel',chapter:'',flat:true,n:0,total:2}]}]
-  await api('save',await seal(JSON.stringify(next)),0)
+  await api('save',await packState(JSON.stringify(next)),0)
  })()`)
  const b=await client(t,{server})
  // Simulate the details element present in a non-empty rendered resource list.
@@ -790,7 +854,7 @@ test('Planlayıcı mevcut görevleri tarihe göre gösterir ve yeni görev seçi
  c.run('render=()=>{};act("plan-shift","1")')
  assert.equal(c.run('planDate'),'2027-01-01')
 })
-test('Çevrimdışı çıkış cihaz erişimini iptal eder, bekleyen şifreli düzenlemeyi silmez',async t=>{
+test('Çevrimdışı çıkış cihaz erişimini iptal eder, bekleyen sıkıştırılmış düzenlemeyi silmez',async t=>{
  const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
  const a=await client(t,{server,storage,offlineRecords})
  a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
@@ -869,7 +933,7 @@ test('Eski sekmenin geciken cihaz kaydı daha yeni onaylı revizyonu ezemez',asy
  a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
  await prepareWorkspace(a)
  await a.run('db.name="Yeni"; save()')
- await a.run('cacheOfflineBase(seed(),1,sessionId,workspaceUid,cipher)')
+ await a.run('cacheOfflineBase(seed(),1,sessionId,workspaceUid)')
  assert.equal([...offlineRecords.values()][0].revision,2)
  const b=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
  await b.run('offlineOpening')
@@ -1186,7 +1250,7 @@ test('Sürümü bilinmeyen eski worker ve ilk kurulum gereksiz yenileme yapmaz',
  await first.events['worker:controllerchange']()
  assert.equal(first.reloads.length,0)
 })
-test('Firebase RS256 token doğrulama, kullanıcı izolasyonu ve şifreleme anahtarı',async t=>{
+test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  const {env,call,tokenA,tokenB}=await fixture(t)
 
  const health=await (await apiHandler(new Request(host+'/api/health'),env)).json()
@@ -1195,14 +1259,9 @@ test('Firebase RS256 token doğrulama, kullanıcı izolasyonu ve şifreleme anah
  assert.equal(health.transfer,false)
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
- const keyA1=await (await call({action:'key'},{},tokenA)).json()
- const keyA2=await (await call({action:'key'},{},tokenA)).json()
- const keyB=await (await call({action:'key'},{},tokenB)).json()
- assert.match(keyA1.key,/^[0-9a-f]{64}$/)
- assert.equal(keyA1.key,keyA2.key)
- assert.notEqual(keyA1.key,keyB.key)
-
- const ct='C'.repeat(64)
+ assert.equal(health.storage,'packed-v2')
+ assert.equal((await call({action:'key'},{},tokenA)).status,410)
+ const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)
  assert.equal((await call({action:'read'},{},tokenA)).status,200)
  assert.equal((await call({action:'read'},{},tokenB)).status,404)
@@ -1237,8 +1296,7 @@ test('Firebase token hata senaryoları: doğrulanmamış e-posta, süre dolumu, 
  assert.equal((await noProject.json()).error,'firebase_not_configured')
 
  const noSecret=await bearerCall(valid,{action:'key'},{DB:env.DB,FIREBASE_PROJECT_ID:env.FIREBASE_PROJECT_ID})
- assert.equal(noSecret.status,503)
- assert.equal((await noSecret.json()).error,'data_secret_not_configured')
+ assert.equal(noSecret.status,410)
 })
 test('Firebase istemci yapılandırması ve Türkçe hata eşlemeleri',async t=>{
  const c=await client(t)

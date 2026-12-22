@@ -10,15 +10,15 @@ Amaç kaynak kodunu ve hesap verisini koruyarak herhangi bir geliştirici veya a
 | D1 verisi | study tablosu, id/revision/content/changed | Yetkili Cloudflare hesabı, güvenli sistem yedeği |
 | Firebase kimlikleri | Kullanıcı UID ve kimlik sistemi | Mevcut Firebase projesi, yetkili yönetim ve kurtarma planı |
 | Altyapı yapılandırması | Pages projesi, binding, Firebase proje kimliği, deploy ayarları | Özel güvenli kayıt |
-| Sırlar | Özellikle ODAK_DATA_SECRET ve dağıtım erişimi | Proje sahibinin yetkili secret yönetimi, Git dışında |
+| Sırlar | Dağıtım ve hesap yönetimi erişimi | Proje sahibinin yetkili secret yönetimi, Git dışında |
 
-GitHub ZIP'i hesap verisi yedeği değildir. D1 dışa aktarımı da Firebase kimlikleri veya anahtar türetme sırrının yedeği değildir. Mevcut aynı UID, doğru Firebase projesi ve aynı `ODAK_DATA_SECRET` olmadan eski ciphertext'in erişimi/şifresinin açılması mümkün olmayabilir. Sırları asla bu public depoya, sohbetlere veya iş çıktısına yazma.
+GitHub ZIP'i hesap verisi yedeği değildir. D1 dışa aktarımı Firebase kimlik yedeği değildir. Yeni ikili kayıtlar uygulama şifrelemesi içermez; erişim ve UID eşlemesi korunmalıdır. Tarihsel şifreli yedekler eski sırra bağlıdır ve onaylı sıfırlamadan sonra üretime geri yüklenmemelidir. Sırları asla bu public depoya, sohbetlere veya iş çıktısına yazma.
 
 ## Kullanıcı verisi ve kurtarılabilirlik
 
-Normal kullanıcı aynı Firebase Google/e-posta hesabıyla giriş yapar; şifre sıfırlama desteklenir. Eski giriş kodu sistemi yok. Birden fazla cihaz otomatik eşitlenir: şifreli taslaklar ağ kesintisinde yerelde korunur, yeniden açılışta aynı hesapla birleşir. Yerel/ bulut sürümü seçtirme yok. Yerel kopya zarar görürse mevcut bulut kaydı esas alınabilir; henüz buluta ulaşmamış taslağın kaybolma olasılığı vardır.
+Normal kullanıcı aynı Firebase Google/e-posta hesabıyla giriş yapar; şifre sıfırlama desteklenir. Eski giriş kodu sistemi yok. Birden fazla cihaz otomatik eşitlenir: sıkıştırılmış taslaklar ağ kesintisinde yerelde korunur, yeniden açılışta aynı hesapla birleşir. Yerel/ bulut sürümü seçtirme yok. Yerel kopya zarar görürse mevcut bulut kaydı esas alınabilir; henüz buluta ulaşmamış taslağın kaybolma olasılığı vardır.
 
-Safari ve PWA ayrı cihaz depolama alanları kullanabilir. Tarayıcı verisini silmek yerel bekleyen taslak ve çevrimdışı anahtarı silebilir; hata durumunda ilk çözüm olarak veri temizleme önerilmez. IndexedDB/pending kayıtları ayrı sistem yedeği değildir. Kullanıcıya yönelik JSON indirme, içe aktarma ve arşiv geri yükleme özellikleri kapsam dışı. Ayrıntılı eşitleme sözleşmesi [DATABASE.md](DATABASE.md).
+Safari ve PWA ayrı cihaz depolama alanları kullanabilir. Tarayıcı verisini silmek yerel bekleyen taslak ve çevrimdışı kopyayı silebilir; hata durumunda ilk çözüm olarak veri temizleme önerilmez. IndexedDB/pending kayıtları ayrı sistem yedeği değildir. Kullanıcıya yönelik JSON indirme, içe aktarma ve arşiv geri yükleme özellikleri kapsam dışı. Ayrıntılı eşitleme sözleşmesi [DATABASE.md](DATABASE.md).
 
 ## Kaynak kodu yedeği
 
@@ -35,7 +35,7 @@ Mirror tüm Git geçmişi ve ref'leri korumaya yarar; ZIP yalnız seçili dosya/
 
 D1 export/Time Travel kullanılabilirliği ve saklama süresi mevcut sağlayıcı planına göre doğrulanmalıdır. Kaynakta otomatik D1 export veya düzenli yedek/kurtarma görevi doğrulanmadı. Firebase UID'lerinin korunması ve güvenli kimlik sağlayıcı kurtarma planı ayrı değerlendirilir; D1 geri yüklemek tek başına silinen Firebase hesabını geri getirmez.
 
-Öneri: önemli veri değişikliği öncesinde yetkili güvenli yedek; kullanım arttığında düzenli, sınırlı saklama ve deneme geri yüklemesi. Gerçek sıklık/saklama süresi ve erişim yetkileri henüz kararlaştırılmadı. Şifreli veri bile özel kabul edilir. Silinmiş hesapların yedeklerde kalabileceğini unutma ve gereksiz süre saklama.
+Öneri: önemli veri değişikliği öncesinde yetkili güvenli yedek; kullanım arttığında düzenli, sınırlı saklama ve deneme geri yüklemesi. Gerçek sıklık/saklama süresi ve erişim yetkileri henüz kararlaştırılmadı. Sıkıştırılmış veri özel kabul edilir. Silinmiş hesapların yedeklerde kalabileceğini unutma ve gereksiz süre saklama.
 
 Cloudflare resmi referansları:
 - https://developers.cloudflare.com/d1/best-practices/import-export-data/
@@ -46,16 +46,16 @@ Cloudflare resmi referansları:
 1. Etkilenen bileşeni teşhis et: kod/PWA önbelleği, Firebase kimlik, D1 erişimi, kayıp sır veya veri sorunu. Kod hatasında otomatik DB restore yapma.
 2. Mevcut hatalı durumu, erişilebilir son sağlam yedeği ve çalışan commit'i ayrı tut; sağlam yedeğin üzerine yazma. Gerekiyorsa yeni yazmaları durdurmanın etkisini değerlendir.
 3. Kod için önceki çalışan commit ve veri uyumluluğuyla test et; [DEPLOYMENT.md](DEPLOYMENT.md) rollback sürecini kullan.
-4. Veri kurtarma gerekliyse ayrı geçici D1 ortamında şema/revizyon/satır sayısı, doğru UID–sır ilişkisi ve sentetik hesap okuma/yazma senaryolarını dene. Gerçek kullanıcı kaydını loglama veya geliştiriciye açma. Yedek bütünlüğü doğrulanmadan üretime import yapma.
-5. Mevcut Pages/D1 binding veya Firebase proje değişikliği yalnız kontrollü, onaylı geçişte. UID eşleme ve anahtar uyumluluğu kanıtlanmalı. id/revision/content/changed korunmalı. Ortak Firebase kullanılıyorsa preview ve main hesaplarına etkisi hesaplanmalı.
+4. Veri kurtarma gerekliyse ayrı geçici D1 ortamında şema/revizyon/satır sayısı, doğru UID ilişkisi ve sentetik hesap okuma/yazma senaryolarını dene. Gerçek kullanıcı kaydını loglama veya geliştiriciye açma. Yedek bütünlüğü doğrulanmadan üretime import yapma.
+5. Mevcut Pages/D1 binding veya Firebase proje değişikliği yalnız kontrollü, onaylı geçişte. UID eşleme ve paket uyumluluğu kanıtlanmalı. id/revision/content/changed korunmalı. Ortak Firebase kullanılıyorsa preview ve main hesaplarına etkisi hesaplanmalı.
 6. Canlı sağlık kontrolü, ayrı test hesabı, revizyon ve çoklu cihaz davranışını doğrula; sorun sürerse eski sürüm/binding'e güvenli dönüşü koru.
 
-Erken erişim öncesinde D1 geri yükleme denemesi ve hesap temizliği planı henüz bekleyen ayrı işlerdir. Kullanıcı hesaplarını silme ile tüm D1/Pages projesini sıfırlama aynı işlem değildir.
+Erken erişim öncesinde D1 geri yükleme denemesi bekliyor; 8.3 depolama sıfırlaması ve Firebase kimlik temizliği ayrı doğrulanır. Kullanıcı hesaplarını silme ile tüm D1/Pages projesini sıfırlama aynı işlem değildir.
 
 ## Devir ve sağlayıcı bağımsızlığı
 
 Yeni geliştiriciye GitHub erişimi, [AGENTS.md](AGENTS.md), [README.md](README.md), [ROADMAP.md](ROADMAP.md) ve ilgili kod yeterlidir. Firebase/Cloudflare üretim sırlarını, parola ve doğrulama kodlarını paylaşmak gerekmez. Normal kod yetkisi ile GitHub Actions mevcut dağıtımı yapabilir.
 
-Başka barındırma sağlayıcısına geçişte _worker.js ve D1 protokolünü uyarlamak, şifreli ve revizyonlu kayıtları korumak, Firebase UID ve anahtar türetme sırrı uyumunu sağlamak gerekir. Ayrı deneme ortamı ve geri dönüş yolu olmadan üretimi taşıma. pages.dev adresi Cloudflare'a aittir, başka sağlayıcıya taşınabilir özel domain değildir.
+Başka barındırma sağlayıcısına geçişte _worker.js ve D1 protokolünü uyarlamak, sıkıştırılmış ve revizyonlu kayıtları korumak, Firebase UID uyumunu sağlamak gerekir. Ayrı deneme ortamı ve geri dönüş yolu olmadan üretimi taşıma. pages.dev adresi Cloudflare'a aittir, başka sağlayıcıya taşınabilir özel domain değildir.
 
 ChatGPT/Plus, Copilot, Antigravity veya belirli bir model runtime gereksinimi değildir. Kod, dokümantasyon ve proje sahibinin altyapı hesapları sürdürülebilirliği sağlar. Yeni hizmet/ücret ihtiyacı ayrı karar alınmadan mevcut ücretsiz mimariyi değiştirme.

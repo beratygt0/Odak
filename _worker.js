@@ -1,11 +1,55 @@
 const json=(data,status=200)=>Response.json(data,{status,headers:{
  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'
 }})
-const maxBody=950000
+const storageFormat='packed-v2'
+const maxPacked=1800000, maxBody=2410000
 const jwksUrl='https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
 const clockSkew=30
 const utf=new TextEncoder()
-const sealed=value=>typeof value==='string'&&value.length>=40&&value.length<=940000&&value.length%4===0&&/^[a-zA-Z0-9+/]+={0,2}$/.test(value)
+// The database stores binary bytes, not the Base64 transport representation.
+function decodePacked(value){
+ if(typeof value!=='string'||value.length<4||value.length>Math.ceil(maxPacked/3)*4||value.length%4!==0)return null
+ let raw
+ try{raw=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(value):Uint8Array.from(atob(value),c=>c.charCodeAt(0))}catch{return null}
+ if(raw.length>maxPacked)return null
+ if(raw[0]===0&&raw[1]===123&&raw.at(-1)===125)return raw
+ if(raw[0]===1&&raw.length>=19&&raw[1]===31&&raw[2]===139&&raw[3]===8)return raw
+ return null
+}
+function encodePacked(value){
+ const bytes=value instanceof Uint8Array?value:value instanceof ArrayBuffer?new Uint8Array(value):Uint8Array.from(value)
+ if(typeof bytes.toBase64==='function')return bytes.toBase64()
+ let str=''
+ for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192))
+ return btoa(str)
+}
+// This is a single, atomic storage epoch change, not a recurring reset.
+// Old deployments cannot insert or update legacy text records after the reset.
+const epochCache=new WeakMap()
+async function storageEpoch(db){
+ let promise=epochCache.get(db)
+ if(!promise){
+  promise=(async()=>{
+   let row
+   try{row=await db.prepare("SELECT reset_at FROM odak_storage_meta WHERE epoch='packed-v2'").first()}catch{}
+   if(!row){
+    await db.batch([
+     db.prepare('CREATE TABLE IF NOT EXISTS odak_storage_meta (epoch TEXT PRIMARY KEY, reset_at INTEGER NOT NULL) WITHOUT ROWID'),
+     db.prepare("DELETE FROM study WHERE typeof(content)='text' AND NOT EXISTS (SELECT 1 FROM odak_storage_meta WHERE epoch='packed-v2')"),
+     db.prepare("CREATE TRIGGER IF NOT EXISTS odak_packed_insert BEFORE INSERT ON study WHEN typeof(NEW.content)!='blob' BEGIN SELECT RAISE(ABORT,'legacy_storage'); END"),
+     db.prepare("CREATE TRIGGER IF NOT EXISTS odak_packed_update BEFORE UPDATE OF content ON study WHEN typeof(NEW.content)!='blob' BEGIN SELECT RAISE(ABORT,'legacy_storage'); END"),
+     db.prepare("INSERT OR IGNORE INTO odak_storage_meta(epoch,reset_at) VALUES('packed-v2',unixepoch())")
+    ])
+    row=await db.prepare("SELECT reset_at FROM odak_storage_meta WHERE epoch='packed-v2'").first()
+   }
+   if(!Number.isSafeInteger(row?.reset_at))throw Error('storage_epoch_missing')
+   return row.reset_at
+  })()
+  epochCache.set(db,promise)
+  promise.catch(()=>{if(epochCache.get(db)===promise)epochCache.delete(db)})
+ }
+ return promise
+}
 const hex=buf=>Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('')
 const sha256=async value=>hex(await crypto.subtle.digest('SHA-256',utf.encode(value)))
 
@@ -59,11 +103,6 @@ async function verifyFirebaseToken(token,projectId,deps={}){
  return payload
 }
 
-async function deriveUserKeyHex(secret,uid){
- const key=await crypto.subtle.importKey('raw',utf.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign'])
- return hex(await crypto.subtle.sign('HMAC',key,utf.encode('data:'+uid)))
-}
-
 async function readLimited(message){
  if(Number(message.headers.get('content-length'))>maxBody)throw new RangeError()
  const reader=message.body?.getReader()
@@ -83,8 +122,9 @@ async function readLimited(message){
 async function apiHandler(r,env,deps={}){
  const u=new URL(r.url)
  if(u.pathname==='/api/health'&&r.method==='GET'){
+  const resetAt=await storageEpoch(env.DB)
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'8.2',sync:'auto-v2',offline:'trusted-v1',transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'8.3',sync:'auto-v2',offline:'trusted-v2',storage:storageFormat,resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)
@@ -108,29 +148,28 @@ async function apiHandler(r,env,deps={}){
  try{b=await readLimited(r)}catch(e){return json({},e instanceof RangeError?413:400)}
  if(!b)return json({},400)
 
- if(b.action==='key'){
-  if(!env.ODAK_DATA_SECRET||typeof env.ODAK_DATA_SECRET!=='string'||env.ODAK_DATA_SECRET.length<16)
-   return json({error:'data_secret_not_configured'},503)
-  const userKey=await deriveUserKeyHex(env.ODAK_DATA_SECRET,firebaseClaims.sub)
-  return json({key:userKey})
- }
-
+ if(b.action==='key'||b.action==='transfer')return json({error:'legacy_storage'},410)
+ if(b.format!==storageFormat)return json({error:'update_required'},426)
  const db=env.DB
+ const resetAt=await storageEpoch(db)
+ if(firebaseClaims.auth_time<resetAt)return json({error:'reauth_required'},401)
  if(b.action==='read'){
   const row=await db.prepare('SELECT revision,content FROM study WHERE id=?').bind(id).first()
-  return row?json(row):json({},404)
+  return row?json({revision:row.revision,content:encodePacked(row.content)}):json({},404)
  }
- if(b.action==='transfer')return json({},410)
  if(!Number.isSafeInteger(b.revision)||b.revision<0)return json({},400)
  if(b.action==='remove'){
   if(!b.revision)return json({},400)
   const a=await db.prepare('DELETE FROM study WHERE id=? AND revision=?').bind(id,b.revision).run()
   return json({},a.meta.changes?200:409)
  }
- if(b.action!=='save'||!sealed(b.content))return json({},400)
+ if(b.action!=='save')return json({},400)
+ if(typeof b.content==='string'&&b.content.length>Math.ceil(maxPacked/3)*4)return json({},413)
+ const content=decodePacked(b.content)
+ if(!content)return json({},400)
  const query=b.revision===0?
-  db.prepare('INSERT OR IGNORE INTO study(id,revision,content,changed) VALUES(?,1,?,unixepoch())').bind(id,b.content):
-  db.prepare('UPDATE study SET content=?,revision=revision+1,changed=unixepoch() WHERE id=? AND revision=?').bind(b.content,id,b.revision)
+  db.prepare('INSERT OR IGNORE INTO study(id,revision,content,changed) VALUES(?,1,?,unixepoch())').bind(id,content.buffer):
+  db.prepare('UPDATE study SET content=?,revision=revision+1,changed=unixepoch() WHERE id=? AND revision=?').bind(content.buffer,id,b.revision)
  const result=await query.run()
  return result.meta.changes?json({revision:b.revision+1}):json({},409)
 }
@@ -140,8 +179,7 @@ export default {
   try{
    if(new URL(request.url).pathname.startsWith('/api/'))return await apiHandler(request,{
     DB:env.DB,
-    FIREBASE_PROJECT_ID:env.FIREBASE_PROJECT_ID,
-    ODAK_DATA_SECRET:env.ODAK_DATA_SECRET
+    FIREBASE_PROJECT_ID:env.FIREBASE_PROJECT_ID
    })
    return await env.ASSETS.fetch(request)
   }catch{return json({},503)}

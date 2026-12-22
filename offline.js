@@ -1,7 +1,7 @@
 'use strict'
-// A trusted browser may retain one account's last acknowledged encrypted workspace.
-// No password, Firebase token or extractable key is stored by this module.
-const offlineAccessKey='odak.offline.access.v1',offlineSignoutKey='odak.offline.signout.v1'
+// A trusted browser may retain one account's last acknowledged packed workspace.
+// No password or Firebase token is stored by this module.
+const offlineAccessKey='odak.offline.access.v2',offlineSignoutKey='odak.offline.signout.v1'
 let offlineOnly=false,offlineLease='',offlineOpening=null,offlineResuming=false,offlineCacheReady=false
 const networkOffline=()=>typeof navigator!=='undefined'&&navigator.onLine===false
 function offlineAccess(){
@@ -17,7 +17,7 @@ function offlineAccessMatches(uid,lease=offlineLease){
 function offlineDb(){
  return new Promise((resolve,reject)=>{
   if(typeof indexedDB==='undefined')return reject(Error('Cihaz depolaması kullanılamıyor.'))
-  const request=indexedDB.open('odak-offline-v1',1)
+  const request=indexedDB.open('odak-offline-v2',1)
   request.onupgradeneeded=()=>request.result.createObjectStore('workspaces')
   request.onsuccess=()=>resolve(request.result)
   request.onerror=()=>reject(request.error)
@@ -55,7 +55,7 @@ function removeOfflineCache(lease){
 function revokeOfflineAccess(uid){
  const access=offlineAccess()
  if(!access||uid&&access.uid!==uid)return
- // Disable reopening synchronously before asynchronously removing the retained key.
+ // Disable reopening synchronously before asynchronously removing the retained record.
  try{localStorage.removeItem(offlineAccessKey)}catch{}
  offlineCacheReady=false
  void removeOfflineCache(access.lease)
@@ -71,15 +71,15 @@ function setOfflineAccess(uid,keep){
 async function rememberOfflineChoice(user,keep){
  if(!user?.uid)return
  if(setOfflineAccess(user.uid,keep)&&typeof db!=='undefined'&&db&&workspaceUid===user.uid&&baseSnapshot)
-  await cacheOfflineBase(baseSnapshot,revision,sessionId,workspaceUid,cipher)
+  await cacheOfflineBase(baseSnapshot,revision,sessionId,workspaceUid)
 }
-async function cacheOfflineBase(snapshot,rev,sid,uid,key){
+async function cacheOfflineBase(snapshot,rev,sid,uid){
  const access=offlineAccess()
- if(!access||access.uid!==uid||!key||!snapshot||rev<1||offlineOnly||!sessionCurrent(sid,uid))return false
+ if(!access||access.uid!==uid||!snapshot||rev<1||offlineOnly||!sessionCurrent(sid,uid))return false
  try{
-  const content=await seal(JSON.stringify(snapshot),key)
+  const content=await packState(JSON.stringify(snapshot))
   if(!sessionCurrent(sid,uid)||!offlineAccessMatches(uid,access.lease))return false
-  const record={format:1,uid,revision:rev,content,key}
+  const record={format:2,uid,revision:rev,content}
   await offlineTransaction('readwrite',(store,done)=>{
    const request=store.get(access.lease)
    request.onsuccess=()=>{
@@ -101,4 +101,16 @@ function pendingSignout(){
 }
 function clearPendingSignout(){
  try{localStorage.removeItem(offlineSignoutKey)}catch{}
+}
+
+// Old workspaces must not be imported into a fresh account after the reset.
+function clearLegacyDeviceData(){
+ try{
+  localStorage.removeItem('odak.offline.access.v1')
+  for(let i=localStorage.length-1;i>=0;i--){
+   const key=localStorage.key(i)
+   if(key?.startsWith('odak.pending.v1.'))localStorage.removeItem(key)
+  }
+ }catch{}
+ try{if(typeof indexedDB?.deleteDatabase==='function')indexedDB.deleteDatabase('odak-offline-v1')}catch{}
 }

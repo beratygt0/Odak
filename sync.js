@@ -1,8 +1,8 @@
 'use strict'
 const gate=$('#gate'),inside=$('#inside'),utf=new TextEncoder()
-let cipher,revision=0,writing=false,dirty=false,conflict=false,reading=false,deleting=false,sessionId=0
+let revision=0,writing=false,dirty=false,conflict=false,reading=false,deleting=false,sessionId=0
 let authView='signin',fbBooted=false,authStartupPending=true,startupStarted=false
-// Pending changes are encrypted with the existing account key, never stored as plaintext.
+// Pending changes use the same compact, versioned binary format as cloud snapshots.
 let workspaceUid='',draftPrefix='',draftKey='',draftTail=Promise.resolve(),draftVersion=0,durableVersion=-1,baseSnapshot=null,opening=null,recoveryKeys=[],retryTimer=null,syncProblem='',pendingWriteId=''
 const cloneState=value=>JSON.parse(JSON.stringify(value))
 const sameState=(a,b)=>{
@@ -13,7 +13,7 @@ const sessionCurrent=(sid,uid)=>sid===sessionId&&(!uid||(
  offlineOnly?offlineAccessMatches(uid)&&(!currentFirebaseUser()||currentFirebaseUser()?.uid===uid):currentFirebaseUser()?.uid===uid))
 const offlineNow=()=>offlineOnly||networkOffline()
 async function accountDraftPrefix(uid){
- return 'odak.pending.v1.'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',utf.encode('firebase:'+uid))))+'.'
+ return 'odak.pending.v2.'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',utf.encode('firebase:'+uid))))+'.'
 }
 function resetWorkspaceOpening(uid){
  const sid=++sessionId
@@ -33,17 +33,17 @@ function removeDraft(key){
  localStorage.removeItem(key)
 }
 function scheduleDraft(){
- if(!draftPrefix||!cipher||!db){durableVersion=-1;return draftTail}
- const sid=sessionId,uid=workspaceUid,key=cipher,prefix=draftPrefix,version=++draftVersion
+ if(!draftPrefix||!db){durableVersion=-1;return draftTail}
+ const sid=sessionId,uid=workspaceUid,prefix=draftPrefix,version=++draftVersion
  if(!pendingWriteId)pendingWriteId=crypto.randomUUID()
- const record={format:1,revision,base:baseSnapshot,local:cloneState(db),savedAt:Date.now(),writeId:pendingWriteId}
+ const record={format:2,revision,base:baseSnapshot,local:cloneState(db),savedAt:Date.now(),writeId:pendingWriteId}
  const task=draftTail.then(async()=>{
   try{
-   const encrypted=await seal(JSON.stringify(record),key)
+   const packed=await packState(JSON.stringify(record),expandedLimit)
    // New immutable key first; replacing an older draft must not erase newer work in another tab.
    const next=prefix+crypto.randomUUID()
-   localStorage.setItem(next,encrypted)
-   if(!sessionCurrent(sid,uid))return // Still retain the old account's encrypted snapshot.
+   localStorage.setItem(next,packed)
+   if(!sessionCurrent(sid,uid))return // Still retain the old account's snapshot.
    const previous=draftKey
    draftKey=next;durableVersion=version
    try{removeDraft(previous)}catch{}
@@ -58,10 +58,10 @@ function scheduleDraft(){
  return draftTail
 }
 async function readDraft(key){
- const encrypted=localStorage.getItem(key)
- if(!encrypted)throw Error('Bekleyen kayıt başka bir sekmede tamamlanmış olabilir. Yeniden giriş yap.')
- const record=await unlock(encrypted)
- if(record?.format!==1||!Number.isSafeInteger(record.revision)||record.revision<1||
+ const packed=localStorage.getItem(key)
+ if(!packed)throw Error('Bekleyen kayıt başka bir sekmede tamamlanmış olabilir. Yeniden giriş yap.')
+ const record=await unpackState(packed,expandedLimit)
+ if(record?.format!==2||!Number.isSafeInteger(record.revision)||record.revision<1||
     !record.local||!record.base||!Number.isFinite(record.savedAt))throw Error('Bekleyen kayıt okunamadı.')
  return {...record,local:await upgrade(record.local),base:await upgrade(record.base)}
 }
@@ -231,16 +231,42 @@ function scheduleRetry(){
   if(sid===sessionId&&dirty&&!document.hidden&&!dlg.open)push()
  },5000)
 }
-const bytes=n=>crypto.getRandomValues(new Uint8Array(n))
 const hex=buf=>Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('')
-function b64(a){let s='';for(let i=0;i<a.length;i+=4096)s+=String.fromCharCode(...a.subarray(i,i+4096));return btoa(s)}
-function fromHex(h){const out=new Uint8Array(h.length/2);for(let i=0;i<out.length;i++)out[i]=parseInt(h.slice(i*2,i*2+2),16);return out}
-async function importRawKey(keyHex,sid=sessionId,uid=workspaceUid){
- const key=await crypto.subtle.importKey('raw',fromHex(keyHex),'AES-GCM',false,['encrypt','decrypt'])
- if(sessionCurrent(sid,uid))cipher=key
+const packedLimit=1800000,expandedLimit=32*1024*1024,cloudExpandedLimit=12*1024*1024
+function b64(a){let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
+async function packState(raw,limit=cloudExpandedLimit){
+ const original=utf.encode(raw)
+ if(original.length>limit)throw Error('Hesap verisi sınırına ulaştı.')
+ let payload=original,mode=0
+ if(typeof CompressionStream!=='undefined'&&typeof DecompressionStream!=='undefined'){
+  const compressed=new Uint8Array(await new Response(new Blob([original]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer())
+  if(compressed.length<original.length){payload=compressed;mode=1}
+ }
+ const out=new Uint8Array(payload.length+1);out[0]=mode;out.set(payload,1)
+ return b64(out)
 }
-async function seal(raw,key=cipher){const iv=bytes(12),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,utf.encode(raw)),out=new Uint8Array(ct.byteLength+12);out.set(iv);out.set(new Uint8Array(ct),12);return b64(out)}
-async function unlock(value,key=cipher){const raw=Uint8Array.from(atob(value),n=>n.charCodeAt(0));return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))))}
+async function unpackState(value,limit=cloudExpandedLimit){
+ if(typeof value!=='string'||value.length>Math.ceil((limit+1)/3)*4)throw Error('Kayıt okunamadı.')
+ const raw=Uint8Array.from(atob(value),n=>n.charCodeAt(0))
+ let payload=raw.subarray(1)
+ if(raw[0]===1){
+  if(typeof DecompressionStream==='undefined')throw Error('Kayıtları açmak için tarayıcını güncelle.')
+  const reader=new Blob([payload]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()
+  const chunks=[];let length=0
+  try{
+   for(;;){
+    const {done,value}=await reader.read();if(done)break
+    length+=value.length
+    if(length>limit){await reader.cancel();throw Error('Kayıt boyutu sınırına ulaştı.')}
+    chunks.push(value)
+   }
+  }finally{reader.releaseLock()}
+  payload=new Uint8Array(length);let offset=0
+  for(const chunk of chunks){payload.set(chunk,offset);offset+=chunk.length}
+ }else if(raw[0]!==0)throw Error('Kayıt biçimi desteklenmiyor.')
+ if(payload.length>limit)throw Error('Kayıt boyutu sınırına ulaştı.')
+ return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(payload))
+}
 async function buildHeaders(forceRefresh=false,uid=workspaceUid,sid=sessionId){
  if(!sessionCurrent(sid,uid)||pendingSignout()||uid&&currentFirebaseUser()?.uid!==uid)throw Object.assign(Error('Oturum değişti.'),{status:401})
  // Token renewal may also stall on a cold WebKit session. Treat a deadline
@@ -255,11 +281,11 @@ async function buildHeaders(forceRefresh=false,uid=workspaceUid,sid=sessionId){
  return {'Content-Type':'application/json',Authorization:'Bearer '+token}
 }
 async function api(action,content,rev=revision,retried=false,uid=workspaceUid,sid=sessionId){
- if(content?.length>940000)throw Error('Hesap verisi sınırına ulaştı. Daha fazla kayıt eklenemiyor.')
+ if(content?.length>Math.ceil(packedLimit/3)*4)throw Error('Hesap verisi sınırına ulaştı. Daha fazla kayıt eklenemiyor.')
  let r,headers
  try{headers=await buildHeaders(retried,uid,sid)}
  catch(e){const err=new Error(e.message||'Oturum doğrulanamadı.');err.status=e.status??(e.code==='auth/network-request-failed'?0:401);throw err}
- try{r=await fetch('/api/cloud',{method:'POST',headers,cache:'no-store',body:JSON.stringify({action,content,revision:rev}),signal:AbortSignal.timeout(15000)})}
+ try{r=await fetch('/api/cloud',{method:'POST',headers,cache:'no-store',body:JSON.stringify({format:'packed-v2',action,content,revision:rev}),signal:AbortSignal.timeout(15000)})}
  catch(e){const error=new Error(e?.name==='TimeoutError'?'Bağlantı zaman aşımına uğradı. Yeniden dene.':'Odak sunucusuna bağlanılamadı. İnternet bağlantını kontrol edip yeniden dene.');error.status=0;throw error}
  if(r.status===401&&!retried)return api(action,content,rev,true,uid,sid)
  if(!r.ok){
@@ -267,13 +293,14 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
   try{payload=await r.json()}catch{}
   const messages={
    400:'İstek tamamlanamadı. Bilgileri kontrol edip yeniden dene.',
-   401:'Oturum süresi doldu. Lütfen yeniden giriş yap.',
+   401:payload.error==='reauth_required'?'Odak yenilendi. Lütfen yeniden giriş yap.':'Oturum süresi doldu. Lütfen yeniden giriş yap.',
+   426:'Odak güncellendi. Uygulamayı yeniden aç.',
    403:payload.error==='email_not_verified'?'Devam etmek için e-posta adresini doğrulamalısın.':'Giriş bilgisi doğrulanamadı. Yeniden giriş yapmayı dene.',
    404:'Hesap kaydı bulunamadı.',
    409:'Bulut kaydı güncellendi. Eşitleme tekrar deneniyor.',
    413:'Hesap verisi sınırına ulaştı. Daha fazla kayıt eklenemiyor.',
    502:'Odak sunucusuna şu anda ulaşılamıyor. Daha sonra yeniden dene.',
-   503:payload.error==='firebase_not_configured'||payload.error==='data_secret_not_configured'?'Sunucu kimlik doğrulama ayarları henüz tamamlanmamış.':'Odak hizmetinde geçici bir sorun var. Daha sonra yeniden dene.'
+   503:payload.error==='firebase_not_configured'?'Sunucu kimlik doğrulama ayarları henüz tamamlanmamış.':'Odak hizmetinde geçici bir sorun var. Daha sonra yeniden dene.'
   }
   const error=new Error(messages[r.status]||'İşlem tamamlanamadı. Lütfen daha sonra yeniden dene.')
   error.status=r.status;error.code=payload.error||'';throw error
@@ -291,7 +318,7 @@ async function push(){
  if(offlineNow()){await draftTail;state(syncStatus());return}
  clearRetry()
  writing=true;syncProblem='';state('Kaydediliyor…')
- const sid=sessionId,uid=workspaceUid,key=cipher
+ const sid=sessionId,uid=workspaceUid
  let rebases=0
  try{
   while(dirty&&sessionCurrent(sid,uid)){
@@ -301,14 +328,14 @@ async function push(){
     if(rebases++>=3){scheduleRetry();break}
     const remote=await api('read',undefined,revision,false,uid,sid)
     if(!sessionCurrent(sid,uid))return
-    const next=await upgrade(await unlock(remote.content,key))
+    const next=await upgrade(await unpackState(remote.content))
     if(!sessionCurrent(sid,uid))return
     if(dlg.open){scheduleRetry();break}
     const merged=pendingWriteId&&next._syncReceipts?.includes(pendingWriteId)?next:mergeSnapshots(baseSnapshot,db,next)
     if(db.track!==merged.track)kind=suggestedExam(merged)
     db=merged;revision=remote.revision;baseSnapshot=cloneState(next);conflict=false
     render()
-    await cacheOfflineBase(next,remote.revision,sid,uid,key)
+    await cacheOfflineBase(next,remote.revision,sid,uid)
     if(!sessionCurrent(sid,uid))return
     if(sameState(db,next)){
      const version=draftVersion
@@ -322,7 +349,7 @@ async function push(){
    if(writeId)snapshot._syncReceipts=[...new Set([...(snapshot._syncReceipts||[]),writeId])].slice(-64)
    await draftTail
    if(!sessionCurrent(sid,uid))return
-   const content=await seal(JSON.stringify(snapshot),key)
+   const content=await packState(JSON.stringify(snapshot))
    if(!sessionCurrent(sid,uid))return
    let r
    try{r=await api('save',content,rev,false,uid,sid)}
@@ -331,7 +358,7 @@ async function push(){
    if(r.revision!==rev+1)throw Error('Bulut kaydı doğrulanamadı.')
    revision=r.revision;baseSnapshot=snapshot
    if(writeId)db._syncReceipts=cloneState(snapshot._syncReceipts)
-   await cacheOfflineBase(snapshot,r.revision,sid,uid,key)
+   await cacheOfflineBase(snapshot,r.revision,sid,uid)
    if(!sessionCurrent(sid,uid))return
    if(version===draftVersion&&sameState(snapshot,db)){
     await draftTail
@@ -343,6 +370,7 @@ async function push(){
  }catch(e){
   if(!sessionCurrent(sid,uid))return
   dirty=true
+  if(e.code==='reauth_required'){logout(e.message,true);return}
   if([401,403,404].includes(e.status))revokeOfflineAccess(uid)
   if(e.status===404){conflict=true;syncProblem='Hesap kaydı bulunamadı'}
   else if(e.status!==0)syncProblem=e.status===413||e.message.includes('sınırına')?'Kayıt sınırına ulaşıldı':'Eşitleme hatası · Tekrar dene'
@@ -360,13 +388,13 @@ async function pull(){
   const r=await api('read',undefined,rev,false,uid,sid)
   if(!sessionCurrent(sid,uid))return
   if(r.revision>rev){
-   const next=await upgrade(await unlock(r.content))
+   const next=await upgrade(await unpackState(r.content))
    if(!writing&&!dirty&&rev===revision&&sessionCurrent(sid,uid)&&!dlg.open){
     if(db.track!==next.track)kind=suggestedExam(next)
     db=next;revision=r.revision;baseSnapshot=cloneState(next);render();state('Eşitlendi')
-    await cacheOfflineBase(next,r.revision,sid,uid,cipher)
+    await cacheOfflineBase(next,r.revision,sid,uid)
    }
-  }else if(!offlineCacheReady)await cacheOfflineBase(baseSnapshot,revision,sid,uid,cipher)
+  }else if(!offlineCacheReady)await cacheOfflineBase(baseSnapshot,revision,sid,uid)
  }catch(e){
   if(!sessionCurrent(sid,uid))return
   if([404,401,403].includes(e.status)&&!dirty&&!writing)logout()
@@ -519,12 +547,12 @@ async function createFirebaseWorkspace(name,goals={}){
  const sid=sessionId,uid=workspaceUid
  try{
   const next={...seed(),...goals,name:name||'Öğrenci'}
-  const content=await seal(JSON.stringify(next))
+  const content=await packState(JSON.stringify(next))
   if(!sessionCurrent(sid,uid))return
   const remote=await api('save',content,0,false,uid,sid)
   if(!sessionCurrent(sid,uid))return
   revision=remote.revision;db=next;baseSnapshot=cloneState(next);kind=suggestedExam(db);selectedDay='';anchor='';period=0;planDate='';conflict=false;dirty=false
-  await cacheOfflineBase(next,revision,sid,uid,cipher)
+  await cacheOfflineBase(next,revision,sid,uid)
   if(!sessionCurrent(sid,uid))return
   if(location.hash)history.replaceState(null,'','#bugun')
   gate.hidden=true;inside.hidden=false;render();state(syncStatus())
@@ -581,7 +609,7 @@ async function readWorkspaceDrafts(keys){
  for(const key of keys){
   if(!localStorage.getItem(key))continue
   try{drafts.push({key,record:await readDraft(key)})}
-  catch{throw Error('Bekleyen şifreli kayıt okunamadı. Üzerine yazmamak için eşitleme durduruldu. Tarayıcı verilerini silmeden destek al.')}
+  catch{throw Error('Bekleyen kayıt okunamadı. Üzerine yazmamak için eşitleme durduruldu. Tarayıcı verilerini silmeden destek al.')}
  }
  return drafts
 }
@@ -600,10 +628,6 @@ function openFirebaseWorkspace(user){
  const sid=resetWorkspaceOpening(uid)
  const promise=(async()=>{
   try{
-   const keyRes=await api('key',undefined,0,false,uid,sid)
-   if(!sessionCurrent(sid,uid))return
-   await importRawKey(keyRes.key,sid,uid)
-   if(!sessionCurrent(sid,uid))return
    if(!offlineAccess()&&await firebaseRememberedSession(user)&&sessionCurrent(sid,uid))setOfflineAccess(uid,true)
    if(!sessionCurrent(sid,uid))return
    const prefix=await accountDraftPrefix(uid)
@@ -616,7 +640,7 @@ function openFirebaseWorkspace(user){
    catch(e){
     if(!sessionCurrent(sid,uid))return
     if(e.status===404){
-     if(keys.length){revokeOfflineAccess(uid);throw Error('Bulut hesabı bulunamadı. Bu cihazda bekleyen şifreli kayıt var; yeni bir hesapla üzerine yazılmayacak.')}
+     if(keys.length){revokeOfflineAccess(uid);throw Error('Bulut hesabı bulunamadı. Bu cihazda bekleyen yerel kayıt var; yeni bir hesapla üzerine yazılmayacak.')}
      if(offlineAccess()?.uid===uid){const record=await readOfflineCache(offlineAccess().lease).catch(()=>null);if(!sessionCurrent(sid,uid))return;if(record){revokeOfflineAccess(uid);throw Error('Önceki bulut kaydı bulunamadı. Yeniden giriş yap.')}}
      const fallbackName=(user.displayName||user.email?.split('@')[0]||'Öğrenci').slice(0,24)
      return setupProfile(fallbackName,seed())
@@ -624,9 +648,9 @@ function openFirebaseWorkspace(user){
     throw e
    }
    if(!sessionCurrent(sid,uid))return
-   const next=await upgrade(await unlock(remote.content))
+   const next=await upgrade(await unpackState(remote.content))
    if(!sessionCurrent(sid,uid))return
-   await cacheOfflineBase(next,remote.revision,sid,uid,cipher)
+   await cacheOfflineBase(next,remote.revision,sid,uid)
    if(!sessionCurrent(sid,uid))return
    if(keys.length){
     const drafts=await readWorkspaceDrafts(keys)
@@ -639,6 +663,7 @@ function openFirebaseWorkspace(user){
    db=null
    if([0,502,503].includes(e.status)&&await openOfflineWorkspace(uid))return
    if([401,403,404].includes(e.status))revokeOfflineAccess(uid)
+   if(e.code==='reauth_required'){await signOutFirebase().catch(()=>{});return authScreen('signin','',e.message)}
    if(e.code==='email_not_verified')return verifyScreen(user,e.message)
    authScreen('signin',e.message||'Hesap açılamadı. Bağlantını kontrol edip yeniden dene.')
   }
@@ -662,9 +687,8 @@ function openOfflineWorkspace(expectedUid,quiet=false){
   try{
    const cached=await readOfflineCacheForStartup(access.lease)
    if(!sessionCurrent(sid,uid))throw Error('Cihaz oturumu değişti.')
-   if(cached?.format!==1||cached.uid!==uid||!Number.isSafeInteger(cached.revision)||cached.revision<1||!cached.key||typeof cached.content!=='string')throw Error('Çevrimdışı kayıt hazır değil.')
-   cipher=cached.key
-   const next=await upgrade(await unlock(cached.content,cipher))
+   if(cached?.format!==2||cached.uid!==uid||!Number.isSafeInteger(cached.revision)||cached.revision<1||typeof cached.content!=='string')throw Error('Çevrimdışı kayıt hazır değil.')
+   const next=await upgrade(await unpackState(cached.content))
    draftPrefix=await accountDraftPrefix(uid)
    const drafts=await readWorkspaceDrafts(pendingKeys())
    if(!sessionCurrent(sid,uid))throw Error('Cihaz oturumu değişti.')
@@ -675,7 +699,7 @@ function openOfflineWorkspace(expectedUid,quiet=false){
    return true
   }catch{
    if(sid===sessionId){
-    offlineOnly=false;offlineLease='';workspaceUid='';cipher=null;db=null
+    offlineOnly=false;offlineLease='';workspaceUid='';db=null
     if(!quiet)authScreen('signin','Bu cihazda çevrimdışı kayıt hazır değil. İlk açılış için internet bağlantısı gerekiyor.')
    }
    return false
@@ -695,7 +719,7 @@ async function resumeOnlineWorkspace(user){
   // queued write may run. Expired/revoked accounts cannot reopen cloud data.
   const remote=await api('read',undefined,revision,true,uid,sid)
   if(!sessionCurrent(sid,uid))return
-  const next=await upgrade(await unlock(remote.content,cipher))
+  const next=await upgrade(await unpackState(remote.content))
   if(!sessionCurrent(sid,uid))return
   if(remote.revision<revision){logout('Bulut kaydı değişti. Bekleyen kayıtlar korunuyor; yeniden giriş yap.',true);return}
   if(!dirty&&dlg.open){state('Eşitleme bekliyor');return}
@@ -707,7 +731,7 @@ async function resumeOnlineWorkspace(user){
    if(db.track!==next.track)kind=suggestedExam(next)
    db=next;baseSnapshot=cloneState(next);revision=remote.revision
    render()
-   await cacheOfflineBase(next,revision,sid,uid,cipher)
+   await cacheOfflineBase(next,revision,sid,uid)
   }
   if(sessionCurrent(sid,uid))state(syncStatus())
  }catch(e){
@@ -721,7 +745,7 @@ function logout(message='',signOut=true){
  const priorUid=workspaceUid
  if(priorUid)revokeOfflineAccess(priorUid)
  offlineOnly=false;offlineLease='';offlineCacheReady=false
- sessionId++;db=null;cipher=null;revision=0;dirty=conflict=reading=writing=false;page='';planDate='';dlg.close();dlg.innerHTML='';main.innerHTML='';$('#prefs').innerHTML='';$('#msg').textContent='';deleting=false
+ sessionId++;db=null;revision=0;dirty=conflict=reading=writing=false;page='';planDate='';dlg.close();dlg.innerHTML='';main.innerHTML='';$('#prefs').innerHTML='';$('#msg').textContent='';deleting=false
  workspaceUid='';draftPrefix='';draftKey='';baseSnapshot=null;draftVersion=0;durableVersion=-1;draftTail=Promise.resolve();opening=null;recoveryKeys=[];syncProblem='';pendingWriteId='';clearRetry()
  if(signOut&&typeof signOutFirebase==='function')signOutFirebase().catch(()=>{})
  authScreen('signin','',message)
@@ -744,7 +768,7 @@ function account(){
  $('#continue').onclick=()=>dlg.close()
  $('#exit').onclick=()=>{
   if(writing||deleting||reading||dirty&&durableVersion!==draftVersion){$('#exit').textContent='Önce kaydı güvene al';return}
-  if(confirm(dirty?'Buluta ulaşmayan değişiklikler bu tarayıcıda şifreli saklanıyor. Tarayıcı verilerini silmeden aynı hesapla yeniden giriş yaparak eşitleyebilirsin. Çıkış yapılsın mı?':'Çıkış yapmak istiyor musun? Tekrar giriş yaparak verilerine ulaşabilirsin.'))logout('Güvenli çıkış yapıldı.')
+  if(confirm(dirty?'Buluta ulaşmayan değişiklikler bu tarayıcıda saklanıyor. Tarayıcı verilerini silmeden aynı hesapla yeniden giriş yaparak eşitleyebilirsin. Çıkış yapılsın mı?':'Çıkış yapmak istiyor musun? Tekrar giriş yaparak verilerine ulaşabilirsin.'))logout('Güvenli çıkış yapıldı.')
  }
  $('#erase').onclick=async()=>{
   const problem=$('#eraseError')
@@ -827,6 +851,7 @@ function startAuthObserver(){
  }
 }
 const continueStartup=()=>{
+ clearLegacyDeviceData()
  startupStarted=true
  // A trusted device can show its last verified workspace without waiting for
  // Firebase/CDN/network traffic, even if the OS reports itself online.

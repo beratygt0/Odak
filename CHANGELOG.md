@@ -2,6 +2,13 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — Depolama 8.3 ve onaylı sıfırlama
+
+- AES-GCM uygulama şifrelemesi, sunucu anahtar türetme ve yerel CryptoKey kaldırıldı. Firebase kimlik doğrulama, hesap izolasyonu, HTTPS ve otomatik üçlü eşitleme korunur.
+- Kayıpsız GZIP/ham ikili paket: D1 gerçek BLOB tutar, Base64 taşıma biçimidir. 1,8 MB ikili üst sınır (önce yaklaşık 705 KB ham JSON), açılmış boyut sınırı ve bozuk paket kontrolleri.
+- Tek seferlik D1 sıfırlama işareti eski TEXT kayıtları temizler; eski istemciler ve önceki oturumlar çalışma kaydını tekrar yazamaz. Eski cihaz verisi yeni sürümle kaldırılır. Firebase kimliklerinin silinmesi ayrı yönetim işlemidir ve canlıda ayrıca doğrulanmalıdır.
+- Uygulama tasarımında veya ürün modüllerinde değişiklik yoktur.
+
 ## 22 Aralık 2026 — Dokümantasyonun yeniden düzenlenmesi
 
 - On ana belge güncel main dalındaki kod, ürün kararları ve doğrulanmış yayınla uyumlu olarak yeniden düzenlendi.

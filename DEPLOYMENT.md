@@ -68,7 +68,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready:true kontrolüdür. Worker'ın mevcut sözleşmesi version 8.2, sync auto-v2, offline trusted-v1, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready:true kontrolüdür. Worker'ın mevcut sözleşmesi version 8.3, storage packed-v2, resetAt, sync auto-v2, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 
@@ -77,7 +77,7 @@ Mevcut Firebase projesinin Authentication sağlayıcıları Google ve E-posta/Ş
 Cloudflare Pages ortamında:
 
 - `FIREBASE_PROJECT_ID`: mevcut Firebase proje kimliği.
-- `ODAK_DATA_SECRET`: gizli, değişmemesi gereken anahtar türetme sırrı. Yeni kurulum için en az 32 rastgele bayt önerilir; mevcut Worker en az 16 karakter kontrol eder. Çalışan sır değiştiğinde eski çalışma kayıtları açılamayabilir; sır rotasyonu ayrı migrasyon gerektirir.
+- `ODAK_DATA_SECRET`: 8.3 Worker artık kullanmaz. Eski şifreli yedeklerle ilgili saklama/temizlik kararı ayrı yönetilir.
 - `DB`: mevcut D1 binding.
 
 Bunların değerleri hiçbir belgeye veya günlük kaydına konmaz. Yeni proje/kurulum yalnız bilinçli taşıma gereğinde, [BACKUP.md](BACKUP.md) planıyla yapılır. Yapılandırmayı rutin görev için değiştirme.
@@ -86,7 +86,7 @@ Bunların değerleri hiçbir belgeye veya günlük kaydına konmaz. Yeni proje/k
 
 20 Aralık 2026 kararına göre ayrı test sitesi günlük geliştirmede beklemede. Daha önce kurulan test dalı, https://test.odak-yks.pages.dev ve odak-yks-preview-db korunur. Kaydedilmiş önceki doğrulamaya göre üretim ve önizleme D1 ayrıdır, **Firebase Authentication ortaktır**; bir Firebase hesabının silinmesi iki ortamı da etkileyebilir. Yeni preview push'ları otomatik yayın tetikleyebildiğinden rutin belge/işler için gereksiz dal yüklemesi yapma.
 
-Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmaktadır. Test hesabı kullan; mevcut öğrenci verilerine dokunma. Erken erişim duyurusu ve eski hesapların kontrollü temizliği ayrı ürün kararlarıdır. Deploy adımına otomatik hesap silme eklenmez.
+Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmaktadır. Test hesabı kullan; mevcut öğrenci verilerine dokunma. Erken erişim duyurusu ve eski hesapların kontrollü temizliği ayrı ürün kararlarıdır. 8.3 sürümünde sahibinin onayladığı tek seferlik D1 TEXT kayıt temizliği sağlık kontrolünde gerçekleşir; Firebase kimlik silme işlemi CI içine eklenmez.
 
 ## Yayın kanıtı ve sorun çözme
 

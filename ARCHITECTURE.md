@@ -8,13 +8,13 @@ flowchart TD
   CI --> P[Cloudflare Pages]
   P --> B[Tarayıcı veya PWA]
   B --> F[Firebase Authentication]
-  B --> L[Şifreli cihaz kaydı ve taslaklar]
-  B -->|Bearer + şifreli durum| W[Pages Worker]
+  B --> L[Sıkıştırılmış cihaz kaydı ve taslaklar]
+  B -->|Bearer + sıkıştırılmış durum| W[Pages Worker]
   W -->|Firebase ID token doğrulama| J[Google JWKS]
   W --> D[(Cloudflare D1 / study)]
 ```
 
-Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e şifreli kayıt yazılır. Protokol ve güvenlik sınırları [DATABASE.md](DATABASE.md).
+Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e GZIP/ham UTF-8 ikili kayıt yazılır. Protokol ve güvenlik sınırları [DATABASE.md](DATABASE.md).
 
 ## Dosya haritası
 
@@ -34,8 +34,8 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `theme.js` | Gezegen renkleri, ikon, tema meta ve dinamik kronometre sahnesi |
 | `firebase-config.js`, `firebase.json` | Herkese açık istemci yapılandırması ve proje şablonu; sır içermez |
 | `auth.js` | Google/e-posta, Firebase SDK, kalıcılık, doğrulama, token, çıkış |
-| `offline.js` | Cihaz erişim işareti, IndexedDB şifreli kopya, CryptoKey, iptal ve okuma süresi sınırı |
-| `sync.js` | Oturum ekranları, yerel-öncelikli açılış, API, AES-GCM, revizyon, taslak, 409 birleştirme |
+| `offline.js` | Cihaz erişim işareti, IndexedDB sıkıştırılmış kopya, iptal ve okuma süresi sınırı |
+| `sync.js` | Oturum ekranları, yerel-öncelikli açılış, API, GZIP/ham paket, revizyon, taslak, 409 birleştirme |
 | `app.css`, `study.css` | Tema, form, responsive düzen, kaynak/çalışma ekranları, navigasyon ve safe-area |
 | `pwa.js` | Kurulum, standalone algılama, worker kaydı ve güvenli otomatik sürüm geçişi |
 | `service-worker.js` | Statik kabuk allowlist, bütünlük ve cache; API bypass |
@@ -54,7 +54,7 @@ Klasik script'ler ortak global yardımcıları kullanır. index.html yükleme s�
 ### İlk açılış
 
 1. Statik HTML kabuğu hazır; başlangıç ekranı oturum sonuçlanana kadar görünür.
-2. Kurulum rehberinin ilk gösterim koşulu kontrol edilir. Geçerli güvenilen cihaz kaydı bulunursa `openOfflineWorkspace` ağ durumundan bağımsız olarak son doğrulanmış şifreli görüntüyü ve taslakları açar.
+2. Kurulum rehberinin ilk gösterim koşulu kontrol edilir. Geçerli güvenilen cihaz kaydı bulunursa `openOfflineWorkspace` ağ durumundan bağımsız olarak son doğrulanmış sıkıştırılmış görüntüyü ve taslakları açar.
 3. Yerel kayıt okumasına 2,5 saniyelik sınır uygulanır; eksik/bozuk kayıt çevrimiçi akışa döner. Geçerli kayıt varsa kullanıcı arayüzü Firebase/CDN yanıtını beklemez.
 4. `startAuthObserver` arka planda Firebase'i başlatır; doğrulanmış aynı kullanıcı ile `resumeOnlineWorkspace` sunucu okuması yapıp eşitlemeyi sürdürür. Yeni/başka oturum çevrimiçi normal akıştan açılır; kesin çıkış veya doğrulanmamış hesap yerel erişimi devam ettirmez.
 5. Kayıtlı cihaz yoksa Firebase sonucuna göre giriş, doğrulama veya çalışma ekranı çizilir. 12 saniyeyi aşan gerçek başlangıç ekranında yeniden dene görünür. Token için 10 saniye, API fetch için 15 saniye zaman aşımı kullanılır; geçici ağ hatası kesin çıkış sayılmaz.
@@ -65,7 +65,7 @@ Klasik script'ler ortak global yardımcıları kullanır. index.html yükleme s�
 
 Uygulamanın açılmış hesabı `db` içinde tek durumdur. URL hash'leri: #bugun, #calisma (kaynaklar/tekrarlar/denemeler), #istatistik, #planlayici, #gruplar. Eski #kaynaklar, #tekrarlar, #denemeler ilgili aktif alt sayfaya taşınır. `render()` sayfayı çizer, `tick()` zaman değişimi öğelerini günceller; data-act → `act()` delegasyonu ve `modal()` ortak form akışı. Kullanıcı metni `esc()` ile kaçışlanır.
 
-`save()` → dirty → `scheduleDraft()` şifreli yerel taslak → `push()` revizyonlu yazma. Sunucu onayı ilgili taslağı temizler; 409 durumunda `mergeSnapshots()` güncel bulut ve ortak temel üzerinden birleşir. `pull()`/focus/online/görünürlük/5 dakikalık yoklama günceller. Çevrimdışı veya doğrulanmamış durumdayken yazma yok; hesap değişiminde eski ağ sonucunu uygulama.
+`save()` → dirty → `scheduleDraft()` sıkıştırılmış yerel taslak → `push()` revizyonlu yazma. Sunucu onayı ilgili taslağı temizler; 409 durumunda `mergeSnapshots()` güncel bulut ve ortak temel üzerinden birleşir. `pull()`/focus/online/görünürlük/5 dakikalık yoklama günceller. Çevrimdışı veya doğrulanmamış durumdayken yazma yok; hesap değişiminde eski ağ sonucunu uygulama.
 
 ### Uyumluluk
 
@@ -86,7 +86,7 @@ Statik dosya değişikliklerinde `node prepare-pwa.mjs` çalıştır; index ve s
 
 - `GET /api/health` D1 tablo erişimini kontrol eder; tüm hesapların sağlıklı olduğunu kanıtlamaz.
 - `POST /api/cloud` key/read/save/remove. Eski transfer 410, diğer API yolları 404. Statik dosya `env.ASSETS`, D1 binding `DB`.
-- D1 ve Firebase iki ayrı altyapı bileşenidir. Şifreleme anahtarı türetme ve revizyon sözleşmesi [DATABASE.md](DATABASE.md).
+- D1 ve Firebase iki ayrı altyapı bileşenidir. İkili paket ve revizyon sözleşmesi [DATABASE.md](DATABASE.md).
 - Güncel workflow dist'e yalnız uygulama varlıklarını alır; Markdown, test, sır ve yedek dağıtılmaz. Yayın ayrıntısı [DEPLOYMENT.md](DEPLOYMENT.md).
 
 Yeni özellikte önce ilgili durum alanını, modülü, iş kuralını ve eşitleme etkisini belirle. API yolu, şema veya bağımlılık eklemenin gerçekten gerekli olup olmadığını değerlendir.
