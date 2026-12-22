@@ -243,7 +243,13 @@ async function seal(raw,key=cipher){const iv=bytes(12),ct=await crypto.subtle.en
 async function unlock(value,key=cipher){const raw=Uint8Array.from(atob(value),n=>n.charCodeAt(0));return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))))}
 async function buildHeaders(forceRefresh=false,uid=workspaceUid,sid=sessionId){
  if(!sessionCurrent(sid,uid)||pendingSignout()||uid&&currentFirebaseUser()?.uid!==uid)throw Object.assign(Error('Oturum değişti.'),{status:401})
- const token=await getFirebaseToken(forceRefresh)
+ // Token renewal may also stall on a cold WebKit session. Treat a deadline
+ // as a transient connection failure, never a confirmed account revocation.
+ let timer,token
+ try{token=await Promise.race([getFirebaseToken(forceRefresh),new Promise((_,reject)=>{
+  timer=setTimeout(()=>reject(Object.assign(Error('Oturum bağlantısı zaman aşımına uğradı.'),{status:0})),10000)
+ })])}
+ finally{clearTimeout(timer)}
  if(!sessionCurrent(sid,uid))throw Object.assign(Error('Oturum değişti.'),{status:401})
  if(!token){const err=new Error('Oturum süresi doldu. Lütfen yeniden giriş yap.');err.status=401;throw err}
  return {'Content-Type':'application/json',Authorization:'Bearer '+token}
@@ -581,7 +587,10 @@ async function readWorkspaceDrafts(keys){
 }
 function openFirebaseWorkspace(user){
  if(!user)return Promise.resolve(authScreen('signin'))
- if(!user.emailVerified)return Promise.resolve(verifyScreen(user))
+ if(!user.emailVerified){
+  if(db&&offlineOnly)logout('',false)
+  return Promise.resolve(verifyScreen(user))
+ }
  if(opening?.uid===user.uid)return opening.promise
  if(db&&workspaceUid===user.uid)return offlineOnly?resumeOnlineWorkspace(user):Promise.resolve()
  if(db&&workspaceUid!==user.uid)logout('',false)
@@ -641,7 +650,7 @@ function openFirebaseWorkspace(user){
 
 // Offline opening uses only the last verified trusted device record. It is
 // never a Firebase login and cannot authorize server requests without a real token.
-function openOfflineWorkspace(expectedUid){
+function openOfflineWorkspace(expectedUid,quiet=false){
  if(offlineOpening)return offlineOpening
  const access=offlineAccess()
  if(!access||pendingSignout()||expectedUid&&access.uid!==expectedUid)return Promise.resolve(false)
@@ -651,21 +660,24 @@ function openOfflineWorkspace(expectedUid){
  offlineOnly=true;offlineLease=access.lease
  const attempt=(async()=>{
   try{
-   const cached=await readOfflineCache(access.lease)
-   if(!sessionCurrent(sid,uid))return false
+   const cached=await readOfflineCacheForStartup(access.lease)
+   if(!sessionCurrent(sid,uid))throw Error('Cihaz oturumu değişti.')
    if(cached?.format!==1||cached.uid!==uid||!Number.isSafeInteger(cached.revision)||cached.revision<1||!cached.key||typeof cached.content!=='string')throw Error('Çevrimdışı kayıt hazır değil.')
    cipher=cached.key
    const next=await upgrade(await unlock(cached.content,cipher))
    draftPrefix=await accountDraftPrefix(uid)
    const drafts=await readWorkspaceDrafts(pendingKeys())
-   if(!sessionCurrent(sid,uid))return false
+   if(!sessionCurrent(sid,uid))throw Error('Cihaz oturumu değişti.')
    offlineCacheReady=true
    if(drafts.length)await recoverWorkspaces(drafts,cached,next,sid,uid)
    else enterWorkspace(next,cached.revision)
    state(syncStatus())
    return true
   }catch{
-   if(sid===sessionId){offlineOnly=false;offlineLease='';workspaceUid='';cipher=null;db=null;authScreen('signin','Bu cihazda çevrimdışı kayıt hazır değil. İlk açılış için internet bağlantısı gerekiyor.')}
+   if(sid===sessionId){
+    offlineOnly=false;offlineLease='';workspaceUid='';cipher=null;db=null
+    if(!quiet)authScreen('signin','Bu cihazda çevrimdışı kayıt hazır değil. İlk açılış için internet bağlantısı gerekiyor.')
+   }
    return false
   }
  })()
@@ -760,9 +772,8 @@ function cloud(){
 // A background conflict can wait for an editor to close, never for a user choice.
 async function syncWake(){
  if(networkOffline()){if(db)state(syncStatus());return}
+ if(offlineOpening)return
  if(offlineOnly){
-  if(offlineOpening)await offlineOpening
-  if(!offlineOnly)return syncWake()
   const user=currentFirebaseUser()
   if(user)return resumeOnlineWorkspace(user)
   startAuthObserver();return
@@ -788,7 +799,7 @@ function finishAuthStartup(){
  if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
 }
 function startAuthObserver(){
- if(!startupStarted||fbBooted||networkOffline())return
+ if(!startupStarted||fbBooted||offlineOpening||networkOffline())return
  fbBooted=true
  if(typeof observeFirebaseAuth==='function'){
   observeFirebaseAuth(async user=>{
@@ -808,7 +819,7 @@ function startAuthObserver(){
    // A failed SDK load is not a confirmed sign-out. Retain the local copy.
    try{
     if(!db){
-     const opened=await openOfflineWorkspace()
+     const opened=await openOfflineWorkspace(undefined,true)
      if(!opened&&!db&&authStartupPending)authScreen('signin',error?.code==='odak/firebase-not-configured'?authErrorMessage(error):'Oturum doğrulanamadı. Bağlantını kontrol edip yeniden dene.')
     }
    }finally{finishAuthStartup()}
@@ -817,15 +828,17 @@ function startAuthObserver(){
 }
 const continueStartup=()=>{
  startupStarted=true
- if(networkOffline()){
-  openOfflineWorkspace().then(opened=>{
-   if(!opened&&!db&&!networkOffline()){startAuthObserver();return}
-   if(!opened&&!db)authScreen('signin','İlk giriş için internet bağlantısı gerekiyor.')
-   finishAuthStartup()
+ // A trusted device can show its last verified workspace without waiting for
+ // Firebase/CDN/network traffic, even if the OS reports itself online.
+ if(offlineAccess()||networkOffline()){
+  openOfflineWorkspace(undefined,true).then(opened=>{
+   if(opened||db)finishAuthStartup()
+   if(!networkOffline()){startAuthObserver();return}
+   if(!opened&&!db){authScreen('signin','İlk giriş için internet bağlantısı gerekiyor.');finishAuthStartup()}
   })
   return
  }
- // Keep the loading screen, not the sign-in form, while Firebase restores its session.
+ // Without a trusted local workspace, wait for Firebase behind the splash.
  startAuthObserver()
 }
 if(typeof maybeShowInstallScreen!=='function'||!maybeShowInstallScreen(continueStartup))continueStartup()

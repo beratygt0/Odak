@@ -39,6 +39,15 @@ async function offlineTransaction(mode,action){
 function readOfflineCache(lease){
  return offlineTransaction('readonly',(store,done)=>{const request=store.get(lease);request.onsuccess=()=>done(request.result)})
 }
+// WebKit storage may be suspended on a cold launch. Bound only the read;
+// a late result cannot open a second workspace after online fallback.
+async function readOfflineCacheForStartup(lease){
+ let timer
+ try{return await Promise.race([readOfflineCache(lease),new Promise((_,reject)=>{
+  timer=setTimeout(()=>reject(Error('Cihaz kaydı zaman aşımına uğradı.')),2500)
+ })])}
+ finally{clearTimeout(timer)}
+}
 function removeOfflineCache(lease){
  if(!lease)return Promise.resolve()
  return offlineTransaction('readwrite',store=>{store.delete(lease)}).catch(()=>{})

@@ -2,6 +2,12 @@
 
 Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
 
+## 22 Aralık 2026 — Uzun aradan sonra hızlı PWA açılışı
+
+- Hatırlanan cihaz önce son doğrulanmış şifreli çalışma alanını açar; Firebase ve bulut eşitlemesi arka planda başlar. İnternet var görünse bile geciken SDK/sunucu yüzünden açılış tutulmaz.
+- Eksik/bozuk cihaz kaydında giriş ekranı yanıp sönmeden normal çevrimiçi açılışa dönülür. Cihaz okuma ve token yenileme zaman aşımı geçici bağlantı hatası olarak ele alınır; hesap doğrulama, çıkış ve eşitleme kuralları korunur.
+- Veritabanı ve kullanıcı kayıtlarının şeması değişmedi.
+
 ## 20 Aralık 2026 — iOS PWA üst menü düzeltmesi
 
 - Tam ekran PWA görünümünde üst menü durum çubuğunun güvenli alanının altına yerleştirildi. Odak logosu, bulut durumu, profil ve ayarlar artık ekranın üst sınırında gizlenmemelidir. Alt menü ve masaüstü düzeni korunur.

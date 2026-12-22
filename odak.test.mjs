@@ -122,7 +122,8 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
  const listen=target=>({...node,addEventListener:(name,fn)=>{(events[target+':'+name]||=[]).push(fn)}})
  const documentNode=listen('document'),windowNode=listen('window')
  documentNode.hidden=false
- const document={...documentNode,documentElement:node,body:node,readyState:'loading',querySelector:()=>node,querySelectorAll:()=>[]}
+ const insideNode={...node,hidden:true}
+ const document={...documentNode,documentElement:node,body:node,readyState:'loading',querySelector:selector=>selector==='#inside'?insideNode:node,querySelectorAll:()=>[]}
  const navigator={userAgent:'Desktop',platform:'Linux',onLine:!offline}
  const context=vm.createContext({indexedDB:fakeIndexedDB(offlineRecords,authKeys),navigator,matchMedia:()=>({matches:false}),isSecureContext:false,crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,fetch,console,
   document,sessionStorage:{get length(){return sessionRecords.size},key(i){return [...sessionRecords.keys()][i]??null},getItem(k){return sessionRecords.get(k)??null},setItem(k,v){sessionRecords.set(k,String(v))}},
@@ -130,11 +131,15 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
   setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
  for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.-]+)\?/g)){
-  if(name==='sync.js')context.observeFirebaseAuth=(success,failure)=>{authObserved=success;authFailed=failure}
+  if(name==='sync.js'){
+   context.observeFirebaseAuth=(success,failure)=>{authObserved=success;authFailed=failure}
+   context.getFirebaseToken=async()=>user?.uid==='uid-student-b'?tokenB:tokenA
+   context.currentFirebaseUser=()=>user
+  }
   vm.runInContext(asset(name),context,{filename:name})
  }
- context.getFirebaseToken=async()=>user?.uid==='uid-student-b'?tokenB:tokenA
- context.currentFirebaseUser=()=>user
+ // Wait only for the local restore, never for the simulated Firebase callback.
+ if(!offline)await vm.runInContext('offlineOpening',context)
  return {run:s=>vm.runInContext(s,context),storage,offlineRecords,user,env,jwks,tokenA,tokenB,navigator,
   changeUser(next){user=next},failStorage(v){storageFails=v},
   authResult(next=user){user=next;return authObserved(next)},authFailure(error){return authFailed(error)},
@@ -195,6 +200,91 @@ test('SDK yükleme hatasında önceden doğrulanmış cihaz verisi giriş ekran�
  assert.equal(b.run('offlineOnly'),true)
  assert.equal(b.run('revision'),1)
  assert.equal(b.run('authStartupPending'),false)
+})
+test('Uzun süre kapalı kalan güvenilen cihaz Firebase yanıtı olmadan açılır ve sonradan otomatik eşitlenir',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ await a.run('db.name="Hatırlanan öğrenci";save()')
+ const b=await client(t,{server,storage,offlineRecords,uid:null})
+ assert.equal(b.run('db.name'),'Hatırlanan öğrenci')
+ assert.equal(b.run('gate.hidden'),true)
+ assert.equal(b.run('inside.hidden'),false)
+ assert.equal(b.run('authStartupPending'),false)
+ assert.equal(b.run('offlineOnly'),true)
+ assert.equal(b.fetchCount(),0)
+ b.run('render=()=>{}')
+ await b.run('db.tasks.push({id:"cold-start",name:"Açılış görevi",s:1,d:now(),done:false});save()')
+ assert.equal(b.fetchCount(),0)
+ let release,started
+ const awaiting=new Promise(r=>started=r),blocked=new Promise(r=>release=r)
+ b.setFetch(async(path,init)=>{
+  if(JSON.parse(init.body).action==='read'){started();await blocked}
+  return apiHandler(new Request(host+path,init),b.env,{jwks:b.jwks})
+ })
+ const pending=b.authResult({uid:'uid-student-a',emailVerified:true})
+ await awaiting
+ assert.equal(b.run('gate.hidden'),true)
+ assert.equal(b.run('db.tasks[0].id'),'cold-start')
+ release();await pending
+ assert.equal(b.run('offlineOnly'),false)
+ assert.equal(b.run('dirty'),false)
+ assert.equal(b.run('revision'),3)
+ assert.equal((await b.run('api("read").then(r=>unlock(r.content))')).tasks[0].id,'cold-start')
+})
+test('Cihaz kaydı eksikse giriş ekranı yanıp sönmeden normal Firebase açılışı devam eder',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ offlineRecords.clear()
+ const b=await client(t,{server,storage,offlineRecords})
+ assert.equal(b.run('!!db'),false)
+ assert.equal(b.run('offlineOnly'),false)
+ assert.match(b.run('gate.innerHTML'),/id="startup"/)
+ assert.equal(b.run('authStartupPending'),true)
+ b.run('render=()=>{};authScreen=()=>{throw Error("unexpected sign-in")}')
+ await b.authResult()
+ assert.equal(b.run('revision'),1)
+ assert.equal(b.run('authStartupPending'),false)
+ assert.equal(offlineRecords.size,1)
+})
+test('Hızlı cihaz açılışından sonra doğrulanmış oturum yoksa veya e-posta doğrulanmamışsa yerel hesap kapanır',async t=>{
+ const server=await fixture(t)
+ for(const next of [null,{uid:'uid-student-a',emailVerified:false}]){
+  const storage=new Map(),offlineRecords=new Map()
+  const a=await client(t,{server,storage,offlineRecords})
+  a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+  // Each iteration uses an existing remote account after the first one.
+  a.run('render=()=>{};authScreen=()=>{}')
+  if(!next)await prepareWorkspace(a)
+  else await a.run('openFirebaseWorkspace(currentFirebaseUser())')
+  const b=await client(t,{server,storage,offlineRecords,uid:null})
+  assert.equal(b.run('!!db'),true)
+  b.run('authScreen=()=>{};verifyScreen=()=>{}')
+  await b.authResult(next)
+  assert.equal(b.run('!!db'),false)
+  assert.equal(b.run('offlineAccess()'),null)
+  assert.equal(b.fetchCount(),0)
+ }
+})
+test('Geciken Firebase token yenilemesi yerel hesabı kapatmaz ve bir sonraki eşitlemeye izin verir',async t=>{
+ const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
+ const a=await client(t,{server,storage,offlineRecords})
+ a.run('setOfflineAccess(currentFirebaseUser().uid,true)')
+ await prepareWorkspace(a)
+ const b=await client(t,{server,storage,offlineRecords})
+ b.run('let originalToken=getFirebaseToken, originalTimeout=setTimeout;getFirebaseToken=()=>new Promise(()=>{});setTimeout=(fn,ms)=>originalTimeout(fn,ms===10000?0:ms)')
+ await b.authResult()
+ assert.equal(b.run('!!db'),true)
+ assert.equal(b.run('offlineOnly'),true)
+ assert.equal(b.run('offlineResuming'),false)
+ assert.equal(b.fetchCount(),0)
+ b.run('getFirebaseToken=originalToken;setTimeout=originalTimeout;render=()=>{}')
+ await b.events['window:focus'][0]()
+ assert.equal(b.run('offlineOnly'),false)
+ assert.equal(b.run('revision'),1)
 })
 test('Açılış ekranı DOM hazır olduğunda hata göstermez; yalnız uzun beklemede yeniden deneme sunar',()=>{
  const messages={textContent:'Odak açılıyor…'},retry={hidden:true,onclick:null,getAttribute(){},setAttribute(){},addEventListener(_event,fn){this.onclick=fn}}
