@@ -1,6 +1,6 @@
 # Odak — geliştirme yol haritası
 
-**Durum: 22 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.4.1) farklı kavramlardır.
+**Durum: 23 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.5.0) farklı kavramlardır.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
@@ -9,7 +9,7 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Altyapı, Firebase hesap akışı, otomatik bulut eşitlemesi, cihazda çevrimdışı açılış ve beş ana menü canlıda.
 - Kaynaklar, konu listesi ve tekrarlar için ilk geliştirme uygulandı; **bu sistemler henüz bitmiş değil**.
 - **Aktif aşama: Kaynaklar ve tekrarlar.** Kullanım akışları yeterince iyi hale gelmeden kronometreye geçilmeyecek.
-- En son kod güncellemesi: kayıtlı cihazın Safari'ye ihtiyaç duymadan hızlı açılışını hedefleyen yerel-öncelikli PWA açılışı, 77/77 otomatik test ve başarılı üretim dağıtımı (`40590ebe`). Uzun süre kapalı iPhone PWA'nın gerçek cihaz testi bekliyor.
+- En son geliştirme: 8.5 — statik rota ayrımı, şifreleme, hesap hız sınırı ve hesap kurtarma noktası. Uzun süre kapalı iPhone PWA'nın gerçek cihaz testi bekliyor.
 
 ## 16 sistemin durumu
 
@@ -83,7 +83,7 @@ Diğer temel işlevler tamamlandıktan sonra geliştirilecek. Şimdilik boş men
 ### 8 — Erken erişime hazırlık
 
 - Gerçek iOS/Android/masaüstü ve çoklu cihaz testleri, yavaş ağ, veri bütünlüğü, erişilebilirlik ve performans.
-- API kötüye kullanım sınırları, hesap depolama kapasitesi ve D1 kurtarma planını sonuçlandır.
+- 8.5 hesap hız sınırı, hesap kurtarma noktası ve şifreleme uygulandı; gerçek D1/Worker CPU, büyüme ve kötüye kullanım ölçümleri ile tam sağlayıcı kurtarma denemesi bekliyor.
 - Eski test hesaplarını temizleme: kapsam Firebase kimlikleri ile bunlara bağlı çalışma kayıtlarının tek hesap yaşam döngüsü olarak ele alınmasıdır. D1, üretim projesi ve şema korunacak. Kesin silme kapsamı/zamanı ve geri dönüş planı belirlenmeden işlem yapılmaz; eski çevrimdışı istemcinin silinmiş veriyi yeniden oluşturmaması doğrulanır. 23 Aralık 2026 onayıyla D1 packed-v2 üretimde tek seferlik eski kayıt temizliğini uyguladı. 23 Aralık doğrulamasında main ve preview çalışma kaydı sayısı 0. Firebase Authentication'daki iki eski kullanıcı da kalıcı olarak silindi; kullanıcı listesi 0. Eski hesap ve ilişkili çalışma kaydı temizliği tamamlandı.
 - Erken erişim duyurusu, hazır olduğumuza dair ayrı ürün kararıyla yapılır.
 
@@ -91,7 +91,7 @@ Diğer temel işlevler tamamlandıktan sonra geliştirilecek. Şimdilik boş men
 
 - 8.4: Ağ aktarımında ikili paket; Base64 yükü yeni istemcide kaldırıldı. 8.4.1 ile gereksiz eski 8.3 ağ uyumu kaldırıldı; mevcut yerel kayıtlar korunur.
 - 8.3: Hesap başına 1,8 MB ikili GZIP/ham depolama üst sınırı kodda uygulanıyor. Uygulama şifrelemesi ve D1 Base64 ek yükü kaldırıldı. Gerçek CPU ve depolama büyümesi erken erişim öncesi ölçülecek.
-- API hız sınırı, abuse/rate limiting, şema doğrulaması ve D1 yedek/kurtarma testi ayrıca değerlendirilecek.
+- 8.5: API rate limit (60/dakika, 1.000/gün/hesap), hesap bazlı tek şifreli kurtarma noktası, _routes.json ve anahtar sürümü yönetimi eklendi. DDoS/anonim istek sınırı, kapsamlı şema doğrulaması, gerçek performans ve sağlayıcı felaket kurtarma denemesi ayrıca değerlendirilecek.
 - Ücretli plan, veritabanı kapasitesi artırımı ve özel domain beklemede. Ücretsiz kullanım sürüyor; kotalar ve maliyet değişimleri izlenir.
 - Yerleşik AI, native mağaza uygulaması, reklam, ücretli abonelik ve yönetici paneli erken erişim için öncelik değildir.
 

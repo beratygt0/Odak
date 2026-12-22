@@ -2,6 +2,13 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.5 altyapı dayanıklılığı
+
+- Yalnız /api/* Worker üzerinden; statik varlıkları Pages kotasından ayrı tutan _routes.json her iki dağıtım paketine eklendi.
+- Sıkıştırılmış pakete Worker tarafında AES-256-GCM, HKDF hesap anahtarı, revizyon bağlama, 30 bayt ek yük; yeni anahtar Secret, sahibi onaylı şifreli GitHub kurtarma yedeği. Eski BLOB'lar ilk okuma/yazma ile kayıpsız geçiş; yeni veri sıfırlaması yok.
+- Hesap başına 60/dakika, 1.000/gün D1 atomik hız sınırı ve istemcide Retry-After.
+- Tek şifreli hesap kurtarma noktası; 6 saatlik aralık, revizyon kontrollü kullanıcı kurtarması, hesap silinince kopya da silinir. Aktif 1,8 MB sınırı ve ikili aktarım korunur.
+
 ## 23 Aralık 2026 — 8.4.1 erken erişim protokol sadeleştirmesi
 
 - Eski 8.3 JSON/Base64 okuma ve yazma desteği kaldırıldı; güncel ikili aktarım tek yol. Küçük kontrol isteklerinin sınırı 4 KB.

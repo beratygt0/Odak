@@ -5,20 +5,20 @@
 | Sistem | İçerik |
 | --- | --- |
 | Firebase Authentication | Google/e-posta kimliği, UID, doğrulama ve oturum |
-| Cloudflare D1 (`odak-yks-db`, binding `DB`) | Hesabın kayıpsız sıkıştırılmış ikili çalışma durumu ve revizyonu |
+| Cloudflare D1 (`odak-yks-db`, binding `DB`) | Hesabın sıkıştırılmış ve AES-GCM ile şifrelenmiş çalışma durumu, revizyonu ve tek kurtarma noktası |
 | Tarayıcı/PWA IndexedDB | Güvenilen cihazda son onaylı sıkıştırılmış kayıt ve revizyon |
 | localStorage | Cihaz erişim işareti, sıkıştırılmış bekleyen taslaklar, yerel tercihler |
 | Cache Storage | Yalnız sürümlü statik uygulama kabuğu |
 
 Firestore kullanılmaz. D1'e parola, ayrı e-posta tablosu, kod veya görsel yazılmaz. Görünen ad, hedef ve çalışma verileri özel kullanıcı verisi olmaya devam eder; sıkıştırma şifreleme değildir.
 
-## Fiziksel şema ve biçim (8.3)
+## Fiziksel şema ve biçim (8.5)
 
 Mevcut `study(id,revision,content,changed)` tablosu korunur: id TEXT PRIMARY KEY, revision INTEGER, content TEXT (eski SQLite kolon bildirimi), changed INTEGER, WITHOUT ROWID. SQLite dinamik tip kullanır: yeni kayıtlarda content gerçek **BLOB** olarak bağlanır. Fiziksel tip `typeof(content) = 'blob'` olmalıdır.
 
 - `id = SHA-256("firebase:" + uid)`; revision ilk kayıtta 1, her başarılı yazmada +1; changed Unix saniye.
 - Bir bayt paket başlığı: 0 = ham UTF-8 JSON, 1 = GZIP sıkıştırılmış UTF-8 JSON. GZIP yalnız daha küçük olduğunda seçilir. İstemci native CompressionStream/DecompressionStream kullanır; ek bağımlılık yoktur. GZIP okuyamayan eski tarayıcıların güncellenmesi gerekebilir.
-- Güncel istemci çalışma verisini ağda doğrudan ikili baytlarla aktarır; Base64 yalnız yerel string depolamada ve standart kimlik tokenlarında kalır. Eski 8.3 ağ protokolü 8.4.1 ile kaldırıldı. D1'de Base64 değil ikili içerik bulunur. Uygulama katmanında AES-GCM, anahtar türetme ve anahtar saklama kaldırıldı. Bu veri herkese açık değildir: Firebase doğrulaması ve HTTPS korunur; yetkili veritabanı yöneticisi veriyi açabilir.
+- Güncel istemci çalışma verisini ağda doğrudan ikili baytlarla aktarır; Base64 yalnız yerel string depolamada ve standart kimlik tokenlarında kalır. Eski 8.3 ağ protokolü 8.4.1 ile kaldırıldı. D1'de Base64 değil ikili içerik bulunur. 8.5, sıkıştırma sonrası AES-256-GCM şifrelemesini Worker tarafında uygular. İkili aktarım aynıdır; HTTPS ve Firebase doğrulaması korunur. Yalnız D1 erişimi olan kişi veriyi açamaz; Worker/anahtar yetkisi olan kişi açabilir. Bu uçtan uca şifreleme değildir.
 - Hesap verisi ve taslaklar için üst açılmış boyut sınırları sırasıyla 12 MiB ve 32 MiB; açarken akış boyutu denetlenir. Sunucu paket başlığını/uzunluğunu denetler, iç JSON'u ayrıntılı doğrulamaz.
 
 ## 23 Aralık 2026 — Tek seferlik onaylı sıfırlama
@@ -27,6 +27,14 @@ Mevcut `study(id,revision,content,changed)` tablosu korunur: id TEXT PRIMARY KEY
 
 Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimliklerin silindiğini kanıtlamaz. Önizleme D1'i ayrıdır; temizliğin uygulanıp uygulanmadığı her ortam için doğrulanır. Sağlayıcı Time Travel kopyaları kendi saklama sürelerine tabidir. Yeni sürümden sonra eski uygulama sürümüne geri dönmek yeni BLOB'ları okuyamaz: ileri uyumlu düzeltme yap, eski protokolü yeniden açma.
 
+## Şifreleme ve hesap bazlı kurtarma (8.5)
+
+- BLOB: 1 bayt işaret (2), 1 bayt anahtar sürümü, 12 bayt rastgele nonce, AES-GCM şifreli sıkıştırılmış içerik ve 16 bayt doğrulama etiketi. Ek yük **30 bayt**. HKDF-SHA256 ile hesap kimliğine özel anahtar, AAD ile hesap kimliği/revizyon/sürüm bağlanır.
+- Aktif anahtar sürümü varsayılan 1; `ODAK_DATA_KEY_1` güvenli 32 baytlık hex Secret, `ODAK_DATA_KEY_VERSION` ileride yeni sürüm seçer. D1 yalnız geri döndürülemez anahtar doğrulama özeti tutar; yanlış/eksik anahtarda yazma durur. Önceki anahtarlar bulunmadan eski şifreli kayıt açılamaz. Rotasyon/kurtarma [BACKUP.md](BACKUP.md).
+- Mevcut 8.3/8.4 plaintext BLOB'ları silinmez; ilk başarılı okumada aynı revizyonla şifrelenir veya yeni kayıtta şifreli biçime taşınır. Sağlık kontrolü ile yeni tablolar/trigger'lar hazırlanır; eski düz BLOB yazmaları reddedilir. Soğuk hesaplar ilk okuma/yazmaya kadar eski biçimde kalabilir; toplu sıfırlama yoktur.
+- `study_backup`: id başına en fazla bir şifreli kopya (revision, content, changed, captured). İlk kayıtta oluşturulur; 6 saatten sonra sonraki başarılı güncelleme öncesindeki doğrulanmış çalışma durumu atomik olarak saklanır. Arıza halinde bozuk kopya sağlam yedeği ezmez. D1 fiziksel depolaması en çok yaklaşık iki katına çıkar; hesap başı aktif paket limiti değişmez. Bu nokta tüm geçmişi veya yeni kaydedilmemiş yerel taslakları garanti etmez.
+- Kurtarma isteği yalnız doğrulanmış hesabın yedeğini döndürür. İstemci tarihi gösterip açık onay alır, geçmiş çalışan kronometreyi başlatmaz; güncel revizyonla normal CAS kaydı yapar. Çakışırsa tekrar istenir; başka cihazın bekleyen taslağı otomatik birleştirme kurallarına tabidir. Hesap silindiğinde çalışma ve kurtarma satırı atomik silinir.
+
 ## Kimlik doğrulama ve API
 
 - Firebase Bearer ID token Google Secure Token JWKS RSA anahtarları ve Web Crypto ile RS256 imza, kid, iss, aud, sub, exp, iat, auth_time (30 saniye saat toleransı) kontrolünden geçer. JWKS 5 dakika–6 saat önbelleklenir. email_verified true şarttır. Kimlik yalnız doğrulanmış uid üzerinden belirlenir.
@@ -34,19 +42,20 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 
 | İstek | Sonuç |
 | --- | --- |
-| GET /api/health | ready, version 8.4.1, transport binary-v1, storage packed-v2, resetAt, sync auto-v2, offline trusted-v2, firebaseAuth |
+| GET /api/health | ready, version 8.5.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery checkpoint-v1, rateLimit account-v1, resetAt, sync auto-v2, offline trusted-v2, firebaseAuth |
 | POST /api/cloud · read | Accept: application/octet-stream ile ikili içerik ve X-Odak-Revision; satır yoksa 404 |
 | POST /api/cloud · save, revision 0 | INSERT OR IGNORE; başarılıysa revision 1 |
 | POST /api/cloud · save, güncel revision | UPDATE id + revision şartı, yeni revision |
-| POST /api/cloud · remove, pozitif revision | Yalnız eşleşen hesap satırını sil |
+| POST /api/cloud · recovery | İkili kurtarma kopyası; güncel revizyon, yedek revizyonu ve tarih üstbilgileri; yoksa 404 |
+| POST /api/cloud · remove, pozitif revision | Yalnız eşleşen hesap satırını ve kurtarma kopyasını sil |
 | POST /api/cloud · key veya transfer | Kaldırıldı, 410 |
 
-Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octet-stream gövdesi, X-Odak-Format: packed-v2 ve X-Odak-Revision üstbilgileriyle yapılır. Eski 8.3 JSON yazmaları ve ikili yanıt istemeyen okumalar reddedilir; doğrulanmış Bearer, mevcutsa aynı origin/sec-fetch-site şartları, parametreli SQL, no-store/nosniff/no-referrer korunur. 400 geçersiz girdi; 401 token veya eski oturum; 403 yetki/doğrulama; 405 yöntem; 409 revizyon çakışması; 410 eski işlem; 413 boyut; 426 eski protokol; 503 geçici hata.
+Okuma/kurtarma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octet-stream gövdesi, X-Odak-Format: packed-v2 ve X-Odak-Revision üstbilgileriyle yapılır. Eski 8.3 JSON yazmaları ve ikili yanıt istemeyen okumalar reddedilir; doğrulanmış Bearer, mevcutsa aynı origin/sec-fetch-site şartları, parametreli SQL, no-store/nosniff/no-referrer korunur. 400 geçersiz girdi; 401 token veya eski oturum; 403 yetki/doğrulama; 405 yöntem; 409 revizyon çakışması; 410 eski işlem; 413 boyut; 422 bozuk şifreli kayıt; 426 eski protokol; 429 hız sınırı + Retry-After; 503 geçici hata veya eksik/yanlış anahtar.
 
 ### Kapasite
 
-- Hesap başına azami **1.800.000 bayt (1,8 MB) sıkıştırılmış ikili veri**; yeni ikili yazma gövdesi azami 1.800.000 bayt, okuma/silme JSON gövdesi azami 4.096 bayt. D1 satır üst sınırının altında pay bırakılır. Sabit alan ayrılmaz; verinin gerçek boyutu kullanılır. Sıkıştırma kazancı içeriğe göre değişir.
-- Görünür sayfada 5 dakikalık yoklama, focus/online/görünürlük tetikleyicileri. Kronometre için saniyelik çağrı yok. Ayrı sunucu rate limiter henüz yok.
+- Hesap başına azami **1.800.000 bayt (1,8 MB) sıkıştırılmış ikili veri**; yeni ikili yazma gövdesi azami 1.800.000 bayt, okuma/silme JSON gövdesi azami 4.096 bayt. D1 aktif BLOB üst sınırı şifreleme dahil 1.800.030 bayttır; aynı boyuta kadar ayrı kurtarma satırı olabilir. D1 satır üst sınırının altında pay bırakılır. Sabit alan ayrılmaz; verinin gerçek boyutu kullanılır. Sıkıştırma kazancı içeriğe göre değişir.
+- Görünür sayfada 5 dakikalık yoklama, focus/online/görünürlük tetikleyicileri. Kronometre için saniyelik çağrı yok. Doğrulanmış hesap başına sabit UTC dakika penceresinde 60, UTC gününde 1.000 sunucu işlemi; D1 atomik sayaçları cihazlar/Worker örnekleri arasında ortaktır. 429 sonrasında istemci Retry-After bekler ve taslak korunur. Sayaç satırı hesabın silinmesinde aynı gün yeniden oluşturma yoluyla sınırın aşılmasını önlemek için geçici tutulur; sonraki gün ilk yetkili işlem eski sayaçları temizler. Her kabul edilen API çağrısı bir ek D1 sayaç yazmasıdır; reddedilmiş çağrı da Worker kotasına sayılabilir. Bu bir DDoS koruması değildir.
 - Gerçek ücretsiz plan kapasitesi, trafik ve büyük veride CPU süresi ayrıca ölçülmeli. BLOB ve doğrudan ikili aktarım Base64 depolama/ağ ek yükünü kaldırır (Base64 gövdesine göre yaklaşık %25 daha az ağ verisi); tüm hesap durumu revizyon başına hâlâ tek satırdır.
 
 ## Otomatik eşitleme
@@ -90,4 +99,4 @@ Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octe
 
 ## Açık teknik riskler
 
-Ürün şeması istemcide çözülür; Worker paket başlığını ve boyutunu ve revizyonu denetler, iç JSON'u ayrıntılı doğrulamaz. XSS/erişim güvenliği, API kötüye kullanım, hesap limiti, çoklu cihaz, gerçek iOS/Android depolama, D1 felaket kurtarma ve yedek sahipliği ayrı inceleme gerektirir. Bağımsız kapsamlı üçüncü taraf güvenlik incelemesi doğrulanmış değildir. Plan [ROADMAP.md](ROADMAP.md), kurtarma [BACKUP.md](BACKUP.md).
+Ürün şeması istemcide çözülür; Worker paket başlığını ve boyutunu ve revizyonu denetler, iç JSON'u ayrıntılı doğrulamaz. XSS/erişim güvenliği, dağıtık API kötüye kullanımı, gerçek CPU ve kota ölçümleri, çoklu cihaz, gerçek iOS/Android depolama ve felaket kurtarma denemesi ayrı inceleme gerektirir. Bağımsız kapsamlı üçüncü taraf güvenlik incelemesi doğrulanmış değildir. Plan [ROADMAP.md](ROADMAP.md), kurtarma [BACKUP.md](BACKUP.md).

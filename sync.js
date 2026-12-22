@@ -1,6 +1,6 @@
 'use strict'
 const gate=$('#gate'),inside=$('#inside'),utf=new TextEncoder()
-let revision=0,writing=false,dirty=false,conflict=false,reading=false,deleting=false,sessionId=0
+let revision=0,writing=false,dirty=false,conflict=false,reading=false,deleting=false,sessionId=0,apiRetryUntil=0
 let authView='signin',fbBooted=false,authStartupPending=true,startupStarted=false
 // Pending changes use the same compact, versioned binary format as cloud snapshots.
 let workspaceUid='',draftPrefix='',draftKey='',draftTail=Promise.resolve(),draftVersion=0,durableVersion=-1,baseSnapshot=null,opening=null,recoveryKeys=[],retryTimer=null,syncProblem='',pendingWriteId=''
@@ -17,6 +17,7 @@ async function accountDraftPrefix(uid){
 }
 function resetWorkspaceOpening(uid){
  const sid=++sessionId
+ if(workspaceUid!==uid)apiRetryUntil=0
  workspaceUid=uid;draftKey='';draftPrefix='';draftVersion=0;durableVersion=-1;baseSnapshot=null;draftTail=Promise.resolve();recoveryKeys=[];syncProblem='';pendingWriteId='';clearRetry()
  dirty=conflict=writing=reading=false;offlineCacheReady=false
  gate.hidden=false;inside.hidden=true
@@ -223,13 +224,13 @@ function syncStatus(){
 }
 function state(t){const n=$('#cloud');if(n){n.textContent=t;n.classList.toggle('retry',/bekliyor|kaydedilemedi|Kaydedilemedi|bulunamadı|sınırına|Eşitleme hatası/.test(t))}}
 function clearRetry(){if(retryTimer!==null){clearTimeout(retryTimer);retryTimer=null}}
-function scheduleRetry(){
+function scheduleRetry(delay=5000){
  if(retryTimer!==null)return
  const sid=sessionId
  retryTimer=setTimeout(()=>{
   retryTimer=null
   if(sid===sessionId&&dirty&&!document.hidden&&!dlg.open)push()
- },5000)
+ },Math.max(delay,apiRetryUntil-Date.now(),0))
 }
 const hex=buf=>Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('')
 const packedLimit=1800000,expandedLimit=32*1024*1024,cloudExpandedLimit=12*1024*1024
@@ -287,6 +288,7 @@ async function buildHeaders(forceRefresh=false,uid=workspaceUid,sid=sessionId){
  return {'Content-Type':'application/json',Authorization:'Bearer '+token}
 }
 async function api(action,content,rev=revision,retried=false,uid=workspaceUid,sid=sessionId){
+ if(Date.now()<apiRetryUntil)throw Object.assign(Error('Çok fazla işlem yapıldı. Kayıtların korunuyor; eşitleme yeniden denenecek.'),{status:429,code:'rate_limited'})
  if(action==='save'&&(!(content instanceof Uint8Array)||content.byteLength>packedLimit))throw Error('Hesap verisi sınırına ulaştı. Daha fazla kayıt eklenemiyor.')
  let r,headers
  try{headers=await buildHeaders(retried,uid,sid)}
@@ -298,7 +300,7 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
   headers['X-Odak-Revision']=String(rev)
   body=content
  }else{
-  if(action==='read')headers.Accept='application/octet-stream'
+  if(action==='read'||action==='recovery')headers.Accept='application/octet-stream'
   body=JSON.stringify({format:'packed-v2',action,revision:rev})
  }
  try{r=await fetch('/api/cloud',{method:'POST',headers,cache:'no-store',body,signal:AbortSignal.timeout(15000)})}
@@ -307,10 +309,16 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
  if(!r.ok){
   let payload={}
   try{payload=await r.json()}catch{}
+  if(r.status===429&&sessionCurrent(sid,uid)){
+   const seconds=Number(r.headers.get('retry-after'))
+   apiRetryUntil=Date.now()+1000*(Number.isFinite(seconds)&&seconds>0?Math.min(seconds,86400):60)
+  }
   const messages={
    400:'İstek tamamlanamadı. Bilgileri kontrol edip yeniden dene.',
    401:payload.error==='reauth_required'?'Odak yenilendi. Lütfen yeniden giriş yap.':'Oturum süresi doldu. Lütfen yeniden giriş yap.',
    426:'Odak güncellendi. Uygulamayı yeniden aç.',
+   422:'Bulut kaydı okunamadı. Veri kurtarmayı kullanabilirsin.',
+   429:'Çok fazla işlem yapıldı. Kayıtların korunuyor; eşitleme yeniden denenecek.',
    403:payload.error==='email_not_verified'?'Devam etmek için e-posta adresini doğrulamalısın.':'Giriş bilgisi doğrulanamadı. Yeniden giriş yapmayı dene.',
    404:'Hesap kaydı bulunamadı.',
    409:'Bulut kaydı güncellendi. Eşitleme tekrar deneniyor.',
@@ -322,13 +330,19 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
   error.status=r.status;error.code=payload.error||'';throw error
  }
  try{
-  if(action==='read'){
+  if(action==='read'||action==='recovery'){
    if(r.headers.get('content-type')!=='application/octet-stream')throw Error()
    const rev=r.headers.get('x-odak-revision')||''
    if(!/^[1-9]\d*$/.test(rev)||!Number.isSafeInteger(Number(rev))||Number(r.headers.get('content-length'))>packedLimit)throw Error()
    const bytes=new Uint8Array(await r.arrayBuffer())
    if(bytes.length>packedLimit)throw Error()
-   return {revision:Number(rev),content:bytes}
+   const result={revision:Number(rev),content:bytes}
+   if(action==='recovery'){
+    const previous=r.headers.get('x-odak-backup-revision')||'',changed=r.headers.get('x-odak-backup-changed')||''
+    if(!/^[1-9]\d*$/.test(previous)||!Number.isSafeInteger(Number(previous))||Number(previous)>result.revision||!/^[1-9]\d*$/.test(changed)||!Number.isSafeInteger(Number(changed)))throw Error()
+    result.backupRevision=Number(previous);result.changed=Number(changed)
+   }
+   return result
   }
   return await r.json()
  }catch{const error=new Error('Sunucudan beklenmeyen bir yanıt alındı. Daha sonra yeniden dene.');error.status=0;throw error}
@@ -398,10 +412,11 @@ async function push(){
   dirty=true
   if(e.code==='reauth_required'){logout(e.message,true);return}
   if([401,403,404].includes(e.status))revokeOfflineAccess(uid)
-  if(e.status===404){conflict=true;syncProblem='Hesap kaydı bulunamadı'}
+  if(e.status===429){syncProblem='Eşitleme bekliyor';scheduleRetry()}
+  else if(e.status===404){conflict=true;syncProblem='Hesap kaydı bulunamadı'}
   else if(e.status!==0)syncProblem=e.status===413||e.message.includes('sınırına')?'Kayıt sınırına ulaşıldı':'Eşitleme hatası · Tekrar dene'
   // Network failures remain queued; explicit non-network errors must be visible.
-  if(e.status!==0)toast(e.message)
+  if(e.status!==0&&e.status!==429)toast(e.message)
  }finally{
   if(sid===sessionId){writing=false;state(syncStatus());if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()}
  }
@@ -424,7 +439,7 @@ async function pull(){
  }catch(e){
   if(!sessionCurrent(sid,uid))return
   if([404,401,403].includes(e.status)&&!dirty&&!writing)logout()
-  else state('Bağlantıyı denetle')
+  else state(e.status===429?'Eşitleme bekliyor':'Bağlantıyı denetle')
  }finally{if(sid===sessionId)reading=false}
 }
 const googleIcon='<svg class="g-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.57-5.15 3.57-8.83z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.45 1.14-4.06 1.14-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.28 14.29a7.2 7.2 0 0 1 0-4.58v-3.1H1.28a12 12 0 0 0 0 10.78l4-3.1z"/><path fill="#EA4335" d="M12 4.76c1.76 0 3.34.6 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1c.95-2.84 3.6-4.95 6.72-4.95z"/></svg>'
@@ -674,7 +689,9 @@ function openFirebaseWorkspace(user){
     throw e
    }
    if(!sessionCurrent(sid,uid))return
-   const next=await upgrade(await unpackState(remote.content))
+   let next
+   try{next=await upgrade(await unpackState(remote.content))}
+   catch{throw Object.assign(Error('Bulut kaydı okunamadı.'),{code:'storage_corrupt',status:422})}
    if(!sessionCurrent(sid,uid))return
    await cacheOfflineBase(next,remote.revision,sid,uid)
    if(!sessionCurrent(sid,uid))return
@@ -687,10 +704,11 @@ function openFirebaseWorkspace(user){
   }catch(e){
    if(!sessionCurrent(sid,uid))return
    db=null
-   if([0,502,503].includes(e.status)&&await openOfflineWorkspace(uid))return
+   if([0,429,502,503].includes(e.status)&&await openOfflineWorkspace(uid))return
    if([401,403,404].includes(e.status))revokeOfflineAccess(uid)
    if(e.code==='reauth_required'){await signOutFirebase().catch(()=>{});return authScreen('signin','',e.message)}
    if(e.code==='email_not_verified')return verifyScreen(user,e.message)
+   if(e.code==='storage_corrupt')return recoveryScreen(user,e.message)
    authScreen('signin',e.message||'Hesap açılamadı. Bağlantını kontrol edip yeniden dene.')
   }
  })()
@@ -771,10 +789,66 @@ function logout(message='',signOut=true){
  const priorUid=workspaceUid
  if(priorUid)revokeOfflineAccess(priorUid)
  offlineOnly=false;offlineLease='';offlineCacheReady=false
- sessionId++;db=null;revision=0;dirty=conflict=reading=writing=false;page='';planDate='';dlg.close();dlg.innerHTML='';main.innerHTML='';$('#prefs').innerHTML='';$('#msg').textContent='';deleting=false
+ sessionId++;db=null;revision=0;apiRetryUntil=0;dirty=conflict=reading=writing=false;page='';planDate='';dlg.close();dlg.innerHTML='';main.innerHTML='';$('#prefs').innerHTML='';$('#msg').textContent='';deleting=false
  workspaceUid='';draftPrefix='';draftKey='';baseSnapshot=null;draftVersion=0;durableVersion=-1;draftTail=Promise.resolve();opening=null;recoveryKeys=[];syncProblem='';pendingWriteId='';clearRetry()
  if(signOut&&typeof signOutFirebase==='function')signOutFirebase().catch(()=>{})
  authScreen('signin','',message)
+}
+
+function recoveryScreen(user,message='Bulut kaydı okunamadı.'){
+ gate.hidden=false;inside.hidden=true
+ gate.innerHTML='<div class="welcome"><div class="welcomeBody"><h1>Veri kurtarma</h1><p id="recoveryProblem" role="status"></p><button type="button" class="primary full" id="restoreBackup">Kurtarma kopyasını kullan</button><button type="button" class="soft full" id="retryWorkspace">Tekrar dene</button><button type="button" class="text full" id="exitRecovery">Çıkış yap</button></div></div>'
+ $('#recoveryProblem').textContent=message
+ $('#restoreBackup').onclick=()=>recoverAccount(user,$('#recoveryProblem'),$('#restoreBackup'))
+ $('#retryWorkspace').onclick=()=>openFirebaseWorkspace(user)
+ $('#exitRecovery').onclick=()=>logout()
+}
+async function recoverAccount(user,problem,button){
+ const sid=sessionId,uid=workspaceUid
+ const report=message=>{if(sessionCurrent(sid,uid)&&problem)problem.textContent=message}
+ if(!user||user.uid!==uid||!sessionCurrent(sid,uid)||offlineNow())return report('Veri kurtarma için internet bağlantısı gerekiyor.')
+ if(writing||reading||dirty||deleting||db?.timer?.start)return report('Önce çalışmanı ve bulut eşitlemesini tamamla.')
+ if(db){try{if(pendingKeys().length)return report('Cihazdaki bekleyen kayıtlar eşitlenmeden kurtarma yapılamaz.')}catch{return report('Cihaz kayıtları kontrol edilemedi.')}}
+ const wasOpen=!!db
+ let submitted=false
+ reading=true;if(button)button.disabled=true
+ try{
+  const point=await api('recovery',undefined,revision,false,uid,sid)
+  if(!sessionCurrent(sid,uid))return
+  const restored=await upgrade(await unpackState(point.content))
+  if(!restored||!['sessions','books','tasks','topics','tests'].every(k=>Array.isArray(restored[k])))throw Error('Kurtarma kaydı okunamadı.')
+  // Never restart a historical running timer.
+  restored.timer=zero()
+  const when=new Date(point.changed*1000).toLocaleString('tr-TR')
+  if(!confirm(when+' tarihli çalışma verilerine dönülecek. Sonraki bulut değişiklikleri geri alınır; diğer cihazlardaki bekleyen kayıtlar tekrar eşitlenebilir. Devam edilsin mi?'))return
+  if(!sessionCurrent(sid,uid)||dirty||writing||deleting||db?.timer?.start||wasOpen&&pendingKeys().length)return report('Çalışma alanı değişti. Yeniden dene.')
+  const content=await packBytes(JSON.stringify(restored))
+  if(!sessionCurrent(sid,uid)||dirty||writing||deleting||db?.timer?.start||wasOpen&&pendingKeys().length)return report('Çalışma alanı değişti. Yeniden dene.')
+  // Block edits while committing the explicitly accepted revision.
+  submitted=true;writing=true;reading=false;gate.hidden=false;inside.hidden=true
+  gate.innerHTML='<p class="opening">Çalışma verilerin geri yükleniyor…</p>';dlg.close()
+  const result=await api('save',content,point.revision,false,uid,sid)
+  if(!sessionCurrent(sid,uid))return
+  if(result.revision!==point.revision+1)throw Error('Kurtarma doğrulanamadı.')
+  await cacheOfflineBase(restored,result.revision,sid,uid)
+  if(!sessionCurrent(sid,uid))return
+  writing=false;reading=false
+  if(pendingKeys().length){
+   // A draft on another tab (or during a damaged startup) is not discarded.
+   db=null;await openFirebaseWorkspace(user)
+  }else enterWorkspace(restored,result.revision)
+  if(typeof toast==='function'&&db)toast('Kurtarma kopyası geri yüklendi.')
+ }catch(e){
+  if(!sessionCurrent(sid,uid))return
+  const message=e.status===404?'Henüz bir kurtarma kopyası yok.':e.status===409?'Bulut verisi değişti. Kurtarmayı yeniden başlat.':e.message||'Kurtarma tamamlanamadı.'
+  if(submitted){
+   writing=false;reading=false
+   if(wasOpen&&db){gate.hidden=true;inside.hidden=false;account();$('#eraseError').textContent=message}
+   else recoveryScreen(user,message)
+  }else report(message)
+ }finally{
+  if(sid===sessionId){reading=false;writing=false;if(button)button.disabled=false;if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()}
+ }
 }
 
 function account(){
@@ -787,11 +861,13 @@ function account(){
   <div class="left"><span class="pill">${provider}</span>${user?.emailVerified?'<span class="pill ok-pill">Doğrulandı</span>':''}</div></div>
   <button class="primary full" id="continue">Çalışmaya dön</button>
   ${accessEnabled?`<small class="install-note">${offlineCacheReady?'Bu cihazda çevrimdışı erişim hazır.':'Çevrimdışı cihaz kaydı henüz hazır değil.'}</small>`:''}
+  <button class="soft full" id="restoreBackup" ${offlineNow()?'disabled':''}>Veri kurtarma</button>
   <button class="text full" id="exit">Çıkış yap</button>
   <button class="red full" id="erase" ${offlineNow()?'disabled':''}>Hesabı sil</button>
   <p class="red erase-error" id="eraseError" role="status" aria-live="polite"></p>`
  if(!dlg.open)dlg.showModal()
  $('#continue').onclick=()=>dlg.close()
+ $('#restoreBackup').onclick=()=>recoverAccount(user,$('#eraseError'),$('#restoreBackup'))
  $('#exit').onclick=()=>{
   if(writing||deleting||reading||dirty&&durableVersion!==draftVersion){$('#exit').textContent='Önce kaydı güvene al';return}
   if(confirm(dirty?'Buluta ulaşmayan değişiklikler bu tarayıcıda saklanıyor. Tarayıcı verilerini silmeden aynı hesapla yeniden giriş yaparak eşitleyebilirsin. Çıkış yapılsın mı?':'Çıkış yapmak istiyor musun? Tekrar giriş yaparak verilerine ulaşabilirsin.'))logout('Güvenli çıkış yapıldı.')

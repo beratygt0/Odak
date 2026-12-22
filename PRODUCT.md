@@ -64,7 +64,7 @@ Eski dört alanlı TYT kayıtları kendi şemasıyla okunur. AYT sekmesi görün
 
 Hafta pazartesi–pazar, ay seçili takvim ayının başından sonuna kadar. Grafikler derslere göre renklenir; geçmiş gün seçilince dağılım ve saat aralıkları görünür. Gerçek zaman aralığı bilinmeyen manuel/eski oturumlara sahte saat atanmaz. İleri günler etkileşim dışıdır. Oturum ve kaynak sürelerini çift sayma.
 
-Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptün temaları korunur; detay [DESIGN.md](DESIGN.md). Yerleşik kullanıcı JSON dışa/içe aktarma veya eski arşiv kurtarma arayüzü yoktur.
+Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptün temaları korunur; detay [DESIGN.md](DESIGN.md). Yerleşik kullanıcı JSON dışa/içe aktarma veya eski arşiv kurtarma arayüzü yoktur. Hesabım → Veri kurtarma, varsa en son sunucu checkpoint kaydının tarihini gösterir ve açık onayla geri getirir. Bozuk hesap kaydı açılırken aynı seçenek sunulur; internet gerekir ve geçmiş kronometre yeniden başlatılmaz.
 
 ## PWA ve eşitleme deneyimi
 

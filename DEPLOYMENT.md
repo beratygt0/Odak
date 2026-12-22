@@ -35,7 +35,7 @@ Yeni kabuk varlığı varsa service-worker.js SHELL listesine ekle. Üretilen in
 
 ```bash
 mkdir -p dist
-cp *.js *.css *.svg *.png *.webmanifest index.html _headers dist/
+cp *.js *.css *.svg *.png *.webmanifest index.html _headers _routes.json dist/
 ```
 
 `dist/` Git'e girmez. HTML dosyasına çift tıklamak Firebase/API entegrasyonunu test etmez. Gerekirse Wrangler Pages dev ile yalnız yerel D1 emülasyonu, [DATABASE.md](DATABASE.md) şeması ve üretimden bağımsız test ayarları kullan. Gerçek üretim D1 kimliği, remote bağlantı veya gerçek kullanıcı verisi kullanılmaz. Codex bulut ortamı oluşturulmuş olsa bile, bu proje onsuz da Git ve Node 24 üzerinden sürdürülebilir. Tüm gerçek giriş/çevrimdışı davranışlarının yerel emülasyonla doğrulandığını varsayma.
@@ -62,13 +62,13 @@ GitHub Settings → Secrets and variables → Actions:
 | CLOUDFLARE_ACCOUNT_ID | Variable | Doğru Cloudflare hesabı |
 | ODAK_AUTO_DEPLOY | Variable | true ise main otomatik dağıtılır |
 
-Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımlamak için D1 yönetim yetkisine ihtiyaç yoktur. Deploy dist'i hazırlar ve aşağıdaki komutu kullanır (elle çalıştırmak normalde gerekmez):
+Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımlamak için D1 yönetim yetkisine ihtiyaç yoktur. _routes.json her iki dist paketine alınır; yalnız /api/* Worker çağırır. Deploy dist'i hazırlar ve aşağıdaki komutu kullanır (elle çalıştırmak normalde gerekmez):
 
 ```bash
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready:true kontrolüdür. Worker'ın mevcut sözleşmesi version 8.4.1, transport binary-v1, storage packed-v2, resetAt, sync auto-v2, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma, rate limit ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version 8.5.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery checkpoint-v1, rateLimit account-v1, resetAt, sync auto-v2, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 
@@ -77,7 +77,9 @@ Mevcut Firebase projesinin Authentication sağlayıcıları Google ve E-posta/Ş
 Cloudflare Pages ortamında:
 
 - `FIREBASE_PROJECT_ID`: mevcut Firebase proje kimliği.
-- `ODAK_DATA_SECRET`: 8.3 Worker artık kullanmaz. Eski şifreli yedeklerle ilgili saklama/temizlik kararı ayrı yönetilir.
+- `ODAK_DATA_KEY_1`: üretim için yeni oluşturulmuş Secret; gizli değer 64 hex karakter (256 bit). `ODAK_DATA_KEY_VERSION` varsayılan 1. Anahtar değiştirme/kurtarma [BACKUP.md](BACKUP.md).
+- `ODAK_DATA_SECRET`: artık kullanılmayan eski değişken; eski yedekler ayrı karar.
+- `ODAK_DATA_KEY_1_RECOVERY`: GitHub Actions Secrets içinde sahibinin onayladığı şifreli anahtar yedeği; normal yayın işi kullanmaz.
 - `DB`: mevcut D1 binding.
 
 Bunların değerleri hiçbir belgeye veya günlük kaydına konmaz. Yeni proje/kurulum yalnız bilinçli taşıma gereğinde, [BACKUP.md](BACKUP.md) planıyla yapılır. Yapılandırmayı rutin görev için değiştirme.
@@ -96,7 +98,7 @@ Son doğrulanmış uygulama yayını (22 Aralık 2026): [40590ebe](https://githu
 
 Yayın başarısızsa önce Actions'taki hata adımı ve code diff; aynı sürümü körlemesine tekrar yükleme. PWA'da eski sürüm sorunu için hash'ler/worker release ve gerçek cache geçişini incele; kullanıcıya tarayıcı verisi sildirme veya hesabı kapattırma ilk çözüm değildir.
 
-Gerekirse son çalışan Cloudflare dağıtımına dön veya main'e revert commit'i oluştur. Önce eski kodun yeni veri şemasını okuyabilmesini doğrula; kod rollback D1 rollback değildir. Veri kurtarma ayrı sürece tabidir.
+Gerekirse son çalışan Cloudflare dağıtımına dön veya main'e revert commit'i oluştur. 8.5 şifreli BLOB ve düz yazmayı engelleyen trigger nedeniyle 8.4.1 veya öncesine doğrudan geri dönme; anahtarları ve vault biçimini koruyan ileri yönlü düzeltme yap. Önce eski kodun yeni veri şemasını okuyabilmesini doğrula; kod rollback D1 rollback değildir. Veri kurtarma ayrı sürece tabidir.
 
 ## Ücretsiz kullanım hedefi
 

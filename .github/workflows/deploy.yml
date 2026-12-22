@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: '24'
       - name: Prepare site assets
-        run: mkdir -p dist && cp *.js *.css *.svg *.png *.webmanifest index.html _headers dist/
+        run: mkdir -p dist && cp *.js *.css *.svg *.png *.webmanifest index.html _headers _routes.json dist/
       - name: Publish existing Pages project
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -43,7 +43,13 @@ jobs:
           npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
       - name: Verify production
         run: |
-          curl --fail --retry 5 --retry-all-errors --retry-delay 3 -sS https://odak-yks.pages.dev/api/health | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const r=JSON.parse(s);if(r.ready!==true)process.exit(1)})'
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if curl --fail --max-time 10 -sS https://odak-yks.pages.dev/api/health | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{try{const r=JSON.parse(s);if(r.ready!==true||r.version!==require("./package.json").version||r.encryption!=="aes-gcm-v1"||r.recovery!=="checkpoint-v1"||r.rateLimit!=="account-v1"||r.firebaseAuth!==true)process.exit(1)}catch{process.exit(1)}})'; then
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
 
   preview:
     if: github.event_name == 'push' && github.ref != 'refs/heads/main'
@@ -56,7 +62,7 @@ jobs:
         with:
           node-version: '24'
       - name: Prepare site assets
-        run: mkdir -p dist && cp *.js *.css *.svg *.png *.webmanifest index.html _headers dist/
+        run: mkdir -p dist && cp *.js *.css *.svg *.png *.webmanifest index.html _headers _routes.json dist/
       - name: Publish preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
