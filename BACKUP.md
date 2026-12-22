@@ -1,6 +1,6 @@
 # Odak — yedekleme, kurtarma ve bağımsız devir
 
-Amaç kaynak kodunu ve hesap verisini koruyarak herhangi bir geliştirici veya araçla projeyi sürdürebilmek. Bu belge kurtarma planıdır. 8.5 hesap bazlı otomatik checkpoint içerir; sağlayıcı çapında ayrı yedek ve felaket kurtarma denemesi bununla aynı değildir.
+Amaç kaynak kodunu ve hesap verisini koruyarak herhangi bir geliştirici veya araçla projeyi sürdürebilmek. Bu belge kurtarma planıdır. 8.5.1 hesap bazlı otomatik sunucu yedeğini depolama ve kota tasarrufu için kaldırır.
 
 ## Ayrı varlıklar
 
@@ -18,13 +18,13 @@ GitHub ZIP'i hesap verisi yedeği değildir. D1 dışa aktarımı Firebase kimli
 
 Normal kullanıcı aynı Firebase Google/e-posta hesabıyla giriş yapar; şifre sıfırlama desteklenir. Eski giriş kodu sistemi yok. Birden fazla cihaz otomatik eşitlenir: sıkıştırılmış taslaklar ağ kesintisinde yerelde korunur, yeniden açılışta aynı hesapla birleşir. Yerel/ bulut sürümü seçtirme yok. Yerel kopya zarar görürse mevcut bulut kaydı esas alınabilir; henüz buluta ulaşmamış taslağın kaybolma olasılığı vardır.
 
-Safari ve PWA ayrı cihaz depolama alanları kullanabilir. Tarayıcı verisini silmek yerel bekleyen taslak ve çevrimdışı kopyayı silebilir; hata durumunda ilk çözüm olarak veri temizleme önerilmez. IndexedDB/pending kayıtları ayrı sistem yedeği değildir. Kullanıcıya yönelik JSON indirme, içe aktarma ve eski arşiv geri yükleme kapsam dışıdır. Hesabım → Veri kurtarma, yalnız kendi şifreli checkpoint kaydını (tarihiyle) onaylı olarak geri getirir. Bozuk bulut kaydı açılırken kurtarma ekranı sunulur. Ayrıntılı eşitleme sözleşmesi [DATABASE.md](DATABASE.md).
+Safari ve PWA ayrı cihaz depolama alanları kullanabilir. Tarayıcı verisini silmek yerel bekleyen taslak ve çevrimdışı kopyayı silebilir; hata durumunda ilk çözüm olarak veri temizleme önerilmez. IndexedDB/pending kayıtları ayrı sistem yedeği değildir. Kullanıcıya yönelik JSON indirme, içe aktarma ve eski arşiv geri yükleme kapsam dışıdır. Hesap bazlı sunucu checkpoint veya kullanıcı geri yükleme ekranı yoktur. Ayrıntılı eşitleme sözleşmesi [DATABASE.md](DATABASE.md).
 
 ## Anahtar kurtarma ve rotasyonu
 
 - Üretim Cloudflare Pages Secret `ODAK_DATA_KEY_1` yeni rastgele 256 bit anahtardır. Sahibinin açık onayıyla aynı değer `ODAK_DATA_KEY_1_RECOVERY` isimli GitHub Actions Secret olarak ayrıca saklanmıştır. GitHub koduna, rutin workflow girdisine, istemciye veya loglara girmez.
 - Anahtar kaybolduğunda aynı sürüme yeni rastgele anahtar atama: D1 doğrulama özeti bunu reddeder. Yetkili yönetici tarafından kontrollü tek seferlik main Actions işiyle onaylı yedek Secret, değeri yazdırmadan, stdin üzerinden Wrangler Pages Secret olarak geri konabilir; yalnız üretim ortamı ve doğru proje. İş sonrası geçici workflow kaldırılır. Bu felaket prosedürü gerçek anahtar üzerinde henüz çalıştırılmamıştır.
-- Rotasyonda yeni `ODAK_DATA_KEY_2` Secret ve güvenli eş yedeği oluştur, `ODAK_DATA_KEY_VERSION=2` ile yeni yazmaları seç; eski anahtarı tut. Sürüm 1 okumaları ve sürüm 2 yeni yazmaları birlikte desteklenir. Eski anahtar ancak aktif kayıtlar, kurtarma kopyaları ve gerekli sağlayıcı yedeklerinin hepsinin durumu doğrulandıktan sonra emekliye ayrılır. Toplu yeniden şifreleme planı ve gerçek rotasyon denemesi ayrı kontrollü görevdir.
+- Rotasyonda yeni `ODAK_DATA_KEY_2` Secret ve güvenli eş yedeği oluştur, `ODAK_DATA_KEY_VERSION=2` ile yeni yazmaları seç; eski anahtarı tut. Sürüm 1 okumaları ve sürüm 2 yeni yazmaları birlikte desteklenir. Eski anahtar ancak aktif kayıtlar ve gerekli sağlayıcı yedeklerinin hepsinin durumu doğrulandıktan sonra emekliye ayrılır. Toplu yeniden şifreleme planı ve gerçek rotasyon denemesi ayrı kontrollü görevdir.
 - Her iki sır deposuna erişebilen iş akışı yöneticilerine güven gerekir; D1 tek başına sızdığında Secret'a erişim verilmez. Github yazma yetkilerini sınırlı tut. Eski `ODAK_DATA_SECRET` 8.5 anahtarı değildir; eski şifreli yedeklere ilişkin saklama kararı ayrı değerlendirilir.
 
 ## Kaynak kodu yedeği
@@ -40,7 +40,7 @@ Mirror tüm Git geçmişi ve ref'leri korumaya yarar; ZIP yalnız seçili dosya/
 
 ## Sistem yedekleri
 
-D1 export/Time Travel kullanılabilirliği ve saklama süresi mevcut sağlayıcı planına göre doğrulanmalıdır. Hesap bazlı şifreli 6 saatlik checkpoint kaynakta ve sentetik testlerde uygulanmıştır. Ayrı sağlayıcı D1 export veya tam veritabanı geri yükleme denemesi yapılmadı. Firebase UID'lerinin korunması ve güvenli kimlik sağlayıcı kurtarma planı ayrı değerlendirilir; D1 geri yüklemek tek başına silinen Firebase hesabını geri getirmez.
+D1 export/Time Travel kullanılabilirliği ve saklama süresi mevcut sağlayıcı planına göre doğrulanmalıdır. 8.5.1 ile 6 saatlik checkpoint ve eski kopyalar kaldırılır. Ayrı sağlayıcı D1 export veya tam veritabanı geri yükleme denemesi yapılmadı. Firebase UID'lerinin korunması ve güvenli kimlik sağlayıcı kurtarma planı ayrı değerlendirilir; D1 geri yüklemek tek başına silinen Firebase hesabını geri getirmez.
 
 Öneri: önemli veri değişikliği öncesinde yetkili güvenli yedek; kullanım arttığında düzenli, sınırlı saklama ve deneme geri yüklemesi. Gerçek sıklık/saklama süresi ve erişim yetkileri henüz kararlaştırılmadı. Sıkıştırılmış veri özel kabul edilir. Silinmiş hesapların yedeklerde kalabileceğini unutma ve gereksiz süre saklama.
 

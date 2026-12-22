@@ -3,7 +3,7 @@ const json=(data,status=200,extra={})=>Response.json(data,{status,headers:{...ex
 }})
 const storageFormat='packed-v2'
 const maxPacked=1800000, maxBody=4096, envelopeOverhead=30
-const minuteLimit=60,dayLimit=1000,backupInterval=21600
+const minuteLimit=60,dayLimit=1000
 const jwksUrl='https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
 const clockSkew=30
 const utf=new TextEncoder()
@@ -50,17 +50,18 @@ async function vaultSchema(db){
  let promise=vaultSchemaCache.get(db)
  if(!promise){
   promise=(async()=>{
-   const row=await db.prepare("SELECT reset_at FROM odak_storage_meta WHERE epoch='vault-v1'").first()
+   const row=await db.prepare("SELECT reset_at FROM odak_storage_meta WHERE epoch='vault-no-backup-v1'").first()
    if(row)return
    await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS odak_key_check (version INTEGER PRIMARY KEY, fingerprint TEXT NOT NULL) WITHOUT ROWID'),
     db.prepare('CREATE TABLE IF NOT EXISTS odak_rate (id TEXT PRIMARY KEY, minute INTEGER NOT NULL, minute_hits INTEGER NOT NULL, day INTEGER NOT NULL, day_hits INTEGER NOT NULL) WITHOUT ROWID'),
-    db.prepare('CREATE TABLE IF NOT EXISTS study_backup (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, content BLOB NOT NULL, changed INTEGER NOT NULL, captured INTEGER NOT NULL) WITHOUT ROWID'),
     db.prepare("CREATE TRIGGER IF NOT EXISTS odak_vault_insert BEFORE INSERT ON study WHEN typeof(NEW.content)!='blob' OR substr(NEW.content,1,1)!=X'02' BEGIN SELECT RAISE(ABORT,'vault_required'); END"),
     db.prepare("CREATE TRIGGER IF NOT EXISTS odak_vault_update BEFORE UPDATE OF content ON study WHEN typeof(NEW.content)!='blob' OR substr(NEW.content,1,1)!=X'02' BEGIN SELECT RAISE(ABORT,'vault_required'); END"),
-    db.prepare("CREATE TRIGGER IF NOT EXISTS odak_backup_insert AFTER INSERT ON study BEGIN INSERT INTO study_backup(id,revision,content,changed,captured) VALUES(NEW.id,NEW.revision,NEW.content,NEW.changed,unixepoch()); END"),
-    db.prepare('CREATE TRIGGER IF NOT EXISTS odak_backup_delete AFTER DELETE ON study BEGIN DELETE FROM study_backup WHERE id=OLD.id; END'),
-    db.prepare("INSERT OR IGNORE INTO odak_storage_meta(epoch,reset_at) VALUES('vault-v1',unixepoch())")
+    // Remove only legacy checkpoint copies and their triggers; leave study untouched.
+    db.prepare('DROP TRIGGER IF EXISTS odak_backup_insert'),
+    db.prepare('DROP TRIGGER IF EXISTS odak_backup_delete'),
+    db.prepare('DROP TABLE IF EXISTS study_backup'),
+    db.prepare("INSERT OR IGNORE INTO odak_storage_meta(epoch,reset_at) VALUES('vault-no-backup-v1',unixepoch())")
    ])
   })()
   vaultSchemaCache.set(db,promise)
@@ -160,31 +161,13 @@ function vaultError(error){
 }
 async function migrateRow(env,id,row,content){
  const encrypted=await seal(env,id,row.revision,content)
- // Make migration and first recovery checkpoint atomic, without overwriting a concurrent edit.
- await env.DB.batch([
-  env.DB.prepare("UPDATE study SET content=? WHERE id=? AND revision=? AND substr(content,1,1) IN (X'00',X'01')").bind(encrypted.buffer,id,row.revision),
-  env.DB.prepare("INSERT OR IGNORE INTO study_backup(id,revision,content,changed,captured) SELECT id,revision,content,changed,unixepoch() FROM study WHERE id=? AND revision=? AND substr(content,1,1)=X'02'").bind(id,row.revision)
- ])
+ // Preserve the existing revision, without overwriting a concurrent edit.
+ await env.DB.prepare("UPDATE study SET content=? WHERE id=? AND revision=? AND substr(content,1,1) IN (X'00',X'01')").bind(encrypted.buffer,id,row.revision).run()
 }
-async function saveVault(env,id,rev,content,now){
+async function saveVault(env,id,rev,content){
  const encrypted=await seal(env,id,rev+1,content),db=env.DB
  if(!rev)return db.prepare('INSERT OR IGNORE INTO study(id,revision,content,changed) VALUES(?,1,?,unixepoch())').bind(id,encrypted.buffer).run()
- const update=db.prepare('UPDATE study SET content=?,revision=revision+1,changed=unixepoch() WHERE id=? AND revision=?').bind(encrypted.buffer,id,rev)
- // One rolling recovery point. Only refresh after six hours (and only from
- // a verified previous record), avoiding a second write on every edit.
- const previous=await db.prepare('SELECT revision,content,changed FROM study WHERE id=? AND revision=? AND NOT EXISTS (SELECT 1 FROM study_backup WHERE id=? AND captured>?)').bind(id,rev,id,now-backupInterval).first()
- if(!previous)return update.run()
- let checkpoint
- try{
-  const opened=await unseal(env,id,rev,previous.content)
-  checkpoint=opened.legacy?await seal(env,id,rev,opened.content):packedBytes(previous.content)
- }catch(e){if(e?.message==='storage_corrupt')return update.run();throw e}
- const backup=db.prepare(`INSERT INTO study_backup(id,revision,content,changed,captured)
- SELECT id,revision,?,changed,? FROM study WHERE id=? AND revision=?
- ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,content=excluded.content,changed=excluded.changed,captured=excluded.captured
- WHERE study_backup.captured<=?`).bind(checkpoint.buffer,now,id,rev,now-backupInterval)
- const results=await db.batch([backup,update])
- return results[1]
+ return db.prepare('UPDATE study SET content=?,revision=revision+1,changed=unixepoch() WHERE id=? AND revision=?').bind(encrypted.buffer,id,rev).run()
 }
 
 function b64urlDecode(str){
@@ -277,7 +260,7 @@ async function apiHandler(r,env,deps={}){
   const resetAt=await storageEpoch(env.DB)
   try{await vaultReady(env)}catch{return json({ready:false,error:'storage_unavailable'},503)}
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'8.5.0',transport:'binary-v1',sync:'auto-v2',offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:'checkpoint-v1',rateLimit:'account-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'8.5.1',transport:'binary-v1',sync:'auto-v2',offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:'account-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)
@@ -314,8 +297,8 @@ async function apiHandler(r,env,deps={}){
  }catch(e){return json({},e instanceof RangeError?413:400)}
  if(!b)return json({},400)
 
- if(b.action==='key'||b.action==='transfer')return json({error:'legacy_storage'},410)
- if(b.format!==storageFormat||(!binary&&b.action==='save')||(['read','recovery'].includes(b.action)&&r.headers.get('accept')!=='application/octet-stream'))return json({error:'update_required'},426)
+ if(b.action==='key'||b.action==='transfer'||b.action==='recovery')return json({error:'legacy_storage'},410)
+ if(b.format!==storageFormat||(!binary&&b.action==='save')||(b.action==='read'&&r.headers.get('accept')!=='application/octet-stream'))return json({error:'update_required'},426)
  if(b.action==='read'){
   const row=await db.prepare('SELECT revision,content FROM study WHERE id=?').bind(id).first()
   if(!row)return json({},404)
@@ -323,15 +306,6 @@ async function apiHandler(r,env,deps={}){
    const opened=await unseal(env,id,row.revision,row.content)
    if(opened.legacy)await migrateRow(env,id,row,opened.content)
    return packedResponse(opened.content,row.revision)
-  }catch(e){return vaultError(e)}
- }
- if(b.action==='recovery'){
-  const row=await db.prepare('SELECT s.revision AS current_revision,b.revision,b.content,b.changed FROM study_backup b JOIN study s ON s.id=b.id WHERE b.id=?').bind(id).first()
-  if(!row)return json({},404)
-  try{
-   const opened=await unseal(env,id,row.revision,row.content)
-   if(opened.legacy)return json({error:'storage_corrupt'},422)
-   return packedResponse(opened.content,row.current_revision,{'X-Odak-Backup-Revision':String(row.revision),'X-Odak-Backup-Changed':String(row.changed)})
   }catch(e){return vaultError(e)}
  }
  if(!Number.isSafeInteger(b.revision)||b.revision<0||b.revision>=Number.MAX_SAFE_INTEGER)return json({},400)
@@ -344,7 +318,7 @@ async function apiHandler(r,env,deps={}){
  const content=validatePacked(b.content)
  if(!content)return json({},400)
  try{
-  const result=await saveVault(env,id,b.revision,content,now)
+  const result=await saveVault(env,id,b.revision,content)
   return result.meta.changes?json({revision:b.revision+1}):json({},409)
  }catch(e){return vaultError(e)}
 }

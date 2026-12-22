@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.5.1 depolama tasarrufu
+
+- Hesap bazlı sunucu yedeği ve geri yükleme arayüzü kaldırıldı. İlk sağlık kontrolünde sadece eski yedek tablosu ve triggerları temizlenir; aktif veriler, şifreleme, çevrimdışı çalışma ve eşitleme korunur. Her çalışma yazması artık tek aktif satıra gider (ayrı hız sınırı sayacı devam eder).
+
 ## 23 Aralık 2026 — 8.5 altyapı dayanıklılığı
 
 - Yalnız /api/* Worker üzerinden; statik varlıkları Pages kotasından ayrı tutan _routes.json her iki dağıtım paketine eklendi.

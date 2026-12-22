@@ -300,7 +300,7 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
   headers['X-Odak-Revision']=String(rev)
   body=content
  }else{
-  if(action==='read'||action==='recovery')headers.Accept='application/octet-stream'
+  if(action==='read')headers.Accept='application/octet-stream'
   body=JSON.stringify({format:'packed-v2',action,revision:rev})
  }
  try{r=await fetch('/api/cloud',{method:'POST',headers,cache:'no-store',body,signal:AbortSignal.timeout(15000)})}
@@ -317,7 +317,7 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
    400:'İstek tamamlanamadı. Bilgileri kontrol edip yeniden dene.',
    401:payload.error==='reauth_required'?'Odak yenilendi. Lütfen yeniden giriş yap.':'Oturum süresi doldu. Lütfen yeniden giriş yap.',
    426:'Odak güncellendi. Uygulamayı yeniden aç.',
-   422:'Bulut kaydı okunamadı. Veri kurtarmayı kullanabilirsin.',
+   422:'Bulut kaydı okunamadı. Tekrar dene; sorun sürerse destek al.',
    429:'Çok fazla işlem yapıldı. Kayıtların korunuyor; eşitleme yeniden denenecek.',
    403:payload.error==='email_not_verified'?'Devam etmek için e-posta adresini doğrulamalısın.':'Giriş bilgisi doğrulanamadı. Yeniden giriş yapmayı dene.',
    404:'Hesap kaydı bulunamadı.',
@@ -330,19 +330,13 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
   error.status=r.status;error.code=payload.error||'';throw error
  }
  try{
-  if(action==='read'||action==='recovery'){
+  if(action==='read'){
    if(r.headers.get('content-type')!=='application/octet-stream')throw Error()
    const rev=r.headers.get('x-odak-revision')||''
    if(!/^[1-9]\d*$/.test(rev)||!Number.isSafeInteger(Number(rev))||Number(r.headers.get('content-length'))>packedLimit)throw Error()
    const bytes=new Uint8Array(await r.arrayBuffer())
    if(bytes.length>packedLimit)throw Error()
-   const result={revision:Number(rev),content:bytes}
-   if(action==='recovery'){
-    const previous=r.headers.get('x-odak-backup-revision')||'',changed=r.headers.get('x-odak-backup-changed')||''
-    if(!/^[1-9]\d*$/.test(previous)||!Number.isSafeInteger(Number(previous))||Number(previous)>result.revision||!/^[1-9]\d*$/.test(changed)||!Number.isSafeInteger(Number(changed)))throw Error()
-    result.backupRevision=Number(previous);result.changed=Number(changed)
-   }
-   return result
+   return {revision:Number(rev),content:bytes}
   }
   return await r.json()
  }catch{const error=new Error('Sunucudan beklenmeyen bir yanıt alındı. Daha sonra yeniden dene.');error.status=0;throw error}
@@ -708,7 +702,6 @@ function openFirebaseWorkspace(user){
    if([401,403,404].includes(e.status))revokeOfflineAccess(uid)
    if(e.code==='reauth_required'){await signOutFirebase().catch(()=>{});return authScreen('signin','',e.message)}
    if(e.code==='email_not_verified')return verifyScreen(user,e.message)
-   if(e.code==='storage_corrupt')return recoveryScreen(user,e.message)
    authScreen('signin',e.message||'Hesap açılamadı. Bağlantını kontrol edip yeniden dene.')
   }
  })()
@@ -795,62 +788,6 @@ function logout(message='',signOut=true){
  authScreen('signin','',message)
 }
 
-function recoveryScreen(user,message='Bulut kaydı okunamadı.'){
- gate.hidden=false;inside.hidden=true
- gate.innerHTML='<div class="welcome"><div class="welcomeBody"><h1>Veri kurtarma</h1><p id="recoveryProblem" role="status"></p><button type="button" class="primary full" id="restoreBackup">Kurtarma kopyasını kullan</button><button type="button" class="soft full" id="retryWorkspace">Tekrar dene</button><button type="button" class="text full" id="exitRecovery">Çıkış yap</button></div></div>'
- $('#recoveryProblem').textContent=message
- $('#restoreBackup').onclick=()=>recoverAccount(user,$('#recoveryProblem'),$('#restoreBackup'))
- $('#retryWorkspace').onclick=()=>openFirebaseWorkspace(user)
- $('#exitRecovery').onclick=()=>logout()
-}
-async function recoverAccount(user,problem,button){
- const sid=sessionId,uid=workspaceUid
- const report=message=>{if(sessionCurrent(sid,uid)&&problem)problem.textContent=message}
- if(!user||user.uid!==uid||!sessionCurrent(sid,uid)||offlineNow())return report('Veri kurtarma için internet bağlantısı gerekiyor.')
- if(writing||reading||dirty||deleting||db?.timer?.start)return report('Önce çalışmanı ve bulut eşitlemesini tamamla.')
- if(db){try{if(pendingKeys().length)return report('Cihazdaki bekleyen kayıtlar eşitlenmeden kurtarma yapılamaz.')}catch{return report('Cihaz kayıtları kontrol edilemedi.')}}
- const wasOpen=!!db
- let submitted=false
- reading=true;if(button)button.disabled=true
- try{
-  const point=await api('recovery',undefined,revision,false,uid,sid)
-  if(!sessionCurrent(sid,uid))return
-  const restored=await upgrade(await unpackState(point.content))
-  if(!restored||!['sessions','books','tasks','topics','tests'].every(k=>Array.isArray(restored[k])))throw Error('Kurtarma kaydı okunamadı.')
-  // Never restart a historical running timer.
-  restored.timer=zero()
-  const when=new Date(point.changed*1000).toLocaleString('tr-TR')
-  if(!confirm(when+' tarihli çalışma verilerine dönülecek. Sonraki bulut değişiklikleri geri alınır; diğer cihazlardaki bekleyen kayıtlar tekrar eşitlenebilir. Devam edilsin mi?'))return
-  if(!sessionCurrent(sid,uid)||dirty||writing||deleting||db?.timer?.start||wasOpen&&pendingKeys().length)return report('Çalışma alanı değişti. Yeniden dene.')
-  const content=await packBytes(JSON.stringify(restored))
-  if(!sessionCurrent(sid,uid)||dirty||writing||deleting||db?.timer?.start||wasOpen&&pendingKeys().length)return report('Çalışma alanı değişti. Yeniden dene.')
-  // Block edits while committing the explicitly accepted revision.
-  submitted=true;writing=true;reading=false;gate.hidden=false;inside.hidden=true
-  gate.innerHTML='<p class="opening">Çalışma verilerin geri yükleniyor…</p>';dlg.close()
-  const result=await api('save',content,point.revision,false,uid,sid)
-  if(!sessionCurrent(sid,uid))return
-  if(result.revision!==point.revision+1)throw Error('Kurtarma doğrulanamadı.')
-  await cacheOfflineBase(restored,result.revision,sid,uid)
-  if(!sessionCurrent(sid,uid))return
-  writing=false;reading=false
-  if(pendingKeys().length){
-   // A draft on another tab (or during a damaged startup) is not discarded.
-   db=null;await openFirebaseWorkspace(user)
-  }else enterWorkspace(restored,result.revision)
-  if(typeof toast==='function'&&db)toast('Kurtarma kopyası geri yüklendi.')
- }catch(e){
-  if(!sessionCurrent(sid,uid))return
-  const message=e.status===404?'Henüz bir kurtarma kopyası yok.':e.status===409?'Bulut verisi değişti. Kurtarmayı yeniden başlat.':e.message||'Kurtarma tamamlanamadı.'
-  if(submitted){
-   writing=false;reading=false
-   if(wasOpen&&db){gate.hidden=true;inside.hidden=false;account();$('#eraseError').textContent=message}
-   else recoveryScreen(user,message)
-  }else report(message)
- }finally{
-  if(sid===sessionId){reading=false;writing=false;if(button)button.disabled=false;if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()}
- }
-}
-
 function account(){
  if(!db)return
  const user=typeof currentFirebaseUser==='function'?currentFirebaseUser():null
@@ -861,13 +798,11 @@ function account(){
   <div class="left"><span class="pill">${provider}</span>${user?.emailVerified?'<span class="pill ok-pill">Doğrulandı</span>':''}</div></div>
   <button class="primary full" id="continue">Çalışmaya dön</button>
   ${accessEnabled?`<small class="install-note">${offlineCacheReady?'Bu cihazda çevrimdışı erişim hazır.':'Çevrimdışı cihaz kaydı henüz hazır değil.'}</small>`:''}
-  <button class="soft full" id="restoreBackup" ${offlineNow()?'disabled':''}>Veri kurtarma</button>
   <button class="text full" id="exit">Çıkış yap</button>
   <button class="red full" id="erase" ${offlineNow()?'disabled':''}>Hesabı sil</button>
   <p class="red erase-error" id="eraseError" role="status" aria-live="polite"></p>`
  if(!dlg.open)dlg.showModal()
  $('#continue').onclick=()=>dlg.close()
- $('#restoreBackup').onclick=()=>recoverAccount(user,$('#eraseError'),$('#restoreBackup'))
  $('#exit').onclick=()=>{
   if(writing||deleting||reading||dirty&&durableVersion!==draftVersion){$('#exit').textContent='Önce kaydı güvene al';return}
   if(confirm(dirty?'Buluta ulaşmayan değişiklikler bu tarayıcıda saklanıyor. Tarayıcı verilerini silmeden aynı hesapla yeniden giriş yaparak eşitleyebilirsin. Çıkış yapılsın mı?':'Çıkış yapmak istiyor musun? Tekrar giriş yaparak verilerine ulaşabilirsin.'))logout('Güvenli çıkış yapıldı.')

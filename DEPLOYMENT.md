@@ -68,7 +68,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma, rate limit ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version 8.5.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery checkpoint-v1, rateLimit account-v1, resetAt, sync auto-v2, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma, rate limit ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version 8.5.1, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit account-v1, resetAt, sync auto-v2, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 
@@ -98,7 +98,7 @@ Son doğrulanmış uygulama yayını (22 Aralık 2026): [40590ebe](https://githu
 
 Yayın başarısızsa önce Actions'taki hata adımı ve code diff; aynı sürümü körlemesine tekrar yükleme. PWA'da eski sürüm sorunu için hash'ler/worker release ve gerçek cache geçişini incele; kullanıcıya tarayıcı verisi sildirme veya hesabı kapattırma ilk çözüm değildir.
 
-Gerekirse son çalışan Cloudflare dağıtımına dön veya main'e revert commit'i oluştur. 8.5 şifreli BLOB ve düz yazmayı engelleyen trigger nedeniyle 8.4.1 veya öncesine doğrudan geri dönme; anahtarları ve vault biçimini koruyan ileri yönlü düzeltme yap. Önce eski kodun yeni veri şemasını okuyabilmesini doğrula; kod rollback D1 rollback değildir. Veri kurtarma ayrı sürece tabidir.
+Gerekirse son çalışan Cloudflare dağıtımına dön veya main'e revert commit'i oluştur. 8.5 şifreli BLOB ve düz yazmayı engelleyen trigger nedeniyle 8.4.1 veya öncesine doğrudan geri dönme; 8.5.0 da kaldırılan yedek tablosuna bağlıdır; anahtarları ve vault biçimini koruyan ileri yönlü düzeltme yap. Önce eski kodun yeni veri şemasını okuyabilmesini doğrula; kod rollback D1 rollback değildir. Veri kurtarma ayrı sürece tabidir.
 
 ## Ücretsiz kullanım hedefi
 
