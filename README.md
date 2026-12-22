@@ -1,38 +1,33 @@
 # Odak · YKS
 
-Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışmalarını tek bir yerde planlayıp ölçümleyebildiği, kendi verilerine erişebildiği ve kaynak ilerlemesini takip edebildiği Türkçe bir web uygulamasıdır. Temel ürün felsefesi **yüzeyde sade, derinlikte güçlü** olmaktır.
+Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışma süresini, kaynaklarını, tekrarlarını, denemelerini ve planını tek yerde takip edebildiği Türkçe web uygulamasıdır.
 
-- Durum: Erken erişim öncesi geliştirme aşamasında (mevcut çalışan sistem korunuyor; **Odak V2** yeniden tasarımı planlanıyor, ayrıntı için [ROADMAP.md](ROADMAP.md)).
-- Canlı uygulama — https://odak-yks.pages.dev
-- Kaynak kodu — [beratygt0/Odak](https://github.com/beratygt0/Odak) (halka açık depo, üretim dalı `main`)
-- Mevcut sürüm 8.2. İstemci veri şeması v3.
-- Barındırma Cloudflare Pages, veritabanı Cloudflare D1, otomatik yayın GitHub Actions.
+**Yüzeyde sade, derinlikte güçlü.** Öğrencinin çalışma biçimini kendisinin belirlemesini sağlayan, hızlı ve mümkün olduğunca ücretsiz bir çalışma merkezi.
 
-## Özellikler
+- **Durum:** V2 geliştirmesi · erken erişim öncesi.
+- **Canlı:** https://odak-yks.pages.dev
+- **GitHub:** [beratygt0/Odak](https://github.com/beratygt0/Odak) · halka açık depo · üretim dalı `main`.
+- **Teknik sürüm:** paket 8.2.0, API 8.2, istemci veri şeması v3. V2 yol haritası ayrı ürün geliştirme adıdır.
+- **Aktif geliştirme:** kaynaklar ve tekrarlar. Sıradaki aşamalar [ROADMAP.md](ROADMAP.md) içinde.
 
-- Google veya e-posta/şifre ile Firebase hesabı, cihazlar arası erişim.
-- Beş ana menü: Bugün, Çalışma (Kaynaklar, Tekrarlar, Denemeler), İstatistik, Planlayıcı (takvim ve görevler), Gruplar (şimdilik boş).
-- Görevler, kronometre, manuel oturum, günlük hedef ve YKS geri sayımı.
-- SAY, EA, SÖZ, DİL ve TYT odaklı ders grupları, dil seçimi ve sıralama/bölüm hedefi.
-- Kaynaklar, isteğe bağlı bölümler ve konular, ders kataloğundan toplu konu ekleme, test bazlı işaretleme ve ilerleme.
-- Kaynak seçimi, çoklu kaynaklarla oturum sürelerinin paylaşımı, isteğe bağlı tekrar planlama.
-- Takvimden serbest tekrar tarihleri seçme, tek aranabilir konu alanı ve tamamlanma kayıtları. Eski dört tarihli planlar korunur.
-- TYT, ilgili AYT puan türleri ve YDT denemeleri, net hesaplama.
-- Haftalık/aylık ders bazlı grafikler, günlük çalışma zaman çizelgesi, seri.
-- Satürn, Mars ve Neptün temaları, çalışma ile değişen gezegen görünümü.
-- Şifreli bulut kaydı ve cihazlar arası senkronizasyon.
-- iOS/Android ana ekrana yüklenebilen PWA, kurulum rehberi ve güvenli otomatik uygulama güncellemeleri.
+## Mevcut uygulama
 
-Oturumu açık tutmayı seçen kullanıcılar, cihaz ilk kez çevrimiçi olarak hazırlandıktan sonra uygulamayı kapatıp internetsiz yeniden açabilir; kronometre, görev, kaynak, tekrar, deneme ve istatistikler yerel çalışır. Yeni giriş, e-posta doğrulama, şifre sıfırlama ve hesap silme ağ gerektirir. Eski kalıcı tarayıcı oturumları ilk başarılı çevrimiçi açılışta otomatik hazırlanır; ekstra etkinleştirme veya ayar gerekmez. Geçici oturumlar çevrimdışı erişim kazanmaz. Son onaylı çalışma alanı, IndexedDB'de çıkarılamayan AES-GCM CryptoKey ile şifreli saklanır; bekleyen düzenlemeler önceki şifreli taslak mekanizmasında tutulur ve bağlantı dönünce gerçek Firebase hesabı doğrulanarak otomatik eşitlenir. Ortak cihazlarda oturumu açık tutma. Tarayıcı verileri silinirse veya cihaz depolamayı tahliye ederse çevrimdışı kopya kaybolabilir.
+| Menü | İşlev |
+| --- | --- |
+| Bugün | Kronometre, manuel süre, günlük plan, hedef, seri, YKS geri sayımı |
+| Çalışma | Kaynaklar, konu ve test ilerlemesi, takvimli tekrarlar, TYT/AYT/YDT denemeleri |
+| İstatistik | Haftalık/aylık süre, ders dağılımı ve gün ayrıntıları |
+| Planlayıcı | Takvim, gün bazlı görevler |
+| Gruplar | Henüz boş; son işlevsel geliştirme aşaması |
 
-Mobil kurulum rehberi ilk uygun açılışta yalnız bir kez gösterilir, sonraki açılışlarda giriş/kayıt ekranından veya Ayarlar bölümünden erişilebilir. Tarayıcı depolaması silinirse rehber tekrar gösterilebilir.
+- Google veya e-posta ile giriş, şifre sıfırlama ve cihazlar arası otomatik bulut eşitlemesi.
+- Kalıcı oturumda cihazdaki şifreli son kayıtla hızlı açılış, internet olmadan çalışma ve bağlantı gelince otomatik eşitleme. İlk giriş veya cihaz hazırlığı internet gerektirir.
+- iOS/Android PWA kurulumu, güvenli otomatik uygulama güncellemeleri; standart tarayıcı ve masaüstü de desteklenir.
+- SAY, EA, SÖZ, DİL ve TYT profilleri; Satürn, Mars, Neptün temaları.
 
-Bilgisayar ve PWA çevrimiçi açılışlarında en güncel HTML ağdan istenir; bağlantı yoksa bütünlüğü doğrulanmış statik kabuk açılır. Yeni sürüm güvenli olduğunda otomatik etkinleşir; açık form, kronometre ve bekleyen kayıt sürerken sayfa yenilenmez. Önceki sürümden geçişte eski güncelleme düğmesi bir kez görünebilir. Çakışmalar normal kullanımda otomatik birleştirilir; kullanıcıdan cihaz veya bulut sürümü seçmesi istenmez. Aynı alan çakışmasında kabul edilmiş bulut değeri önceliklidir. Ayrıntı için [DATABASE.md](DATABASE.md) ve [ROADMAP.md](ROADMAP.md) dosyalarına bak.
-Kullanıcıya yönelik JSON dışa/içe aktarma ve arşiv kurtarma sunulmaz. Şifreli bulut kaydı korunur; sistem düzeyindeki altyapı yedekleme süreci [BACKUP.md](BACKUP.md) içinde açıklanır.
+Bu özelliklerin canlı olması bütün gerçek cihaz ve kullanım senaryolarının kusursuz doğrulandığı anlamına gelmez. Ürün ayrıntıları [PRODUCT.md](PRODUCT.md), teknik sınırlar [DATABASE.md](DATABASE.md).
 
-## Devralma ve geliştirme
-
-İlk olarak [AGENTS.md](AGENTS.md) ve [PRODUCT.md](PRODUCT.md) dosyalarını oku. Gereken modülleri belirlemek için [ARCHITECTURE.md](ARCHITECTURE.md) kullanılabilir. Kaynak kodu güncel davranışın birincil referansıdır. Bu belgeler 17 Aralık 2026 itibarıyla mevcut kaynaklardan ve doğrulanmış yayın geçmişinden derlenmiştir.
+## Geliştirmeye başla
 
 ```bash
 git clone https://github.com/beratygt0/Odak.git
@@ -41,24 +36,26 @@ node --version
 npm test
 ```
 
-Node.js 24 gerekir. Depo halka açık olduğundan doğrudan klonlanabilir. Yerel testler geçici SQLite veritabanıyla çalışır ve üretim kayıtlarını kullanmaz. Tarayıcıdan bütün işlevleri denemek için [DEPLOYMENT.md](DEPLOYMENT.md) içindeki yerel ortam bölümüne bak.
+Node.js 24 gerekir. Normal uygulama için paket kurulumu veya build framework'ü gerekmez. Testler sentetik hesaplar, geçici SQLite ve Web Crypto kullanır; üretim veritabanına bağlanmaz. Statik varlıklar değiştiğinde `node prepare-pwa.mjs` çalıştır. Yerel sunucu ve dağıtım ayrıntısı [DEPLOYMENT.md](DEPLOYMENT.md).
 
-## Belge dizini
+Yeni geliştirici önce [AGENTS.md](AGENTS.md) ve [ROADMAP.md](ROADMAP.md) dosyalarını okusun. Normal geliştirmeler main üzerinden test edilip yayımlanır. ChatGPT sohbet geçmişi zorunlu değildir.
 
-| Belge | Neyi anlatır? |
+## Belge haritası
+
+| Belge | Sorumluluğu |
 | --- | --- |
-| [AGENTS.md](AGENTS.md) | Yapay zekâ veya insan geliştirici için çalışma ilkeleri |
-| [PRODUCT.md](PRODUCT.md) | Vizyon, iş kuralları ve mevcut özellikler |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Dosyalar, istemci ve API akışı |
-| [DATABASE.md](DATABASE.md) | Şema, şifreleme, eşzamanlama, güvenlik sınırları |
-| [DEPLOYMENT.md](DEPLOYMENT.md) | Kurulum, yerel test, otomatik yayın ve maliyet |
-| [DESIGN.md](DESIGN.md) | Görsel dil, etkileşimler, mobil uyum |
-| [CHANGELOG.md](CHANGELOG.md) | Bilinen sürüm ve yayın geçmişi |
-| [ROADMAP.md](ROADMAP.md) | Öncelikler ve doğrulanacak geliştirme fikirleri |
-| [BACKUP.md](BACKUP.md) | Yedek, kurtarma, sağlayıcı değiştirme |
+| [AGENTS.md](AGENTS.md) | Geliştiricilerin ortak çalışma kuralları |
+| [ROADMAP.md](ROADMAP.md) | 16 sistemin durumu, aktif ve sonraki aşamalar |
+| [PRODUCT.md](PRODUCT.md) | Ürün vizyonu, mevcut işlevler ve iş kuralları |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Dosya haritası, istemci ve sunucu akışı |
+| [DATABASE.md](DATABASE.md) | Veri şemaları, hesap güvenliği, eşitleme ve sınırlar |
+| [DESIGN.md](DESIGN.md) | Görsel dil ve sade etkileşim |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Yerel test, ortamlar, CI ve yayın |
+| [BACKUP.md](BACKUP.md) | Yedek, kurtarma, altyapı ve devralma |
+| [CHANGELOG.md](CHANGELOG.md) | Tarihsel geliştirmeler ve doğrulanmış yayınlar |
 
-## Bağımsızlık
+## Bağımsız çalışma
 
-Normal kullanımda ChatGPT, OpenAI API, başka bir yapay zekâ API'si veya yapay zekâ aboneliği gerekmez. Eski ChatGPT Sites aktarımı kaldırıldı; uygulama dış bir platforma bağlı değildir. GitHub ve Cloudflare hesaplarının yönetimi proje sahibindedir. Ücretsiz planların güncel kotalarına uyulduğunda mevcut altyapı için zorunlu abonelik ücreti yoktur. Sağlayıcı koşulları veya trafik değişebilir.
+HTML, CSS ve JavaScript; Cloudflare Pages + D1; Firebase Authentication; GitHub Actions. Uygulama normal kullanımda herhangi bir yapay zekâya, model aboneliğine veya ChatGPT hesabına ihtiyaç duymaz. Üretim hesapları ve altyapı yönetimi proje sahibindedir. Ücretsiz sağlayıcı planlarının kota ve şartlarının değişebileceği unutulmamalıdır.
 
-Proje sahibinin izni olmadan ücretli hizmet, harici analiz aracı, gereksiz hesap, yeni abonelik veya veri paylaşımı eklenmemelidir. Bu depoda henüz bir açık kaynak lisansı yayımlanmamış olması kaynakları izinsiz dağıtma izni anlamına gelmez.
+Halka açık kaynak deposu üretim sırlarını veya kullanıcı kayıtlarını içermez. Açık kaynak lisansı yayımlanmamıştır; halka açık erişim tek başına yeniden dağıtım lisansı değildir.

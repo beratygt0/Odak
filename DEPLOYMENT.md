@@ -1,112 +1,108 @@
-# Kurulum, test ve yayın
+# Odak — geliştirme, test ve yayın
 
-## Mevcut üretim ortamı
+## Güncel ortam
 
 | Bileşen | Değer |
 | --- | --- |
-| Kaynak | Halka açık GitHub deposu beratygt0/Odak, main dalı |
-| Adres | https://odak-yks.pages.dev |
-| Pages projesi | odak-yks (Direct Upload) |
-| D1 | Mevcut odak-yks-db, Worker binding adı DB |
-| Yayın aracı | .github/workflows/deploy.yml, Wrangler 4.92.0 |
-| Test | Node.js 24, npm test |
+| GitHub | [beratygt0/Odak](https://github.com/beratygt0/Odak), public, main |
+| Canlı adres | https://odak-yks.pages.dev |
+| Cloudflare Pages | odak-yks, Direct Upload |
+| D1 | odak-yks-db, binding DB |
+| Kimlik | Mevcut Firebase Authentication projesi, Google ve e-posta |
+| CI | .github/workflows/deploy.yml (Odak Pages), Node 24, Wrangler 4.92.0 |
 
-Mevcut Pages projesini silme, yeniden oluşturma, yeni Pages projesine geçirme veya Git entegrasyonuna dönüştürmeye çalışma. Direct Upload modeli GitHub Actions üzerinden korunur. D1 bağlantısı mevcut proje ayarlarında kalır. Yayın için ayrı veritabanı yaratmak, sıfırlamak veya veritabanını çalıştıran bir komut eklemek gerekmez.
+Üretim ortamı zaten çalışır. Yeni Firebase/Pages/D1 projesi yaratmak, mevcut bağlantıyı yeniden kurmak veya Git entegrasyonuna dönüştürmek rutin geliştirmelerin parçası değildir.
 
-## Yerel geliştirme
+## Yerel geliştirme ve testler
 
-1. Yetkili GitHub hesabıyla depoyu klonla veya özel ZIP kopyasını aç.
-2. Node.js 24 kurulu olduğunu node --version ile doğrula.
-3. npm test çalıştır. Harici npm paketi kurmaya gerek yoktur.
-4. Uygulama varlıkları için üretimdekiyle aynı adımlar kullanılabilir.
+```bash
+git clone https://github.com/beratygt0/Odak.git
+cd Odak
+node --version
+npm test
+```
+
+Node 24 gerekir; uygulama runtime'ı için npm paketi kurulumu gerekmez. Testler `node prepare-pwa.mjs --check` ile kabuk bütünlüğünü doğrular, ardından `node --test odak.test.mjs` çalıştırır. Geçici SQLite, sentetik Firebase JWT, Web Crypto ve istemci maketleri kullanılır. Üretime bağlanmaz, fiziksel cihaz testi yerine geçmez.
+
+Statik uygulama varlığı değiştirildiğinde:
+
+```bash
+node prepare-pwa.mjs
+npm test
+```
+
+Yeni kabuk varlığı varsa service-worker.js SHELL listesine ekle. Üretilen index.html ve service-worker.js aynı commit'e alınır. Elle cache sürümü değiştirme. Yerel arayüz kontrolü için Pages dist paketi üretilebilir:
 
 ```bash
 mkdir -p dist
 cp *.js *.css *.svg *.png *.webmanifest index.html _headers dist/
-npm test
 ```
 
-dist/ Git'e eklenmez. index.html dosyasını çift tıklamak tam uygulama testi değildir; API ve D1 olmadan hesap işlevleri çalışmayacaktır. Tam yerel tarayıcı testi için Wrangler Pages dev ve yerel D1 emülasyonu kullanılabilir. Wrangler yapılandırmasını deneme ortamına özel oluştur, DB bağla ve DATABASE.md içindeki şemayı yalnız bu geçici veritabanına uygula. Üretim D1 kimliğini kullanma; hiçbir remote bağlantıyı etkinleştirme. Bu tam yerel emülasyon kurulumu henüz uçtan uca doğrulanmamıştır. Güncel komut seçenekleri için https://developers.cloudflare.com/pages/functions/local-development/ adresini kullan.
+`dist/` Git'e girmez. HTML dosyasına çift tıklamak Firebase/API entegrasyonunu test etmez. Gerekirse Wrangler Pages dev ile yalnız yerel D1 emülasyonu, [DATABASE.md](DATABASE.md) şeması ve üretimden bağımsız test ayarları kullan. Gerçek üretim D1 kimliği, remote bağlantı veya gerçek kullanıcı verisi kullanılmaz. Codex bulut ortamı oluşturulmuş olsa bile, bu proje onsuz da Git ve Node 24 üzerinden sürdürülebilir. Tüm gerçek giriş/çevrimdışı davranışlarının yerel emülasyonla doğrulandığını varsayma.
 
-## Otomatik yayın
+## Rutin akış
 
-Workflow adı Odak Pages. main dalına push veya manuel workflow_dispatch ile çalışır. İlk job Ubuntu üzerinde checkout, Node 24 kurulumu ve npm test yapar. Test geçmedikçe deploy job başlamaz. Deploy sadece main ve ODAK_AUTO_DEPLOY değişkeni true iken gerçekleşir. İki job için ayrı beş dakikalık timeout ve üretim için sıraya alma (concurrency) vardır.
+1. Güncel main'i esas al, yalnız ilgili kod ve belgeleri düzenle.
+2. Node 24 testleri, sözdizimi ve diff; statik değişiklikte PWA parmak izlerini üret. Sır veya kullanıcı verisi eklenmediğini kontrol et.
+3. Yetkili rutin değişikliği fast-forward main'e gönder. Önceki çalışan commit'i not et; kullanıcıya gereksiz dosya/terminal işi bırakma.
+4. Actions test ve dağıtım sonucunu takip et. Başarılı dağıtımın sağlık kontrolünü doğrula.
+5. Berat normal sitede gerçek kullanım testini yapar; geliştirici otomatik ve gerekli hedefli teknik testleri yürütür. Kullanıcıdan bir sürümü elle yüklemesi istenmez, güvenli otomatik PWA güncellemesi korunur.
 
-GitHub depo Settings → Secrets and variables → Actions:
+**Yalnız belge değişiklikleri:** Kodun değişmediğini ve Markdown bağlantılarını/diff'i kontrol et. Main commit mesajına `[skip ci]` ekle, workflow değiştirme veya manuel yayın başlatma. Markdown site paketinde bulunmadığından yeniden yayın gerekmez.
 
-| İsim | Tür | İşlev |
+## GitHub Actions
+
+Workflow push ve pull_request için tüm dallarda, ayrıca manuel dispatch ile çalışır. Node 24 üzerinde test job'u beş dakika sınırla çalışır. Deploy için main dalı + `ODAK_AUTO_DEPLOY == 'true'` + başarılı test şarttır. Push main dışındaysa ayrı preview job'u çalışabilir. Aynı ref bazında sıra vardır, çalışan işi iptal etmez.
+
+GitHub Settings → Secrets and variables → Actions:
+
+| İsim | Tür | Amaç |
 | --- | --- | --- |
-| CLOUDFLARE_API_TOKEN | Repository secret | Yalnız ilgili Cloudflare hesabında Pages Edit yetkisiyle yayın |
-| CLOUDFLARE_ACCOUNT_ID | Repository variable | Doğru hesabı hedefler |
-| ODAK_AUTO_DEPLOY | Repository variable | true otomatik yayını etkinleştirir |
+| CLOUDFLARE_API_TOKEN | Secret | Pages dağıtım yetkisi |
+| CLOUDFLARE_ACCOUNT_ID | Variable | Doğru Cloudflare hesabı |
+| ODAK_AUTO_DEPLOY | Variable | true ise main otomatik dağıtılır |
 
-Token gerçek değeri depoya, sohbetlere, belgelere veya loglara yazılmaz. Eski token iptal edilecekse önce güvenli bir şekilde yenisi oluşturulup secret değiştirilmelidir. Token yönetimi proje sahibine aittir. Gereksiz ek yetki (D1 yönetim yetkisi dahil) gerekmemektedir.
-
-Workflow dist klasörüne yalnız uygulama varlıklarını kopyalar; PWA manifesti, PNG simgeler ve service worker da dağıtılır. Markdown, test dosyaları, sırlar ve yedekler yayına dahil değildir. Ardından mevcut Pages projesine şu komut üzerinden yükler:
+Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımlamak için D1 yönetim yetkisine ihtiyaç yoktur. Deploy dist'i hazırlar ve aşağıdaki komutu kullanır (elle çalıştırmak normalde gerekmez):
 
 ```bash
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Bu bir üretim komutudur; yalnız yetkili yayın aşamasında çalıştır. Workflow sağlık uç noktasını tekrar deneyerek ready alanının true olduğunu doğrular. GitHub Actions yeşil işaretinin yanı sıra gerçek uygulama davranışını da kontrol etmek gerekir.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready:true kontrolüdür. Worker'ın mevcut sözleşmesi version 8.2, sync auto-v2, offline trusted-v1, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
-PWA kurulumu yalnız HTTPS'te çalışır. `_headers`, service worker ve manifest dosyalarına yeniden doğrulama başlıkları verir; JS/CSS URL'leri ve ortak HTML/worker sürüm kimliği prepare-pwa.mjs ile içerik hash'li üretilir; diğer kabuk dosyaları service worker sürümüyle yönetilir. Service worker API isteklerini cache etmez. Yeni statik dosya eklenirse `service-worker.js` içindeki `SHELL` allowlist'ine ekle ve `node prepare-pwa.mjs` çalıştır; hatalı precache yeni cache'i silip önceki sürümü korumalıdır. Gerçek iOS Safari ve Android tarayıcılarında kurulum akışını ayrıca dene.
+## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 
-## Erken erişim hazırlığı ve rutin dağıtım
+Mevcut Firebase projesinin Authentication sağlayıcıları Google ve E-posta/Şifre. Web istemcisinin `apiKey`, authDomain, projectId, appId bilgileri firebase-config.js'dedir; bunlar hesap şifresi veya sunucu sırrı değildir. Authorized domains listesinde canlı adres bulunmalıdır. Test alanları yalnız ihtiyaç halinde ve doğru projede yönetilir. Firestore etkinleştirmek gerekmez.
 
-Ürün sahibinin 20 Aralık 2026 tarihli kararıyla geliştirmeler main dalına gönderilir; otomatik testler geçince https://odak-yks.pages.dev adresine yayımlanır. Normal site, henüz duyurulmamış erken erişim hazırlığında kullanım testleri için de kullanılır. Resmî erken erişim duyurusu ve hesap temizliği ayrı kararlardır; rutin dağıtım hesap veya çalışma verilerini silmez.
+Cloudflare Pages ortamında:
 
-Önceden kurulan test dalı, https://test.odak-yks.pages.dev adresi ve odak-yks-preview-db veritabanı yedek test imkânı olarak korunur; normal geliştirme döngüsünde kullanılmaz. Cloudflare panelinde üretim ve önizleme D1 bağlantılarının ayrı olduğu doğrulandı; Firebase Authentication ortak olduğundan hesap silme iki ortamı da etkileyebilir. Test için ayrı bir hesap kullan, gerçek kullanıcı çalışma kayıtlarını değiştirme.
+- `FIREBASE_PROJECT_ID`: mevcut Firebase proje kimliği.
+- `ODAK_DATA_SECRET`: gizli, değişmemesi gereken anahtar türetme sırrı. Yeni kurulum için en az 32 rastgele bayt önerilir; mevcut Worker en az 16 karakter kontrol eder. Çalışan sır değiştiğinde eski çalışma kayıtları açılamayabilir; sır rotasyonu ayrı migrasyon gerektirir.
+- `DB`: mevcut D1 binding.
 
-İş bölümü: geliştirici kod, otomatik test, main dağıtımı ve hata düzeltmelerinden sorumludur. Berat normal sitede gerçek kullanım akışlarını dener ve geri bildirim verir. Gereksiz yinelenen tarayıcı testleri ve önizleme yayınları yapılmaz. Yayın sonunda otomatik test, dağıtım ve sağlık kontrolü doğrulanır; kapsamlı uçtan uca kontrol resmî erken erişim öncesinde ayrıca yapılır.
+Bunların değerleri hiçbir belgeye veya günlük kaydına konmaz. Yeni proje/kurulum yalnız bilinçli taşıma gereğinde, [BACKUP.md](BACKUP.md) planıyla yapılır. Yapılandırmayı rutin görev için değiştirme.
 
-## Güvenli değişiklik akışı
+## Önizleme ve erken erişim
 
-- Önce değişiklikleri yerel bir dalda yap. Küçük, amaçlı değişiklikler tercih et.
-- Testleri çalıştır, diff incele; sırların ve kayıtların stage edilmediğini denetle.
-- Yetkilendirilmiş rutin geliştirmeleri main dalına gönder; önceki çalışan commit'i kaydet. Test başarılı olmadıkça GitHub Actions dağıtım yapmaz.
-- Sadece Markdown belgesi güncellenecekse main commit mesajına [skip ci] ekle. Mevcut workflow dosyasını yalnız belge için değiştirme. GitHub'ın push tetikleyicisi bu yönergeyle atlanır. Manuel çalışma başlatma.
-- D1 şema değişikliği gerekiyorsa ayrı plan, yedek, geriye uyumluluk ve geri dönüş onayı gerekir.
-- Yayın sonrası herkese açık GET /api/health ile ready ve beklenen version kontrol edilir. Bu kontrol kullanıcı oturumu açmaz ve kayıt yazmaz.
-- Yetkili test hesabıyla giriş, kaydetme, ikinci cihazda eşitleme, kronometre, kaynak, tema ve küçük ekran davranışı kontrol edilir. Gerçek kullanıcı kayıtları test için kullanılmaz. Kullanıcıya JSON yedek dışa/içe aktarma sunulmaz; altyapı yedeği/kurtarması ayrı, üretim dışı ortamda doğrulanır.
-- Başarısızlıkta önce Actions log'larının hata adımını incele. Sırları kopyalama. Aynı sürümü körlemesine tekrar tekrar yükleme.
-- Gerekiyorsa Cloudflare Pages'te önceki çalışan üretim dağıtımına geri dön veya eski kaynak commit'ini geri almak için ayrı bir revert commit'i oluştur. Önceki kod sürümünün mevcut veri şemasıyla uyumluluğunu kontrol et. Kod rollback işlemi D1 verilerinin rollback işlemi değildir.
+20 Aralık 2026 kararına göre ayrı test sitesi günlük geliştirmede beklemede. Daha önce kurulan test dalı, https://test.odak-yks.pages.dev ve odak-yks-preview-db korunur. Kaydedilmiş önceki doğrulamaya göre üretim ve önizleme D1 ayrıdır, **Firebase Authentication ortaktır**; bir Firebase hesabının silinmesi iki ortamı da etkileyebilir. Yeni preview push'ları otomatik yayın tetikleyebildiğinden rutin belge/işler için gereksiz dal yüklemesi yapma.
 
-## Odak V2 Firebase Auth Kurulum Gereksinimleri (`v2-firebase-auth` dalı)
+Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmaktadır. Test hesabı kullan; mevcut öğrenci verilerine dokunma. Erken erişim duyurusu ve eski hesapların kontrollü temizliği ayrı ürün kararlarıdır. Deploy adımına otomatik hesap silme eklenmez.
 
-Canlıya almadan önce proje sahibinin tamamlaması gereken adımlar:
+## Yayın kanıtı ve sorun çözme
 
-1. **Firebase Spark projesi oluştur / seç** (`firebase.json` şablonu eklidir; Firestore etkinleştirilmez).
-2. Firebase Console → Authentication → Sign-in method altında **Google** ve **E-posta/Şifre** sağlayıcılarını etkinleştir.
-3. Authentication → Settings → **Authorized domains** listesine `odak-yks.pages.dev` (ve gerekiyorsa yerel geliştirme için `localhost`) ekle.
-4. Web uygulaması oluşturup herkese açık kimlik bilgilerini (`apiKey`, `authDomain`, `projectId`, `appId`) [`firebase-config.js`](firebase-config.js) içine yaz.
-5. Cloudflare Pages → Settings → Environment variables bölümünde şunları tanımla:
-   - `FIREBASE_PROJECT_ID` (plain variable)
-   - `ODAK_DATA_SECRET` (encrypted **secret**, en az 32 rastgele baytlık değer — Git'e yazılmaz)
+Son doğrulanmış uygulama yayını (22 Aralık 2026): [40590ebe](https://github.com/beratygt0/Odak/commit/40590ebe728a3c3c0eaa2af5c584f9e6a63a7ae9), [Actions 51030508993](https://github.com/beratygt0/Odak/actions/runs/51030508993), Node 24 ile 77/77 otomatik test, deploy/sağlık adımı başarılı. Bu bir tarihsel yayın kaydıdır, her yeni commit'in veya gerçek iPhone testinin otomatik kanıtı değildir.
 
-Bu ayarlar tamamlanmadan kimlik doğrulama ve bulut kaydı çalışmaz. Eski 32 karakterli giriş kodu sistemi kaldırılmıştır.
+Yayın başarısızsa önce Actions'taki hata adımı ve code diff; aynı sürümü körlemesine tekrar yükleme. PWA'da eski sürüm sorunu için hash'ler/worker release ve gerçek cache geçişini incele; kullanıcıya tarayıcı verisi sildirme veya hesabı kapattırma ilk çözüm değildir.
 
-## Mevcut doğrulama
-
-17 Aralık 2026 tarihli başarılı Actions çalışması:
-https://github.com/beratygt0/odak-yks/actions/runs/50062116229
-
-Canlı /api/health kontrolünde ready true, version 8.1 ve transfer true döndü. Bu, API'nin sağlık kontrolünü geçmesini kanıtlar; tek başına bütün arayüz akışlarını veya güvenlik özelliklerini kanıtlamaz. (Not: Mevcut kaynak kodunda `package.json` `8.2.0` ve `_worker.js` `version: '8.2'`, `transfer: false` döndürecek şekilde güncellenmiştir; yukarıdaki satır 17 Aralık 2026 tarihli tarihsel gözlemdir.)
+Gerekirse son çalışan Cloudflare dağıtımına dön veya main'e revert commit'i oluştur. Önce eski kodun yeni veri şemasını okuyabilmesini doğrula; kod rollback D1 rollback değildir. Veri kurtarma ayrı sürece tabidir.
 
 ## Ücretsiz kullanım hedefi
 
-GitHub deposu, Actions ve Cloudflare Pages/D1 ücretsiz planları temel alınır. Ayrı bir VPS, ücretli domain, yapay zekâ API'si, uygulama içi satın alma veya ChatGPT Plus, Odak'ın normal kullanımı için gerekli değildir. Ancak hizmetlerin kota ve koşullarının gelecekte aynı kalacağı garanti edilemez. Actions dakika kullanımı, Pages dağıtımları, Worker istekleri, D1 okunan/yazılan satırlar ve depolama düzenli izlenmelidir. Kullanım sınırına yaklaşılırsa önce gereksiz yayın, sorgu ve trafik azaltılır; yeni ücretli plan ancak sahibinin açık kararıyla değerlendirilir. Kart veya abonelik ekleme kararı geliştiriciye ait değildir. Özel alan adı bu mimari için zorunlu değildir.
+Ayrı VPS, ücretli domain, yapay zekâ API'si veya ChatGPT Plus gerekli değil. Sağlayıcı koşulları değişebilir. Takip edilecekler: Actions süresi, Pages dağıtımı, API istekleri, D1 okuma/yazma ve depolama, Firebase kotaları. Önce gereksiz yayın, sorgu ve ağ trafiğini azalt. Yeni ücretli plan veya domain yalnız proje sahibinin kararıyla.
 
-Güncel şartlar:
-- https://docs.github.com/en/billing/concepts/product-billing/github-actions
+Güncel sağlayıcı yönergeleri:
+- https://developers.cloudflare.com/pages/functions/local-development/
 - https://developers.cloudflare.com/pages/platform/limits/
 - https://developers.cloudflare.com/d1/platform/pricing/
 - https://developers.cloudflare.com/workers/platform/pricing/
-
-## Sahiplik ve devralma
-
-GitHub ve Cloudflare hesabı, depo erişimi, Pages projesi ve D1 binding proje sahibinde kalmalıdır. Yeni geliştiriciye asgari gerekli yetki verilir. Yeni bir yapay zekâ aracı için normal Git yetkisi yeterlidir; üretim tokenı vermek zorunlu değildir. Hesap parolası, doğrulama kodu veya giriş kodu paylaşılmaz. GitHub ve Cloudflare sağlayıcılarından biri değiştirilmek istenirse BACKUP.md içindeki ayrı taşıma prosedürünü izle.
-
-### PWA varlıklarını güncelleme
-
-Statik uygulama varlıkları değiştiğinde `node prepare-pwa.mjs` çalıştır ve üretilen index.html ile service-worker.js dosyalarını aynı commit’e ekle. Betik JS/CSS URL sürümlerini, HTML ile worker'ın ortak sürüm kimliğini ve bütünlük değerlerini otomatik üretir. Elle sürüm numarası vermek gerekmez. `npm test` kapsama ve bütünlük kontrolü yapar. Canlıya yayımlanan sayfanın kimliği yeni worker ile aynı ise yalnız önbellek sessizce etkinleşir; sayfa yeniden yüklenmez.
+- https://docs.github.com/en/billing/concepts/product-billing/github-actions

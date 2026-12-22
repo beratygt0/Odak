@@ -1,12 +1,20 @@
 # Değişiklik geçmişi
 
-Bu belge geçmişin tamamı değildir. Kaynak dosyaları, gözlemlenmiş yayın ve ürün kararlarıyla doğrulanabilen bilgiler tutulmaktadır. Önceki her özelliğin kesin ekleniş günü ve sürüm numarası bilinmediği için uydurulmamıştır.
+Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
+
+## 22 Aralık 2026 — Dokümantasyonun yeniden düzenlenmesi
+
+- On ana belge güncel main dalındaki kod, ürün kararları ve doğrulanmış yayınla uyumlu olarak yeniden düzenlendi.
+- AGENTS çalışma ilkeleri, ROADMAP'te 16 sistem ve aktif kaynak/tekrar aşaması, PRODUCT iş kuralları; teknik belgelerde güncel veri ve PWA açılış akışı, Firebase, yayın ve kurtarma sınırları ayrıştırıldı.
+- Eski giriş kodu/manuel çakışma ve canlıya geçmemiş Firebase anlatımları güncel belgelerden kaldırıldı. Tarihsel kayıtlar bu dosyada korunur.
+- Yalnız Markdown; kod, paket sürümü, veritabanı, hesaplar, sağlayıcı ayarları ve uygulama yayını değiştirilmedi.
 
 ## 22 Aralık 2026 — Uzun aradan sonra hızlı PWA açılışı
 
 - Hatırlanan cihaz önce son doğrulanmış şifreli çalışma alanını açar; Firebase ve bulut eşitlemesi arka planda başlar. İnternet var görünse bile geciken SDK/sunucu yüzünden açılış tutulmaz.
 - Eksik/bozuk cihaz kaydında giriş ekranı yanıp sönmeden normal çevrimiçi açılışa dönülür. Cihaz okuma ve token yenileme zaman aşımı geçici bağlantı hatası olarak ele alınır; hesap doğrulama, çıkış ve eşitleme kuralları korunur.
 - Veritabanı ve kullanıcı kayıtlarının şeması değişmedi.
+- 77/77 otomatik test başarılı; [40590ebe](https://github.com/beratygt0/Odak/commit/40590ebe728a3c3c0eaa2af5c584f9e6a63a7ae9) [Actions 51030508993](https://github.com/beratygt0/Odak/actions/runs/51030508993) ile üretime dağıtıldı, sağlık adımı başarılı. Uzun süre kapalı gerçek iPhone PWA testi bekliyor.
 
 ## 20 Aralık 2026 — iOS PWA üst menü düzeltmesi
 

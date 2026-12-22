@@ -1,44 +1,48 @@
-# Tasarım ve etkileşim rehberi
+# Odak — tasarım ve etkileşim
 
-Odak'ın görsel kimliği koyu renkli modern bir çalışma alanı ile gezegen temasının birleşimidir. Amaç rahat okunurluk, hızlı etkileşim ve sakin, odaklanmaya uygun bir ortamdır. Görsel değişiklikler gerçek öğrenme işini desteklemelidir.
+## Tasarım hedefi
 
-## Kimlik
+Öğrencinin çalışmaya başlamasını, çalışma kaydını işlemesini ve ilerlemesini görmesini kolaylaştır. **Yüzeyde sade, derinlikte güçlü.** Modern, koyu, sakin ve özgün bir çalışma alanı; tasarım süs için değil işlev için değişir.
 
-- Ürün adı Odak. Türkçe arayüz ve sade, kısa, yazım kurallarına uygun ifadeler.
-- Satürn (varsayılan, mor/lavanta vurgu, koyu taban #101016), Mars (sıcak kırmızı/turuncu, #181315), Neptün (soğuk mavi/deniz tonları, #0c151e). theme.js root dataset.planet değerini, marka ikonunu, favicon'u ve tarayıcı meta tema rengini değiştirir. app.css ve study.css renk değişkenleri kullanır. Son değerler koddan okunmalı.
-- Eldeki SVG simgeler ve gece sahnesi yerel varlıklardır. Harici font, görüntü ya da servis yüklemek gerekmez. İkonografi tutarlı, işlevsel, sade.
-- Ders renkleri lessons.js courses dizisinde belirlenir. Aynı ders aynı rengi korur. Alanlar arasında ortak olabilecek paletler kontrollü kullanılır. Zorunlu olmayan dekorasyon için kategori renklerini değiştirme.
-- Kronometre kahraman bölümünün uzay sahnesi çalışılan tam saat başına 0–8 seviye günceller. Satürn halkaları, yıldızlar, uydular ve izler seviyeye göre biçimlenir. Sayfa açıkken bunu gereksiz yere her saniye yeniden üretme. Görsel süreyi örtmemeli.
+- Tek, kısa ve anlaşılır Türkçe etiketler. Ekranın zaten anlattığını tekrar eden cümleler, dekoratif etiketler, gereksiz seçenekler ve aşamalar ekleme.
+- Ana eylem belirgin, ikincil eylemler ulaşılabilir. Gitgide karmaşıklaşan formlar yerine ihtiyaca bağlı açılan gelişmiş alanlar.
+- Mevcut görsel kimliği koru; küçük iyileştirmeleri başka ekranları sebepsiz değiştirmeden yap. Görünüm değişikliği işlevi veya mevcut kayıtları bozmasın.
 
-## Düzen
+## Görsel kimlik
 
-Masaüstü ve telefonda sabit beşli alt gezinme: Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar. Masaüstünde dengeli iki sütun, telefonda tek sütun. Çalışma alt sekmeleri sabit alt menüden ayrı, sayfa içindedir. Kartların kalınlığı, yuvarlak köşeleri, boşlukları, form hizaları ve mevcut anlam hiyerarşisi korunur. Mobil safe-area ve alt navigasyon boşluğu gözetilir. 800px ve daha dar ekranlardaki responsive kuralları, 600px ve 370px gibi ek kompakt kuralları dikkate al.
+| Tema | Vurgu | Koyu taban |
+| --- | --- | --- |
+| Satürn (varsayılan) | Lavanta / mor | #101016 |
+| Mars | Sıcak kırmızı ve turuncu | #181315 |
+| Neptün | Soğuk mavi ve turkuaz | #0c151e |
 
-Bugün ekranı ilk bakışta “şimdi ne yapıyorum, bugün hedefim ne, sırada ne var?” sorularına cevap vermeli. Sıralama hedefi ve motivasyon hedef satırında kalmalı. Kronometre okunaklı, büyük, az kontrolle yönetilebilir. Duraklat ve bitir farklı işlevlerdir, kullanıcı yanlışlıkla oturumu kaybetmemeli.
+`theme.js` tema dataset'ini, ikon/favikon, meta rengi ve sahneyi yönetir; `app.css` ve `study.css` renk değişkenleri. Gerçek palet değerleri koddan okunur. Yerel gezegen/sahne SVG'leri ve sistem yazı tipleri; yeni zorunlu harici görsel/font bağımlılığı ekleme.
 
-## Görsel ilerleme
+Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk hiçbir zaman tek anlam taşıyıcı olmasın. Kronometre sahnesi çalışılan tamamlanmış saatlerle 0–8 seviyelerinde değişir; gereksiz her saniye yeniden üretme, süreyi dekorla örtme.
 
-- Günlük hedef halkası derslere göre segmentlere ayrılır. Ders rengi ikon, çember ve grafikle eşleşir.
-- İstatistik haftalık/aylık çubukları çalışılan dersleri birbirinden ayırır. Yüksekten düşük paya sıralama korunur. Gün ayrıntısı seçilebilir, saat aralıklarının görseli gerçek kayıttan gelir.
-- Kaynak kartında yüzde, miktar ve tamamlanma durumunu birlikte göster. Yüzde 100 tamamlandığında ilerleme etiketinde bunu anlaşılır yaz. Test işaretleme sonucu kısa vurgulu animasyon ve durum mesajıyla gösterilir. Kullanıcının açtığı bölüm ve odak mümkün olduğunda korunur. Büyük kitaplarda sayfalama kullan.
-- Animasyon görsel ödüldür; veri kaydının tamamlandığı konusunda yanlış güven oluşturmasın, anlam yalnızca renk veya animasyona bağlı kalmasın.
+## Ekran düzeni
 
-## Formlar ve erişilebilirlik
+- Masaüstü ve mobil alt navigasyonu: Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar. Çalışma içeriğinde Kaynaklar/Tekrarlar/Denemeler ayrı alt sekmeler. Gruplar şimdilik boş.
+- Masaüstünde dengeli iki sütun, küçük telefonda tek sütun. Kart köşeleri, boşluk, başlık ve form hiyerarşisi tutarlı; 800/600/370px ve ilgili ek breakpoint'lerde taşma kontrolü.
+- Üstte marka, profil, ayarlar ve eşitleme durumu uygun biçimde erişilebilir olmalı. iOS standalone'da `viewport-fit=cover` ile `safe-area-inset-top` başlığa, `safe-area-inset-bottom` alt menüye uygulanır. İçerik sabit menü altında kalmasın; yukarı/aşağı kaydırmada kontroller kaybolmasın.
+- Bugün ilk bakışta çalışma süresi, günlük plan ve hedefi gösterir. Büyük okunur kronometre, ayrışan başlat/duraklat/bitir eylemleri. Kazara bitirme/kayıp engellenir.
 
-Hedef süre ve tarih birbirine girmemeli. Form elemanları mobilde taşmamalı, belirgin etiket taşımalı. Kaynak/birim listeleri seçilebilir; gereksiz serbest metin alanları eklenmez. Tekrar düzenleyicisinde ayrı yöntem düğmeleri yoktur: ders, tek konu giriş alanı (aranabilir katalog/kaynak önerileri), isteğe bağlı kaynak ve çoklu tarih takvimi. Seçilmiş tarihler takvimin altında özetlenir. Yeni kaynak formunda içindekiler başlangıçta kapalıdır, açıkken ders listesinden toplu konu seçimi ve özel bölüm/konu ekleme bulunur. Onay pencereleri, ana/ikincil aksiyon, geri ve çıkış seçenekleri anlaşılır olsun.
+## Kaynak, tekrar ve grafik
 
-Metin kontrastları, görünür klavye odağı, aria-label, aria-pressed, aria-current, durum mesajları ve dokunulabilir hedefler korunmalı. Form veya buton için ikon tek başına yeterli olmayabilir. Hareket azaltma tercihinin etkisini yeni animasyonlarda değerlendir. Testte dar iPhone ekranı, Android genişlikleri ve masaüstü, uzun Türkçe ders adları, büyük istatistik sayıları ve boş durumlar görülmeli. Ekran okuyucu/kontrast açısından kapsamlı denetim henüz yapılmış kabul edilmemelidir.
+- Kaynak kartında ilerleme yüzdesi, miktar, tamamlanma durumu. %100 olunca açık tamamlanma metni. İşaretleme/geri alma anında anlaşılır geri bildirim; açık bölüm ve odak korunur, büyük liste sayfalanır.
+- Yeni kaynak formunda temel bilgiler önde, içindekiler isteğe bağlı açılır. Toplu konu seçimi ve özel bölüm/konu ekleme aynı mantığı izler.
+- Tekrar formunda ders, tek konu alanı (elle metin veya katalog/kaynak önerisi), isteğe bağlı kaynak ve çoklu tarih takvimi. Ayrı yöntem düğmeleri ve dayatılan tarih aralıkları yoktur. Seçili günler anlaşılır işaretlenir.
+- İstatistikte ders renkli hedef halkası, haftalık/aylık dağılım ve gün detayı; gerçek kayıttan türetilen süreler. Animasyon veri onayı anlamına gelmez.
 
-## İçerik tonu
+## Giriş, kurulum ve açılış
 
-Motivasyon kısa, samimi ve somut olmalı. Soru ve molayı hatırlatan dil, monoton slogan veya suçluluk hissi yaratan cümleden daha uygundur. Kullanıcılara çalışma sürelerinin sağlık, dinlenme veya uyku ihtiyacının önüne geçmesi gerektiğini ima etme. Zorunlu rekabet, hesap açmaya zorlama ve dikkat dağıtıcı tanıtımlar üründen uzak tutulur.
+- Google ve e-posta eşdeğer giriş düğmeleri; e-posta formu yalnız seçilince açılır. Oturum tercihi okunur, gereksiz açıklama metinleri kaldırılır. “Odak'ı yükle” mobil girişte belirgin.
+- Kurulum rehberinde Android/iOS seçimine göre kısa yol; desteklenen Android'de doğrudan yükle, iOS'ta paylaşım menüsü yönergesi. İlk uygun gösterim bir kez; sonra giriş ekranı/Ayarlar. Standalone'da otomatik gösterim yok.
+- Kayıtlı oturum açılırken giriş sayfası bir anlığına gösterilmemeli. Geçerli yerel kayıt varsa önce çalışma alanı; yoksa sakin başlangıç ekranı. Hata/yeniden dene yalnız gerçek bekleme veya bağlantı sorununda.
+- Çevrimdışı veya eşitleme bekliyor durumu doğru ve kısa; ayrı cihaz seçimi yok. Güncelleme güvenli anda sessiz; gerçek kronometre nedeniyle ertelendiğinde gerekli bilgi gösterilir. Başka durumlarda sürekli “yeni sürüm” uyarısı yok.
 
-## Giriş ekranı
+## Erişilebilirlik ve metin
 
-Google ve e-posta iki ayrı giriş düğmesidir. E-posta formu yalnız seçildikten sonra açılır; giriş/kayıt sekmeleri ve şifre sıfırlama burada sunulur. Oturum tercihi korunur. Mobil tarayıcıda kurulum düğmesi ayrı, belirgin bir alanda gösterilir. Gereksiz açıklama ve tekrar eden metinler kullanılmaz.
+Okunur kontrast, görünür klavye odağı, dokunulabilir hedef, aria-label/pressed/current ve doğru durum mesajları. İkon tek başına anlamı taşımıyorsa etiket ekle. Hareket azaltma tercihine saygı göster. Motivasyon kısa, suçluluk yaratmayan, gönüllü; uyku/dinlenmeyi feda etmeye veya zorunlu rekabete itme.
 
-## Kurulabilir mobil deneyim
-
-Kurulum ekranı “Odak hep yanında.” başlığını kullanır. iOS için paylaşım menüsünden ana ekrana ekleme, Android için desteklenen yükleme düğmesi veya tarayıcı menüsü gösterilir. İlk uygun gösterim tarayıcıda kalıcı hatırlanır; sonrasında rehber giriş/kayıt ekranından veya Ayarlar bölümünden açılır; Android/iOS seçimine göre kısa yönergeler sunar. Mobil standalone görünümde rehber otomatik açılmaz. Kullanıcıya görünen hata ve başarı mesajları anlaşılır Türkçedir.
-
-Özellikle iOS standalone modunda üst menü, saydam durum çubuğunun altında kalmaması için güvenli üst ekran boşluğunu kullanır; alt menü mevcut güvenli alt boşluğu korur.
+Kontrol senaryoları: dar iPhone PWA durum çubuğu ve alt menü, Android tarayıcı/standalone, masaüstü, büyük sayılar ve uzun ders adları, boş liste, form klavyesi, tema kontrastı. Kapsamlı ekran okuyucu veya fiziksel cihaz denetimi yapılmış kabul edilmez; gerçek kullanım testleri ROADMAP'te takip edilir.

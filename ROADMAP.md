@@ -1,87 +1,99 @@
-# Ürün yol haritası
+# Odak — geliştirme yol haritası
 
-Amaç Türkiye'deki YKS öğrencilerine **yüzeyde sade, derinlikte güçlü**, güvenilir, hızlı ve mümkün olduğunca sıfır maliyetli bir çalışma merkezi sunmaktır. Aşağıdaki maddeler mevcut çalışan sürüm (8.2) özelliklerinden ayrı olarak **planlanan veya değerlendirme aşamasındaki** konuları gösterir; uygulanmış özellik olarak yorumlanmamalıdır.
+**Durum: 22 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.2.0) farklı kavramlardır.
 
-## Bir sonraki güncelleme — 20 Aralık 2026
+Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
-- [x] **Beş ana menü ve takvimli planlayıcı:** Bugün, Çalışma (Kaynaklar/Tekrarlar/Denemeler), İstatistik, Planlayıcı, Gruplar (boş). Mevcut veri şeması ve modül iş kuralları korunuyor.
-- [x] **Kurulum rehberi tek seferlik:** İlk uygun mobil açılışta göster; sonra Ayarlar’dan erişilebilir.
-- [x] **Çevrimdışı erişimi otomatikleştir:** Oturumu bu cihazda açık tutan mevcut ve yeni kullanıcılar ek izin veya ayar gerektirmeden çevrimdışı erişim kazanmalı. Geçici oturumlarda ve hesaptan çıkıldığında çevrimdışı erişim kapalı kalmalı. Hesap izolasyonu ve arka plan güvenlik kontrolleri korunmalı. Mevcut oturumların geçişini, yeniden açılışı ve eşitlemeyi test et.
-- [ ] **Erken erişim hesaplarını sıfırla:** Erken erişim hazırlığı aşamasında o tarihe kadar oluşturulmuş tüm eski hesapların ve ilişkili çalışma verilerinin kontrollü olarak temizlenmesi planlanıyor (Firebase Authentication ve D1). Bu madde bir plan, şimdi silme işlemi yapılmayacak. Üretim projesi, yapılandırma ve D1 şeması korunacak. Silme kapsamını, geri dönüş imkânını ve eski çevrimdışı oturumların veriyi yeniden oluşturmamasını doğrula; geri döndürülemez silme öncesinde kesin kapsamı ve yürütme zamanını onaylat. Rutin dağıtımlara otomatik hesap silme ekleme.
+## Şu an neredeyiz?
 
-## Toplu geliştirme aşamaları
-1. Altyapı ve navigasyon — canlıda; gerçek cihaz/hesap çevrimdışı açılış testi bekliyor.
-2. Akademik takip — konu kataloğu, kaynaklar, tekrarlar, denemeler, Çalışma menüsü. Kaynaklar ve tekrarlar önce; denemeler planı ardından. İlgili değişiklikler main dalındaki normal site üzerinden kullanıcı tarafından denenir.
-3. Günlük çalışma — kronometre, oturumlar, günlük hedef, seri ve Bugün; akademik takip ile entegre edilir.
-4. Planlama — görevler, takvim ve YKS geri sayımı.
-5. İstatistik ve performans analizi.
-6. Tasarım, profil, gezegen temaları, ayarlar ve geri bildirim.
-7. Gruplar — son işlevsel geliştirme.
-8. Erken erişim hazırlığı — test, performans, güvenlik ve kontrollü hesap temizliği.
+- Altyapı, Firebase hesap akışı, otomatik bulut eşitlemesi, cihazda çevrimdışı açılış ve beş ana menü canlıda.
+- Kaynaklar, konu listesi ve tekrarlar için ilk geliştirme uygulandı; **bu sistemler henüz bitmiş değil**.
+- **Aktif aşama: Kaynaklar ve tekrarlar.** Kullanım akışları yeterince iyi hale gelmeden kronometreye geçilmeyecek.
+- En son kod güncellemesi: kayıtlı cihazın Safari'ye ihtiyaç duymadan hızlı açılışını hedefleyen yerel-öncelikli PWA açılışı, 77/77 otomatik test ve başarılı üretim dağıtımı (`40590ebe`). Uzun süre kapalı iPhone PWA'nın gerçek cihaz testi bekliyor.
 
-Yeni aşama gerektiğinde önceki aşamadaki ilgili işlevleri uyumlu hale getirir; diğer sistemler gereksiz yere değişmez. Otomatik test, dokümantasyon ve main dağıtımı her geliştirme paketinde yapılır. Berat normal sitede gerçek kullanım testlerini üstlenir; geliştirici geri bildirimleri düzeltir. Ayrı test ortamı şimdilik beklemede; resmî erken erişim duyurusu ayrı ürün kararıdır.
+## 16 sistemin durumu
 
-## Odak V2 — Değerlendirilecek 16 Sistem
+Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” olan birçok sistemin eski çalışan sürümü vardır; “canlı” demek gerçek cihazda her senaryonun doğrulanmış olması değildir.
 
-Mevcut çalışan 8.2 sistemi korunacaktır. Odak V2 kapsamında yeniden tasarlanması ve/veya değerlendirilmesi planlanan 16 sistem aşağıdadır (kesin teknik mimari henüz kararlaştırılmamıştır):
+| No | Sistem | Aşama | Durum |
+| --- | --- | --- | --- |
+| 1 | Hesap oluşturma ve giriş | Altyapı | Temel geliştirme tamamlandı; kullanım hataları düzeltilir |
+| 2 | Bulut senkronizasyonu | Altyapı | Otomatik birleştirme ve çevrimdışı çekirdek canlı; fiziksel çoklu cihaz doğrulaması bekliyor |
+| 3 | Kaynak sistemi | Akademik takip | Geliştiriliyor; ilk paket canlı |
+| 4 | Konu listelemesi | Akademik takip | İlk katalog güncellemesi canlı; kaynak ve ders uyumu gözden geçirilecek |
+| 5 | Tekrar sistemi | Akademik takip | Geliştiriliyor; tek konu alanı ve serbest tarih seçimi canlı |
+| 6 | Deneme takip sistemi | Akademik takip | Mevcut sistem var; kapsamlı geliştirme sırada |
+| 7 | Kronometre | Günlük çalışma | Mevcut sistem var; akademik takipten sonra |
+| 8 | Günlük çalışma hedefi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
+| 9 | Çalışma serisi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
+| 10 | Görev sistemi | Planlama | Mevcut sistem ve temel takvim var; geliştirme sırada |
+| 11 | YKS'ye kalan süre | Planlama | Mevcut; sınav tarihi ve planlayıcı uyumu sırada |
+| 12 | İstatistik | Analiz | Mevcut sistem var; kapsamlı geliştirme sırada |
+| 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |
+| 14 | Gezegen temaları | Deneyim | Üç tema mevcut; geliştirme sırada |
+| 15 | Geri bildirim sistemi | Deneyim | Henüz yok |
+| 16 | Çalışma grupları | Gruplar | Menü boş; en son işlevsel aşama |
 
-1. Kronometre
-2. İstatistik
-3. Görev sistemi
-4. Günlük çalışma hedefi
-5. Bulut senkronizasyonu
-6. Çalışma serisi
-7. Geri bildirim sistemi *(henüz mevcut değil — yeni aday)*
-8. Çalışma grupları *(henüz mevcut değil — yeni aday)*
-9. Tekrar sistemi
-10. Kaynak sistemi
-11. Konu listelemesi
-12. Deneme takip sistemi
-13. YKS'ye kalan süre
-14. Profil özelleştirme
-15. Gezegen temaları
-16. Hesap oluşturma sistemi
+Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sistemin kapsamı korunmuştur.
 
-> **Kimlik doğrulama notu:** `v2-firebase-auth` dalında **Firebase Authentication** tek kimlik doğrulama sistemidir (Google + e-posta/şifre, doğrulama, şifre sıfırlama, çıkış, silme). Eski 32 karakterli giriş kodu sistemi kaldırılmıştır; Apple ile giriş kapsam dışıdır. Canlıya almadan önce Firebase Console ve Cloudflare Pages ortam değişkenleri yapılandırılmalıdır ([DEPLOYMENT.md](DEPLOYMENT.md)).
+## Toplu geliştirme sırası
 
-## P0 — Güvenilirlik ve sahiplik
+### 1 — Altyapı, hesap ve navigasyon (çekirdek canlı)
 
-- Bağımsız kaynak, Cloudflare hesabı, özel GitHub deposu ve kurtarma becerisini koru. Dokümantasyonu kodla birlikte güncelle.
-- Üretim verisine dokunmayan yerel uçtan uca test ortamı kur ve tekrar üretilebilir hale getir.
-- **Paket 1 — yerel geliştirme/test tamamlandı, gerçek cihaz ve yayın doğrulaması bekliyor:** Şifreli bekleyen kayıt, yeniden açılışta aynı hesapla kurtarma, güvenli 409 inceleme/birleştirme ve hesap değişiminde oturum ayrımı eklendi. Çevrimdışı yeni giriş kapsam dışı; fiziksel iOS/Android cihazlarda depolama ve iki cihaz eşitlemesi yayın öncesinde denenmeli. API hız sınırlaması, şema doğrulaması, D1 kurtarma testi ve 940 KB hesap sınırı ayrı paketlerde ele alınacaktır.
-- Geçici SQLite ve sahte Firebase kimlikleriyle hesap, iki istemci, ağ kesilmesi ve otomatik çakışma senaryoları test edildi. Güvenilen cihazda tam çevrimdışı açılış, tekrar açılış, bağlantı sonrası birleşme ve otomatik güvenli PWA güncellemesi için testler eklendi. Gerçek iOS/Android cihaz davranışını ayrıca doğrula. Kullanıcı yedek dışa/içe aktarma özelliği kaldırıldı; doğrulanmış D1 düzeyindeki kurtarma süreci ayrı ele alınmalı.
-- Sınır değerlerini doğrula: gece yarısını aşan oturum, kronometrenin arka planda kalması, ay/yıl geçişi, seri istisnaları, kaynak hiyerarşisinde tamamlama, net hesapları.
-- D1 felaket kurtarma planının ayrı bir deneme ortamında çalıştığını doğrula; kullanıcı JSON dışa/içe aktarma bu ürün kapsamına dahil değildir.
-- Güvenlik incelemesinde tarayıcı XSS, erişim anahtarı yönetimi, istek büyüklüğü, istek sınırlama, sır yönetimi ve örnek verilerin ayrılması öncelikli olsun.
-- Sırları ve gerçek kullanıcı kayıtlarını hiçbir test çıktısına koyma.
+- Google/e-posta, otomatik oturum geri yükleme, sade giriş ve mobil kurulum.
+- Çevrimdışı çalışma ek izin gerektirmez; kalıcı oturumda otomatik hazırlanır. Tek bulut kaydı, otomatik eşitleme ve sessiz güvenli güncelleme.
+- Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar ayrı menüler. Gruplar boş.
+- Kalan kabul testleri: uzun süre kapalı iOS PWA, Android kurulum, ağ kesilip geri gelmesi, Safari–standalone ve iki ayrı cihazda hesap/çalışma eşitlemesi; giriş ekranı veya güncelleme uyarısının gereksiz görünmemesi.
+- Hata çıkarsa mevcut aşamayı gereksiz durdurmadan hedefli düzelt.
 
-## P1 — YKS uyumu ve günlük kullanım
+### 2 — Akademik takip (aktif)
 
-- TYT/AYT/YDT konu ve alt başlık listesini güncel resmi MEB/ÖSYM kapsamıyla karşılaştır. Öğrencinin aradığı yaygın konu adlarını bulmasını sağla. Sınav tarihini resmi sınav takviminden doğrula ve tarih güncellemesini merkezi olarak yönet.
-- Öğrencilerin farklı puan türlerine geçişinde kayıp olmadan ders erişimini ve eski çalışma kayıtlarının görünümünü test et.
-- Kaynak ekleme ve kaynak seçme akışını çok büyük kitaplarda test et. Kullanıcının birden fazla kaynak işaretlemesi, geri alma ve eksik testleri görmesi kolay olsun.
-- Oturum bitirme akışındaki gereksiz adımları azalt; hiçbir seçim çalışma süresinin yanlışlıkla kaybolmasına neden olmasın.
-- Görev, tekrar, kaynak ve istatistikler arasında gerçek kullanım senaryolarını ölç; aynı verinin gereksiz iki kez girilmesini azalt.
-- Grafikler ve tema renklerinde erişilebilirlik, kontrast, okunabilirlik, renk dışı etiketler ve dar ekranları iyileştir.
+Önce kaynaklar ve tekrarları bitir; denemeler bunun ardından aynı Çalışma çatısı altında geliştirilir.
 
-## P2 — Daha iyi deneyim (tercihe bağlı)
+- [x] TYT ve ilgili AYT konu başlıklarının ilk soru bankası odaklı ayrıntılandırması.
+- [x] Kaynak formunda isteğe bağlı içindekiler, toplu konu seçme, bölüm/konu/test yapısı.
+- [x] Tekrar eklemede tek aranabilir konu alanı; ayrı yöntem menülerinin kaldırılması.
+- [x] Takvimden kullanıcının istediği sayıda ve tarihte tekrar seçebilmesi; eski kayıt uyumluluğu.
+- [ ] Gerçek kitap ve çalışma akışlarıyla kaynak/tekrar ekleme, düzenleme, işaretleme, geri alma ve büyük kaynak listelerini iyileştirme.
+- [ ] Kaynak, konu ve tekrar ilişkilerini sadeleştirme; tekrarlı veri girişi olmadan farklı çalışma biçimlerini destekleme.
+- [ ] Denemeler: TYT/AYT/YDT türleri, ilgili dersler, net ve ilerleme akışını gözden geçirip geliştirme; önceki deneme kayıtları korunacak.
 
-- PWA manifesti, tek seferlik ana ekrana ekleme rehberi ve güvenli otomatik service worker güncellemesi uygulandı. Sonraki iyileştirmelerde tarayıcı/cihaz uyumluluğu ve çevrimdışı davranış gerçek mobil cihazlarda doğrulanmalı; hassas API cevapları önbelleğe alınmamalıdır.
-- D1 sistem yedeklerinin saklama, erişim ve geri yükleme koşullarını doğrula. Kullanıcı verisini ürün içinden dışa aktarma özelliği planlanmamaktadır.
-- Kullanıcının kendi haftalık değerlendirmesi, hedef dengesi ve konu tekrarlarını görmesi için sade araçlar değerlendir. Dinlenme ve uyku sürelerini feda etmeye yönlendiren tasarımlardan kaçın.
-- İsteğe bağlı bildirim ve ilerleme geri alma özelliklerini kullanıcı kontrolüyle planla.
+Kabul şartı: öğrenci dakikalarca menü dolaşmadan kaynağı ekleyip ilerlemesini işaretleyebilmeli, istediği konuyu tekrar takvimine koyabilmeli. Sonraki kesin ayrıntılar kullanım testleriyle belirlenecek.
 
-## P3 — Yalnız ihtiyaç doğarsa
+### 3 — Günlük çalışma
 
-- Sosyal çalışma grupları: gereklilik, gizlilik, güvenli paylaşım, moderasyon ve kötüye kullanım maliyeti belirlenmeden ekleme.
-- Mobil mağaza yayını: PWA olasılığını önce değerlendir. Apple/Google geliştirici hesapları, şartlar, doğrulama ve ücretler ayrıca araştırılmalı; ücretsiz yayın garantisi verilmemeli.
-- Yapay zekâ: normal çalışma için zorunlu olmamalı. Kullanıcı verisini açık izin olmadan harici servislere yollama. Ücretsiz API kotalarının kalıcı veya limitsiz olduğu varsayılmamalı. İlk aşamada deterministik yerel özetlerle ihtiyacı karşıla.
-- Özel domain: ücretli alan adı satın almadan mevcut pages.dev adresi korunabilir. Üçüncü taraf ücretsiz domain güvenilirliği ve yenileme koşulları önce araştırılmalı.
+Kronometre, oturum sonlandırma, manuel süre, günlük hedef, seri ve Bugün ekranını birlikte geliştir. Akademik takipte olgunlaşan kaynak/konu/tekrar seçicilerini kullan. Gerçek çalışma süresi kaybolmamalı, çoklu kaynak sürelerinin toplamı korunmalı. Gereksiz zorunlu adımları kaldır; arka plan, kesinti ve gece yarısı senaryolarını test et.
 
-## Gereksiz işler
+### 4 — Planlama
 
-Şimdilik yönetici paneli, reklam, abonelik, zorunlu yapay zekâ, karmaşık mikroservisler, gereksiz framework dönüşümü veya sırf yeni tasarım için baştan yazma öncelikli değildir. Mevcut öğrenci verilerine zarar verecek ve ücretsiz işletimi riske atacak önerilere karşı dikkatli ol.
+Görevler, takvim, to-do deneyimi ve YKS geri sayımını bütünleştir. Tekrarların ve günlük çalışmanın planla ilişkisini değerlendir; kullanıcıya aynı işi yeniden girdirme. Sınav tarihini güncel resmî takvimle karşılaştır.
 
-## Tamamlanma kriteri
+### 5 — İstatistik
 
-Her iş için kullanıcı senaryosu, kabul koşulu, etkilenmiş dosyalar, güvenlik/veri/maliyet etkisi, test sonuçları ve yayın gerekip gerekmediği belirlenir. Başarısız test veya bilinmeyen bir durum varsa iş tamamlanmış sayılmaz. Üretim yayınını sadece birim testin yeşil olmasıyla değil, uygun uçtan uca kontrollerle doğrula.
+Günlük, haftalık ve aylık gerçek çalışma süreleri, ders/kaynak dağılımı, deneme performansı ve tarihsel gelişim. Önceki aşamalardaki veri yapılarına uyumlu, anlaşılır ve hatasız analiz; sahte saat veya çift sayım yok.
+
+### 6 — Deneyim, profil ve geri bildirim
+
+Profil, tema, ayarlar, navigasyon ayrıntıları, boş durumlar, erişilebilirlik ve geri bildirim sistemi. Ürünün kimliğini koru. İsim konusu kesinleşmediği için şimdilik Odak adıyla devam et; isim veya alan adı değişikliği ayrı ürün kararıdır.
+
+### 7 — Gruplar
+
+Diğer temel işlevler tamamlandıktan sonra geliştirilecek. Şimdilik boş menü korunur. Sosyal özelliklerin kapsamı, paylaşılacak en az veri, kötüye kullanım/moderasyon, gizlilik ve maliyet önceden kararlaştırılır.
+
+### 8 — Erken erişime hazırlık
+
+- Gerçek iOS/Android/masaüstü ve çoklu cihaz testleri, yavaş ağ, veri bütünlüğü, erişilebilirlik ve performans.
+- API kötüye kullanım sınırları, hesap depolama kapasitesi ve D1 kurtarma planını sonuçlandır.
+- Eski test hesaplarını temizleme: kapsam Firebase kimlikleri ile bunlara bağlı çalışma kayıtlarının tek hesap yaşam döngüsü olarak ele alınmasıdır. D1, üretim projesi ve şema korunacak. Kesin silme kapsamı/zamanı ve geri dönüş planı belirlenmeden işlem yapılmaz; eski çevrimdışı istemcinin silinmiş veriyi yeniden oluşturmaması doğrulanır. Bu görev henüz uygulanmadı.
+- Erken erişim duyurusu, hazır olduğumuza dair ayrı ürün kararıyla yapılır.
+
+## Bekleyen altyapı kararları
+
+- Kullanıcı başına yaklaşık 2 MB hedefi daha önce konuşuldu. **Henüz uygulanmadı:** mevcut kod şifreli Base64 içeriği 940.000 karakterle, toplam isteği 950.000 baytla sınırlar. Ham veri ile şifreli içerik farklı boyutlardır. Sağlayıcı sınırları ve performans ölçülmeden artırma yapılmaz.
+- API hız sınırı, abuse/rate limiting, şema doğrulaması ve D1 yedek/kurtarma testi ayrıca değerlendirilecek.
+- Ücretli plan, veritabanı kapasitesi artırımı ve özel domain beklemede. Ücretsiz kullanım sürüyor; kotalar ve maliyet değişimleri izlenir.
+- Yerleşik AI, native mağaza uygulaması, reklam, ücretli abonelik ve yönetici paneli erken erişim için öncelik değildir.
+
+## Çalışma ve tamamlanma kuralı
+
+Her aşamada ilgili sistemleri birlikte geliştir; sonraki aşama önceki modüllerle gerektiği kadar uyumlanır. Kapsam dışı değişiklik yapma. Otomatik test + gerektiğinde yayın doğrulaması geliştiricide; gerçek kullanım testi Berat'ta. Main site rutin test ve yayın adresidir, ayrı önizleme şimdilik beklemede. Bir aşamayı tamamlanmış saymadan önce kabul koşulları ve kalan gerçek kullanım hataları belirlenir. Geçmiş yayınlar [CHANGELOG.md](CHANGELOG.md) içinde.

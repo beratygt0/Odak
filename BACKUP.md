@@ -1,57 +1,61 @@
-# Yedekleme, kurtarma ve bağımsız devir
+# Odak — yedekleme, kurtarma ve bağımsız devir
 
-## Ayrı tutulması gereken varlıklar
+Amaç kaynak kodunu ve hesap verisini koruyarak herhangi bir geliştirici veya araçla projeyi sürdürebilmek. Bu belge kurtarma planıdır; otomatik üretim yedekleri veya doğrulanmış bir D1 geri yükleme sistemi varmış gibi yorumlanmamalıdır.
 
-| Yedek | İçerik | Nerede saklanmalı? |
+## Ayrı varlıklar
+
+| Varlık | İçerik | Saklama |
 | --- | --- | --- |
-| Kaynak kod | Git deposu, commit geçmişi, dokümanlar | Halka açık GitHub ve ayrı güvenli cihaz/depolama |
-| Sistem verisi | D1'deki şifreli kullanıcı kayıtları ve sağlayıcı kurtarma noktaları | Proje sahibinin yetkili Cloudflare hesabı |
-| Altyapı | Pages ayarları, binding ve yapılandırma bilgileri | Proje sahibinin güvenli depolaması, Git dışında |
+| Kaynak kod | Git geçmişi, dokümanlar, uygulama varlıkları | GitHub ve ayrı güvenli klon |
+| D1 verisi | study tablosu, id/revision/content/changed | Yetkili Cloudflare hesabı, güvenli sistem yedeği |
+| Firebase kimlikleri | Kullanıcı UID ve kimlik sistemi | Mevcut Firebase projesi, yetkili yönetim ve kurtarma planı |
+| Altyapı yapılandırması | Pages projesi, binding, Firebase proje kimliği, deploy ayarları | Özel güvenli kayıt |
+| Sırlar | Özellikle ODAK_DATA_SECRET ve dağıtım erişimi | Proje sahibinin yetkili secret yönetimi, Git dışında |
 
-Kaynak kod ZIP dosyası veritabanı yedeği değildir. Uygulama artık kullanıcıya JSON indirme/yükleme, dışa/içe aktarma veya arşivden geri yükleme sunmaz. Normal erişim şifreli bulut kaydı ve giriş koduyla sağlanır. Cloudflare D1 yedeği kullanıcı giriş kodunu saklamaz veya kurtarmaz. Depo halka açık olduğundan sırlar veya D1 verisi kesinlikle Git'e eklenmemelidir.
+GitHub ZIP'i hesap verisi yedeği değildir. D1 dışa aktarımı da Firebase kimlikleri veya anahtar türetme sırrının yedeği değildir. Mevcut aynı UID, doğru Firebase projesi ve aynı `ODAK_DATA_SECRET` olmadan eski ciphertext'in erişimi/şifresinin açılması mümkün olmayabilir. Sırları asla bu public depoya, sohbetlere veya iş çıktısına yazma.
 
-## Kullanıcı verisi ve çakışma davranışı
+## Kullanıcı verisi ve kurtarılabilirlik
 
-Giriş kodu hesap erişimi için gereklidir; kod kaybolduğunda e-posta ile sıfırlama yoktur. Kod kullanıcı tarafından güvenli, ayrı bir yerde saklanmalıdır. Safari ve yüklenmiş PWA cihazda farklı depolama kullanabilir; aynı kodla tekrar giriş yapılır.
+Normal kullanıcı aynı Firebase Google/e-posta hesabıyla giriş yapar; şifre sıfırlama desteklenir. Eski giriş kodu sistemi yok. Birden fazla cihaz otomatik eşitlenir: şifreli taslaklar ağ kesintisinde yerelde korunur, yeniden açılışta aynı hesapla birleşir. Yerel/ bulut sürümü seçtirme yok. Yerel kopya zarar görürse mevcut bulut kaydı esas alınabilir; henüz buluta ulaşmamış taslağın kaybolma olasılığı vardır.
 
-Çakışan revizyon otomatik olarak üzerine yazılmaz. Çakışma durumunda yerel düzenlemeler bellekte korunur ve eşitleme durur. Kullanıcıya yönelik dışa aktarma olmadığı için yerel kopya uygulama içinden indirilemez; sayfa yenilemek bekleyen değişiklikleri kaybettirebilir. Buluttaki mevcut kayıt değişmeden kalır.
+Safari ve PWA ayrı cihaz depolama alanları kullanabilir. Tarayıcı verisini silmek yerel bekleyen taslak ve çevrimdışı anahtarı silebilir; hata durumunda ilk çözüm olarak veri temizleme önerilmez. IndexedDB/pending kayıtları ayrı sistem yedeği değildir. Kullanıcıya yönelik JSON indirme, içe aktarma ve arşiv geri yükleme özellikleri kapsam dışı. Ayrıntılı eşitleme sözleşmesi [DATABASE.md](DATABASE.md).
 
-## Kaynak yedeği
+## Kaynak kodu yedeği
 
-Yetkili cihazda tam Git klonu veya bare mirror al. ZIP indirmenin sadece seçili dalın dosyalarını kapsadığını ve tam Git geçmişini içermediğini hatırla. Örneğin:
+Yetkili cihazda tam Git klonu veya mirror:
 
 ```bash
-git clone --mirror https://github.com/beratygt0/odak-yks.git odak-yks-mirror.git
-git -C odak-yks-mirror.git fsck --full
+git clone --mirror https://github.com/beratygt0/Odak.git Odak-mirror.git
+git -C Odak-mirror.git fsck --full
 ```
 
-GitHub erişimini kaybetme olasılığına karşı güvenli ayrı kopya tut. GitHub Actions secret değerleri klonla gelmez; bunlar yeni hedef ortamda güvenli şekilde yeniden tanımlanmalıdır. Bir kaynak yedeğinin restore testi, üretim dalına push yapmadan ayrı bir dizine klonlama ve npm test ile gerçekleştirilmelidir.
+Mirror tüm Git geçmişi ve ref'leri korumaya yarar; ZIP yalnız seçili dosya/sürümü içerir. Ayrı güvenli kopyadan test amaçlı normal klon oluştur, Node 24 ile npm test çalıştır ve üretim dalına gönderme. GitHub Actions secret değerleri klona gelmez.
 
-## D1 ve altyapı yedeği
+## Sistem yedekleri
 
-D1 canlı üretim tablosunda kullanıcı ciphertext'i bulunur. Şifreli içeriği de özel kabul et. DB export veya Time Travel gibi sağlayıcı özellikleri ve saklama süresi plan/hesap koşullarına göre kontrol edilmelidir. Kaynakta otomatik D1 export veya planlanmış yedek görevi doğrulanmamıştır. Bu belge yedeklerin zaten mevcut olduğunu iddia etmez.
+D1 export/Time Travel kullanılabilirliği ve saklama süresi mevcut sağlayıcı planına göre doğrulanmalıdır. Kaynakta otomatik D1 export veya düzenli yedek/kurtarma görevi doğrulanmadı. Firebase UID'lerinin korunması ve güvenli kimlik sağlayıcı kurtarma planı ayrı değerlendirilir; D1 geri yüklemek tek başına silinen Firebase hesabını geri getirmez.
 
-Proje sahibi şu bilgilerin güvenli kaydını tutabilir: Pages proje adı ve adresi, DB adı ve binding, doğru hesap, yetkili GitHub depo ve dal, Actions workflow ayarları, üretim dağıtım kimliği ve çalışan commit. Gerçek token değerini dokümantasyona ekleme.
+Öneri: önemli veri değişikliği öncesinde yetkili güvenli yedek; kullanım arttığında düzenli, sınırlı saklama ve deneme geri yüklemesi. Gerçek sıklık/saklama süresi ve erişim yetkileri henüz kararlaştırılmadı. Şifreli veri bile özel kabul edilir. Silinmiş hesapların yedeklerde kalabileceğini unutma ve gereksiz süre saklama.
 
-D1 export için güncel Cloudflare yönergeleri:
+Cloudflare resmi referansları:
 - https://developers.cloudflare.com/d1/best-practices/import-export-data/
 - https://developers.cloudflare.com/d1/reference/time-travel/
 
-Önerilen politika: önemli yayın/veri değişikliğinden önce yedek, kullanım arttığında düzenli yedek, ayrı güvenli kopya ve aralıklı geri yükleme testi. Süreç, saklama süresi ve erişim yetkisi proje sahibince belirlenir. Yedeklerin silinmiş kullanıcı kayıtlarını içerebileceği unutulmamalıdır; gereksiz süre saklanmamalıdır. Üretim export işlemi için yetki ve doğru veritabanı açıkça doğrulanmalıdır.
+## Felaket kurtarma kontrol listesi
 
-## Felaket kurtarma
+1. Etkilenen bileşeni teşhis et: kod/PWA önbelleği, Firebase kimlik, D1 erişimi, kayıp sır veya veri sorunu. Kod hatasında otomatik DB restore yapma.
+2. Mevcut hatalı durumu, erişilebilir son sağlam yedeği ve çalışan commit'i ayrı tut; sağlam yedeğin üzerine yazma. Gerekiyorsa yeni yazmaları durdurmanın etkisini değerlendir.
+3. Kod için önceki çalışan commit ve veri uyumluluğuyla test et; [DEPLOYMENT.md](DEPLOYMENT.md) rollback sürecini kullan.
+4. Veri kurtarma gerekliyse ayrı geçici D1 ortamında şema/revizyon/satır sayısı, doğru UID–sır ilişkisi ve sentetik hesap okuma/yazma senaryolarını dene. Gerçek kullanıcı kaydını loglama veya geliştiriciye açma. Yedek bütünlüğü doğrulanmadan üretime import yapma.
+5. Mevcut Pages/D1 binding veya Firebase proje değişikliği yalnız kontrollü, onaylı geçişte. UID eşleme ve anahtar uyumluluğu kanıtlanmalı. id/revision/content/changed korunmalı. Ortak Firebase kullanılıyorsa preview ve main hesaplarına etkisi hesaplanmalı.
+6. Canlı sağlık kontrolü, ayrı test hesabı, revizyon ve çoklu cihaz davranışını doğrula; sorun sürerse eski sürüm/binding'e güvenli dönüşü koru.
 
-1. Önce hatayı ve etkilenen bileşeni belirle. Uygulama kodu sorunuysa DB restore gerekmez. Yeni yazmaları durdurma gereği varsa bunun kullanıcıya etkisini değerlendir.
-2. Mevcut durumun erişilebilen en son güvenli yedeğini al. Sağlam yedeği hatalı verilerle ezme.
-3. Kaynak kodu son çalışan commit'ten kurtar. Testleri yerel çalıştır.
-4. Veritabanı kurtarması gerekiyorsa en güncel sağlam export veya sağlayıcı kurtarma noktasını belirle. Önce ayrı geçici D1 ortamında geri yükle ve şema/satır sayısı, sahte hesabın okunması, revizyon ve yeni yazma davranışını kontrol et. Üretim DB'ye import ile otomatik üzerine yazma yapma.
-5. Mevcut Pages projesinin DB binding'ini değiştirmek yalnız dikkatle onaylanmış geçişte yapılır. Kullanıcıların mevcut giriş kodları aynı şifreleme ve erişim protokolü korunursa kullanılabilir. Hesap satırlarındaki id, revision, content, changed korunmalıdır.
-6. Sağlık kontrolünün yanı sıra kullanıcı akışlarını test et. Canlı adres ve kayıtların erişimi doğrulandığında kesintiyi sonlandır. Sorun sürerse eski binding/sürüm ve kurtarma noktasına dönüş imkânını koru.
+Erken erişim öncesinde D1 geri yükleme denemesi ve hesap temizliği planı henüz bekleyen ayrı işlerdir. Kullanıcı hesaplarını silme ile tüm D1/Pages projesini sıfırlama aynı işlem değildir.
 
-## Başka sağlayıcıya veya yapay zekâya devir
+## Devir ve sağlayıcı bağımsızlığı
 
-- Yeni geliştiriciye önce README ve AGENTS, ardından gerekli belge ve kod dosyalarını ver. Halka açık GitHub üzerinden erişim veya güvenli kod ZIP'i paylaş. Üretim sırları ve kullanıcı verisi gerekmez.
-- Altyapı taşınacaksa _worker.js içindeki Cloudflare API ve D1 arayüzünü hedef platforma uyarlamak gerekir. İstemci API/şifreleme ve kayıt protokolü korunmalıdır. Bu sağlayıcıya özel adaptasyon geliştirme işidir, hazır otomatik taşıma yoktur.
-- Yeni altyapıda ayrı deneme ortamı, şema ve testler kullan. Üretim verilerini aktarırken güvenli iletişim ve depolama kullan, durumu doğrulamadan eski ortamı silme. Sağlayıcıya ait pages.dev adresi başka hosting sağlayıcısında taşınabilir bir özel alan adı değildir; aynı URL için mevcut Pages projesi korunmalıdır.
-- ChatGPT konuşma geçmişi veya Plus hesabı çalıştırma bağımlılığı değildir. Eski ChatGPT Sites aktarımı kaldırıldı; mevcut uygulama tamamen bağımsız çalışır. Kod, belgeler, GitHub/Cloudflare hesapları ve yedekler ile farklı bir geliştirici projeyi sürdürebilir.
-- Ücretsiz plan şartları değişebilir; yeni ücret veya hizmet gereksinimi ortaya çıkarsa sahibinin açık kararı alınır.
+Yeni geliştiriciye GitHub erişimi, [AGENTS.md](AGENTS.md), [README.md](README.md), [ROADMAP.md](ROADMAP.md) ve ilgili kod yeterlidir. Firebase/Cloudflare üretim sırlarını, parola ve doğrulama kodlarını paylaşmak gerekmez. Normal kod yetkisi ile GitHub Actions mevcut dağıtımı yapabilir.
+
+Başka barındırma sağlayıcısına geçişte _worker.js ve D1 protokolünü uyarlamak, şifreli ve revizyonlu kayıtları korumak, Firebase UID ve anahtar türetme sırrı uyumunu sağlamak gerekir. Ayrı deneme ortamı ve geri dönüş yolu olmadan üretimi taşıma. pages.dev adresi Cloudflare'a aittir, başka sağlayıcıya taşınabilir özel domain değildir.
+
+ChatGPT/Plus, Copilot, Antigravity veya belirli bir model runtime gereksinimi değildir. Kod, dokümantasyon ve proje sahibinin altyapı hesapları sürdürülebilirliği sağlar. Yeni hizmet/ücret ihtiyacı ayrı karar alınmadan mevcut ücretsiz mimariyi değiştirme.
