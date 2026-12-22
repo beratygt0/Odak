@@ -90,7 +90,7 @@ Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmak
 
 ## Yayın kanıtı ve sorun çözme
 
-23 Aralık 2026: [8a8f708](https://github.com/beratygt0/Odak/commit/8a8f708c7d5e1b7bf6de35d05939c2cd5f2b6a7b), [Actions 51177863145](https://github.com/beratygt0/Odak/actions/runs/51177863145), 81/81 test ve üretim yayını başarılı; canlı API 8.3 / packed-v2. Her iki ortamın study tablosu 0 kayıt; eski preview insert'leri reddedilir. Firebase yönetim oturumu tamamlanmadığından Firebase hesap silme doğrulanmadı. Gerçek cihaz ve büyük hesap CPU testleri bekliyor.
+23 Aralık 2026: [8a8f708](https://github.com/beratygt0/Odak/commit/8a8f708c7d5e1b7bf6de35d05939c2cd5f2b6a7b), [Actions 51177863145](https://github.com/beratygt0/Odak/actions/runs/51177863145), 81/81 test ve üretim yayını başarılı; canlı API 8.3 / packed-v2. Her iki ortamın study tablosu 0 kayıt; eski preview insert'leri reddedilir. Firebase Authentication'daki iki eski hesap silindi ve proje kullanıcı listesinin boş olduğu doğrulandı. Gerçek cihaz ve büyük hesap CPU testleri bekliyor.
 
 Son doğrulanmış uygulama yayını (22 Aralık 2026): [40590ebe](https://github.com/beratygt0/Odak/commit/40590ebe728a3c3c0eaa2af5c584f9e6a63a7ae9), [Actions 51030508993](https://github.com/beratygt0/Odak/actions/runs/51030508993), Node 24 ile 77/77 otomatik test, deploy/sağlık adımı başarılı. Bu bir tarihsel yayın kaydıdır, her yeni commit'in veya gerçek iPhone testinin otomatik kanıtı değildir.
 

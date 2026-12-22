@@ -84,7 +84,7 @@ Diğer temel işlevler tamamlandıktan sonra geliştirilecek. Şimdilik boş men
 
 - Gerçek iOS/Android/masaüstü ve çoklu cihaz testleri, yavaş ağ, veri bütünlüğü, erişilebilirlik ve performans.
 - API kötüye kullanım sınırları, hesap depolama kapasitesi ve D1 kurtarma planını sonuçlandır.
-- Eski test hesaplarını temizleme: kapsam Firebase kimlikleri ile bunlara bağlı çalışma kayıtlarının tek hesap yaşam döngüsü olarak ele alınmasıdır. D1, üretim projesi ve şema korunacak. Kesin silme kapsamı/zamanı ve geri dönüş planı belirlenmeden işlem yapılmaz; eski çevrimdışı istemcinin silinmiş veriyi yeniden oluşturmaması doğrulanır. 23 Aralık 2026 onayıyla D1 packed-v2 üretimde tek seferlik eski kayıt temizliğini uyguladı. 23 Aralık doğrulamasında main ve preview çalışma kaydı sayısı 0. Firebase kimlik temizliği hâlâ yönetim oturumu gerektiriyor.
+- Eski test hesaplarını temizleme: kapsam Firebase kimlikleri ile bunlara bağlı çalışma kayıtlarının tek hesap yaşam döngüsü olarak ele alınmasıdır. D1, üretim projesi ve şema korunacak. Kesin silme kapsamı/zamanı ve geri dönüş planı belirlenmeden işlem yapılmaz; eski çevrimdışı istemcinin silinmiş veriyi yeniden oluşturmaması doğrulanır. 23 Aralık 2026 onayıyla D1 packed-v2 üretimde tek seferlik eski kayıt temizliğini uyguladı. 23 Aralık doğrulamasında main ve preview çalışma kaydı sayısı 0. Firebase Authentication'daki iki eski kullanıcı da kalıcı olarak silindi; kullanıcı listesi 0. Eski hesap ve ilişkili çalışma kaydı temizliği tamamlandı.
 - Erken erişim duyurusu, hazır olduğumuza dair ayrı ürün kararıyla yapılır.
 
 ## Bekleyen altyapı kararları
