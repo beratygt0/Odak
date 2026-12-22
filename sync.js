@@ -3,7 +3,7 @@ const gate=$('#gate'),inside=$('#inside'),utf=new TextEncoder()
 let revision=0,writing=false,dirty=false,conflict=false,reading=false,deleting=false,sessionId=0,apiRetryUntil=0
 let authView='signin',fbBooted=false,authStartupPending=true,startupStarted=false
 // Pending changes use the same compact, versioned binary format as cloud snapshots.
-let workspaceUid='',draftPrefix='',draftKey='',draftTail=Promise.resolve(),draftVersion=0,durableVersion=-1,baseSnapshot=null,opening=null,recoveryKeys=[],retryTimer=null,syncProblem='',pendingWriteId=''
+let workspaceUid='',draftPrefix='',draftKey='',draftTail=Promise.resolve(),draftVersion=0,durableVersion=-1,baseSnapshot=null,opening=null,recoveryKeys=[],retryTimer=null,syncProblem='',pendingWriteId='',writeFailures=0
 const cloneState=value=>JSON.parse(JSON.stringify(value))
 const sameState=(a,b)=>{
  const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v
@@ -16,10 +16,11 @@ async function accountDraftPrefix(uid){
  return 'odak.pending.v2.'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',utf.encode('firebase:'+uid))))+'.'
 }
 function resetWorkspaceOpening(uid){
+ stopRealtime(true)
  const sid=++sessionId
  if(workspaceUid!==uid)apiRetryUntil=0
  workspaceUid=uid;draftKey='';draftPrefix='';draftVersion=0;durableVersion=-1;baseSnapshot=null;draftTail=Promise.resolve();recoveryKeys=[];syncProblem='';pendingWriteId='';clearRetry()
- dirty=conflict=writing=reading=false;offlineCacheReady=false
+ dirty=conflict=writing=reading=false;offlineCacheReady=false;writeFailures=0
  gate.hidden=false;inside.hidden=true
  // Preserve the initial splash while restoring an existing account.
  if(!gate.querySelector('#startup'))gate.innerHTML='<p class="opening">Çalışma alanın açılıyor…</p>'
@@ -216,7 +217,7 @@ function mergeSnapshots(base,local,remote){
 }
 function syncStatus(){
  if(writing)return 'Kaydediliyor…'
- if(!dirty)return offlineNow()?'Çevrimdışı':'Eşitlendi'
+ if(!dirty)return offlineNow()?'Çevrimdışı':typeof WebSocket!=='undefined'&&db&&!liveReady?'Canlı eşitleme bekliyor':'Eşitlendi'
  if(syncProblem)return syncProblem
  if(durableVersion!==draftVersion)return 'Kaydedilemedi · Tekrar dene'
  if(offlineNow())return 'Çevrimdışı · Cihaza kaydedildi'
@@ -390,7 +391,8 @@ async function push(){
    catch(e){if(!sessionCurrent(sid,uid))return;if(e.status===409){conflict=true;continue}throw e}
    if(!sessionCurrent(sid,uid))return
    if(r.revision!==rev+1)throw Error('Bulut kaydı doğrulanamadı.')
-   revision=r.revision;baseSnapshot=snapshot
+   revision=r.revision;baseSnapshot=snapshot;writeFailures=0
+   if(r.live===false)restartRealtime()
    if(writeId)db._syncReceipts=cloneState(snapshot._syncReceipts)
    await cacheOfflineBase(snapshot,r.revision,sid,uid)
    if(!sessionCurrent(sid,uid))return
@@ -407,33 +409,37 @@ async function push(){
   if(e.code==='reauth_required'){logout(e.message,true);return}
   if([401,403,404].includes(e.status))revokeOfflineAccess(uid)
   if(e.status===429){syncProblem='Eşitleme bekliyor';scheduleRetry()}
+  else if([0,502,503,504].includes(e.status)&&!networkOffline()&&writeFailures<5){scheduleRetry([3000,5000,15000,30000,60000][writeFailures++])}
   else if(e.status===404){conflict=true;syncProblem='Hesap kaydı bulunamadı'}
   else if(e.status!==0)syncProblem=e.status===413||e.message.includes('sınırına')?'Kayıt sınırına ulaşıldı':'Eşitleme hatası · Tekrar dene'
   // Network failures remain queued; explicit non-network errors must be visible.
   if(e.status!==0&&e.status!==429)toast(e.message)
  }finally{
-  if(sid===sessionId){writing=false;state(syncStatus());if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()}
+  if(sid===sessionId){writing=false;state(syncStatus());if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged();void drainRealtime()}
  }
 }
 async function pull(){
- if(!db||writing||deleting||dirty||reading||dlg.open||document.hidden)return
- if(offlineNow()){state(syncStatus());return}
+ if(!db||writing||deleting||dirty||reading||dlg.open||document.hidden)return 'deferred'
+ if(offlineNow()){state(syncStatus());return 'deferred'}
  reading=true;const rev=revision,sid=sessionId,uid=workspaceUid
  try{
   const r=await api('read',undefined,rev,false,uid,sid)
-  if(!sessionCurrent(sid,uid))return
+  if(!sessionCurrent(sid,uid))return 'deferred'
+  if(r.revision<rev){logout('Bulut kaydı değişti. Yeniden giriş yap.',true);return 'done'}
   if(r.revision>rev){
    const next=await upgrade(await unpackState(r.content))
-   if(!writing&&!dirty&&rev===revision&&sessionCurrent(sid,uid)&&!dlg.open){
-    if(db.track!==next.track)kind=suggestedExam(next)
-    db=next;revision=r.revision;baseSnapshot=cloneState(next);render();state('Eşitlendi')
-    await cacheOfflineBase(next,r.revision,sid,uid)
-   }
+   if(writing||dirty||rev!==revision||!sessionCurrent(sid,uid)||dlg.open||document.hidden)return 'deferred'
+   if(db.track!==next.track)kind=suggestedExam(next)
+   db=next;revision=r.revision;baseSnapshot=cloneState(next);render();state(syncStatus())
+   if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
+   await cacheOfflineBase(next,r.revision,sid,uid)
   }else if(!offlineCacheReady)await cacheOfflineBase(baseSnapshot,revision,sid,uid)
+  return 'done'
  }catch(e){
-  if(!sessionCurrent(sid,uid))return
-  if([404,401,403].includes(e.status)&&!dirty&&!writing)logout()
-  else state(e.status===429?'Eşitleme bekliyor':'Bağlantıyı denetle')
+  if(!sessionCurrent(sid,uid))return 'deferred'
+  if([404,401,403].includes(e.status)&&!dirty&&!writing){logout();return 'done'}
+  state(e.status===429?'Eşitleme bekliyor':'Bağlantıyı denetle')
+  return 'failed'
  }finally{if(sid===sessionId)reading=false}
 }
 const googleIcon='<svg class="g-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.57-5.15 3.57-8.83z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.45 1.14-4.06 1.14-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.28 14.29a7.2 7.2 0 0 1 0-4.58v-3.1H1.28a12 12 0 0 0 0 10.78l4-3.1z"/><path fill="#EA4335" d="M12 4.76c1.76 0 3.34.6 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1c.95-2.84 3.6-4.95 6.72-4.95z"/></svg>'
@@ -590,7 +596,7 @@ async function createFirebaseWorkspace(name,goals={}){
   await cacheOfflineBase(next,revision,sid,uid)
   if(!sessionCurrent(sid,uid))return
   if(location.hash)history.replaceState(null,'','#bugun')
-  gate.hidden=true;inside.hidden=false;render();state(syncStatus())
+  gate.hidden=true;inside.hidden=false;render();state(syncStatus());void connectRealtime()
  }catch(e){
   if(!sessionCurrent(sid,uid))return
   if(e.status===409)return openFirebaseWorkspace(currentFirebaseUser())
@@ -601,7 +607,7 @@ async function createFirebaseWorkspace(name,goals={}){
 function enterWorkspace(next,rev){
  revision=rev;db=next;baseSnapshot=cloneState(next);kind=suggestedExam(db);selectedDay='';anchor='';period=0;planDate=''
  conflict=false;dirty=false
- gate.hidden=true;inside.hidden=false;render();state(syncStatus())
+ gate.hidden=true;inside.hidden=false;render();state(syncStatus());void connectRealtime()
 }
 async function recoverWorkspaces(drafts,remote,next,sid,uid){
  if(!sessionCurrent(sid,uid))return
@@ -638,6 +644,7 @@ async function recoverWorkspaces(drafts,remote,next,sid,uid){
   }
  }
  await push()
+ void connectRealtime()
 }
 async function readWorkspaceDrafts(keys){
  const drafts=[]
@@ -770,7 +777,7 @@ async function resumeOnlineWorkspace(user){
    render()
    await cacheOfflineBase(next,revision,sid,uid)
   }
-  if(sessionCurrent(sid,uid))state(syncStatus())
+  if(sessionCurrent(sid,uid)){state(syncStatus());void connectRealtime()}
  }catch(e){
   if(!sessionCurrent(sid,uid))return
   if([401,403,404].includes(e.status))logout('Bulut hesabı doğrulanamadı. Bekleyen kayıtlar korunuyor; yeniden giriş yap.',true)
@@ -779,11 +786,12 @@ async function resumeOnlineWorkspace(user){
 }
 
 function logout(message='',signOut=true){
+ stopRealtime(true)
  const priorUid=workspaceUid
  if(priorUid)revokeOfflineAccess(priorUid)
  offlineOnly=false;offlineLease='';offlineCacheReady=false
  sessionId++;db=null;revision=0;apiRetryUntil=0;dirty=conflict=reading=writing=false;page='';planDate='';dlg.close();dlg.innerHTML='';main.innerHTML='';$('#prefs').innerHTML='';$('#msg').textContent='';deleting=false
- workspaceUid='';draftPrefix='';draftKey='';baseSnapshot=null;draftVersion=0;durableVersion=-1;draftTail=Promise.resolve();opening=null;recoveryKeys=[];syncProblem='';pendingWriteId='';clearRetry()
+ workspaceUid='';draftPrefix='';draftKey='';baseSnapshot=null;draftVersion=0;durableVersion=-1;draftTail=Promise.resolve();opening=null;recoveryKeys=[];syncProblem='';pendingWriteId='';writeFailures=0;clearRetry()
  if(signOut&&typeof signOutFirebase==='function')signOutFirebase().catch(()=>{})
  authScreen('signin','',message)
 }
@@ -830,9 +838,99 @@ function cloud(){
  if(dirty){scheduleDraft();return push()}
  account()
 }
-// A background conflict can wait for an editor to close, never for a user choice.
+// Event-only sync. The WebSocket relays revisions, never account data or timer ticks.
+const liveProtocol='odak-sync-v1'
+let liveSocket=null,liveStarting=false,liveReady=false,liveGeneration=0,liveRetry=null,liveDeadline=null,liveFailures=0,liveReadyAt=0
+let remoteRevision=0,remoteCheck=false,liveDraining=false
+function liveEligible(){
+ return typeof WebSocket!=='undefined'&&db&&workspaceUid&&!offlineNow()&&!document.hidden&&!pendingSignout()&&currentFirebaseUser()?.uid===workspaceUid
+}
+function stopRealtime(reset=false){
+ liveGeneration++;liveStarting=false;liveReady=false;liveReadyAt=0
+ if(liveRetry!==null){clearTimeout(liveRetry);liveRetry=null}
+ if(liveDeadline!==null){clearTimeout(liveDeadline);liveDeadline=null}
+ const old=liveSocket;liveSocket=null
+ if(old)try{old.close(1000,'inactive')}catch{}
+ if(reset){remoteRevision=0;remoteCheck=false;liveDraining=false;liveFailures=0}
+}
+function scheduleLiveRetry(){
+ if(!liveEligible()||liveRetry!==null||liveFailures>=5)return
+ const sid=sessionId,delay=[2000,5000,15000,30000,60000][liveFailures++]
+ liveRetry=setTimeout(()=>{
+  liveRetry=null
+  if(sid===sessionId)void connectRealtime()
+ },Math.max(delay,apiRetryUntil-Date.now(),0))
+}
+function restartRealtime(){
+ if(typeof WebSocket==='undefined')return
+ if(liveReadyAt&&Date.now()-liveReadyAt>=30000)liveFailures=0
+ stopRealtime()
+ if(db)state(syncStatus())
+ scheduleLiveRetry()
+}
+async function connectRealtime(){
+ if(!liveEligible()||liveStarting||liveSocket||liveRetry!==null||liveFailures>=5)return
+ if(Date.now()<apiRetryUntil){scheduleLiveRetry();return}
+ liveStarting=true
+ const generation=++liveGeneration,sid=sessionId,uid=workspaceUid
+ const current=()=>generation===liveGeneration&&sessionCurrent(sid,uid)&&liveEligible()
+ try{
+  const headers=await buildHeaders(false,uid,sid)
+  if(!current())return
+  const endpoint=new URL('/api/live',location.href)
+  endpoint.protocol=endpoint.protocol==='https:'?'wss:':'ws:'
+  const socket=new WebSocket(endpoint.href,[liveProtocol,headers.Authorization.slice(7)])
+  liveSocket=socket
+  liveDeadline=setTimeout(()=>{if(current()&&!liveReady)restartRealtime()},15000)
+  socket.onmessage=event=>{
+   if(!current()||liveSocket!==socket)return
+   let message
+   try{message=JSON.parse(event.data)}catch{return}
+   if(!['ready','change'].includes(message?.type)||!Number.isSafeInteger(message.revision)||message.revision<0)return
+   if(message.type==='ready'){
+    liveReady=true;liveReadyAt=Date.now()
+    if(liveDeadline!==null){clearTimeout(liveDeadline);liveDeadline=null}
+    if(message.revision<revision)remoteCheck=true
+    state(syncStatus())
+   }
+   // A deletion or lower initial revision must be checked against D1.
+   if(message.type==='change'&&message.revision===0)remoteCheck=true
+   remoteRevision=Math.max(remoteRevision,message.revision)
+   // Wait for initial revision handshake, then merge/defer through normal logic.
+   return drainRealtime()
+  }
+  socket.onclose=()=>{
+   if(generation!==liveGeneration||liveSocket!==socket)return
+   restartRealtime()
+  }
+  socket.onerror=()=>{
+   if(generation===liveGeneration&&liveSocket===socket)restartRealtime()
+  }
+ }catch{
+  if(generation===liveGeneration)restartRealtime()
+ }finally{if(generation===liveGeneration)liveStarting=false}
+}
+async function drainRealtime(){
+ if(!liveReady||!liveEligible()||liveDraining||writing||reading||dirty||deleting||dlg.open)return
+ if(!remoteCheck&&remoteRevision<=revision){remoteRevision=0;return}
+ const sid=sessionId,uid=workspaceUid,observed=remoteRevision,force=remoteCheck
+ remoteRevision=0;remoteCheck=false;liveDraining=true
+ try{
+  const result=await pull()
+  if(!sessionCurrent(sid,uid))return
+  if(result!=='done'){
+   remoteRevision=Math.max(remoteRevision,observed);remoteCheck=remoteCheck||force
+   if(result==='failed'){restartRealtime();return}
+   // If a concurrent save settled before this deferred result reached us,
+   // process the queued update once the current drain releases its lock.
+  }
+ }finally{if(sid===sessionId)liveDraining=false}
+ // Notifications arriving during the read are coalesced; no polling.
+ if(sessionCurrent(sid,uid)&&liveReady&&(remoteCheck||remoteRevision>revision))return drainRealtime()
+}
+// Wake events reconnect if necessary, never poll a healthy idle connection.
 async function syncWake(){
- if(networkOffline()){if(db)state(syncStatus());return}
+ if(networkOffline()){stopRealtime();if(db)state(syncStatus());return}
  if(offlineOpening)return
  if(offlineOnly){
   const user=currentFirebaseUser()
@@ -840,20 +938,24 @@ async function syncWake(){
   startAuthObserver();return
  }
  if(!db){startAuthObserver();return}
- return dirty?push():pull()
+ if(!liveSocket&&liveRetry===null&&liveFailures>=5)liveFailures=0
+ void connectRealtime()
+ if(dirty){if(writeFailures>=5)writeFailures=0;return push()}
+ return drainRealtime()
 }
 dlg.addEventListener('close',()=>{if(db&&!writing)syncWake();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()})
 window.addEventListener('focus',syncWake)
 window.addEventListener('online',syncWake)
-window.addEventListener('offline',()=>{if(db)state(syncStatus())})
+window.addEventListener('offline',()=>{stopRealtime();if(db)state(syncStatus())})
 window.addEventListener('storage',event=>{
  if(event.key===offlineAccessKey&&offlineOnly&&!offlineAccessMatches(workspaceUid))logout('Bu cihazda oturum kapatıldı.',false)
  if(event.key===offlineSignoutKey&&event.newValue==='1'&&db)logout('Bu cihazda oturum kapatıldı.',false)
 })
 window.addEventListener('beforeunload',e=>{if(dirty&&durableVersion!==draftVersion||writing&&!draftKey){e.preventDefault();e.returnValue=true}})
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncWake()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopRealtime();liveFailures=0}else syncWake()})
+window.addEventListener('pagehide',()=>stopRealtime())
+window.addEventListener('pageshow',event=>{if(event.persisted)syncWake()})
 setInterval(()=>{if(!db)return;if(lastDay!==now()||page==='bugun'&&(db.timer.start||Date.now()%60000<1000))tick();else if(page==='istatistik'&&db.timer.start&&!dlg.open&&Date.now()%60000<1000)render()},1000)
-setInterval(()=>{if(!document.hidden)syncWake()},300000)
 
 function finishAuthStartup(){
  authStartupPending=false

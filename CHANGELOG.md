@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.6.0 olay tabanlı bulut eşitlemesi
+
+- 5 dakikalık periyodik API yoklaması kaldırıldı. Kimliği doğrulanmış aynı kökenli WebSocket ile özel Durable Object Hibernation Worker yalnız hesap revizyonu bildirir. Başarılı kayıt sonrası diğer görünür cihazlar değişikliği okur; kendi revizyonu ve boşta bekleme ek veri sorgusu üretmez.
+- Bağlantı kayıt sonrası ilk revizyonu denetler; kopma sonrası sınırlı yeniden bağlanma, çevrimdışı taslaklar, revizyon çakışması ve açık editör koruması devam eder. Bağlantı kaybında yeni kayıtların D1 yazılması engellenmez; tekrar bağlantıda güncel revizyon alınır.
+- Ayrı veri kopyası, DO kalıcı storage yazımı veya yeni D1 tablosu yok; mevcut D1 hız sınırı sayacı değişmedi. Gerçek cihaz testi ve gerçek DO kota ölçümü ayrıdır.
+
 ## 23 Aralık 2026 — 8.5.1 depolama tasarrufu
 
 - Hesap bazlı sunucu yedeği ve geri yükleme arayüzü kaldırıldı. İlk sağlık kontrolünde sadece eski yedek tablosu ve triggerları temizlenir; aktif veriler, şifreleme, çevrimdışı çalışma ve eşitleme korunur. Her çalışma yazması artık tek aktif satıra gider (ayrı hız sınırı sayacı devam eder).

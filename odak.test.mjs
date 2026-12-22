@@ -266,6 +266,69 @@ test('Eski yedek tablosu ve triggerlar temizlenir, aktif şifreli kayıt korunur
  assert.equal((await req({action:'save',revision:0,content:data('tekrar')})).status,200)
  assert.equal(DB.prepare("SELECT name FROM sqlite_master WHERE name='study_backup'").first(),undefined)
 })
+test('WebSocket doğrulanmış hesaba bağlanır, kayıt sonrası revizyon bildirir, ilk bağlantı boşluğu kapanır',async t=>{
+ const {env,call,jwks,tokenA,tokenB}=await fixture(t)
+ const events=[],accountId=createHash('sha256').update('firebase:uid-student-a').digest('hex')
+ const otherId=createHash('sha256').update('firebase:uid-student-b').digest('hex')
+ env.REALTIME={idFromName:id=>id,get:id=>({async fetch(url,init){
+  const path=new URL(url).pathname
+  if(path==='/health')return new Response('odak-sync-v1')
+  if(path==='/subscribe'){
+   assert.equal(init.headers['Sec-WebSocket-Protocol'],'odak-sync-v1')
+   assert.equal(init.headers.Authorization,undefined)
+   events.push({id,path,connection:init.headers['X-Odak-Connection']})
+   return {status:101}
+  }
+  const payload=JSON.parse(init.body)
+  events.push({id,path,payload})
+  return new Response(null,{status:204})
+ }})}
+ const save={action:'save',revision:0,content:packRaw()}
+ assert.equal((await call(save)).status,200)
+ assert.equal(events.at(-1).id,host+":"+accountId)
+ assert.deepEqual(events.at(-1).payload,{revision:1})
+ const socketRequest=(token,origin=host)=>new Request(host+'/api/live',{headers:{Upgrade:'websocket',Origin:origin,'Sec-WebSocket-Protocol':'odak-sync-v1, '+token}})
+ const socket=(token,origin)=>apiHandler(socketRequest(token,origin),env,{jwks})
+ assert.equal((await socket(tokenA,'https://elsewhere.test')).status,403)
+ assert.equal((await socket('bad-token')).status,401)
+ assert.equal((await socket(tokenA)).status,101)
+ assert.equal(events.at(-2).path,'/subscribe')
+ assert.equal(events.at(-1).path,'/initial')
+ assert.deepEqual(events.at(-1).payload,{id:events.at(-2).connection,revision:1})
+ assert.equal((await socket(tokenB)).status,101)
+ assert.equal(events.at(-1).id,host+":"+otherId)
+ assert.equal(events.at(-1).payload.revision,0)
+ const before=events.length
+ assert.equal((await call(save)).status,409)
+ assert.equal(events.length,before)
+ assert.equal((await call({action:'save',revision:1,content:packRaw('{"name":"new"}')})).status,200)
+ assert.deepEqual(events.at(-1).payload,{revision:2})
+ assert.equal((await call({action:'remove',revision:2})).status,200)
+ assert.deepEqual(events.at(-1).payload,{revision:0})
+ const health=await (await apiHandler(new Request(host+'/api/health'),env)).json()
+ assert.equal(health.realtime,'websocket-v1')
+ assert.equal(health.sync,'event-v1')
+})
+test('Bildirim Workerı yalnız revizyon iletir, hesap verisi veya kalıcı depolama kullanmaz',async()=>{
+ const relaySource=readFileSync(new URL('./realtime/worker.mjs',import.meta.url),'utf8').replace("import { DurableObject } from 'cloudflare:workers'","class DurableObject {constructor(){}}")
+ const {SyncRoom,default:worker}=await import('data:text/javascript;base64,'+Buffer.from(relaySource).toString('base64'))
+ const id='00000000-0000-4000-8000-000000000001',messages=[],other=[],closed=[]
+ const mock=(tag,expires,log)=>({tag,deserializeAttachment:()=>({expires}),send:s=>log.push(JSON.parse(s)),close:code=>closed.push(code)})
+ const now=Math.floor(Date.now()/1000)
+ const one=mock(id,now+60,messages),two=mock('other',now+60,other),expired=mock('old',now-1,[])
+ const sockets=[one,two,expired],ctx={getWebSockets:tag=>tag?sockets.filter(s=>s.tag===tag):sockets}
+ const room=new SyncRoom(ctx,{})
+ const post=(path,payload)=>room.fetch(new Request(host+path,{method:'POST',body:JSON.stringify(payload)}))
+ assert.equal((await worker.fetch()).status,404)
+ assert.equal((await post('/initial',{id,revision:2})).status,204)
+ assert.deepEqual(messages,[{type:'ready',revision:2}]);assert.deepEqual(other,[])
+ assert.equal((await post('/changed',{revision:3,content:'not forwarded'})).status,204)
+ assert.deepEqual(other,[{type:'change',revision:3}]);assert.deepEqual(messages.at(-1),{type:'change',revision:3})
+ assert.deepEqual(closed,[4001])
+ assert.equal((await post('/changed',{revision:-1})).status,400)
+ await room.webSocketMessage(one,'attempt')
+ assert.equal(closed.at(-1),1008)
+})
 test('Dakikalık ve günlük sunucu sınırı: hesaplar ve zaman pencereleri ayrı, reddedilenler sayacı artırmaz',async t=>{
  const {env,call,jwks,tokenA,tokenB}=await fixture(t)
  const id=createHash('sha256').update('firebase:uid-student-a').digest('hex')
@@ -340,7 +403,7 @@ function fakeIndexedDB(records,authKeys=new Set()){
   return req
  }}
 }
-async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRecords=new Map(),offline=false,sessionRecords=new Map(),authKeys=new Set()}={}){
+async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRecords=new Map(),offline=false,sessionRecords=new Map(),authKeys=new Set(),socketClass}={}){
  const {env,jwks,tokenA,tokenB}=server||await fixture(t)
  let user=uid?{uid,emailVerified:true,displayName:'Test Öğrencisi'}:null,storageFails=false
  let fetchRequest,fetchCount=0,intervals=[],fetchImpl,authObserved,authFailed
@@ -357,7 +420,7 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
  const context=vm.createContext({indexedDB:fakeIndexedDB(offlineRecords,authKeys),navigator,matchMedia:()=>({matches:false}),isSecureContext:false,crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,Response,Blob,CompressionStream,DecompressionStream,fetch,console,
   document,sessionStorage:{get length(){return sessionRecords.size},key(i){return [...sessionRecords.keys()][i]??null},getItem(k){return sessionRecords.get(k)??null},setItem(k,v){sessionRecords.set(k,String(v))}},
   window:windowNode,localStorage:{get length(){return storage.size},key(i){return [...storage.keys()][i]??null},removeItem(k){storage.delete(k)},setItem(k,v){if(storageFails)throw Error('quota');storage.set(k,String(v))},getItem(k){return storage.get(k)??null}},confirm:()=>true,
-  setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,location:{hash:''}})
+  setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,URL,WebSocket:socketClass,location:{hash:'',href:host+'/'}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
  for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.-]+)\?/g)){
   if(name==='sync.js'){
@@ -369,6 +432,7 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
  }
  // Wait only for the local restore, never for the simulated Firebase callback.
  if(!offline)await vm.runInContext('offlineOpening',context)
+ t.after(()=>vm.runInContext('clearRetry();stopRealtime(true)',context))
  return {run:s=>vm.runInContext(s,context),storage,offlineRecords,user,env,jwks,tokenA,tokenB,navigator,
   changeUser(next){user=next},failStorage(v){storageFails=v},
   authResult(next=user){user=next;return authObserved(next)},authFailure(error){return authFailed(error)},
@@ -550,43 +614,74 @@ test('Bozuk sıkıştırılmış kayıt açılamaz ve yeni kayıt oluşturmaz',a
  await assert.rejects(c.run('unpackState("'+ 'A'.repeat(64)+'")'))
  await assert.rejects(c.run('api("read")'),{status:404})
 })
-test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikleyicileri korur',async t=>{
- const c=await client(t)
- const syncInterval=c.intervals.find(x=>x.ms!==1000)
- assert.ok(syncInterval)
- assert.equal(syncInterval.ms,300000)
- await c.run('db={track:""}; revision=8; dlg.open=false')
- // Wait for the real async synchronization promise, not an arbitrary timer.
- c.run('let wakePromise; const originalWake=syncWake; syncWake=()=>wakePromise=originalWake()')
- const wake=async callback=>{c.run('wakePromise=undefined');await callback();await c.run('wakePromise')}
- const base=c.fetchCount()
- c.setFetch(async(_path,init)=>requestAction(init)==='save'
-  ?Response.json({revision:9}):binaryResponse(packRaw(),8))
- await wake(syncInterval.fn)
- assert.equal(requestAction(c.lastFetch().init),'read')
- assert.equal(c.fetchCount()-base,1)
-
- c.document.hidden=true
- await wake(syncInterval.fn)
- assert.equal(c.fetchCount()-base,1)
- c.document.hidden=false
- await c.run('dlg.open=true')
- await wake(syncInterval.fn)
- await c.run('dlg.open=false; dirty=true')
- await wake(syncInterval.fn)
- assert.equal(requestAction(c.lastFetch().init),'save')
- assert.equal(c.fetchCount()-base,2)
- await c.run('dirty=false; writing=true')
- await wake(syncInterval.fn)
- assert.equal(c.fetchCount()-base,2)
- await c.run('writing=false')
-
- await c.events['window:online'][0]()
- assert.equal(requestAction(c.lastFetch().init),'read')
- assert.equal(c.fetchCount()-base,3)
- await wake(c.events['document:visibilitychange'][0])
- assert.equal(requestAction(c.lastFetch().init),'read')
- assert.equal(c.fetchCount()-base,4)
+test('Kronometre olay bazlı iki cihazda eşitlenir; boşta yoklama ve kendi revizyonunu tekrar okuma yoktur',async t=>{
+ const server=await fixture(t),a=await client(t,{server})
+ let createdResolve
+ const created=new Promise(r=>createdResolve=r)
+ const sockets=[]
+ class Socket {
+  constructor(url,protocols){this.url=url;this.protocols=protocols;sockets.push(this);createdResolve(this)}
+  close(){this.closed=true;this.onclose?.()}
+  deliver(type,revision){return this.onmessage({data:JSON.stringify({type,revision})})}
+ }
+ const b=await client(t,{server,socketClass:Socket})
+ t.after(()=>b.run('stopRealtime(true)'))
+ await prepareWorkspace(a)
+ b.run('render=()=>{}; authScreen=()=>{}')
+ await b.run('openFirebaseWorkspace(currentFirebaseUser())')
+ const socket=await created
+ assert.equal(socket.url,'wss://example.test/api/live')
+ assert.equal(socket.protocols[0],'odak-sync-v1')
+ assert.equal(socket.protocols[1],server.tokenA)
+ assert.deepEqual(b.intervals.map(x=>x.ms),[1000])
+ const base=b.fetchCount()
+ await socket.deliver('ready',1)
+ assert.equal(b.fetchCount(),base)
+ await b.events['window:focus'][0]()
+ await b.events['window:online'][0]()
+ assert.equal(b.fetchCount(),base)
+ await a.run('db.timer.start=Date.now(); save()')
+ await socket.deliver('change',2)
+ assert.equal(b.run('db.timer.start'),a.run('db.timer.start'))
+ assert.equal(b.fetchCount(),base+1)
+ await socket.deliver('change',2)
+ assert.equal(b.fetchCount(),base+1)
+ b.run('dlg.open=true')
+ await a.run('pause(); save()')
+ await socket.deliver('change',3)
+ assert.equal(b.fetchCount(),base+1)
+ b.run('dlg.open=false')
+ await b.run('syncWake()')
+ assert.equal(b.run('db.timer.start'),0)
+ assert.equal(b.fetchCount(),base+2)
+ // The writer must ignore its own notification, even when it arrives before the write response.
+ let released,started
+ const waiting=new Promise(r=>started=r),blocked=new Promise(r=>released=r)
+ b.setFetch(async(path,init)=>{
+  const response=await apiHandler(new Request(host+path,init),b.env,{jwks:b.jwks})
+  if(requestAction(init)==='save'){started();await blocked}
+  return response
+ })
+ const saving=b.run('db.timer.start=Date.now();save()')
+ await waiting
+ await socket.deliver('change',4)
+ released();await saving
+ assert.equal(b.run('revision'),4)
+ assert.equal(b.fetchCount(),base+3)
+ b.document.hidden=true
+ b.events['document:visibilitychange'][0]()
+ assert.equal(socket.closed,true)
+ await a.run('pull()')
+ await a.run('pause();save()')
+ b.document.hidden=false
+ const reopened=new Promise(r=>createdResolve=r)
+ b.events['document:visibilitychange'][0]()
+ const next=await reopened
+ assert.notEqual(next,socket)
+ await next.deliver('ready',5)
+ assert.equal(b.run('revision'),5)
+ assert.equal(b.run('db.timer.start'),0)
+ assert.equal(b.fetchCount(),base+4)
 })
 test('Sürekli 409 güvenli sayıda tekrar edilir, taslak korunur',async t=>{
  const c=await client(t)
@@ -1415,7 +1510,7 @@ test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
  assert.equal(health.storage,'packed-v2')
- assert.equal(health.version,'8.5.1');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,'account-v1')
+ assert.equal(health.version,'8.6.0');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,'account-v1')
  assert.equal((await call({action:'key'},{},tokenA)).status,410)
  const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)

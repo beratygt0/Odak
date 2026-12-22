@@ -8,6 +8,7 @@
 | Canlı adres | https://odak-yks.pages.dev |
 | Cloudflare Pages | odak-yks, Direct Upload |
 | D1 | odak-yks-db, binding DB |
+| Realtime | odak-realtime, private Durable Object SyncRoom, Pages üretim binding REALTIME |
 | Kimlik | Mevcut Firebase Authentication projesi, Google ve e-posta |
 | CI | .github/workflows/deploy.yml (Odak Pages), Node 24, Wrangler 4.92.0 |
 
@@ -68,7 +69,13 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma, rate limit ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version 8.5.1, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit account-v1, resetAt, sync auto-v2, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma, rate limit ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version 8.6.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit account-v1, resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+
+## Özel canlı bağlantı Workerı
+
+`realtime/worker.mjs` ve `realtime/wrangler.jsonc` ayrı `odak-realtime` Worker'ını tanımlar. Ücretsiz SQLite Durable Object migration'ı ile kurulur; uygulama kalıcı DO storage kullanmaz. Worker'ın public workers.dev/preview URL'leri kapalıdır; varsayılan dış HTTP yanıtı 404. DB/anahtar/Firebase sırrı binding'i yoktur. Pages doğrulanmış hesap + origin bazında kapalı namespace'e erişir.
+
+Kurulum/güncelleme için `Odak Realtime` manuel workflow (`.github/workflows/realtime.yml`) kullanılır. Worker yayınlamak için Pages tokenından ayrı Workers Scripts düzenleme yetkili kısa süreli `ODAK_REALTIME_API_TOKEN` Secret gerekebilir. Rutin Pages yayınları bu tokenı kullanmaz. Cloudflare Pages Settings → Bindings → Production altında `REALTIME` Durable Object namespace'i olarak `odak-realtime` / `SyncRoom` eklenir. Mevcut DB binding ve Secret'lar değiştirilmez. Preview'a üretim bağlantısı eklenmez. Main Pages yayını ancak bu Worker hazır ve binding eklenmişse yapılır; sağlık kontrolü gerçek DO'dan yanıt bekler. Sonrasında geçici Worker dağıtım tokenı kaldırılır.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 
