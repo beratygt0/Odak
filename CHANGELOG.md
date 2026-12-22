@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.4 ikili ağ aktarımı
+
+- Hesap paketi ağda Base64 yerine doğrudan ikili gövdeyle okunur/yazılır; yaklaşık %25 daha az gövde trafiği.
+- 1,8 MB üst sınır, Firebase doğrulaması, revizyonlu birleştirme, D1 BLOB ve çevrimdışı taslak formatı korunur; ek sıfırlama veya migration yok.
+- Önbellekteki 8.3 istemcileri için JSON/Base64 API uyumu korunur.
+
 ## 23 Aralık 2026 — Depolama 8.3 ve onaylı sıfırlama
 
 - AES-GCM uygulama şifrelemesi, sunucu anahtar türetme ve yerel CryptoKey kaldırıldı. Firebase kimlik doğrulama, hesap izolasyonu, HTTPS ve otomatik üçlü eşitleme korunur.

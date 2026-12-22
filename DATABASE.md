@@ -18,7 +18,7 @@ Mevcut `study(id,revision,content,changed)` tablosu korunur: id TEXT PRIMARY KEY
 
 - `id = SHA-256("firebase:" + uid)`; revision ilk kayıtta 1, her başarılı yazmada +1; changed Unix saniye.
 - Bir bayt paket başlığı: 0 = ham UTF-8 JSON, 1 = GZIP sıkıştırılmış UTF-8 JSON. GZIP yalnız daha küçük olduğunda seçilir. İstemci native CompressionStream/DecompressionStream kullanır; ek bağımlılık yoktur. GZIP okuyamayan eski tarayıcıların güncellenmesi gerekebilir.
-- Base64 yalnız JSON API aktarımında ve yerel string depolamada kullanılır. D1'de Base64 değil ikili içerik bulunur. Uygulama katmanında AES-GCM, anahtar türetme ve anahtar saklama kaldırıldı. Bu veri herkese açık değildir: Firebase doğrulaması ve HTTPS korunur; yetkili veritabanı yöneticisi veriyi açabilir.
+- 8.4 istemcisi çalışma verisini ağda doğrudan ikili baytlarla aktarır; Base64 yalnız eski 8.3 istemcilerin uyumluluğunda, yerel string depolamada ve standart kimlik tokenlarında kalır. D1'de Base64 değil ikili içerik bulunur. Uygulama katmanında AES-GCM, anahtar türetme ve anahtar saklama kaldırıldı. Bu veri herkese açık değildir: Firebase doğrulaması ve HTTPS korunur; yetkili veritabanı yöneticisi veriyi açabilir.
 - Hesap verisi ve taslaklar için üst açılmış boyut sınırları sırasıyla 12 MiB ve 32 MiB; açarken akış boyutu denetlenir. Sunucu paket başlığını/uzunluğunu denetler, iç JSON'u ayrıntılı doğrulamaz.
 
 ## 23 Aralık 2026 — Tek seferlik onaylı sıfırlama
@@ -34,20 +34,20 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 
 | İstek | Sonuç |
 | --- | --- |
-| GET /api/health | ready, version 8.3, storage packed-v2, resetAt, sync auto-v2, offline trusted-v2, firebaseAuth |
-| POST /api/cloud · read | revision, Base64 content; satır yoksa 404 |
+| GET /api/health | ready, version 8.4, transport binary-v1, storage packed-v2, resetAt, sync auto-v2, offline trusted-v2, firebaseAuth |
+| POST /api/cloud · read | Accept: application/octet-stream ile ikili içerik ve X-Odak-Revision; eski istemciye JSON/Base64; satır yoksa 404 |
 | POST /api/cloud · save, revision 0 | INSERT OR IGNORE; başarılıysa revision 1 |
 | POST /api/cloud · save, güncel revision | UPDATE id + revision şartı, yeni revision |
 | POST /api/cloud · remove, pozitif revision | Yalnız eşleşen hesap satırını sil |
 | POST /api/cloud · key veya transfer | Kaldırıldı, 410 |
 
-POST application/json ve `format: "packed-v2"` zorunludur; doğrulanmış Bearer, mevcutsa aynı origin/sec-fetch-site şartları, parametreli SQL, no-store/nosniff/no-referrer korunur. 400 geçersiz girdi; 401 token veya eski oturum; 403 yetki/doğrulama; 405 yöntem; 409 revizyon çakışması; 410 eski işlem; 413 boyut; 426 eski protokol; 503 geçici hata.
+Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octet-stream gövdesi, X-Odak-Format: packed-v2 ve X-Odak-Revision üstbilgileriyle yapılır. Eski 8.3 JSON yazmaları geçici uyumluluk için kabul edilir; doğrulanmış Bearer, mevcutsa aynı origin/sec-fetch-site şartları, parametreli SQL, no-store/nosniff/no-referrer korunur. 400 geçersiz girdi; 401 token veya eski oturum; 403 yetki/doğrulama; 405 yöntem; 409 revizyon çakışması; 410 eski işlem; 413 boyut; 426 eski protokol; 503 geçici hata.
 
 ### Kapasite
 
-- Hesap başına azami **1.800.000 bayt (1,8 MB) sıkıştırılmış ikili veri**; Base64 aktarım alanı azami 2.400.000 karakter, body azami 2.410.000 bayt. D1 satır üst sınırının altında pay bırakılır. Sabit alan ayrılmaz; verinin gerçek boyutu kullanılır. Sıkıştırma kazancı içeriğe göre değişir.
+- Hesap başına azami **1.800.000 bayt (1,8 MB) sıkıştırılmış ikili veri**; yeni ikili yazma gövdesi azami 1.800.000 bayt, eski uyumluluk JSON gövdesi azami 2.410.000 bayt. D1 satır üst sınırının altında pay bırakılır. Sabit alan ayrılmaz; verinin gerçek boyutu kullanılır. Sıkıştırma kazancı içeriğe göre değişir.
 - Görünür sayfada 5 dakikalık yoklama, focus/online/görünürlük tetikleyicileri. Kronometre için saniyelik çağrı yok. Ayrı sunucu rate limiter henüz yok.
-- Gerçek ücretsiz plan kapasitesi, trafik ve büyük veride CPU süresi ayrıca ölçülmeli. BLOB kullanımı Base64 depolama ek yükünü kaldırır; tüm hesap durumu revizyon başına hâlâ tek satırdır.
+- Gerçek ücretsiz plan kapasitesi, trafik ve büyük veride CPU süresi ayrıca ölçülmeli. BLOB ve doğrudan ikili aktarım Base64 depolama/ağ ek yükünü kaldırır (Base64 gövdesine göre yaklaşık %25 daha az ağ verisi); tüm hesap durumu revizyon başına hâlâ tek satırdır.
 
 ## Otomatik eşitleme
 

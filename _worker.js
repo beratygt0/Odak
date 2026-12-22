@@ -6,18 +6,22 @@ const maxPacked=1800000, maxBody=2410000
 const jwksUrl='https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
 const clockSkew=30
 const utf=new TextEncoder()
-// The database stores binary bytes, not the Base64 transport representation.
+// Base64 is accepted only for compatibility with cached 8.3 clients.
 function decodePacked(value){
  if(typeof value!=='string'||value.length<4||value.length>Math.ceil(maxPacked/3)*4||value.length%4!==0)return null
  let raw
  try{raw=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(value):Uint8Array.from(atob(value),c=>c.charCodeAt(0))}catch{return null}
- if(raw.length>maxPacked)return null
+ return validatePacked(raw)
+}
+function validatePacked(raw){
+ if(!raw||raw.length>maxPacked)return null
  if(raw[0]===0&&raw[1]===123&&raw.at(-1)===125)return raw
  if(raw[0]===1&&raw.length>=19&&raw[1]===31&&raw[2]===139&&raw[3]===8)return raw
  return null
 }
+function packedBytes(value){return value instanceof Uint8Array?value:value instanceof ArrayBuffer?new Uint8Array(value):Uint8Array.from(value)}
 function encodePacked(value){
- const bytes=value instanceof Uint8Array?value:value instanceof ArrayBuffer?new Uint8Array(value):Uint8Array.from(value)
+ const bytes=packedBytes(value)
  if(typeof bytes.toBase64==='function')return bytes.toBase64()
  let str=''
  for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192))
@@ -119,18 +123,37 @@ async function readLimited(message){
  return JSON.parse(text+decoder.decode())
 }
 
+async function readBinary(message){
+ if(Number(message.headers.get('content-length'))>maxPacked)throw new RangeError()
+ const reader=message.body?.getReader()
+ if(!reader)return null
+ const chunks=[];let length=0
+ try{
+  for(;;){
+   const {done,value}=await reader.read()
+   if(done)break
+   length+=value.length
+   if(length>maxPacked){await reader.cancel();throw new RangeError()}
+   chunks.push(value)
+  }
+ }finally{reader.releaseLock()}
+ const bytes=new Uint8Array(length);let offset=0
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
+ return bytes
+}
 async function apiHandler(r,env,deps={}){
  const u=new URL(r.url)
  if(u.pathname==='/api/health'&&r.method==='GET'){
   const resetAt=await storageEpoch(env.DB)
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'8.3',sync:'auto-v2',offline:'trusted-v2',storage:storageFormat,resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'8.4',transport:'binary-v1',sync:'auto-v2',offline:'trusted-v2',storage:storageFormat,resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)
  const origin=r.headers.get('origin')
+ const mime=r.headers.get('content-type'),binary=mime==='application/octet-stream'
  if((origin&&origin!==u.origin)||
-   r.headers.get('content-type')!=='application/json'||
+   (!binary&&mime!=='application/json')||
    (r.headers.has('sec-fetch-site')&&r.headers.get('sec-fetch-site')!=='same-origin'))return json({},403)
 
  const authHeader=r.headers.get('authorization')||''
@@ -145,7 +168,14 @@ async function apiHandler(r,env,deps={}){
  const id=await sha256('firebase:'+firebaseClaims.sub)
 
  let b
- try{b=await readLimited(r)}catch(e){return json({},e instanceof RangeError?413:400)}
+ try{
+  if(binary){
+   const format=r.headers.get('x-odak-format'),rev=r.headers.get('x-odak-revision')||''
+   if(format!==storageFormat)return json({error:'update_required'},426)
+   if(!/^(0|[1-9]\d*)$/.test(rev)||!Number.isSafeInteger(Number(rev)))return json({},400)
+   b={format,action:'save',revision:Number(rev),content:await readBinary(r)}
+  }else b=await readLimited(r)
+ }catch(e){return json({},e instanceof RangeError?413:400)}
  if(!b)return json({},400)
 
  if(b.action==='key'||b.action==='transfer')return json({error:'legacy_storage'},410)
@@ -155,7 +185,12 @@ async function apiHandler(r,env,deps={}){
  if(firebaseClaims.auth_time<resetAt)return json({error:'reauth_required'},401)
  if(b.action==='read'){
   const row=await db.prepare('SELECT revision,content FROM study WHERE id=?').bind(id).first()
-  return row?json({revision:row.revision,content:encodePacked(row.content)}):json({},404)
+  if(!row)return json({},404)
+  if(r.headers.get('accept')==='application/octet-stream')return new Response(packedBytes(row.content),{headers:{
+   'Content-Type':'application/octet-stream','X-Odak-Revision':String(row.revision),
+   'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Vary':'Accept'
+  }})
+  return json({revision:row.revision,content:encodePacked(row.content)})
  }
  if(!Number.isSafeInteger(b.revision)||b.revision<0)return json({},400)
  if(b.action==='remove'){
@@ -165,7 +200,7 @@ async function apiHandler(r,env,deps={}){
  }
  if(b.action!=='save')return json({},400)
  if(typeof b.content==='string'&&b.content.length>Math.ceil(maxPacked/3)*4)return json({},413)
- const content=decodePacked(b.content)
+ const content=binary?validatePacked(b.content):decodePacked(b.content)
  if(!content)return json({},400)
  const query=b.revision===0?
   db.prepare('INSERT OR IGNORE INTO study(id,revision,content,changed) VALUES(?,1,?,unixepoch())').bind(id,content.buffer):

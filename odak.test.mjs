@@ -25,6 +25,7 @@ function localDB(filename){
 
 const source=readFileSync(new URL('./_worker.js',import.meta.url),'utf8').replace('async function apiHandler','export async function apiHandler'); const {apiHandler}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
 const host='https://example.test'
+const requestAction=init=>init.headers['Content-Type']==='application/octet-stream'?'save':JSON.parse(init.body).action
 const packRaw=(raw='{}')=>Buffer.concat([Buffer.from([0]),Buffer.from(raw)]).toString('base64')
 
 function b64url(input){
@@ -122,8 +123,10 @@ test('GZIP gerçek çalışma kayıtlarını kayıpsız küçültür, BLOB sakla
  })()`)
  assert.equal(example.mode,1);assert.equal(example.equal,true)
  assert.ok(example.packed<example.raw*.5)
- const response=await c.run('api("save",'+JSON.stringify(example.content)+',0)')
+ const response=await c.run('api("save",Uint8Array.from(atob('+JSON.stringify(example.content)+'),n=>n.charCodeAt(0)),0)')
  assert.equal(response.revision,1)
+ assert.equal(c.lastFetch().init.headers['Content-Type'],'application/octet-stream')
+ assert.equal(c.lastFetch().init.body.byteLength,example.packed)
  assert.equal(c.env.DB.prepare('SELECT length(content) AS size FROM study').first().size,example.packed)
  assert.equal((await c.run('api("read").then(r=>unpackState(r.content))')).sessions.length,3000)
  await assert.rejects(c.run('unpackState('+JSON.stringify(example.content)+','+Math.floor((example.raw+example.packed)/2)+')'),/sınırına/)
@@ -146,6 +149,33 @@ test('1,8 MB BLOB kabul edilir, üst sınır ve geçersiz biçim reddedilir',asy
  assert.equal(env.DB.prepare('SELECT length(content) AS size FROM study').first().size,1800000)
  assert.equal((await call({action:'save',revision:1,content:packRaw('{"x":"'+ 'A'.repeat(1799992)+'"}')})).status,413)
  assert.equal((await call({action:'save',revision:1,content:'AAAA'})).status,400)
+})
+test('İkili ağ aktarımı: ham baytlar, revizyon, eski istemci uyumu, yetki ve sınırlar',async t=>{
+ const {env,call,jwks,tokenA,tokenB}=await fixture(t)
+ const bytes=Buffer.from(packRaw('{"name":"Öğrenci"}'),'base64')
+ const send=(body=bytes,headers={},token=tokenA)=>apiHandler(new Request(host+'/api/cloud',{
+  method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/octet-stream','x-odak-format':'packed-v2','x-odak-revision':'0',...headers},body
+ }),env,{jwks})
+ assert.equal((await send(bytes,{origin:'https://other.test'})).status,403)
+ assert.equal((await send(bytes,{},'invalid')).status,401)
+ assert.equal((await send(bytes,{'x-odak-revision':'01'})).status,400)
+ assert.equal((await send(bytes,{'x-odak-format':'legacy'})).status,426)
+ assert.equal((await send(new Uint8Array(1800001))).status,413)
+ assert.equal((await send(new Uint8Array([9,0,0]))).status,400)
+ assert.deepEqual(await (await send()).json(),{revision:1})
+ assert.equal((await send()).status,409)
+ const read=()=>call({action:'read'},{Accept:'application/octet-stream'})
+ const response=await read()
+ assert.equal(response.headers.get('content-type'),'application/octet-stream')
+ assert.equal(response.headers.get('x-odak-revision'),'1')
+ assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes)
+ assert.equal((await call({action:'read'},{Accept:'application/octet-stream'},tokenB)).status,404)
+ assert.deepEqual(await (await call({action:'read'})).json(),{content:bytes.toString('base64'),revision:1})
+ const huge=Buffer.concat([Buffer.from([0]),Buffer.from('{"x":"'+ 'A'.repeat(1799991)+'"}')])
+ assert.equal(huge.length,1800000)
+ assert.equal((await send(huge,{'x-odak-revision':'1'})).status,200)
+ assert.equal(env.DB.prepare('SELECT length(content) AS size FROM study').first().size,1800000)
+ assert.equal((await read()).headers.get('x-odak-revision'),'2')
 })
 test('Eski hesap aktarımı kapalı; eski sunucuya istek çıkmaz',async t=>{
  const {call}=await fixture(t)
@@ -234,7 +264,7 @@ test('Kayıtlı çevrimiçi oturum yüklenirken giriş ekranı çizilmez',async 
  let release,started
  const awaiting=new Promise(r=>started=r),blocked=new Promise(r=>release=r)
  b.setFetch(async(path,init)=>{
-  if(JSON.parse(init.body).action==='read'){started();await blocked}
+  if(requestAction(init)==='read'){started();await blocked}
   return apiHandler(new Request(host+path,init),b.env,{jwks:b.jwks})
  })
  const opening=b.authResult()
@@ -290,7 +320,7 @@ test('Uzun süre kapalı kalan güvenilen cihaz Firebase yanıtı olmadan açıl
  let release,started
  const awaiting=new Promise(r=>started=r),blocked=new Promise(r=>release=r)
  b.setFetch(async(path,init)=>{
-  if(JSON.parse(init.body).action==='read'){started();await blocked}
+  if(requestAction(init)==='read'){started();await blocked}
   return apiHandler(new Request(host+path,init),b.env,{jwks:b.jwks})
  })
  const pending=b.authResult({uid:'uid-student-a',emailVerified:true})
@@ -381,7 +411,7 @@ test('Gerçek istemci koduyla sıkıştırılmış kayıt ve okuma',async t=>{
  data.sessions.push({id:crypto.randomUUID(),s:1,d:'2026-12-15',ms:3600000})
  data.timer={s:1,start:Date.now()-60000,parts:[]}
  const encrypted=await c.run('packState('+JSON.stringify(JSON.stringify(data))+')')
- const saved=await c.run('api("save",'+JSON.stringify(encrypted)+',0)')
+ const saved=await c.run('api("save",Uint8Array.from(atob('+JSON.stringify(encrypted)+'),n=>n.charCodeAt(0)),0)')
  assert.equal(saved.revision,1)
  assert.equal((await c.run('api("read").then(r=>unpackState(r.content))')).sessions[0].id,data.sessions[0].id)
  assert.equal((await c.run('api("read").then(r=>unpackState(r.content)).then(upgrade)')).timer.start,data.timer.start)
@@ -398,11 +428,11 @@ test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikle
  assert.equal(syncInterval.ms,300000)
  await c.run('db={track:""}; revision=8; dlg.open=false')
  const base=c.fetchCount()
- c.setFetch(async(_path,init)=>JSON.parse(init.body).action==='save'
+ c.setFetch(async(_path,init)=>requestAction(init)==='save'
   ?Response.json({revision:9}):Response.json({revision:8,content:'unchanged'}))
  await syncInterval.fn()
  await new Promise(resolve=>setTimeout(resolve,0))
- assert.equal(JSON.parse(c.lastFetch().init.body).action,'read')
+ assert.equal(requestAction(c.lastFetch().init),'read')
  assert.equal(c.fetchCount()-base,1)
 
  c.document.hidden=true
@@ -416,7 +446,7 @@ test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikle
  await c.run('dlg.open=false; dirty=true')
  await syncInterval.fn()
  await new Promise(resolve=>setTimeout(resolve,0))
- assert.equal(JSON.parse(c.lastFetch().init.body).action,'save')
+ assert.equal(requestAction(c.lastFetch().init),'save')
  assert.equal(c.fetchCount()-base,2)
  await c.run('dirty=false; writing=true')
  await syncInterval.fn()
@@ -426,11 +456,11 @@ test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikle
 
  await c.events['window:online'][0]()
  await new Promise(resolve=>setTimeout(resolve,0))
- assert.equal(JSON.parse(c.lastFetch().init.body).action,'read')
+ assert.equal(requestAction(c.lastFetch().init),'read')
  assert.equal(c.fetchCount()-base,3)
  await c.events['document:visibilitychange'][0]()
  await new Promise(resolve=>setTimeout(resolve,0))
- assert.equal(JSON.parse(c.lastFetch().init.body).action,'read')
+ assert.equal(requestAction(c.lastFetch().init),'read')
  assert.equal(c.fetchCount()-base,4)
 })
 test('Sürekli 409 güvenli sayıda tekrar edilir, taslak korunur',async t=>{
@@ -439,7 +469,7 @@ test('Sürekli 409 güvenli sayıda tekrar edilir, taslak korunur',async t=>{
  const old=await c.run('packState(JSON.stringify(seed()))')
  let writes=0,reads=0
  c.setFetch(async(_path,init)=>{
-  if(JSON.parse(init.body).action==='save'){writes++;return Response.json({}, {status:409})}
+  if(requestAction(init)==='save'){writes++;return Response.json({}, {status:409})}
   reads++;return Response.json({content:old,revision:1})
  })
  await c.run('db.name="Yerel"; save()')
@@ -478,12 +508,12 @@ test('Silinen hesap oturumu temizlenir ve zamanlayıcı tekrar oluşturmaz',asyn
  const c=await client(t)
  let exists=false
  c.setFetch(async(_path,init)=>{
-  const action=JSON.parse(init.body).action
+  const action=requestAction(init)
   if(action==='save'){exists=true;return Response.json({revision:1})}
   if(action==='remove'){exists=false;return Response.json({})}
   return exists?Response.json({revision:1,content:'sealed'}):Response.json({}, {status:404})
  })
- await c.run(`(async()=>{db=seed(); await api('save',await packState(JSON.stringify(db)),0).then(r=>revision=r.revision)})()`)
+ await c.run(`(async()=>{db=seed(); await api('save',await packBytes(JSON.stringify(db)),0).then(r=>revision=r.revision)})()`)
  await c.run('(async()=>{await api("remove"); logout()})()')
  assert.equal(c.run('db'),null)
  assert.equal(c.run('typeof cipher'),'undefined')
@@ -495,7 +525,7 @@ test('Silinen hesap oturumu temizlenir ve zamanlayıcı tekrar oluşturmaz',asyn
  assert.equal(exists,false)
 })
 async function prepareWorkspace(c){
- await c.run('packState(JSON.stringify(seed())).then(content=>api("save",content,0))')
+ await c.run('packBytes(JSON.stringify(seed())).then(content=>api("save",content,0))')
  c.run('render=()=>{}; authScreen=()=>{}')
  await c.run('openFirebaseWorkspace(currentFirebaseUser())')
  assert.equal(c.run('revision'),1)
@@ -544,7 +574,7 @@ test('İstek sürerken yeni düzenleme de sıkıştırılmış saklanır ve iki 
  const waiting=new Promise(r=>started=r),blocked=new Promise(r=>release=r)
  let calls=0
  c.setFetch(async(path,init)=>{
-  if(JSON.parse(init.body).action==='save'&&++calls===1){started();await blocked}
+  if(requestAction(init)==='save'&&++calls===1){started();await blocked}
   return apiHandler(new Request(host+path,init),c.env,{jwks:c.jwks})
  })
  const first=c.run('db.name="Birinci"; save()')
@@ -620,7 +650,7 @@ test('Eski hesabın bekleyen isteği yeni hesap oturumuna uygulanmaz',async t=>{
  let release,started
  const waiting=new Promise(r=>started=r),blocked=new Promise(r=>release=r)
  c.setFetch(async(path,init)=>{
-  if(JSON.parse(init.body).action==='save'){started();await blocked}
+  if(requestAction(init)==='save'){started();await blocked}
   return apiHandler(new Request(host+path,init),c.env,{jwks:c.jwks})
  })
  const first=c.run('db.name="Eski hesap"; save()')
@@ -823,7 +853,7 @@ test('Kaynaklı hesap doğrudan Çalışma sayfasında açılır ve menü geçi�
  await a.run(`(async()=>{
   const next=seed()
   next.books=[{id:id(),name:'Deneme kaynağı',s:19,unit:'test',n:0,total:2,outline:[{id:id(),name:'Genel',chapter:'',flat:true,n:0,total:2}]}]
-  await api('save',await packState(JSON.stringify(next)),0)
+  await api('save',await packBytes(JSON.stringify(next)),0)
  })()`)
  const b=await client(t,{server})
  // Simulate the details element present in a non-empty rendered resource list.

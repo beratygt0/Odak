@@ -234,7 +234,8 @@ function scheduleRetry(){
 const hex=buf=>Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('')
 const packedLimit=1800000,expandedLimit=32*1024*1024,cloudExpandedLimit=12*1024*1024
 function b64(a){let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
-async function packState(raw,limit=cloudExpandedLimit){
+async function packState(raw,limit=cloudExpandedLimit){return b64(await packBytes(raw,limit))}
+async function packBytes(raw,limit=cloudExpandedLimit){
  const original=utf.encode(raw)
  if(original.length>limit)throw Error('Hesap verisi sınırına ulaştı.')
  let payload=original,mode=0
@@ -243,11 +244,16 @@ async function packState(raw,limit=cloudExpandedLimit){
   if(compressed.length<original.length){payload=compressed;mode=1}
  }
  const out=new Uint8Array(payload.length+1);out[0]=mode;out.set(payload,1)
- return b64(out)
+ return out
 }
 async function unpackState(value,limit=cloudExpandedLimit){
- if(typeof value!=='string'||value.length>Math.ceil((limit+1)/3)*4)throw Error('Kayıt okunamadı.')
- const raw=Uint8Array.from(atob(value),n=>n.charCodeAt(0))
+ let raw
+ if(typeof value==='string'){
+  if(value.length>Math.ceil((limit+1)/3)*4)throw Error('Kayıt okunamadı.')
+  raw=Uint8Array.from(atob(value),n=>n.charCodeAt(0))
+ }else if(value instanceof Uint8Array)raw=value
+ else throw Error('Kayıt okunamadı.')
+ if(raw.length>limit+1)throw Error('Kayıt okunamadı.')
  let payload=raw.subarray(1)
  if(raw[0]===1){
   if(typeof DecompressionStream==='undefined')throw Error('Kayıtları açmak için tarayıcını güncelle.')
@@ -281,11 +287,21 @@ async function buildHeaders(forceRefresh=false,uid=workspaceUid,sid=sessionId){
  return {'Content-Type':'application/json',Authorization:'Bearer '+token}
 }
 async function api(action,content,rev=revision,retried=false,uid=workspaceUid,sid=sessionId){
- if(content?.length>Math.ceil(packedLimit/3)*4)throw Error('Hesap verisi sınırına ulaştı. Daha fazla kayıt eklenemiyor.')
+ if(action==='save'&&(!(content instanceof Uint8Array)||content.byteLength>packedLimit))throw Error('Hesap verisi sınırına ulaştı. Daha fazla kayıt eklenemiyor.')
  let r,headers
  try{headers=await buildHeaders(retried,uid,sid)}
  catch(e){const err=new Error(e.message||'Oturum doğrulanamadı.');err.status=e.status??(e.code==='auth/network-request-failed'?0:401);throw err}
- try{r=await fetch('/api/cloud',{method:'POST',headers,cache:'no-store',body:JSON.stringify({format:'packed-v2',action,content,revision:rev}),signal:AbortSignal.timeout(15000)})}
+ let body
+ if(action==='save'){
+  headers['Content-Type']='application/octet-stream'
+  headers['X-Odak-Format']='packed-v2'
+  headers['X-Odak-Revision']=String(rev)
+  body=content
+ }else{
+  if(action==='read')headers.Accept='application/octet-stream'
+  body=JSON.stringify({format:'packed-v2',action,revision:rev})
+ }
+ try{r=await fetch('/api/cloud',{method:'POST',headers,cache:'no-store',body,signal:AbortSignal.timeout(15000)})}
  catch(e){const error=new Error(e?.name==='TimeoutError'?'Bağlantı zaman aşımına uğradı. Yeniden dene.':'Odak sunucusuna bağlanılamadı. İnternet bağlantını kontrol edip yeniden dene.');error.status=0;throw error}
  if(r.status===401&&!retried)return api(action,content,rev,true,uid,sid)
  if(!r.ok){
@@ -305,7 +321,16 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
   const error=new Error(messages[r.status]||'İşlem tamamlanamadı. Lütfen daha sonra yeniden dene.')
   error.status=r.status;error.code=payload.error||'';throw error
  }
- try{return await r.json()}catch{const error=new Error('Sunucudan beklenmeyen bir yanıt alındı. Daha sonra yeniden dene.');error.status=0;throw error}
+ try{
+  if(action==='read'&&r.headers.get('content-type')==='application/octet-stream'){
+   const rev=r.headers.get('x-odak-revision')||''
+   if(!/^[1-9]\d*$/.test(rev)||!Number.isSafeInteger(Number(rev))||Number(r.headers.get('content-length'))>packedLimit)throw Error()
+   const bytes=new Uint8Array(await r.arrayBuffer())
+   if(bytes.length>packedLimit)throw Error()
+   return {revision:Number(rev),content:bytes}
+  }
+  return await r.json()
+ }catch{const error=new Error('Sunucudan beklenmeyen bir yanıt alındı. Daha sonra yeniden dene.');error.status=0;throw error}
 }
 function save(){
  if(!db||deleting)return
@@ -349,7 +374,7 @@ async function push(){
    if(writeId)snapshot._syncReceipts=[...new Set([...(snapshot._syncReceipts||[]),writeId])].slice(-64)
    await draftTail
    if(!sessionCurrent(sid,uid))return
-   const content=await packState(JSON.stringify(snapshot))
+   const content=await packBytes(JSON.stringify(snapshot))
    if(!sessionCurrent(sid,uid))return
    let r
    try{r=await api('save',content,rev,false,uid,sid)}
@@ -547,7 +572,7 @@ async function createFirebaseWorkspace(name,goals={}){
  const sid=sessionId,uid=workspaceUid
  try{
   const next={...seed(),...goals,name:name||'Öğrenci'}
-  const content=await packState(JSON.stringify(next))
+  const content=await packBytes(JSON.stringify(next))
   if(!sessionCurrent(sid,uid))return
   const remote=await api('save',content,0,false,uid,sid)
   if(!sessionCurrent(sid,uid))return
