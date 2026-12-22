@@ -1,0 +1,29 @@
+name: Odak Realtime
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: odak-realtime-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check notification worker
+        run: node --check realtime/worker.mjs
+      - name: Deploy private notification worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.ODAK_REALTIME_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx --yes wrangler@4.92.0 deploy --config realtime/wrangler.jsonc
