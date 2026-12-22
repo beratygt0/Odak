@@ -68,7 +68,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready:true kontrolüdür. Worker'ın mevcut sözleşmesi version 8.4, transport binary-v1, storage packed-v2, resetAt, sync auto-v2, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready:true kontrolüdür. Worker'ın mevcut sözleşmesi version 8.4.1, transport binary-v1, storage packed-v2, resetAt, sync auto-v2, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 

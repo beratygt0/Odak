@@ -322,7 +322,8 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
   error.status=r.status;error.code=payload.error||'';throw error
  }
  try{
-  if(action==='read'&&r.headers.get('content-type')==='application/octet-stream'){
+  if(action==='read'){
+   if(r.headers.get('content-type')!=='application/octet-stream')throw Error()
    const rev=r.headers.get('x-odak-revision')||''
    if(!/^[1-9]\d*$/.test(rev)||!Number.isSafeInteger(Number(rev))||Number(r.headers.get('content-length'))>packedLimit)throw Error()
    const bytes=new Uint8Array(await r.arrayBuffer())

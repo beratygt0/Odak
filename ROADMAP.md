@@ -1,6 +1,6 @@
 # Odak — geliştirme yol haritası
 
-**Durum: 22 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.4.0) farklı kavramlardır.
+**Durum: 22 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.4.1) farklı kavramlardır.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
@@ -89,7 +89,7 @@ Diğer temel işlevler tamamlandıktan sonra geliştirilecek. Şimdilik boş men
 
 ## Bekleyen altyapı kararları
 
-- 8.4: Ağ aktarımında ikili paket; Base64 yükü yeni istemcide kaldırıldı. Eski 8.3 istemci uyumu ve mevcut yerel kayıtlar korunur.
+- 8.4: Ağ aktarımında ikili paket; Base64 yükü yeni istemcide kaldırıldı. 8.4.1 ile gereksiz eski 8.3 ağ uyumu kaldırıldı; mevcut yerel kayıtlar korunur.
 - 8.3: Hesap başına 1,8 MB ikili GZIP/ham depolama üst sınırı kodda uygulanıyor. Uygulama şifrelemesi ve D1 Base64 ek yükü kaldırıldı. Gerçek CPU ve depolama büyümesi erken erişim öncesi ölçülecek.
 - API hız sınırı, abuse/rate limiting, şema doğrulaması ve D1 yedek/kurtarma testi ayrıca değerlendirilecek.
 - Ücretli plan, veritabanı kapasitesi artırımı ve özel domain beklemede. Ücretsiz kullanım sürüyor; kotalar ve maliyet değişimleri izlenir.

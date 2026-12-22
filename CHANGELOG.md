@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.4.1 erken erişim protokol sadeleştirmesi
+
+- Eski 8.3 JSON/Base64 okuma ve yazma desteği kaldırıldı; güncel ikili aktarım tek yol. Küçük kontrol isteklerinin sınırı 4 KB.
+- Mevcut hesaplar, D1 BLOB biçimi, yerel kayıtlar ve çevrimdışı eşitleme korunur; yeni veri temizliği yok.
+
 ## 23 Aralık 2026 — 8.4 ikili ağ aktarımı
 
 - Hesap paketi ağda Base64 yerine doğrudan ikili gövdeyle okunur/yazılır; yaklaşık %25 daha az gövde trafiği.

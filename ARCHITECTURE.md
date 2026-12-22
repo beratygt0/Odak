@@ -14,7 +14,7 @@ flowchart TD
   W --> D[(Cloudflare D1 / study)]
 ```
 
-Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e GZIP/ham UTF-8 ikili kayıt yazılır ve 8.4 istemcisi paketi ağda doğrudan ikili biçimde taşır; eski 8.3 JSON protokolü uyumluluk için kabul edilir. Protokol ve güvenlik sınırları [DATABASE.md](DATABASE.md).
+Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e GZIP/ham UTF-8 ikili kayıt yazılır ve 8.4 istemcisi paketi ağda doğrudan ikili biçimde taşır; 8.4.1 eski JSON/Base64 aktarım desteğini kaldırır. Protokol ve güvenlik sınırları [DATABASE.md](DATABASE.md).
 
 ## Dosya haritası
 

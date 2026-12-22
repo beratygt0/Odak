@@ -2,17 +2,10 @@ const json=(data,status=200)=>Response.json(data,{status,headers:{
  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'
 }})
 const storageFormat='packed-v2'
-const maxPacked=1800000, maxBody=2410000
+const maxPacked=1800000, maxBody=4096
 const jwksUrl='https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
 const clockSkew=30
 const utf=new TextEncoder()
-// Base64 is accepted only for compatibility with cached 8.3 clients.
-function decodePacked(value){
- if(typeof value!=='string'||value.length<4||value.length>Math.ceil(maxPacked/3)*4||value.length%4!==0)return null
- let raw
- try{raw=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(value):Uint8Array.from(atob(value),c=>c.charCodeAt(0))}catch{return null}
- return validatePacked(raw)
-}
 function validatePacked(raw){
  if(!raw||raw.length>maxPacked)return null
  if(raw[0]===0&&raw[1]===123&&raw.at(-1)===125)return raw
@@ -20,13 +13,6 @@ function validatePacked(raw){
  return null
 }
 function packedBytes(value){return value instanceof Uint8Array?value:value instanceof ArrayBuffer?new Uint8Array(value):Uint8Array.from(value)}
-function encodePacked(value){
- const bytes=packedBytes(value)
- if(typeof bytes.toBase64==='function')return bytes.toBase64()
- let str=''
- for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192))
- return btoa(str)
-}
 // This is a single, atomic storage epoch change, not a recurring reset.
 // Old deployments cannot insert or update legacy text records after the reset.
 const epochCache=new WeakMap()
@@ -146,7 +132,7 @@ async function apiHandler(r,env,deps={}){
  if(u.pathname==='/api/health'&&r.method==='GET'){
   const resetAt=await storageEpoch(env.DB)
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'8.4',transport:'binary-v1',sync:'auto-v2',offline:'trusted-v2',storage:storageFormat,resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'8.4.1',transport:'binary-v1',sync:'auto-v2',offline:'trusted-v2',storage:storageFormat,resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)
@@ -179,18 +165,17 @@ async function apiHandler(r,env,deps={}){
  if(!b)return json({},400)
 
  if(b.action==='key'||b.action==='transfer')return json({error:'legacy_storage'},410)
- if(b.format!==storageFormat)return json({error:'update_required'},426)
+ if(b.format!==storageFormat||(!binary&&b.action==='save')||(b.action==='read'&&r.headers.get('accept')!=='application/octet-stream'))return json({error:'update_required'},426)
  const db=env.DB
  const resetAt=await storageEpoch(db)
  if(firebaseClaims.auth_time<resetAt)return json({error:'reauth_required'},401)
  if(b.action==='read'){
   const row=await db.prepare('SELECT revision,content FROM study WHERE id=?').bind(id).first()
   if(!row)return json({},404)
-  if(r.headers.get('accept')==='application/octet-stream')return new Response(packedBytes(row.content),{headers:{
+  return new Response(packedBytes(row.content),{headers:{
    'Content-Type':'application/octet-stream','X-Odak-Revision':String(row.revision),
    'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Vary':'Accept'
   }})
-  return json({revision:row.revision,content:encodePacked(row.content)})
  }
  if(!Number.isSafeInteger(b.revision)||b.revision<0)return json({},400)
  if(b.action==='remove'){
@@ -199,8 +184,7 @@ async function apiHandler(r,env,deps={}){
   return json({},a.meta.changes?200:409)
  }
  if(b.action!=='save')return json({},400)
- if(typeof b.content==='string'&&b.content.length>Math.ceil(maxPacked/3)*4)return json({},413)
- const content=binary?validatePacked(b.content):decodePacked(b.content)
+ const content=validatePacked(b.content)
  if(!content)return json({},400)
  const query=b.revision===0?
   db.prepare('INSERT OR IGNORE INTO study(id,revision,content,changed) VALUES(?,1,?,unixepoch())').bind(id,content.buffer):

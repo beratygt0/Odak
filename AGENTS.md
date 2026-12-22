@@ -8,6 +8,7 @@ Bu belge insan ve yapay zekâ geliştiricilerinin ortak başlangıç noktasıdı
 - Kullanıcıya otomatik yapılabilecek iş için ek izin, etkinleştirme, seçim veya gereksiz onay sorma. Yeni cihaz girişi, hesap güvenliği ve geri alınamayan işlemler için gereken kontrolleri koru.
 - Türkçe, hızlı, tutarlı, mobil öncelikli ve çevrimdışı kullanılabilen bir çalışma uygulaması geliştir. Öğrenciye zorunlu çalışma süresi, tekrar aralığı veya hazır kaynak dayatma.
 - Ücretsiz ve bağımsız işletim hedefini koru. Gereksiz servis, framework, bağımlılık, ücretli API ve yapay zekâ entegrasyonu ekleme.
+- Erken erişim öncesinde yayımlanmamış eski sürümler için gereksiz protokol/arayüz uyumluluğu ekleme. Mevcut kayıtların korunması ve güncel çevrimdışı erişim ayrı konulardır; önemli bir belirsizlik varsa ürün sahibine sor.
 - Yeni aşamayı tamamlanmış önceki sistemlerle uyumlu hale getir; ilgisiz sistemleri baştan yazma.
 
 ## 2. Göreve başlarken

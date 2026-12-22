@@ -49,6 +49,13 @@ const baseClaims=(uid,overrides={})=>{
 }
 const signerPromise=makeJwtSigner()
 
+function cloudRequest(payload,headers,token){
+ const {action,content,revision,format}=payload
+ const base={Authorization:'Bearer '+token}
+ if(action==='save')return new Request(host+'/api/cloud',{method:'POST',headers:{...base,'content-type':'application/octet-stream','x-odak-format':format||'','x-odak-revision':String(revision),...headers},body:Buffer.from(content,'base64')})
+ return new Request(host+'/api/cloud',{method:'POST',headers:{...base,'content-type':'application/json',...(action==='read'?{Accept:'application/octet-stream'}:{}),...headers},body:JSON.stringify(payload)})
+}
+const binaryResponse=(content,revision)=>new Response(Buffer.from(content,'base64'),{headers:{'content-type':'application/octet-stream','x-odak-revision':String(revision)}})
 async function fixture(t){
  const DB=localDB(':memory:')
  t.after(()=>DB.close())
@@ -57,7 +64,7 @@ async function fixture(t){
  const {jwks,sign}=await signerPromise
  const tokenA=await sign(baseClaims('uid-student-a'))
  const tokenB=await sign(baseClaims('uid-student-b'))
- const call=(payload,headers={},token=tokenA)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json',...headers},body:JSON.stringify({format:"packed-v2",...payload})}),env,{jwks})
+ const call=(payload,headers={},token=tokenA)=>apiHandler(cloudRequest({format:'packed-v2',...payload},headers,token),env,{jwks})
  return {env,call,jwks,sign,tokenA,tokenB}
 }
 
@@ -69,7 +76,9 @@ test('İlk kayıt, farklı hesaplar, eşzamanlı güncelleme, silme',async t=>{
  assert.equal((await call(save)).status,200)
  assert.equal((await call(read,{},tokenB)).status,404)
  assert.equal((await call(save)).status,409)
- assert.deepEqual(await (await call(read)).json(),{content:save.content,revision:1})
+ const readResult=await call(read)
+ assert.equal(readResult.headers.get('x-odak-revision'),'1')
+ assert.equal(Buffer.from(await readResult.arrayBuffer()).toString('base64'),save.content)
  const updates=await Promise.all([1,2].map(()=>call({...save,revision:1})))
  assert.deepEqual(updates.map(r=>r.status).sort(),[200,409])
  assert.equal((await call(remove)).status,409)
@@ -98,7 +107,7 @@ test('Depolama geçişi yalnız bir kez eski kayıtları temizler; eski istemci 
  assert.equal(DB.prepare('SELECT count(*) AS n FROM study').first().n,0)
  const oldToken=await sign(baseClaims('old-uid',{auth_time:first.resetAt-3600}))
  const newToken=await sign(baseClaims('new-uid',{auth_time:first.resetAt}))
- const call=(body,token=newToken)=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)}),env,{jwks})
+ const call=(body,token=newToken)=>apiHandler(cloudRequest(body,{},token),env,{jwks})
  const save={format:'packed-v2',action:'save',revision:0,content:packRaw('{"name":"Yeni"}')}
  assert.equal((await call({...save,format:undefined},oldToken)).status,426)
  const denied=await call(save,oldToken)
@@ -150,7 +159,7 @@ test('1,8 MB BLOB kabul edilir, üst sınır ve geçersiz biçim reddedilir',asy
  assert.equal((await call({action:'save',revision:1,content:packRaw('{"x":"'+ 'A'.repeat(1799992)+'"}')})).status,413)
  assert.equal((await call({action:'save',revision:1,content:'AAAA'})).status,400)
 })
-test('İkili ağ aktarımı: ham baytlar, revizyon, eski istemci uyumu, yetki ve sınırlar',async t=>{
+test('İkili ağ aktarımı: ham baytlar, revizyon, eski istemci reddi, yetki ve sınırlar',async t=>{
  const {env,call,jwks,tokenA,tokenB}=await fixture(t)
  const bytes=Buffer.from(packRaw('{"name":"Öğrenci"}'),'base64')
  const send=(body=bytes,headers={},token=tokenA)=>apiHandler(new Request(host+'/api/cloud',{
@@ -170,7 +179,11 @@ test('İkili ağ aktarımı: ham baytlar, revizyon, eski istemci uyumu, yetki ve
  assert.equal(response.headers.get('x-odak-revision'),'1')
  assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes)
  assert.equal((await call({action:'read'},{Accept:'application/octet-stream'},tokenB)).status,404)
- assert.deepEqual(await (await call({action:'read'})).json(),{content:bytes.toString('base64'),revision:1})
+ const legacy=payload=>apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+tokenA,'content-type':'application/json'},body:JSON.stringify({format:'packed-v2',...payload})}),env,{jwks})
+ assert.equal((await legacy({action:'read'})).status,426)
+ assert.equal((await legacy({action:'save',revision:1,content:bytes.toString('base64')})).status,426)
+ assert.equal((await legacy({action:'save',revision:1,content:'A'.repeat(5000)})).status,413)
+ assert.equal((await read()).headers.get('x-odak-revision'),'1')
  const huge=Buffer.concat([Buffer.from([0]),Buffer.from('{"x":"'+ 'A'.repeat(1799991)+'"}')])
  assert.equal(huge.length,1800000)
  assert.equal((await send(huge,{'x-odak-revision':'1'})).status,200)
@@ -429,7 +442,7 @@ test('Senkronizasyon 5 dakikada bir yoklar, engelleri gözetir ve anlık tetikle
  await c.run('db={track:""}; revision=8; dlg.open=false')
  const base=c.fetchCount()
  c.setFetch(async(_path,init)=>requestAction(init)==='save'
-  ?Response.json({revision:9}):Response.json({revision:8,content:'unchanged'}))
+  ?Response.json({revision:9}):binaryResponse(packRaw(),8))
  await syncInterval.fn()
  await new Promise(resolve=>setTimeout(resolve,0))
  assert.equal(requestAction(c.lastFetch().init),'read')
@@ -470,7 +483,7 @@ test('Sürekli 409 güvenli sayıda tekrar edilir, taslak korunur',async t=>{
  let writes=0,reads=0
  c.setFetch(async(_path,init)=>{
   if(requestAction(init)==='save'){writes++;return Response.json({}, {status:409})}
-  reads++;return Response.json({content:old,revision:1})
+  reads++;return binaryResponse(old,1)
  })
  await c.run('db.name="Yerel"; save()')
  assert.equal(writes,4);assert.equal(reads,3)
@@ -511,7 +524,7 @@ test('Silinen hesap oturumu temizlenir ve zamanlayıcı tekrar oluşturmaz',asyn
   const action=requestAction(init)
   if(action==='save'){exists=true;return Response.json({revision:1})}
   if(action==='remove'){exists=false;return Response.json({})}
-  return exists?Response.json({revision:1,content:'sealed'}):Response.json({}, {status:404})
+  return exists?binaryResponse(packRaw(),1):Response.json({}, {status:404})
  })
  await c.run(`(async()=>{db=seed(); await api('save',await packBytes(JSON.stringify(db)),0).then(r=>revision=r.revision)})()`)
  await c.run('(async()=>{await api("remove"); logout()})()')
@@ -718,7 +731,7 @@ test('Bozuk bekleyen kayıt korunur, bulut verisinin üzerine yazılmaz',async t
  await reopened.run('openFirebaseWorkspace(currentFirebaseUser())')
  assert.equal(reopened.run('db'),null)
  assert.equal(storage.get(key),'broken')
- assert.equal((await (await server.call({action:'read'})).json()).revision,1)
+ assert.equal((await server.call({action:'read'})).headers.get('x-odak-revision'),'1')
 })
 test('Sunucu kaydı alıp yanıt kaybolursa yeniden açılış gereksiz yazma yapmaz',async t=>{
  const server=await fixture(t),storage=new Map(),c=await client(t,{server,storage})
@@ -979,7 +992,7 @@ test('Bozuk çevrimdışı cache hesap oluşturmaz ve API çağrısı yapmaz',as
  const b=await client(t,{server,storage,offlineRecords,uid:null,offline:true})
  await b.run('offlineOpening')
  assert.equal(b.run('!!db'),false);assert.equal(b.fetchCount(),0)
- assert.equal((await (await server.call({action:'read'})).json()).revision,1)
+ assert.equal((await server.call({action:'read'})).headers.get('x-odak-revision'),'1')
 })
 function serviceWorker(t,{failInstall=false,offline=false}={}){
  const listeners={},data=new Map(),deleted=[],requests=[],cacheNames=['odak-shell-old']
