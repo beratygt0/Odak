@@ -525,7 +525,7 @@ function authScreen(view='signin',err='',info='',draft={}){
   btn.disabled=true;emailBtn.disabled=true;$('#problem').textContent=''
   try{
    const user=await signInWithGoogle(keep)
-   await openFirebaseWorkspace(user)
+   if(user)await openFirebaseWorkspace(user)
   }catch(e){
    btn.disabled=false;emailBtn.disabled=false
    $('#problem').textContent=authErrorMessage(e)
@@ -974,7 +974,7 @@ function startAuthObserver(){
      revokeOfflineAccess()
      // Firebase's first result confirms there is no restored session.
      // Do not reset an already visible login/reset/signup form on later null events.
-     if(initial)authScreen('signin')
+     if(initial)authScreen('signin',googleReturnError)
     }
    }finally{if(initial)finishAuthStartup()}
   },async error=>{

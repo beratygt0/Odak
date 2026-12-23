@@ -23,7 +23,7 @@ function localDB(filename){
  }
 }
 
-const source=readFileSync(new URL('./_worker.js',import.meta.url),'utf8').replace('async function apiHandler','export async function apiHandler'); const {apiHandler}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
+const source=readFileSync(new URL('./_worker.js',import.meta.url),'utf8').replace('async function apiHandler','export async function apiHandler').replace('async function firebaseHelper','export async function firebaseHelper'); const {apiHandler,firebaseHelper}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
 const host='https://example.test'
 const requestAction=init=>init.headers['Content-Type']==='application/octet-stream'?'save':JSON.parse(init.body).action
 const packRaw=(raw='{}')=>Buffer.concat([Buffer.from([0]),Buffer.from(raw)]).toString('base64')
@@ -363,9 +363,18 @@ test('429 yanıtı yerel taslağı korur, aynı bekleme süresinde tekrar ağ is
  assert.equal(calls,1)
  c.run('clearRetry()')
 })
-test('Statik varlıklar API yoluna girmez ve iki dağıtım işinde routes dosyası paketlenir',()=>{
+test('Statik varlıklar API yoluna girmez ve iki dağıtım işinde routes dosyası paketlenir',async()=>{
  const routes=JSON.parse(readFileSync(new URL('./_routes.json',import.meta.url),'utf8'))
- assert.deepEqual(routes,{version:1,include:['/api/*'],exclude:[]})
+ assert.deepEqual(routes,{version:1,include:['/api/*','/__/auth/*'],exclude:[]})
+ const proxy=await firebaseHelper(new Request('https://odak-yks.pages.dev/__/auth/handler?state=abc',{headers:{cookie:'private',authorization:'private'}}),async(url,init)=>{
+  assert.equal(url,'https://odak-1bfed.firebaseapp.com/__/auth/handler?state=abc')
+  assert.equal(init.headers.has('cookie')||init.headers.has('authorization'),false)
+  return new Response('ok',{headers:{'Set-Cookie':'test=1'}})
+ })
+ assert.equal(proxy.headers.has('set-cookie'),false)
+ assert.match(proxy.headers.get('cache-control'),/no-store/)
+ assert.equal(await proxy.text(),'ok')
+ assert.equal((await firebaseHelper(new Request('https://odak-yks.pages.dev/__/auth/other'))).status,404)
  const workflow=readFileSync(new URL('./.github/workflows/deploy.yml',import.meta.url),'utf8')
  assert.equal((workflow.match(/_headers _routes\.json dist\//g)||[]).length,2)
 })
@@ -418,7 +427,7 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
  const document={...documentNode,documentElement:node,body:node,readyState:'loading',querySelector:selector=>selector==='#inside'?insideNode:node,querySelectorAll:()=>[]}
  const navigator={userAgent:'Desktop',platform:'Linux',onLine:!offline}
  const context=vm.createContext({indexedDB:fakeIndexedDB(offlineRecords,authKeys),navigator,matchMedia:()=>({matches:false}),isSecureContext:false,crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,Response,Blob,CompressionStream,DecompressionStream,fetch,console,
-  document,sessionStorage:{get length(){return sessionRecords.size},key(i){return [...sessionRecords.keys()][i]??null},getItem(k){return sessionRecords.get(k)??null},setItem(k,v){sessionRecords.set(k,String(v))}},
+  document,sessionStorage:{get length(){return sessionRecords.size},key(i){return [...sessionRecords.keys()][i]??null},getItem(k){return sessionRecords.get(k)??null},removeItem(k){sessionRecords.delete(k)},setItem(k,v){sessionRecords.set(k,String(v))}},
   window:windowNode,localStorage:{get length(){return storage.size},key(i){return [...storage.keys()][i]??null},removeItem(k){storage.delete(k)},setItem(k,v){if(storageFails)throw Error('quota');storage.set(k,String(v))},getItem(k){return storage.get(k)??null}},confirm:()=>true,
   setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,URL,WebSocket:socketClass,location:{hash:'',href:host+'/'}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
@@ -1510,7 +1519,7 @@ test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
  assert.equal(health.storage,'packed-v2')
- assert.equal(health.version,'8.6.1');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,'account-v1')
+ assert.equal(health.version,'8.6.2');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,'account-v1')
  assert.equal((await call({action:'key'},{},tokenA)).status,410)
  const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)
@@ -1553,6 +1562,28 @@ test('Firebase token hata senaryoları: doğrulanmamış e-posta, süre dolumu, 
 test('Firebase istemci yapılandırması ve Türkçe hata eşlemeleri',async t=>{
  const c=await client(t)
  assert.equal(typeof c.run('isFirebaseConfigured()'),'boolean')
+ c.run("location.href='https://odak-yks.pages.dev/'")
+ c.navigator.userAgent='iPhone'
+ c.navigator.standalone=true
+ assert.equal(c.run('iosGoogleRedirect()'),true)
+ c.run(`let savedChoice,redirectCount=0
+  const googleMock={GoogleAuthProvider:class{setCustomParameters(){}},signInWithRedirect:async()=>{redirectCount++},getRedirectResult:async()=>({user:{uid:'example'}})}
+  applyAuthPersistence=async()=>({auth:{},mod:googleMock})
+  rememberOfflineChoice=async(user,keep)=>{savedChoice=keep}`)
+ await c.run('signInWithGoogle(false)')
+ assert.equal(c.run('redirectCount'),1)
+ await c.run('finishGoogleReturn({},googleMock)')
+ assert.equal(c.run('savedChoice'),false)
+ assert.equal(c.run('sessionStorage.getItem(googlePendingKey)'),null)
+ c.run('sessionStorage.setItem=()=>{throw new Error()}')
+ await assert.rejects(c.run('signInWithGoogle(true)'),/geçici oturum/)
+ assert.equal(c.run('redirectCount'),1)
+ c.navigator.standalone=false
+ c.run('globalThis.matchMedia=()=>({matches:false})')
+ assert.equal(c.run('iosGoogleRedirect()'),false)
+ c.navigator.standalone=true
+ c.navigator.userAgent='Android'
+ assert.equal(c.run('iosGoogleRedirect()'),false)
  // Sign-in and new-tab startup must prefer the same persistent storage.
  // Otherwise Firebase migrates the session and the original tab sees logout.
  c.run('const persistenceMock={browserLocalPersistence:{type:"local"},indexedDBLocalPersistence:{type:"indexed"},browserSessionPersistence:{type:"session"},browserPopupRedirectResolver:{}}')

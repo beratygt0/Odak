@@ -9,6 +9,7 @@ let _authListener = null
 let _authUnsubscribe = null
 
 const FIREBASE_ERRORS_TR = {
+  'auth/web-storage-unsupported': 'Geçici oturum bilgileri kaydedilemedi. Safari üzerinden yeniden dene.',
   'auth/invalid-email': 'Geçerli bir e-posta adresi gir.',
   'auth/user-disabled': 'Bu hesap devre dışı bırakılmış.',
   'auth/user-not-found': 'E-posta veya şifre hatalı.',
@@ -35,6 +36,28 @@ function authErrorMessage(error) {
   return 'Kimlik doğrulama işlemi tamamlanamadı. Yeniden dene.'
 }
 
+const googlePendingKey='odak-google-return'
+let googleReturnError=''
+function iosGoogleRedirect(){
+  return new URL(location.href).hostname==='odak-yks.pages.dev' &&
+    (/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1) &&
+    isStandalone()
+}
+function clearGoogleReturn(){
+  try { sessionStorage.removeItem(googlePendingKey) } catch {}
+}
+async function finishGoogleReturn(auth,mod){
+  let keep
+  try { keep=sessionStorage.getItem(googlePendingKey) } catch { return }
+  if(keep!=='1'&&keep!=='0')return
+  try {
+    const result=await mod.getRedirectResult(auth)
+    if(result?.user)await rememberOfflineChoice(result.user,keep==='1')
+    else if(!auth.currentUser)googleReturnError='Google girişi tamamlanmadı. Tekrar dene.'
+  } catch(e){ googleReturnError=authErrorMessage(e) }
+  finally { clearGoogleReturn() }
+}
+
 async function loadFirebaseAuth() {
   if (!isFirebaseConfigured()) {
     const err = new Error('Firebase yapılandırması henüz tamamlanmamış. Lütfen daha sonra yeniden dene.')
@@ -48,7 +71,8 @@ async function loadFirebaseAuth() {
       import(`${base}/firebase-app.js`),
       import(`${base}/firebase-auth.js`)
     ])
-    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(OD_FIREBASE_CONFIG)
+    const config=iosGoogleRedirect()?{...OD_FIREBASE_CONFIG,authDomain:'odak-yks.pages.dev'}:OD_FIREBASE_CONFIG
+    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(config)
     // Keep the same durable storage at initialization and sign-in. getAuth()
     // prefers IndexedDB and could migrate a localStorage session out from
     // under another open tab. Include IndexedDB to recover existing sessions.
@@ -59,7 +83,8 @@ async function loadFirebaseAuth() {
     if (pendingSignout()) {
       await authMod.signOut(auth)
       clearPendingSignout()
-    }
+      clearGoogleReturn()
+    } else if(iosGoogleRedirect())await finishGoogleReturn(auth,authMod)
     if (_authListener) {
       _authUnsubscribe?.()
       _authUnsubscribe=authMod.onAuthStateChanged(auth, user => {
@@ -154,6 +179,18 @@ async function signInWithGoogle(keep = true) {
   const { auth, mod } = await applyAuthPersistence(keep)
   const provider = new mod.GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
+  if(iosGoogleRedirect()){
+    const choice=keep?'1':'0'
+    try {
+      sessionStorage.setItem(googlePendingKey,choice)
+      if(sessionStorage.getItem(googlePendingKey)!==choice)throw new Error()
+    } catch {
+      clearGoogleReturn()
+      throw new Error('Odak geçici oturum bilgilerini kaydedemedi. Safari’de odak-yks.pages.dev adresinden giriş yapmayı dene.')
+    }
+    try { await mod.signInWithRedirect(auth,provider); return null }
+    catch(e){ clearGoogleReturn(); throw e }
+  }
   const cred = await mod.signInWithPopup(auth, provider)
   _fbUser = cred.user
   await rememberOfflineChoice(cred.user,keep)

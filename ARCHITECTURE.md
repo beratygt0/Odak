@@ -14,7 +14,7 @@ flowchart TD
   W --> D[(Cloudflare D1 / study)]
 ```
 
-Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar; ayrı özel `odak-realtime` Worker, Durable Object Hibernation WebSocket ile yalnız bildirimleri taşır. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e GZIP/ham UTF-8 ikili kayıt 8.5 ile Worker tarafında AES-GCM şifrelenerek yazılır ve 8.4 istemcisi paketi ağda doğrudan ikili biçimde taşır; 8.4.1 eski JSON/Base64 aktarım desteğini kaldırır. _routes.json yalnız /api/* isteklerini Worker yoluna alır, statik dosyalar doğrudan Pages üzerinden sunulur. Protokol, rate limit ve kurtarma sınırları [DATABASE.md](DATABASE.md).
+Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar; ayrı özel `odak-realtime` Worker, Durable Object Hibernation WebSocket ile yalnız bildirimleri taşır. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e GZIP/ham UTF-8 ikili kayıt 8.5 ile Worker tarafında AES-GCM şifrelenerek yazılır ve 8.4 istemcisi paketi ağda doğrudan ikili biçimde taşır; 8.4.1 eski JSON/Base64 aktarım desteğini kaldırır. _routes.json yalnız /api/* ve /__/auth/* isteklerini Worker yoluna alır, statik dosyalar doğrudan Pages üzerinden sunulur. Protokol, rate limit ve kurtarma sınırları [DATABASE.md](DATABASE.md).
 
 ## Dosya haritası
 

@@ -63,13 +63,13 @@ GitHub Settings → Secrets and variables → Actions:
 | CLOUDFLARE_ACCOUNT_ID | Variable | Doğru Cloudflare hesabı |
 | ODAK_AUTO_DEPLOY | Variable | true ise main otomatik dağıtılır |
 
-Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımlamak için D1 yönetim yetkisine ihtiyaç yoktur. _routes.json her iki dist paketine alınır; yalnız /api/* Worker çağırır. Deploy dist'i hazırlar ve aşağıdaki komutu kullanır (elle çalıştırmak normalde gerekmez):
+Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımlamak için D1 yönetim yetkisine ihtiyaç yoktur. _routes.json her iki dist paketine alınır; yalnız /api/* ve /__/auth/* Worker çağırır. Deploy dist'i hazırlar ve aşağıdaki komutu kullanır (elle çalıştırmak normalde gerekmez):
 
 ```bash
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma, rate limit ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version 8.6.1, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit account-v1, resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma, rate limit ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version 8.6.2, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit account-v1, resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Özel canlı bağlantı Workerı
 
@@ -117,3 +117,7 @@ Güncel sağlayıcı yönergeleri:
 - https://developers.cloudflare.com/d1/platform/pricing/
 - https://developers.cloudflare.com/workers/platform/pricing/
 - https://docs.github.com/en/billing/concepts/product-billing/github-actions
+
+## iOS ana ekranından Google girişi
+
+Google Cloud odak-1bfed projesindeki Firebase Web OAuth istemcisinde mevcut dönüş adreslerini koruyarak `https://odak-yks.pages.dev/__/auth/handler` adresini yetkilendir. Firebase izinli alanlarında odak-yks.pages.dev olmalı. Kurulu iPhone uygulamasında Google hesabı seçimi, uygulamaya dönüş, iptal ve tekrar açılışı kontrol et. Worker yalnızca Firebase giriş yardımcılarını sabit proje adresinden getirir. Bu yol D1 kullanmaz.

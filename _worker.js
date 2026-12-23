@@ -321,7 +321,7 @@ async function apiHandler(r,env,deps={}){
   const resetAt=await storageEpoch(env.DB)
   try{await vaultReady(env)}catch{return json({ready:false,error:'storage_unavailable'},503)}
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'8.6.1',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:'account-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'8.6.2',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:'account-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)
@@ -389,9 +389,28 @@ async function apiHandler(r,env,deps={}){
  }catch(e){return vaultError(e)}
 }
 
+const firebaseHelpers = new Set(['handler','handler.js','iframe','iframe.js','experiments.js','links','links.js'])
+async function firebaseHelper(request,send=fetch){
+ const url=new URL(request.url)
+ if(!firebaseHelpers.has(url.pathname.slice('/__/auth/'.length)))return new Response(null,{status:404})
+ const method=request.method
+ if(!['GET','HEAD','POST'].includes(method))return new Response(null,{status:405})
+ const headers=new Headers()
+ if(method==='POST'&&request.headers.has('Content-Type'))headers.set('Content-Type',request.headers.get('Content-Type'))
+ const upstream=await send('https://odak-1bfed.firebaseapp.com'+url.pathname+url.search,{
+  method,headers,body:method==='POST'?request.body:null,redirect:'manual'
+ })
+ const response=new Response(upstream.body,upstream)
+ response.headers.delete('Set-Cookie')
+ response.headers.set('Cache-Control','private, no-store')
+ response.headers.set('Referrer-Policy','no-referrer')
+ return response
+}
+
 export default {
  async fetch(request,env){
   try{
+   if(new URL(request.url).pathname.startsWith('/__/auth/'))return await firebaseHelper(request)
    if(new URL(request.url).pathname.startsWith('/api/'))return await apiHandler(request,env)
    return await env.ASSETS.fetch(request)
   }catch{return json({},503)}

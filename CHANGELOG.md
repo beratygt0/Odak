@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.6.2 iOS PWA Google girişi
+
+- Kurulu iOS uygulamasında aynı alan adından Firebase yönlendirmesi, geçici depolama kontrolü ve giriş dönüşü eklendi. Google Cloud dönüş izni ve fiziksel cihaz doğrulaması bekliyor.
+- Firebase yardımcıları D1 kullanmaz. Diğer platformlarda açılır pencere korunur.
+
 ## 23 Aralık 2026 — 8.6.1 oturum kararlılığı
 
 - Yeni sekme açıldığında kalıcı Firebase oturumunun farklı cihaz depolama alanına taşınıp ilk sekmeyi kapatmasına yol açan tercih uyumsuzluğu giderildi. Giriş ve SDK başlatma aynı saklama önceliğini kullanır; IndexedDB içindeki mevcut oturumlar için geçiş desteği ve geçici oturum tercihi korunur. Ek sunucu isteği, D1 yazması veya yeni servis yoktur.
