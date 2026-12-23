@@ -10,7 +10,7 @@ Tüm YKS puan türleri desteklenir: SAY, EA, SÖZ, DİL, TYT. Yeni hesap kişise
 
 ## Hesap, profil ve ilk kullanım
 
-- Firebase Google veya e-posta/şifre ile giriş/kayıt, e-posta doğrulaması, şifre sıfırlama, çıkış ve hesap silme. Eski giriş kodu yok. Apple ile giriş kapsam dışı.
+- Firebase Google veya e-posta/şifre ile giriş/kayıt, e-posta doğrulaması, şifre sıfırlama, çıkış ve hesap silme. Hesap silme yakın zamanda giriş gerektirir; Firebase ve çalışma kaydı silinmeden başarı bildirilmez. Eski giriş kodu yok. Apple ile giriş kapsam dışı.
 - Giriş sayfasında Google ve e-posta ayrı, belirgin düğmeler; e-posta formu seçildiğinde açılır. Oturumu açık tutma tercihi kişisel cihaz için varsayılan seçilidir; geçici oturum desteklenir.
 - Puan türü, dil (DİL), bölüm, hedef sıralama ve günlük dakika hedefi kaydedilebilir. Hedefler isteğe bağlıdır. Eski üniversite alanı ilk kurulumda gizlidir, profil/ hedef düzenlemede isteğe bağlı görünür. Sıralama 1–9.999.999 tam sayı; günlük hedef 1–1440 dakika veya boş.
 - TYT ortak dersler, alana uygun AYT dersleri, ilgili yabancı dil ve genel çalışma kategorisi. Geometri TYT/AYT ortak tek derstir. Alan değişimi geçmiş çalışma verilerini silmez.

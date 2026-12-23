@@ -252,13 +252,6 @@ async function signOutFirebase() {
   clearPendingSignout()
 }
 
-async function deleteFirebaseUser() {
-  const { auth, mod } = await loadFirebaseAuth()
-  if (!auth.currentUser) return
-  await mod.deleteUser(auth.currentUser)
-  _fbUser = null
-}
-
 function currentFirebaseUser() {
   return _fbAuth ? _fbAuth.currentUser : _fbUser || null
 }

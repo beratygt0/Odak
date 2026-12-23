@@ -23,7 +23,25 @@ function localDB(filename){
  }
 }
 
-const source=readFileSync(new URL('./_worker.js',import.meta.url),'utf8').replace('async function apiHandler','export async function apiHandler').replace('async function firebaseHelper','export async function firebaseHelper'); const {apiHandler,firebaseHelper}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
+const source=readFileSync(new URL('./_worker.js',import.meta.url),'utf8').replace('async function apiHandler','export async function apiHandler').replace('async function firebaseHelper','export async function firebaseHelper'); const {apiHandler:rawApiHandler,firebaseHelper}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
+// All Firebase account mutations in tests use a synthetic in-memory provider.
+const fakeFirebaseAccounts=new WeakMap()
+function fakeFirebase(db){
+ if(!fakeFirebaseAccounts.has(db))fakeFirebaseAccounts.set(db,new Set())
+ const deleted=fakeFirebaseAccounts.get(db)
+ return async(url,init)=>{
+  const token=JSON.parse(init.body).idToken
+  const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString())
+  const uid=claims.sub
+  if(deleted.has(uid))return Response.json({error:{message:'USER_NOT_FOUND'}},{status:400})
+  if(url.includes('accounts:delete')){deleted.add(uid);return Response.json({})}
+  assert.ok(url.includes('accounts:lookup'))
+  return Response.json({users:[{localId:uid}]})
+ }
+}
+function apiHandler(request,env,deps={}){
+ return rawApiHandler(request,{...env,FIREBASE_WEB_API_KEY:'test-key'},{firebaseFetch:fakeFirebase(env.DB),...deps})
+}
 const host='https://example.test'
 const requestAction=init=>init.headers['Content-Type']==='application/octet-stream'?'save':JSON.parse(init.body).action
 const packRaw=(raw='{}')=>Buffer.concat([Buffer.from([0]),Buffer.from(raw)]).toString('base64')
@@ -69,7 +87,7 @@ async function fixture(t){
 }
 
 test('İlk kayıt, farklı hesaplar, eşzamanlı güncelleme, silme',async t=>{
- const {call,tokenB}=await fixture(t)
+ const {env,call,tokenB,jwks,tokenA}=await fixture(t)
  const save={action:'save',revision:0,content:packRaw()}
  const read={action:'read'},remove={action:'remove',revision:1}
  assert.equal((await call(read)).status,404)
@@ -81,9 +99,28 @@ test('İlk kayıt, farklı hesaplar, eşzamanlı güncelleme, silme',async t=>{
  assert.equal(Buffer.from(await readResult.arrayBuffer()).toString('base64'),save.content)
  const updates=await Promise.all([1,2].map(()=>call({...save,revision:1})))
  assert.deepEqual(updates.map(r=>r.status).sort(),[200,409])
- assert.equal((await call(remove)).status,409)
- assert.equal((await call({...remove,revision:2})).status,200)
+ const erase=(token=tokenA,firebaseFetch=fakeFirebase(env.DB),DB=env.DB)=>apiHandler(cloudRequest({format:'packed-v2',...remove},{},token),{...env,DB},{jwks,firebaseFetch})
+ // Firebase rejects old auth or fails: D1 remains byte-for-byte unchanged.
+ const original=env.DB.prepare('SELECT * FROM study').first()
+ const old=await apiHandler(cloudRequest({format:'packed-v2',...remove},{},tokenA),env,{jwks,now:()=>Date.now()+360000})
+ assert.equal(old.status,403);assert.equal((await old.json()).error,'recent_login_required')
+ const rejected=await erase(tokenA,async()=>Response.json({error:{message:'CREDENTIAL_TOO_OLD_LOGIN_AGAIN'}},{status:400}))
+ assert.equal(rejected.status,403)
+ assert.equal((await erase(tokenA,async()=>{throw Error('offline')})).status,503)
+ assert.deepEqual(env.DB.prepare('SELECT * FROM study').first(),original)
+ // Simulated D1 failure after confirmed Firebase deletion: retries, then
+ // cleanup with the same verified token. No successful response on failure.
+ let failures=0
+ const failingDB={...env.DB,prepare(sql){if(sql==='DELETE FROM study WHERE id=?'){failures++;throw Error('temporarily unavailable')}return env.DB.prepare(sql)}}
+ const partial=await erase(tokenA,fakeFirebase(env.DB),failingDB)
+ assert.equal(partial.status,503);assert.equal((await partial.json()).error,'delete_cleanup_pending')
+ assert.equal(failures,3);assert.deepEqual(env.DB.prepare('SELECT * FROM study').first(),original)
+ assert.deepEqual(await (await erase()).json(),{deleted:true})
+ assert.deepEqual(await (await erase()).json(),{deleted:true})
  assert.equal((await call(read)).status,404)
+ assert.equal((await call(save)).status,401)
+ // Other users are unaffected.
+ assert.equal((await call(save,{},tokenB)).status,200)
 })
 test('Farklı köken, eski X-Odak-Key reddi, düz metin ve boyut sınırı',async t=>{
  const {env,call}=await fixture(t)
@@ -263,7 +300,7 @@ test('Eski yedek tablosu ve triggerlar temizlenir, aktif şifreli kayıt korunur
  assert.equal((await req({action:'recovery'})).status,410)
  assert.equal((await req({action:'save',revision:2,content:data('yeni')})).status,200)
  assert.equal((await req({action:'remove',revision:3})).status,200)
- assert.equal((await req({action:'save',revision:0,content:data('tekrar')})).status,200)
+ assert.equal((await req({action:'save',revision:0,content:data('tekrar')})).status,401)
  assert.equal(DB.prepare("SELECT name FROM sqlite_master WHERE name='study_backup'").first(),undefined)
 })
 test('WebSocket doğrulanmış hesaba bağlanır, kayıt sonrası revizyon bildirir, ilk bağlantı boşluğu kapanır',async t=>{
@@ -329,28 +366,30 @@ test('Bildirim Workerı yalnız revizyon iletir, hesap verisi veya kalıcı depo
  await room.webSocketMessage(one,'attempt')
  assert.equal(closed.at(-1),1008)
 })
-test('Dakikalık ve günlük sunucu sınırı: hesaplar ve zaman pencereleri ayrı, reddedilenler sayacı artırmaz',async t=>{
- const {env,call,jwks,tokenA,tokenB}=await fixture(t)
+test('Eski hız sayacı temizlenir; okumalar ve bağlantılar D1 sayaç yazmaz',async t=>{
+ const {env,call,jwks,tokenA}=await fixture(t)
  const id=createHash('sha256').update('firebase:uid-student-a').digest('hex')
- const base=Math.floor(Date.now()/1000)
- const now=()=>base*1000
- const req=token=>cloudRequest({action:'read',format:'packed-v2'},{},token)
- const burst=await Promise.all(Array.from({length:65},()=>apiHandler(req(tokenA),env,{jwks,now})))
- assert.equal(burst.filter(r=>r.status===404).length,60)
- assert.equal(burst.filter(r=>r.status===429).length,5)
- const limited=burst.find(r=>r.status===429)
- assert.ok(+limited.headers.get('retry-after')>=1&&+limited.headers.get('retry-after')<=60)
- assert.equal(env.DB.prepare('SELECT minute_hits FROM odak_rate WHERE id=?').bind(id).first().minute_hits,60)
- assert.equal((await apiHandler(req(tokenB),env,{jwks,now})).status,404)
- assert.equal((await apiHandler(req(tokenA),env,{jwks,now:()=>now()+60000})).status,404)
- const tomorrow=Math.floor((base+60)/86400)+1
- env.DB.prepare('UPDATE odak_rate SET day=?,day_hits=1000 WHERE id=?').bind(Math.floor((base+60)/86400),id).run()
- assert.equal((await apiHandler(req(tokenA),env,{jwks,now:()=>now()+60000})).status,429)
- // A fresh token for the next UTC day can read again; cleanup is bounded.
- const {sign}=await signerPromise
- const nextTime=tomorrow*86400+1
- const fresh=await sign(baseClaims('uid-student-a',{iat:nextTime,auth_time:nextTime,exp:nextTime+3600}))
- assert.equal((await apiHandler(req(fresh),env,{jwks,now:()=>nextTime*1000})).status,404)
+ assert.equal((await call({action:'save',revision:0,content:packRaw()})).status,200)
+ const original=env.DB.prepare('SELECT * FROM study WHERE id=?').bind(id).first()
+ env.DB.prepare('CREATE TABLE odak_rate(id TEXT PRIMARY KEY,minute INTEGER,minute_hits INTEGER,day INTEGER,day_hits INTEGER)').run()
+ env.DB.prepare('INSERT INTO odak_rate VALUES(?,1,2,3,4)').bind(id).run()
+ env.DB.prepare("INSERT INTO odak_storage_meta VALUES('rate-cleanup',1)").run()
+ let writes=0
+ const upgraded={...env,DB:{...env.DB,prepare(sql){
+  if(/^\s*(INSERT|UPDATE|DELETE|DROP|CREATE)\b/i.test(sql))writes++
+  return env.DB.prepare(sql)
+ }}}
+ const health=await (await apiHandler(new Request(host+'/api/health'),upgraded)).json()
+ assert.equal(health.rateLimit,false)
+ assert.equal(env.DB.prepare("SELECT name FROM sqlite_master WHERE name='odak_rate'").first(),undefined)
+ assert.equal(env.DB.prepare("SELECT reset_at FROM odak_storage_meta WHERE epoch='rate-cleanup'").first(),undefined)
+ assert.deepEqual(env.DB.prepare('SELECT * FROM study WHERE id=?').bind(id).first(),original)
+ writes=0
+ const burst=await Promise.all(Array.from({length:65},()=>apiHandler(cloudRequest({action:'read',format:'packed-v2'},{},tokenA),upgraded,{jwks})))
+ assert.equal(burst.filter(r=>r.status===200).length,65)
+ assert.equal(writes,0)
+ const save=await apiHandler(cloudRequest({action:'save',revision:1,format:'packed-v2',content:packRaw('{"name":"next"}')},{},tokenA),upgraded,{jwks})
+ assert.equal(save.status,200);assert.equal(writes,1)
 })
 test('429 yanıtı yerel taslağı korur, aynı bekleme süresinde tekrar ağ isteği yapmaz',async t=>{
  const c=await client(t)
@@ -1519,13 +1558,14 @@ test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
  assert.equal(health.storage,'packed-v2')
- assert.equal(health.version,'8.6.2');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,'account-v1')
+ assert.equal(health.version,'8.6.3');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
  assert.equal((await call({action:'key'},{},tokenA)).status,410)
  const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)
  assert.equal((await call({action:'read'},{},tokenA)).status,200)
  assert.equal((await call({action:'read'},{},tokenB)).status,404)
- assert.equal((await call({action:'remove',revision:1},{},tokenB)).status,409)
+ assert.equal((await call({action:'remove',revision:0},{},tokenB)).status,200)
+ assert.equal((await call({action:'read'},{},tokenA)).status,200)
  assert.equal((await call({action:'remove',revision:1},{},tokenA)).status,200)
  assert.equal((await call({action:'read'},{},tokenA)).status,404)
 })

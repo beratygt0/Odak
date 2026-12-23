@@ -1,1 +1,1 @@
-{"name":"odak-yks","private":true,"type":"module","version":"8.6.2","engines":{"node":">=24"},"scripts":{"test":"node prepare-pwa.mjs --check && node --test odak.test.mjs"}}
+{"name":"odak-yks","private":true,"type":"module","version":"8.6.3","engines":{"node":">=24"},"scripts":{"test":"node prepare-pwa.mjs --check && node --test odak.test.mjs"}}

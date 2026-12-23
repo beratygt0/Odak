@@ -14,7 +14,7 @@ flowchart TD
   W --> D[(Cloudflare D1 / study)]
 ```
 
-Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar; ayrı özel `odak-realtime` Worker, Durable Object Hibernation WebSocket ile yalnız bildirimleri taşır. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e GZIP/ham UTF-8 ikili kayıt 8.5 ile Worker tarafında AES-GCM şifrelenerek yazılır ve 8.4 istemcisi paketi ağda doğrudan ikili biçimde taşır; 8.4.1 eski JSON/Base64 aktarım desteğini kaldırır. _routes.json yalnız /api/* ve /__/auth/* isteklerini Worker yoluna alır, statik dosyalar doğrudan Pages üzerinden sunulur. Protokol, rate limit ve kurtarma sınırları [DATABASE.md](DATABASE.md).
+Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar; ayrı özel `odak-realtime` Worker, Durable Object Hibernation WebSocket ile yalnız bildirimleri taşır. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e GZIP/ham UTF-8 ikili kayıt 8.5 ile Worker tarafında AES-GCM şifrelenerek yazılır ve 8.4 istemcisi paketi ağda doğrudan ikili biçimde taşır; 8.4.1 eski JSON/Base64 aktarım desteğini kaldırır. _routes.json yalnız /api/* ve /__/auth/* isteklerini Worker yoluna alır, statik dosyalar doğrudan Pages üzerinden sunulur. Protokol, kapasite ve kurtarma sınırları [DATABASE.md](DATABASE.md).
 
 ## Dosya haritası
 
@@ -85,7 +85,7 @@ Statik dosya değişikliklerinde `node prepare-pwa.mjs` çalıştır; index ve s
 ## Sunucu ve sınırlar
 
 - `GET /api/health` D1 tablo erişimini kontrol eder; tüm hesapların sağlıklı olduğunu kanıtlamaz.
-- `POST /api/cloud` key/read/save/remove. Eski transfer 410, diğer API yolları 404. Statik dosya `env.ASSETS`, D1 binding `DB`.
+- `POST /api/cloud` key/read/save/remove. Remove, Firebase kimliğinin silinmesini doğrulayıp D1 satırını temizler. Eski transfer 410, diğer API yolları 404. Statik dosya `env.ASSETS`, D1 binding `DB`.
 - D1 ve Firebase iki ayrı altyapı bileşenidir. İkili paket ve revizyon sözleşmesi [DATABASE.md](DATABASE.md).
 - Güncel workflow dist'e yalnız uygulama varlıklarını alır; Markdown, test, sır ve yedek dağıtılmaz. Yayın ayrıntısı [DEPLOYMENT.md](DEPLOYMENT.md).
 

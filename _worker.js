@@ -3,7 +3,6 @@ const json=(data,status=200,extra={})=>Response.json(data,{status,headers:{...ex
 }})
 const storageFormat='packed-v2'
 const maxPacked=1800000, maxBody=4096, envelopeOverhead=30
-const minuteLimit=60,dayLimit=1000
 const jwksUrl='https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
 const clockSkew=30
 const utf=new TextEncoder()
@@ -45,16 +44,14 @@ const hex=buf=>Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0'))
 const sha256=async value=>hex(await crypto.subtle.digest('SHA-256',utf.encode(value)))
 
 // The wire format remains packed-v2. Only D1 receives an authenticated envelope.
-const vaultSchemaCache=new WeakMap(),keyCache=new WeakMap(),rateCleanupCache=new WeakMap()
+const vaultSchemaCache=new WeakMap(),keyCache=new WeakMap()
 async function vaultSchema(db){
  let promise=vaultSchemaCache.get(db)
  if(!promise){
   promise=(async()=>{
    const row=await db.prepare("SELECT reset_at FROM odak_storage_meta WHERE epoch='vault-no-backup-v1'").first()
-   if(row)return
-   await db.batch([
+   if(!row)await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS odak_key_check (version INTEGER PRIMARY KEY, fingerprint TEXT NOT NULL) WITHOUT ROWID'),
-    db.prepare('CREATE TABLE IF NOT EXISTS odak_rate (id TEXT PRIMARY KEY, minute INTEGER NOT NULL, minute_hits INTEGER NOT NULL, day INTEGER NOT NULL, day_hits INTEGER NOT NULL) WITHOUT ROWID'),
     db.prepare("CREATE TRIGGER IF NOT EXISTS odak_vault_insert BEFORE INSERT ON study WHEN typeof(NEW.content)!='blob' OR substr(NEW.content,1,1)!=X'02' BEGIN SELECT RAISE(ABORT,'vault_required'); END"),
     db.prepare("CREATE TRIGGER IF NOT EXISTS odak_vault_update BEFORE UPDATE OF content ON study WHEN typeof(NEW.content)!='blob' OR substr(NEW.content,1,1)!=X'02' BEGIN SELECT RAISE(ABORT,'vault_required'); END"),
     // Remove only legacy checkpoint copies and their triggers; leave study untouched.
@@ -62,6 +59,13 @@ async function vaultSchema(db){
     db.prepare('DROP TRIGGER IF EXISTS odak_backup_delete'),
     db.prepare('DROP TABLE IF EXISTS study_backup'),
     db.prepare("INSERT OR IGNORE INTO odak_storage_meta(epoch,reset_at) VALUES('vault-no-backup-v1',unixepoch())")
+   ])
+   // Remove only obsolete request counters. No recurring rate-limit D1 writes.
+   const rateTable=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='odak_rate'").first()
+   const rateMarker=await db.prepare("SELECT reset_at FROM odak_storage_meta WHERE epoch='rate-cleanup'").first()
+   if(rateTable||rateMarker)await db.batch([
+    db.prepare('DROP TABLE IF EXISTS odak_rate'),
+    db.prepare("DELETE FROM odak_storage_meta WHERE epoch='rate-cleanup'")
    ])
   })()
   vaultSchemaCache.set(db,promise)
@@ -128,27 +132,6 @@ async function vaultReady(env){
  if(typeof env['ODAK_DATA_KEY_'+version]!=='string'||!/^[a-f0-9]{64}$/i.test(env['ODAK_DATA_KEY_'+version]))throw Error('storage_key_unavailable')
  await vaultSchema(env.DB)
  await masterKey(env,version)
-}
-async function consumeRate(db,id,now){
- const minute=Math.floor(now/60),day=Math.floor(now/86400)
- if(rateCleanupCache.get(db)!==day){
-  // Retain only current-day counters, including deleted accounts, to prevent
-  // delete/recreate bypass. The marker makes cleanup once/day across isolates.
-  const marker=await db.prepare("SELECT reset_at FROM odak_storage_meta WHERE epoch='rate-cleanup'").first()
-  if(marker?.reset_at!==day)await db.batch([
-   db.prepare("DELETE FROM odak_rate WHERE day<? AND NOT EXISTS (SELECT 1 FROM odak_storage_meta WHERE epoch='rate-cleanup' AND reset_at=?)").bind(day,day),
-   db.prepare("INSERT INTO odak_storage_meta(epoch,reset_at) VALUES('rate-cleanup',?) ON CONFLICT(epoch) DO UPDATE SET reset_at=excluded.reset_at WHERE reset_at<excluded.reset_at").bind(day)
-  ])
-  rateCleanupCache.set(db,day)
- }
- const result=await db.prepare(`INSERT INTO odak_rate(id,minute,minute_hits,day,day_hits) VALUES(?,?,1,?,1)
- ON CONFLICT(id) DO UPDATE SET
- minute=excluded.minute,minute_hits=CASE WHEN odak_rate.minute=excluded.minute THEN odak_rate.minute_hits+1 ELSE 1 END,
- day=excluded.day,day_hits=CASE WHEN odak_rate.day=excluded.day THEN odak_rate.day_hits+1 ELSE 1 END
- WHERE (odak_rate.minute!=excluded.minute OR odak_rate.minute_hits<?) AND (odak_rate.day!=excluded.day OR odak_rate.day_hits<?)`).bind(id,minute,day,minuteLimit,dayLimit).run()
- if(result.meta.changes)return 0
- const row=await db.prepare('SELECT day,day_hits FROM odak_rate WHERE id=?').bind(id).first()
- return row?.day===day&&row.day_hits>=dayLimit?86400-now%86400:60-now%60
 }
 function packedResponse(content,revision,extra={}){
  return new Response(content,{headers:{...extra,
@@ -218,6 +201,69 @@ async function verifyFirebaseToken(token,projectId,deps={}){
  const ok=await crypto.subtle.verify('RSASSA-PKCS1-v1_5',cryptoKey,sig,utf.encode(parts[0]+'.'+parts[1]))
  if(!ok)return null
  return payload
+}
+
+// The Firebase Web API key is public client configuration, not an admin key.
+const firebaseWebKey='AIzaSyCy0vsmWbLRusZXd1YwExsU54ZgxzByNDU'
+async function firebaseAccountRequest(env,action,token,deps){
+ const key=env.FIREBASE_WEB_API_KEY||(env.FIREBASE_PROJECT_ID==='odak-1bfed'?firebaseWebKey:'')
+ if(!key)throw Error('firebase_not_configured')
+ const send=deps.firebaseFetch||fetch
+ return send('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(key),{
+  method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token}),
+  redirect:'error',signal:AbortSignal.timeout(8000)
+ })
+}
+async function firebaseAccountStatus(env,token,claims,deps){
+ try{
+  const response=await firebaseAccountRequest(env,'lookup',token,deps)
+  const body=await response.json()
+  if(response.ok&&body.users?.some(user=>user.localId===claims.sub&&!user.disabled))return 'active'
+  if(response.status===400&&body.error?.message==='USER_NOT_FOUND')return 'missing'
+  if(response.status===400&&['INVALID_ID_TOKEN','TOKEN_EXPIRED','USER_DISABLED'].includes(body.error?.message))return 'denied'
+ }catch{}
+ return 'unknown'
+}
+async function removeAccount(env,id,origin,token,claims,deps){
+ // Firebase is the authority on recent sign-in and account existence. Never
+ // delete study data until Firebase has confirmed deletion or USER_NOT_FOUND.
+ const now=Math.floor((deps.now?deps.now():Date.now())/1000)
+ if(claims.exp<=now)return json({error:'invalid_token'},401)
+ let removed=false
+ if(now-claims.auth_time>300){
+  const status=await firebaseAccountStatus(env,token,claims,deps)
+  if(status==='missing')removed=true // retry cleanup with a still-signed token
+  else if(status==='unknown')return json({error:'delete_unconfirmed'},503)
+  else return json({error:'recent_login_required'},403)
+ }
+ if(!removed){
+  try{
+   const response=await firebaseAccountRequest(env,'delete',token,deps)
+   if(response.ok)removed=true
+   else{
+    const reason=(await response.json()).error?.message
+    if(response.status===400&&reason==='USER_NOT_FOUND')removed=true
+    else if(response.status===400&&reason==='INVALID_ID_TOKEN'){
+     const status=await firebaseAccountStatus(env,token,claims,deps)
+     if(status==='missing')removed=true
+     else if(status==='unknown')return json({error:'delete_unconfirmed'},503)
+     else return json({error:'recent_login_required'},403)
+    }else if(response.status===400&&['CREDENTIAL_TOO_OLD_LOGIN_AGAIN','TOKEN_EXPIRED'].includes(reason))return json({error:'recent_login_required'},403)
+   }
+  }catch{}
+  if(!removed)return json({error:'delete_unconfirmed'},503)
+ }
+ // The identity is gone. Delete all revisions of this UID; a concurrent
+ // update on another device must not leave its study record behind.
+ for(let attempt=0;attempt<3;attempt++){
+  try{
+   await env.DB.prepare('DELETE FROM study WHERE id=?').bind(id).run()
+   await notifyRevision(env,roomName(origin,id),0)
+   return json({deleted:true})
+  }catch{}
+ }
+ // A repeat with the same valid ID token can finish cleanup without identity.
+ return json({error:'delete_cleanup_pending'},503)
 }
 
 async function readLimited(message){
@@ -294,12 +340,10 @@ async function socketConnect(r,env,deps){
  const id=await sha256('firebase:'+claims.sub),db=env.DB
  if(claims.auth_time<await storageEpoch(db))return json({},401)
  try{await vaultReady(env)}catch{return json({},503)}
- const wait=await consumeRate(db,id,now)
- if(wait)return json({error:'rate_limited'},429,{'Retry-After':String(wait)})
  const connection=crypto.randomUUID(),room=roomFor(env,roomName(u.origin,id))
  // Subscribe first. Reading the revision AFTER registration closes the gap
  // between the initial workspace read and the live connection, without
- // a client's second HTTP request or a second rate-counter write.
+ // a client's second HTTP request.
  const response=await room.fetch('https://odak.internal/subscribe',{headers:{
   Upgrade:'websocket','Sec-WebSocket-Protocol':realtimeProtocol,
   'X-Odak-Connection':connection,'X-Odak-Expires':String(claims.exp)
@@ -321,7 +365,7 @@ async function apiHandler(r,env,deps={}){
   const resetAt=await storageEpoch(env.DB)
   try{await vaultReady(env)}catch{return json({ready:false,error:'storage_unavailable'},503)}
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'8.6.2',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:'account-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'8.6.3',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)
@@ -344,9 +388,6 @@ async function apiHandler(r,env,deps={}){
  const db=env.DB,resetAt=await storageEpoch(db)
  if(firebaseClaims.auth_time<resetAt)return json({error:'reauth_required'},401)
  try{await vaultReady(env)}catch{return json({error:'storage_unavailable'},503)}
- const now=Math.floor((deps.now?deps.now():Date.now())/1000)
- const wait=await consumeRate(db,id,now)
- if(wait)return json({error:'rate_limited'},429,{'Retry-After':String(wait)})
  let b
  try{
   if(binary){
@@ -371,15 +412,19 @@ async function apiHandler(r,env,deps={}){
  }
  if(!Number.isSafeInteger(b.revision)||b.revision<0||b.revision>=Number.MAX_SAFE_INTEGER)return json({},400)
  if(b.action==='remove'){
-  if(!b.revision)return json({},400)
-  const a=await db.prepare('DELETE FROM study WHERE id=? AND revision=?').bind(id,b.revision).run()
-  if(!a.meta.changes)return json({},409)
-  await notifyRevision(env,roomName(u.origin,id),0)
-  return json({})
+  const operation=removeAccount(env,id,u.origin,token,firebaseClaims,deps)
+  // Let a confirmed deletion finish even if the tab navigates or closes.
+  deps.ctx?.waitUntil(operation.then(()=>{},()=>{}))
+  return operation
  }
  if(b.action!=='save')return json({},400)
  const content=validatePacked(b.content)
  if(!content)return json({},400)
+ if(b.revision===0){
+  // A previously issued token must not create a new row for a deleted account.
+  const status=await firebaseAccountStatus(env,token,firebaseClaims,deps)
+  if(status!=='active')return status==='unknown'?json({error:'auth_unavailable'},503):json({error:'invalid_token'},401)
+ }
  try{
   const result=await saveVault(env,id,b.revision,content)
   if(!result.meta.changes)return json({},409)
@@ -408,10 +453,10 @@ async function firebaseHelper(request,send=fetch){
 }
 
 export default {
- async fetch(request,env){
+ async fetch(request,env,ctx){
   try{
    if(new URL(request.url).pathname.startsWith('/__/auth/'))return await firebaseHelper(request)
-   if(new URL(request.url).pathname.startsWith('/api/'))return await apiHandler(request,env)
+   if(new URL(request.url).pathname.startsWith('/api/'))return await apiHandler(request,env,{ctx})
    return await env.ASSETS.fetch(request)
   }catch{return json({},503)}
  }

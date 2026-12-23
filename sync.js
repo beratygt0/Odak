@@ -289,7 +289,7 @@ async function buildHeaders(forceRefresh=false,uid=workspaceUid,sid=sessionId){
  return {'Content-Type':'application/json',Authorization:'Bearer '+token}
 }
 async function api(action,content,rev=revision,retried=false,uid=workspaceUid,sid=sessionId){
- if(Date.now()<apiRetryUntil)throw Object.assign(Error('Çok fazla işlem yapıldı. Kayıtların korunuyor; eşitleme yeniden denenecek.'),{status:429,code:'rate_limited'})
+ if(Date.now()<apiRetryUntil)throw Object.assign(Error('Hizmet geçici olarak sınırına ulaştı. Kayıtların korunuyor; eşitleme yeniden denenecek.'),{status:429,code:'retry_later'})
  if(action==='save'&&(!(content instanceof Uint8Array)||content.byteLength>packedLimit))throw Error('Hesap verisi sınırına ulaştı. Daha fazla kayıt eklenemiyor.')
  let r,headers
  try{headers=await buildHeaders(retried,uid,sid)}
@@ -304,8 +304,14 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
   if(action==='read')headers.Accept='application/octet-stream'
   body=JSON.stringify({format:'packed-v2',action,revision:rev})
  }
- try{r=await fetch('/api/cloud',{method:'POST',headers,cache:'no-store',body,signal:AbortSignal.timeout(15000)})}
- catch(e){const error=new Error(e?.name==='TimeoutError'?'Bağlantı zaman aşımına uğradı. Yeniden dene.':'Odak sunucusuna bağlanılamadı. İnternet bağlantını kontrol edip yeniden dene.');error.status=0;throw error}
+ try{
+  for(let attempt=0;;attempt++){
+   try{r=await fetch('/api/cloud',{method:'POST',headers,cache:'no-store',body,signal:AbortSignal.timeout(action==='remove'?30000:15000)})}
+   catch(e){if(action==='remove'&&attempt===0)continue;throw e}
+   if(action==='remove'&&attempt===0&&[502,503,504].includes(r.status))continue
+   break
+  }
+ }catch(e){const error=new Error(e?.name==='TimeoutError'?'Bağlantı zaman aşımına uğradı. Yeniden dene.':'Odak sunucusuna bağlanılamadı. İnternet bağlantını kontrol edip yeniden dene.');error.status=0;throw error}
  if(r.status===401&&!retried)return api(action,content,rev,true,uid,sid)
  if(!r.ok){
   let payload={}
@@ -319,13 +325,13 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
    401:payload.error==='reauth_required'?'Odak yenilendi. Lütfen yeniden giriş yap.':'Oturum süresi doldu. Lütfen yeniden giriş yap.',
    426:'Odak güncellendi. Uygulamayı yeniden aç.',
    422:'Bulut kaydı okunamadı. Tekrar dene; sorun sürerse destek al.',
-   429:'Çok fazla işlem yapıldı. Kayıtların korunuyor; eşitleme yeniden denenecek.',
-   403:payload.error==='email_not_verified'?'Devam etmek için e-posta adresini doğrulamalısın.':'Giriş bilgisi doğrulanamadı. Yeniden giriş yapmayı dene.',
+   429:'Hizmet geçici olarak sınırına ulaştı. Kayıtların korunuyor; eşitleme yeniden denenecek.',
+   403:payload.error==='recent_login_required'?'Güvenlik için hesabını silmeden önce çıkış yapıp yeniden giriş yapman gerekiyor.':payload.error==='email_not_verified'?'Devam etmek için e-posta adresini doğrulamalısın.':'Giriş bilgisi doğrulanamadı. Yeniden giriş yapmayı dene.',
    404:'Hesap kaydı bulunamadı.',
    409:'Bulut kaydı güncellendi. Eşitleme tekrar deneniyor.',
    413:'Hesap verisi sınırına ulaştı. Daha fazla kayıt eklenemiyor.',
    502:'Odak sunucusuna şu anda ulaşılamıyor. Daha sonra yeniden dene.',
-   503:payload.error==='firebase_not_configured'?'Sunucu kimlik doğrulama ayarları henüz tamamlanmamış.':'Odak hizmetinde geçici bir sorun var. Daha sonra yeniden dene.'
+   503:payload.error==='delete_cleanup_pending'?'Firebase hesabı silindi ancak çalışma kayıtlarının temizliği tamamlanmadı. Yeniden dene.':payload.error==='delete_unconfirmed'?'Hesap silme doğrulanamadı. İşlemi yeniden dene.':payload.error==='firebase_not_configured'?'Sunucu kimlik doğrulama ayarları henüz tamamlanmamış.':'Odak hizmetinde geçici bir sorun var. Daha sonra yeniden dene.'
   }
   const error=new Error(messages[r.status]||'İşlem tamamlanamadı. Lütfen daha sonra yeniden dene.')
   error.status=r.status;error.code=payload.error||'';throw error
@@ -820,16 +826,18 @@ function account(){
   if(offlineNow()){problem.textContent='Hesap silmek için internet bağlantısı gerekiyor.';return}
   if(writing||dirty||reading||deleting){problem.textContent='Bulut eşitlemesi sürüyor. Tamamlanınca yeniden dene.';return}
   if(!confirm('Hesabın ve tüm çalışma kayıtların kalıcı olarak silinecek. Bu işlemi geri alamazsın. Devam edilsin mi?'))return
+  const sid=sessionId,uid=workspaceUid
   deleting=true;$('#erase').disabled=true;problem.textContent='Hesap siliniyor…'
   try{
-   if(revision>0)await api('remove')
-   await deleteFirebaseUser()
+   const result=await api('remove')
+   if(!sessionCurrent(sid,uid))return
+   if(result.deleted!==true)throw Error('Hesap silme doğrulanamadı. Uygulamayı güncelleyip yeniden dene.')
    try{for(const key of pendingKeys())removeDraft(key)}catch{}
    logout('Hesabın ve çalışma kayıtların silindi.')
   }catch(e){
-   problem.textContent=authErrorMessage(e)||'Hesap silinemedi. Yeniden dene.'
+   if(sessionCurrent(sid,uid))problem.textContent=authErrorMessage(e)||'Hesap silinemedi. Yeniden dene.'
   }finally{
-   deleting=false;if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged();if($('#erase'))$('#erase').disabled=false
+   if(sessionCurrent(sid,uid)){deleting=false;if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged();if($('#erase'))$('#erase').disabled=false}
   }
  }
 }

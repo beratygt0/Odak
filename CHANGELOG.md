@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.6.3 kota ve hesap silme
+
+- Ürün sahibinin kararıyla hesap hız sınırı kaldırıldı; yalnız eski odak_rate tablosu ve temizleme işareti kaldırılır. Normal D1 okuma/yazma sırasında sayaç yoktur. Anahtar ve şema güvenlik kayıtları korunur.
+- Hesap silme Firebase onayıyla başlar ve D1 temizliği doğrulanır. Geçici temizleme hatası tekrar denenir; iki sağlayıcının kesintisinde kısmi silme olasılığı açıkça belirtilir. Yeni satırın silinmiş kimlikle oluşturulması engellenir.
+- Mevcut WebSocket ve veri aktarım sistemi değiştirilmedi.
+
 ## 23 Aralık 2026 — 8.6.2 iOS PWA Google girişi
 
 - Kurulu iOS uygulamasında aynı alan adından Firebase yönlendirmesi, geçici depolama kontrolü ve giriş dönüşü eklendi. Google Cloud dönüş izni ve fiziksel cihaz doğrulaması bekliyor.
