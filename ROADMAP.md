@@ -1,6 +1,6 @@
 # Odak — geliştirme yol haritası
 
-**Durum: 23 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.6.0) farklı kavramlardır.
+**Durum: 23 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.6.1) farklı kavramlardır.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
@@ -9,7 +9,7 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Altyapı, Firebase hesap akışı, otomatik bulut eşitlemesi, cihazda çevrimdışı açılış ve beş ana menü canlıda.
 - Kaynaklar, konu listesi ve tekrarlar için ilk geliştirme uygulandı; **bu sistemler henüz bitmiş değil**.
 - **Aktif aşama: Kaynaklar ve tekrarlar.** Kullanım akışları yeterince iyi hale gelmeden kronometreye geçilmeyecek.
-- En son geliştirme: 8.6.0 — olay tabanlı WebSocket eşitlemesi, periyodik sorgulama kaldırıldı; şifreleme, tek D1 kaydı ve hız sınırı korunuyor. Uzun süre kapalı iPhone PWA'nın gerçek cihaz testi bekliyor.
+- En son geliştirme: 8.6.1 — Firebase oturum saklama tercihi giriş ve sekme açılışında tutarlı hale getirildi. 8.6.0 canlı iki sekme kronometre testi başarılı; ilk sekmede gözlenen oturum kapanmasının düzeltmesi ve fiziksel cihaz testi ayrıca doğrulanmalı. Olay tabanlı eşitleme, şifreleme, tek D1 kaydı ve hız sınırı korunuyor.
 
 ## 16 sistemin durumu
 

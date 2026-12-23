@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.6.1 oturum kararlılığı
+
+- Yeni sekme açıldığında kalıcı Firebase oturumunun farklı cihaz depolama alanına taşınıp ilk sekmeyi kapatmasına yol açan tercih uyumsuzluğu giderildi. Giriş ve SDK başlatma aynı saklama önceliğini kullanır; IndexedDB içindeki mevcut oturumlar için geçiş desteği ve geçici oturum tercihi korunur. Ek sunucu isteği, D1 yazması veya yeni servis yoktur.
+
 ## 23 Aralık 2026 — 8.6.0 olay tabanlı bulut eşitlemesi
 
 - 5 dakikalık periyodik API yoklaması kaldırıldı. Kimliği doğrulanmış aynı kökenli WebSocket ile özel Durable Object Hibernation Worker yalnız hesap revizyonu bildirir. Başarılı kayıt sonrası diğer görünür cihazlar değişikliği okur; kendi revizyonu ve boşta bekleme ek veri sorgusu üretmez.

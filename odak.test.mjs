@@ -1510,7 +1510,7 @@ test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
  assert.equal(health.storage,'packed-v2')
- assert.equal(health.version,'8.6.0');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,'account-v1')
+ assert.equal(health.version,'8.6.1');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,'account-v1')
  assert.equal((await call({action:'key'},{},tokenA)).status,410)
  const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)
@@ -1553,6 +1553,13 @@ test('Firebase token hata senaryoları: doğrulanmamış e-posta, süre dolumu, 
 test('Firebase istemci yapılandırması ve Türkçe hata eşlemeleri',async t=>{
  const c=await client(t)
  assert.equal(typeof c.run('isFirebaseConfigured()'),'boolean')
+ // Sign-in and new-tab startup must prefer the same persistent storage.
+ // Otherwise Firebase migrates the session and the original tab sees logout.
+ c.run('const persistenceMock={browserLocalPersistence:{type:"local"},indexedDBLocalPersistence:{type:"indexed"},browserSessionPersistence:{type:"session"},browserPopupRedirectResolver:{}}')
+ assert.equal(c.run('firebaseAuthOptions(persistenceMock).persistence[0]===firebaseLoginPersistence(persistenceMock,true)'),true)
+ assert.deepEqual(Array.from(c.run('firebaseAuthOptions(persistenceMock).persistence.map(p=>p.type)')),['local','indexed','session'])
+ assert.equal(c.run('firebaseLoginPersistence(persistenceMock,false).type'),'session')
+ assert.equal(c.run('firebaseAuthOptions(persistenceMock).popupRedirectResolver===persistenceMock.browserPopupRedirectResolver'),true)
  assert.equal(c.run('authErrorMessage({code:"auth/wrong-password"})'),'E-posta veya şifre hatalı.')
  assert.equal(c.run('authErrorMessage({code:"auth/email-already-in-use"})'),'Bu e-posta adresi zaten kayıtlı. Giriş yapmayı dene.')
  assert.equal(c.run('authErrorMessage({code:"auth/weak-password"})'),'Şifren en az 6 karakter olmalı.')

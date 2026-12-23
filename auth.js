@@ -49,7 +49,10 @@ async function loadFirebaseAuth() {
       import(`${base}/firebase-auth.js`)
     ])
     const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(OD_FIREBASE_CONFIG)
-    const auth = authMod.getAuth(app)
+    // Keep the same durable storage at initialization and sign-in. getAuth()
+    // prefers IndexedDB and could migrate a localStorage session out from
+    // under another open tab. Include IndexedDB to recover existing sessions.
+    const auth = authMod.initializeAuth(app, firebaseAuthOptions(authMod))
     auth.languageCode = 'tr'
     _fbAuth = auth
     _fbMod = authMod
@@ -129,11 +132,21 @@ async function firebaseRememberedSession(user) {
   } catch { return false }
 }
 
+function firebaseLoginPersistence(mod,keep){
+  return keep ? mod.browserLocalPersistence : mod.browserSessionPersistence
+}
+function firebaseAuthOptions(mod){
+  return {
+    persistence:[firebaseLoginPersistence(mod,true),mod.indexedDBLocalPersistence,firebaseLoginPersistence(mod,false)],
+    popupRedirectResolver:mod.browserPopupRedirectResolver
+  }
+}
+
 async function applyAuthPersistence(keep) {
   const { auth, mod } = await loadFirebaseAuth()
   if (pendingSignout()) { await mod.signOut(auth); clearPendingSignout() }
   if (!keep) revokeOfflineAccess()
-  await mod.setPersistence(auth, keep ? mod.browserLocalPersistence : mod.browserSessionPersistence)
+  await mod.setPersistence(auth, firebaseLoginPersistence(mod,keep))
   return { auth, mod }
 }
 
