@@ -1558,7 +1558,7 @@ test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
  assert.equal(health.storage,'packed-v2')
- assert.equal(health.version,'8.6.4');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
+ assert.equal(health.version,'8.6.5');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
  assert.equal((await call({action:'key'},{},tokenA)).status,410)
  const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)
@@ -1750,6 +1750,9 @@ test('PWA üst ve alt menüleri güvenli ekran alanlarını korur',()=>{
  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8')
  const css=readFileSync(new URL('./study.css',import.meta.url),'utf8')
  assert.match(html,/viewport-fit=cover/)
+ // WebKit 313800: black-translucent can reserve an unreachable strip below the installed app.
+ assert.match(html,/<meta name="apple-mobile-web-app-status-bar-style" content="black">/)
+ assert.doesNotMatch(html,/apple-mobile-web-app-status-bar-style[^>]*black-translucent/)
  assert.match(html,/<div id="inside" hidden><header>/)
  assert.match(css,/#inside>header\s*\{[^}]*padding-top:env\(safe-area-inset-top,0px\)/)
  assert.match(css,/#primary-nav\s*\{[^}]*env\(safe-area-inset-bottom\)/)

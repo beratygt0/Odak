@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.6.5 iOS tam alt kenar
+
+- WebKit 313800 ile uyumlu olarak iOS kurulum durum çubuğu `black-translucent` yerine `black` seçildi. Mobil uygulama kabuğu ve alt güvenli alan korunur. Eski iOS kurulumlarında yeni meta ayarı için bulut kaydı doğrulandıktan sonra ana ekran simgesini yeniden eklemek gerekebilir. Fiziksel iPhone doğrulaması bekliyor; D1 ve eşitleme davranışı değişmedi.
+
 ## 23 Aralık 2026 — 8.6.4 mobil navigasyon
 
 - iOS PWA'da kısa ve uzun sayfalarda alt menünün konum farkını önlemek için mobil uygulama görünüm boyuna sabitlendi. Üst ve alt çubuklar ayrı, içerik kaydırılabilir; güvenli ekran alanları korunur. Firebase, API ve veri kaydı davranışı değişmedi.

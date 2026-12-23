@@ -24,7 +24,7 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 
 - Masaüstü ve mobil alt navigasyonu: Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar. Çalışma içeriğinde Kaynaklar/Tekrarlar/Denemeler ayrı alt sekmeler. Gruplar şimdilik boş. Mobilde üst ve alt çubuklar ekranın güvenli alanlarında kalır; yalnız içerik kayar ve ana menü aynı yükseklikte korunur.
 - Masaüstünde dengeli iki sütun, küçük telefonda tek sütun. Kart köşeleri, boşluk, başlık ve form hiyerarşisi tutarlı; 800/600/370px ve ilgili ek breakpoint'lerde taşma kontrolü.
-- Üstte marka, profil, ayarlar ve eşitleme durumu uygun biçimde erişilebilir olmalı. iOS standalone'da `viewport-fit=cover` ile `safe-area-inset-top` başlığa, `safe-area-inset-bottom` alt menüye uygulanır. İçerik sabit menü altında kalmasın; yukarı/aşağı kaydırmada kontroller kaybolmasın.
+- Üstte marka, profil, ayarlar ve eşitleme durumu uygun biçimde erişilebilir olmalı. iOS standalone'da koyu, şeffaf olmayan durum çubuğu (`black`) kullanılır. `viewport-fit=cover` ile bildirilen `safe-area-inset-top` başlığa ve `safe-area-inset-bottom` alt menüye uygulanır. WebKit [313800](https://bugs.webkit.org/show_bug.cgi?id=313800) nedeniyle eski `black-translucent` kurulumları ekranın altında erişilemeyen bir şerit bırakabilir; kurulum meta ayarı iOS'ta simge eklenirken alınır. Eski simgeyi kaldırıp tekrar eklemeden önce yerel değişikliklerin buluta kaydedildiği doğrulanmalıdır. İçerik sabit menü altında kalmasın; yukarı/aşağı kaydırmada kontroller kaybolmasın.
 - Bugün ilk bakışta çalışma süresi, günlük plan ve hedefi gösterir. Büyük okunur kronometre, ayrışan başlat/duraklat/bitir eylemleri. Kazara bitirme/kayıp engellenir.
 
 ## Kaynak, tekrar ve grafik

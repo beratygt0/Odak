@@ -12,7 +12,7 @@ details>summary::-webkit-details-marker{display:none}
 .outside summary{font-size:.94rem;font-weight:600}
 .outside>small{margin-top:8px}
 header{background:var(--surface);border-color:var(--border)}
-/* iOS standalone draws under the translucent status bar (viewport-fit=cover). */
+/* Respect any reported top inset, including older iOS Home Screen installs. */
 #inside>header{padding-top:env(safe-area-inset-top,0px)}
 #primary-nav a.active,.text,.tag:not(.fire) .ic,.change,#cloud,.guide summary:hover,.lesson:hover,.paper b:last-child{color:var(--lav)}
 nav .active:after{background:var(--lav)}
@@ -369,7 +369,7 @@ button.goal-bar::before{content:"";position:absolute;z-index:-1;right:-65px;bott
 #primary-nav a.active:after{display:none}
 main{padding-bottom:116px}
 /* A full-height mobile app shell keeps the bars outside the scrolling content.
-   WebKit standalone can misplace viewport-fixed elements on short documents. */
+   Keep the bottom edge at the available viewport, with the home-indicator inset inside the bar. */
 @media(max-width:800px){
  #inside:not([hidden]){display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
  #inside>header,#inside>#warn{flex:none}
