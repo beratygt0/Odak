@@ -5,6 +5,7 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 ## 23 Aralık 2026 — 8.6.5 iOS tam alt kenar
 
 - WebKit 313800 ile uyumlu olarak iOS kurulum durum çubuğu `black-translucent` yerine `black` seçildi. Mobil uygulama kabuğu ve alt güvenli alan korunur. Eski iOS kurulumlarında yeni meta ayarı için bulut kaydı doğrulandıktan sonra ana ekran simgesini yeniden eklemek gerekebilir. Fiziksel iPhone doğrulaması bekliyor; D1 ve eşitleme davranışı değişmedi.
+- [df7fdc2](https://github.com/beratygt0/Odak/commit/df7fdc23e0062aa55b0659dcac8646ca99d050ec), [Actions 51307635538](https://github.com/beratygt0/Odak/actions/runs/51307635538): otomatik test, üretim dağıtımı ve 8.6.5 sağlık doğrulaması başarılı.
 
 ## 23 Aralık 2026 — 8.6.4 mobil navigasyon
 

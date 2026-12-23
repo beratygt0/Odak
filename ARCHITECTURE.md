@@ -12,6 +12,8 @@ flowchart TD
   B -->|Bearer + sıkıştırılmış durum| W[Pages Worker]
   W -->|Firebase ID token doğrulama| J[Google JWKS]
   W --> D[(Cloudflare D1 / study)]
+  B <-->|Revizyon bildirimleri| W
+  W <-->|REALTIME binding| R[odak-realtime / Durable Object]
 ```
 
 Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar; ayrı özel `odak-realtime` Worker, Durable Object Hibernation WebSocket ile yalnız bildirimleri taşır. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e GZIP/ham UTF-8 ikili kayıt 8.5 ile Worker tarafında AES-GCM şifrelenerek yazılır ve 8.4 istemcisi paketi ağda doğrudan ikili biçimde taşır; 8.4.1 eski JSON/Base64 aktarım desteğini kaldırır. _routes.json yalnız /api/* ve /__/auth/* isteklerini Worker yoluna alır, statik dosyalar doğrudan Pages üzerinden sunulur. Protokol, kapasite ve kurtarma sınırları [DATABASE.md](DATABASE.md).
@@ -42,9 +44,11 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `prepare-pwa.mjs` | İçerik hash'li JS/CSS URL, ortak sürüm kimliği, precache bütünlüğü |
 | `manifest.webmanifest`, `odak-*.png`, `odak-pwa.svg` | Kurulabilir PWA bilgileri ve simgeler |
 | `icon.svg`, `mars.svg`, `neptune.svg`, `favicon.svg`, `night.svg` | Yerel marka ve sahne varlıkları |
-| `_worker.js`, `_headers` | API /api/health ve /api/cloud, statik sunum ve HTTP başlıkları |
+| `_worker.js`, `_headers`, `_routes.json` | Sağlık, bulut ve WebSocket API'leri, Firebase giriş yardımcıları, HTTP başlıkları ve Worker yönlendirme kapsamı |
+| `realtime/worker.mjs`, `realtime/wrangler.jsonc` | Özel revizyon bildirimi Worker'ı, SyncRoom Durable Object ve bağımsız Wrangler yapılandırması |
 | `odak.test.mjs`, `package.json` | Node 24 testleri, geçici SQLite, sentetik JWT, istemci/pwa maketleri |
 | `.github/workflows/deploy.yml` | Test ve mevcut Pages projesine dağıtım |
+| `.github/workflows/realtime.yml` | Özel realtime Worker'ın ayrı, manuel dağıtımı |
 | `.gitignore`, `.gitattributes` | Yerel veri/sır dışlama ve Git metin kuralları |
 
 ## İstemci akışı
@@ -85,7 +89,8 @@ Statik dosya değişikliklerinde `node prepare-pwa.mjs` çalıştır; index ve s
 ## Sunucu ve sınırlar
 
 - `GET /api/health` D1 tablo erişimini kontrol eder; tüm hesapların sağlıklı olduğunu kanıtlamaz.
-- `POST /api/cloud` key/read/save/remove. Remove, Firebase kimliğinin silinmesini doğrulayıp D1 satırını temizler. Eski transfer 410, diğer API yolları 404. Statik dosya `env.ASSETS`, D1 binding `DB`.
+- `POST /api/cloud` read/save/remove. Remove, Firebase kimliğinin silinmesini doğrulayıp D1 satırını temizler. Eski key/transfer/recovery işlemleri 410 döndürür.
+- `GET /api/live` doğrulanmış WebSocket bağlantısı ile yalnız revizyon bildirir; özel Durable Object'a `REALTIME` binding'i üzerinden ulaşılır. `/__/auth/*` kapsamındaki izinli Firebase giriş yardımcıları D1 kullanmaz. Statik dosyalar Pages üzerinden sunulur; Worker statik geri dönüşü `env.ASSETS`, D1 binding'i `DB` kullanır. Tanımsız API yolları 404 döndürür.
 - D1 ve Firebase iki ayrı altyapı bileşenidir. İkili paket ve revizyon sözleşmesi [DATABASE.md](DATABASE.md).
 - Güncel workflow dist'e yalnız uygulama varlıklarını alır; Markdown, test, sır ve yedek dağıtılmaz. Yayın ayrıntısı [DEPLOYMENT.md](DEPLOYMENT.md).
 
