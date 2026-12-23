@@ -108,8 +108,54 @@ function mergeRows(base,local,remote,mergeRow=mergeValue,key=r=>r.id){
  return merged
 }
 function mergeTask(b,l,r){
- // Source/subject/topic references must stay consistent.
- return mergeObject(b,l,r,['s','bookId','src','lineId','lineLabel','picks'])
+ if(sameState(l,b))return copyValue(r)
+ if(sameState(r,b)||sameState(l,r))return copyValue(l)
+ // Never attach tests from one book to a different book or subject.
+ const row=mergeObject(b,l,r,['s','bookId','src','lineId','lineLabel','picks'])
+ if(!b.bookId||[l,r].some(t=>t.bookId!==b.bookId||t.s!==b.s)){
+  if(row.name===l.src||row.name===r.src)row.name=row.src||row.name
+  return row
+ }
+ row.src=mergeValue(b.src,l.src,r.src)
+ if(sameState(l.picks,b.picks)&&sameState(r.picks,b.picks))return row
+ // Per-test membership keeps concurrent additions and removals independent.
+ const [base,left,right]=[b,l,r].map(t=>new Map((t.picks||[]).map(p=>[p.lineId,p])))
+ row.picks=[]
+ for(const key of new Set([...right.keys(),...left.keys()])){
+  const [before,a,c]=[base,left,right].map(m=>new Set(m.get(key)?.marks))
+  const marks=[...new Set([...c,...a])].filter(n=>!before.has(n)||(a.has(n)&&c.has(n))).sort((x,y)=>x-y)
+  if(marks.length)row.picks.push({...copyValue(left.get(key)),...copyValue(right.get(key)),marks})
+ }
+ const pick=row.picks.length===1?row.picks[0]:null
+ row.lineId=pick?.lineId||''
+ row.lineLabel=pick?.label||[r,l,b].find(t=>row.lineId&&t.lineId===row.lineId)?.lineLabel||''
+ return row
+}
+function mergeTasks(base,local,remote){
+ const tasks=mergeRows(base,local,remote,mergeTask)
+ const known=new Set(base.map(t=>t.id)),byId=new Map(tasks.map(t=>[t.id,t]))
+ const children=new Map(),skip=new Set()
+ // Two offline completions can create different IDs for the same occurrence.
+ // Only discard generated copies. Keep independently edited tasks intact.
+ for(const t of tasks){
+  if(!t.prevId||known.has(t.id)||!byId.has(t.prevId))continue
+  const other=children.get(t.prevId)
+  if(other){
+   if(t.spawnSig===taskSig(t)){skip.add(t);continue}
+   if(other.spawnSig===taskSig(other))skip.add(other)
+   else{delete t.prevId;continue}
+  }
+  children.set(t.prevId,t)
+ }
+ for(const [id,child] of children){
+  const parent=byId.get(id)
+  parent.nextId=child.id
+  if(child.spawnSig!==taskSig(child))continue
+  const next=parent.done&&nextTask(parent,child.id)
+  if(next)Object.assign(child,next)
+  else{skip.add(child);parent.nextId=''}
+ }
+ return tasks.filter(t=>!skip.has(t))
 }
 function mergeTopic(b,l,r){
  if(sameState(l,b))return copyValue(r)
@@ -194,7 +240,7 @@ function mergeSnapshots(base,local,remote){
  // Write receipts are cloud metadata, not user edits.
  if(remote._syncReceipts)result._syncReceipts=cloneState(remote._syncReceipts)
  else delete result._syncReceipts
- result.tasks=mergeRows(base.tasks,local.tasks,remote.tasks,mergeTask)
+ result.tasks=mergeTasks(base.tasks,local.tasks,remote.tasks)
  result.topics=uniqueLinked(mergeRows(base.topics,local.topics,remote.topics,mergeTopic),
   t=>t.link?'task:'+t.link:'',combineLinkedTopics)
  // If a completed task was undone on either device, do not restore its
