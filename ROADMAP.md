@@ -58,6 +58,8 @@ Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sist
 - [ ] Kaynak, konu ve tekrar ilişkilerini sadeleştirme; tekrarlı veri girişi olmadan farklı çalışma biçimlerini destekleme.
 - [ ] Denemeler: TYT/AYT/YDT türleri, ilgili dersler, net ve ilerleme akışını gözden geçirip geliştirme; önceki deneme kayıtları korunacak.
 
+Önerilen kabul testleri (henüz doğrulanmış sayılmaz): bölümlü ve bölümsüz kaynak oluşturma, test işaretleme ve geri alma, kaynak düzenlemesinde ilerlemeyi koruma, serbest konu ve çoklu tekrar tarihi, iki cihazda bağımsız işaretlerin birleşmesi, çevrimdışı değişikliğin yeniden bağlanınca korunması.
+
 Kabul şartı: öğrenci dakikalarca menü dolaşmadan kaynağı ekleyip ilerlemesini işaretleyebilmeli, istediği konuyu tekrar takvimine koyabilmeli. Sonraki kesin ayrıntılar kullanım testleriyle belirlenecek.
 
 ### 3 — Günlük çalışma
@@ -84,13 +86,13 @@ Diğer temel işlevler tamamlandıktan sonra geliştirilecek. Şimdilik boş men
 
 - Gerçek iOS/Android/masaüstü ve çoklu cihaz testleri, yavaş ağ, veri bütünlüğü, erişilebilirlik ve performans.
 - 8.5 şifreleme uygulandı; 8.5.1 hesap kurtarma noktasını, 8.6.3 hesap hız sayacını kaldırdı; gerçek D1/Worker CPU, büyüme ve kötüye kullanım ölçümleri ile tam sağlayıcı kurtarma denemesi bekliyor.
-- Eski test hesaplarını temizleme: kapsam Firebase kimlikleri ile bunlara bağlı çalışma kayıtlarının tek hesap yaşam döngüsü olarak ele alınmasıdır. D1, üretim projesi ve şema korunacak. Kesin silme kapsamı/zamanı ve geri dönüş planı belirlenmeden işlem yapılmaz; eski çevrimdışı istemcinin silinmiş veriyi yeniden oluşturmaması doğrulanır. 23 Aralık 2026 onayıyla D1 packed-v2 üretimde tek seferlik eski kayıt temizliğini uyguladı. 23 Aralık doğrulamasında main ve preview çalışma kaydı sayısı 0. Firebase Authentication'daki iki eski kullanıcı da kalıcı olarak silindi; kullanıcı listesi 0. Eski hesap ve ilişkili çalışma kaydı temizliği tamamlandı.
+- [x] Eski test hesaplarının onaylı temizliği (tarihsel tamamlanmış işlem; tekrar çalıştırma): kapsam Firebase kimlikleri ile bunlara bağlı çalışma kayıtlarının tek hesap yaşam döngüsü olarak ele alınmasıdır. D1, üretim projesi ve şema korunacak. Kesin silme kapsamı/zamanı ve geri dönüş planı belirlenmeden işlem yapılmaz; eski çevrimdışı istemcinin silinmiş veriyi yeniden oluşturmaması doğrulanır. 23 Aralık 2026 onayıyla D1 packed-v2 üretimde tek seferlik eski kayıt temizliğini uyguladı. 23 Aralık doğrulamasında main ve preview çalışma kaydı sayısı 0. Firebase Authentication'daki iki eski kullanıcı da kalıcı olarak silindi; kullanıcı listesi 0. Eski hesap ve ilişkili çalışma kaydı temizliği tamamlandı.
 - Erken erişim duyurusu, hazır olduğumuza dair ayrı ürün kararıyla yapılır.
 
 ## Bekleyen altyapı kararları
 
 - 8.4: Ağ aktarımında ikili paket; Base64 yükü yeni istemcide kaldırıldı. 8.4.1 ile gereksiz eski 8.3 ağ uyumu kaldırıldı; mevcut yerel kayıtlar korunur.
-- 8.3: Hesap başına 1,8 MB ikili GZIP/ham depolama üst sınırı kodda uygulanıyor. Uygulama şifrelemesi ve D1 Base64 ek yükü kaldırıldı. Gerçek CPU ve depolama büyümesi erken erişim öncesi ölçülecek.
+- 8.3: Hesap başına 1,8 MB ikili GZIP/ham depolama üst sınırı kodda uygulanıyor. 8.3 tarihinde eski şifreleme kaldırılmıştı; 8.5 ile Worker tarafında AES-GCM şifreleme yeniden eklendi ve güncel durumda aktiftir. D1 Base64 ek yükü yoktur. Gerçek CPU ve depolama büyümesi erken erişim öncesi ölçülecek.
 - 8.5: anahtar sürümü yönetimi eklendi. 8.5.1 ek sunucu veri kopyasını, 8.6.3 API hız sayacını kaldırdı. DDoS/anonim istek sınırı, kapsamlı şema doğrulaması, gerçek performans ve sağlayıcı felaket kurtarma denemesi ayrıca değerlendirilecek.
 - Ücretli plan, veritabanı kapasitesi artırımı ve özel domain beklemede. Ücretsiz kullanım sürüyor; kotalar ve maliyet değişimleri izlenir.
 - Yerleşik AI, native mağaza uygulaması, reklam, ücretli abonelik ve yönetici paneli erken erişim için öncelik değildir.

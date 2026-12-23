@@ -38,12 +38,13 @@ npm test
 
 Node.js 24 gerekir. Normal uygulama için paket kurulumu veya build framework'ü gerekmez. Testler sentetik hesaplar, geçici SQLite ve Web Crypto kullanır; üretim veritabanına bağlanmaz. Statik varlıklar değiştiğinde `node prepare-pwa.mjs` çalıştır. Yerel sunucu ve dağıtım ayrıntısı [DEPLOYMENT.md](DEPLOYMENT.md).
 
-Yeni geliştirici önce [AGENTS.md](AGENTS.md) ve [ROADMAP.md](ROADMAP.md) dosyalarını okusun. Normal geliştirmeler main üzerinden test edilip yayımlanır. ChatGPT sohbet geçmişi zorunlu değildir.
+Yeni geliştirici önce [AGENTS.md](AGENTS.md), ardından [DEVIR.md](DEVIR.md) ve [ROADMAP.md](ROADMAP.md) dosyalarını okusun. İlk devirde aşağıdaki tüm belgeleri gözden geçirsin; sonraki görevlerde yalnız ilgili bölümleri okusun. Normal geliştirmeler main üzerinden test edilip yayımlanır. ChatGPT sohbet geçmişi zorunlu değildir.
 
 ## Belge haritası
 
 | Belge | Sorumluluğu |
 | --- | --- |
+| [DEVIR.md](DEVIR.md) | Yeni geliştirici için başlangıç, açık işler ve görev-dosya eşlemesi |
 | [AGENTS.md](AGENTS.md) | Geliştiricilerin ortak çalışma kuralları |
 | [ROADMAP.md](ROADMAP.md) | 16 sistemin durumu, aktif ve sonraki aşamalar |
 | [PRODUCT.md](PRODUCT.md) | Ürün vizyonu, mevcut işlevler ve iş kuralları |

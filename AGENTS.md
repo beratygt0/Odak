@@ -23,7 +23,7 @@ Bu belge insan ve yapay zekâ geliştiricilerinin ortak başlangıç noktasıdı
 
 - Kimlik: Firebase Google/e-posta; veri: mevcut Cloudflare D1. Eski giriş kodu veya kullanıcıya JSON dışa/içe aktarma geri getirilmez.
 - Tüm cihazlarda tek hesap verisi, olay tabanlı otomatik revizyon eşitlemesi; periyodik API yoklaması ekleme. 8.6.3 ile ürün sahibinin kararıyla D1 hesap hız sayacı kaldırıldı; açık ürün kararı olmadan yeniden ekleme. WebSocket yalnız revizyon bildirir, süre cihazda hesaplanır; normal kullanımda yerel/bulut kopyası seçimi yok. Kayıtlı cihaz otomatik yerel açılır, bulut arka planda doğrulanır.
-- Mevcut ders kimlikleri, mantıksal veri şeması ve packed-v2 ağ uyumluluğu korunur. 8.5 D1 vault biçimi korunur. 8.5.1 ile hesap bazlı sunucu yedekleri kaldırıldı; D1 kapasitesini veya kotasını artıran ek veri kopyası ve yazma işlemi ürün sahibinin açık onayı olmadan eklenmez; anahtarları değiştirme/silme ve eski sürüme dönüş kontrollü işlem gerektirir. 8.3 öncesi şifreli kayıtların geri getirilmesi yasaktır (onaylı sıfırlama). Şema/merge değişikliğinde geriye uyumluluk ve sentetik veri testleri ekle. İş kurallarının ayrıntısı [PRODUCT.md](PRODUCT.md) ve [DATABASE.md](DATABASE.md).
+- Mevcut ders kimlikleri, mantıksal veri şeması ve binary-v1 ağ protokolü ve packed-v2 depolama uyumluluğu korunur. 8.5 D1 vault biçimi korunur. 8.5.1 ile hesap bazlı sunucu yedekleri kaldırıldı; D1 kapasitesini veya kotasını artıran ek veri kopyası ve yazma işlemi ürün sahibinin açık onayı olmadan eklenmez; anahtarları değiştirme/silme ve eski sürüme dönüş kontrollü işlem gerektirir. 8.3 öncesi şifreli kayıtların geri getirilmesi yasaktır (onaylı sıfırlama). Şema/merge değişikliğinde geriye uyumluluk ve sentetik veri testleri ekle. İş kurallarının ayrıntısı [PRODUCT.md](PRODUCT.md) ve [DATABASE.md](DATABASE.md).
 - Kullanıcı metinlerini güvenli DOM veya `esc()` ile işle; SQL parametreleri `.bind()` kullanır. Hesap kimliğini doğrulamadan bulut okuma/yazma yapma.
 - Sırları, tokenları, Firebase parolalarını, gerçek çalışma kayıtlarını veya veritabanı yedeklerini Git'e, çıktılara veya sohbetlere koyma. Testler gerçek hesap verisi yerine sentetik veriler kullanır.
 - Üretim Pages projesini, D1'i veya Firebase yapılandırmasını sıradan görev sırasında silme, sıfırlama, yeniden oluşturma ya da taşıma. 23 Aralık 2026 onaylı tek seferlik packed-v2 D1 temizliği dışında dağıtımda veri sıfırlama yapılmaz. Firebase kimlikleri ayrıca yetkili yönetimden silinir; gerçek durum doğrulanmadan temizlendi denmez.
@@ -39,8 +39,12 @@ Bu belge insan ve yapay zekâ geliştiricilerinin ortak başlangıç noktasıdı
 - Başarılı olmayan veya hiç çalıştırılmayan testi başarılı gösterme. Canlı yayın, otomatik test, gerçek cihaz testi ve erken erişim duyurusu ayrı durumlardır.
 - İş sonunda ilgili belgeleri güncelle; durum değiştiyse ROADMAP, ürün davranışı değiştiyse PRODUCT, altyapı değiştiyse ilgili teknik belge ve CHANGELOG. Aynı ayrıntıyı farklı belgelere kopyalama.
 
-## 5. Hızlı devralma
+## 5. Tamamlanma kontrolü
+
+Her görev sonunda diff üzerinden değişen davranışları ilgili belgelerle karşılaştır. Güncel olmayan sürüm, API, dosya haritası ve yol haritası ifadelerini düzelt. Belgeleri aynı commit'e dahil et; değişiklik gerekmiyorsa nedenini sonuçta belirt. Test ve yayın kanıtını gerçek sonuçtan ayır; erişim veya test eksikse açıkça bildir.
+
+## 6. Hızlı devralma
 
 Yeni geliştiriciye verilecek başlangıç isteği:
 
-> Odak'ın güncel main dalını aç. AGENTS ve ROADMAP'i oku; görevin ilgili PRODUCT ve teknik bölümlerine bak. Mevcut hesapları, veri uyumluluğunu, sadeliği ve ücretsiz mimariyi koruyarak aktif geliştirmeyi sürdür. Otomatik test ve yetkili dağıtımı üstlen; sonucu ve kalan gerçek kullanım testini doğru bildir.
+> Odak'ın güncel main dalını aç. AGENTS, DEVIR ve ROADMAP'i oku; görevin ilgili PRODUCT ve teknik bölümlerine bak. Mevcut hesapları, veri uyumluluğunu, sadeliği ve ücretsiz mimariyi koruyarak aktif geliştirmeyi sürdür. Otomatik test ve yetkili dağıtımı üstlen; sonucu ve kalan gerçek kullanım testini doğru bildir.

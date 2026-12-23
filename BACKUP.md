@@ -57,11 +57,11 @@ Cloudflare resmi referansları:
 5. Mevcut Pages/D1 binding veya Firebase proje değişikliği yalnız kontrollü, onaylı geçişte. UID eşleme ve paket uyumluluğu kanıtlanmalı. id/revision/content/changed korunmalı. Ortak Firebase kullanılıyorsa preview ve main hesaplarına etkisi hesaplanmalı.
 6. Canlı sağlık kontrolü, ayrı test hesabı, revizyon ve çoklu cihaz davranışını doğrula; sorun sürerse eski sürüm/binding'e güvenli dönüşü koru.
 
-Erken erişim öncesinde D1 geri yükleme denemesi bekliyor; 8.3 depolama sıfırlaması ve Firebase kimlik temizliği ayrı doğrulanır. Kullanıcı hesaplarını silme ile tüm D1/Pages projesini sıfırlama aynı işlem değildir.
+Erken erişim öncesinde D1 geri yükleme denemesi bekliyor; 8.3 depolama sıfırlaması ve Firebase kimlik temizliği 23 Aralık 2026 tarihinde doğrulanmıştır; bu tarihsel işlem tekrar edilmez. Kullanıcı hesaplarını silme ile tüm D1/Pages projesini sıfırlama aynı işlem değildir.
 
 ## Devir ve sağlayıcı bağımsızlığı
 
-Yeni geliştiriciye GitHub erişimi, [AGENTS.md](AGENTS.md), [README.md](README.md), [ROADMAP.md](ROADMAP.md) ve ilgili kod yeterlidir. Firebase/Cloudflare üretim sırlarını, parola ve doğrulama kodlarını paylaşmak gerekmez. Normal kod yetkisi ile GitHub Actions mevcut dağıtımı yapabilir.
+Yeni geliştiriciye GitHub erişimi, [AGENTS.md](AGENTS.md), [DEVIR.md](DEVIR.md), [README.md](README.md), [ROADMAP.md](ROADMAP.md) ve ilgili kod yeterlidir. Firebase/Cloudflare üretim sırlarını, parola ve doğrulama kodlarını paylaşmak gerekmez. Normal kod yetkisi ile GitHub Actions mevcut dağıtımı yapabilir.
 
 Başka barındırma sağlayıcısına geçişte _worker.js ve D1 protokolünü uyarlamak, sıkıştırılmış ve revizyonlu kayıtları korumak, Firebase UID uyumunu sağlamak gerekir. Ayrı deneme ortamı ve geri dönüş yolu olmadan üretimi taşıma. pages.dev adresi Cloudflare'a aittir, başka sağlayıcıya taşınabilir özel domain değildir.
 
