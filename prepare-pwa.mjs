@@ -1,12 +1,13 @@
 // Generate asset URL fingerprints, page/worker release ID and precache integrity together.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-const file=new URL('./service-worker.js',import.meta.url),indexFile=new URL('./index.html',import.meta.url)
+const root=process.argv.includes('--dist')?new URL('./dist/',import.meta.url):import.meta.url
+const file=new URL('./service-worker.js',root),indexFile=new URL('./index.html',root)
 const source=readFileSync(file,'utf8'),html=readFileSync(indexFile,'utf8')
 const marker=/<meta name="odak-release" content="[^"]*">/
 if(!marker.test(html))throw Error('index.html: odak-release meta etiketi eksik.')
 const digest=data=>'sha256-'+createHash('sha256').update(data).digest('base64')
-const assetFile=path=>readFileSync(new URL('./'+path.slice(1).split('?')[0],import.meta.url))
+const assetFile=path=>readFileSync(new URL('./'+path.slice(1).split('?')[0],root))
 // A changed JS/CSS URL must bypass the previous worker's cache even when
 // the new page arrives before the new worker has finished installing.
 const versionPath=path=>{

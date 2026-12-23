@@ -106,7 +106,6 @@ const aliases={
  'Pozitif ve Negatif Sayılar':'işaret sayı çeşitleri',
  'Asal Sayılar ve Asal Çarpanlar':'aralarında asal bölen sayısı asal çarpanlara ayırma',
  'Rasyonel Sayılar ve Ondalık Gösterim':'kesir devirli ondalık',
- 'Birinci Dereceden Eşitsizlikler':'basit eşitsizlikler',
  'Sayı Problemleri':'sayı kesir problemleri',
  'Kesir Problemleri':'sayı kesir problemleri',
  'Dik Üçgen':'özel üçgenler pisagor',

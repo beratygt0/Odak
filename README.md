@@ -7,7 +7,7 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışma süresini, kaynak
 - **Durum:** V2 geliştirmesi · erken erişim öncesi.
 - **Canlı:** https://odak-yks.pages.dev
 - **GitHub:** [beratygt0/Odak](https://github.com/beratygt0/Odak) · halka açık depo · üretim dalı `main`.
-- **Teknik sürüm:** paket 8.7.2, API 8.7.2, istemci veri şeması v3. V2 yol haritası ayrı ürün geliştirme adıdır.
+- **Teknik sürüm:** paket 8.7.3, API 8.7.3, istemci veri şeması v3. V2 yol haritası ayrı ürün geliştirme adıdır.
 - **Aktif geliştirme:** kaynaklar ve tekrarlar. Sıradaki aşamalar [ROADMAP.md](ROADMAP.md) içinde.
 
 ## Mevcut uygulama
@@ -33,10 +33,11 @@ Bu özelliklerin canlı olması bütün gerçek cihaz ve kullanım senaryoların
 git clone https://github.com/beratygt0/Odak.git
 cd Odak
 node --version
+npm ci --ignore-scripts
 npm test
 ```
 
-Node.js 24 gerekir. Normal uygulama için paket kurulumu veya build framework'ü gerekmez. Testler sentetik hesaplar, geçici SQLite ve Web Crypto kullanır; üretim veritabanına bağlanmaz. Statik varlıklar değiştiğinde `node prepare-pwa.mjs` çalıştır. Yerel sunucu ve dağıtım ayrıntısı [DEPLOYMENT.md](DEPLOYMENT.md).
+Node.js 24 gerekir. esbuild yalnızca test ve yayın paketini oluşturmak için kullanılır. Testler sentetik hesaplar, geçici SQLite ve Web Crypto kullanır; üretim veritabanına bağlanmaz. Statik varlıklar değiştiğinde `node prepare-pwa.mjs` çalıştır. Yerel sunucu ve dağıtım ayrıntısı [DEPLOYMENT.md](DEPLOYMENT.md).
 
 Yeni geliştirici önce [AGENTS.md](AGENTS.md), ardından [DEVIR.md](DEVIR.md) ve [ROADMAP.md](ROADMAP.md) dosyalarını okusun. İlk devirde aşağıdaki tüm belgeleri gözden geçirsin; sonraki görevlerde yalnız ilgili bölümleri okusun. Normal geliştirmeler main üzerinden test edilip yayımlanır. ChatGPT sohbet geçmişi zorunlu değildir.
 

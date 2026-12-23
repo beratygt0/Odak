@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: npm ci --ignore-scripts
       - run: npm test
   deploy:
     if: github.ref == 'refs/heads/main' && vars.ODAK_AUTO_DEPLOY == 'true'
@@ -30,8 +31,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: npm ci --ignore-scripts
       - name: Prepare site assets
-        run: mkdir -p dist && cp *.js *.css *.svg *.png *.webmanifest index.html _headers _routes.json dist/
+        run: npm run build
       - name: Publish existing Pages project
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -61,8 +63,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: npm ci --ignore-scripts
       - name: Prepare site assets
-        run: mkdir -p dist && cp *.js *.css *.svg *.png *.webmanifest index.html _headers _routes.json dist/
+        run: npm run build
       - name: Publish preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

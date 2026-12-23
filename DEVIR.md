@@ -1,6 +1,6 @@
 # Odak — geliştirici devri
 
-23 Aralık 2026 itibarıyla başlangıç referansı: uygulama 8.7.2. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
+23 Aralık 2026 itibarıyla başlangıç referansı: uygulama 8.7.3. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
 
 ## İlk okumada
 

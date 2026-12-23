@@ -1,0 +1,41 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {readFileSync,readdirSync} from 'node:fs'
+import {runInNewContext,Script} from 'node:vm'
+import './build.mjs'
+
+const dist=new URL('./dist/',import.meta.url)
+const read=file=>readFileSync(new URL(file,dist),'utf8')
+const html=read('index.html'),worker=read('service-worker.js')
+const links=[...html.matchAll(/(?:src|href)="\/(odak\.(?:js|css))\?v=(\w+)"/g)]
+test('Yayın paketinde yalnız uygulama varlıkları ve Pages çalışma dosyaları bulunur',()=>{
+ const allowed=['index.html','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png']
+ assert.deepEqual(readdirSync(dist).sort(),allowed.sort())
+ assert.equal(links.length,2)
+ assert.equal(html.match(/<script\b/g)?.length,1)
+ assert.match(html,/<meta name="description" content="[^"]+"/)
+ assert.doesNotMatch(html+read('odak.js')+read('odak.css')+worker,/Cihazda saklama kullanılamıyor|id="warn"|#warn\b|sourceMappingURL|\/_(?:worker\.js|headers|routes\.json)|\/sessions\.js/)
+ assert.doesNotThrow(()=>new Script(read('odak.js')))
+ assert.match(read('odak.js'),/Cihaza kaydedilemedi/)
+ for(const [,name,version] of links)assert.equal(createHash('sha256').update(read(name)).digest('hex').slice(0,16),version)
+})
+test('Yayındaki çevrimdışı önbellek küçültülmüş dosyaların gerçek içerikleriyle eşleşir',async()=>{
+ const listeners={},origin='https://odak-yks.pages.dev'
+ let install,stored,release
+ const self={location:{origin},addEventListener:(k,fn)=>listeners[k]=fn}
+ const caches={open:async name=>{release=name;return {addAll:requests=>{stored=requests}}}}
+ runInNewContext(worker,{self,caches,URL,Request})
+ listeners.install({waitUntil:p=>install=p})
+ await install
+ assert.equal(release,html.match(/name="odak-release" content="([^"]+)"/)[1])
+ const urls=stored.map(r=>r.url)
+ for(const path of ['/',...links.map(([,n,v])=>'/'+n+'?v='+v)])assert.ok(urls.includes(origin+path))
+ for(const request of stored){
+  const url=new URL(request.url)
+  assert.equal(url.origin,origin)
+  assert.doesNotMatch(url.pathname,/^\/(?:api|_)/)
+  const body=readFileSync(new URL(url.pathname.slice(1)||'index.html',dist))
+  assert.equal(request.integrity,'sha256-'+createHash('sha256').update(body).digest('base64'))
+ }
+})

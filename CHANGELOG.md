@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.7.3 Yayın paketi
+
+- Kullanılmayan gizli saklama uyarısı kaldırıldı. Gerçek kayıt hatası bildirimleri korundu.
+- Sayfa başlığı ve açıklaması güncellendi. İstemci kodu ve stiller küçültülüyor. Yayın paketi dosyaları ve çevrimdışı önbellek bütünlüğü otomatik test ediliyor.
+
 ## 23 Aralık 2026 — 8.7.2 Görevler
 
 - Yeni görev formunda bölüm ve test seçimi ayrı ekranda açılır. Seçilen testler formda özetlenir. Liste, ayrıntılar ve hedef süre gösterimi güncellendi.

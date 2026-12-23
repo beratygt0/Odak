@@ -9,3 +9,4 @@ data/
 wrangler.local.*
 firebase-debug.log*
 .firebase/
+/dist/

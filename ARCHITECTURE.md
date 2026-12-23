@@ -41,6 +41,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `app.css`, `study.css` | Tema, form, responsive düzen, kaynak/çalışma ekranları, navigasyon ve safe-area |
 | `pwa.js` | Kurulum, standalone algılama, worker kaydı ve güvenli otomatik sürüm geçişi |
 | `service-worker.js` | Statik kabuk allowlist, bütünlük ve cache; API bypass |
+| `build.mjs`, `build.test.mjs` | Tarayıcı paketi, izin verilen yayın dosyaları ve üretim önbelleği kontrolleri |
 | `prepare-pwa.mjs` | İçerik hash'li JS/CSS URL, ortak sürüm kimliği, precache bütünlüğü |
 | `manifest.webmanifest`, `odak-*.png`, `odak-pwa.svg` | Kurulabilir PWA bilgileri ve simgeler |
 | `icon.svg`, `mars.svg`, `neptune.svg`, `favicon.svg`, `night.svg` | Yerel marka ve sahne varlıkları |
@@ -53,7 +54,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 
 ## İstemci akışı
 
-Klasik script'ler ortak global yardımcıları kullanır. index.html yükleme sırası: startup → app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → firebase-config → offline → auth → sync. Betik sırası değişikliğinde bu bağımlılıkları denetle.
+Geliştirmede klasik betikler ortak yardımcıları kullanır. Yayın öncesi esbuild bunları aynı sırayla tek bir kapalı fonksiyonda birleştirir. CSS tek dosyaya iner. Kaynak haritaları üretilmez. `prepare-pwa.mjs --dist` yayın dosyalarının parmak izlerini hesaplar. index.html yükleme sırası: startup → app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → firebase-config → offline → auth → sync. Betik sırası değişikliğinde bu bağımlılıkları denetle.
 
 ### İlk açılış
 

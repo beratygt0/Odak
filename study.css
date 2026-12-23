@@ -372,7 +372,7 @@ main{padding-bottom:116px}
    Keep the bottom edge at the available viewport, with the home-indicator inset inside the bar. */
 @media(max-width:800px){
  #inside:not([hidden]){display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
- #inside>header,#inside>#warn{flex:none}
+ #inside>header{flex:none}
  #inside>main.wrap{flex:1 1 0;min-height:0;margin:0 auto;overflow-y:auto;overscroll-behavior-y:contain;padding-bottom:24px}
  #inside>#primary-nav{position:relative;inset:auto;flex:none;backdrop-filter:none;background:var(--surface)}
 }

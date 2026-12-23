@@ -415,7 +415,7 @@ test('Statik varlıklar API yoluna girmez ve iki dağıtım işinde routes dosya
  assert.equal(await proxy.text(),'ok')
  assert.equal((await firebaseHelper(new Request('https://odak-yks.pages.dev/__/auth/other'))).status,404)
  const workflow=readFileSync(new URL('./.github/workflows/deploy.yml',import.meta.url),'utf8')
- assert.equal((workflow.match(/_headers _routes\.json dist\//g)||[]).length,2)
+ assert.equal((workflow.match(/run: npm run build/g)||[]).length,2)
 })
 test('Eski hesap aktarımı kapalı; eski sunucuya istek çıkmaz',async t=>{
  const {call}=await fixture(t)
@@ -1558,7 +1558,7 @@ test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
  assert.equal(health.storage,'packed-v2')
- assert.equal(health.version,'8.7.2');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
+ assert.equal(health.version,'8.7.3');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
  assert.equal((await call({action:'key'},{},tokenA)).status,410)
  const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)

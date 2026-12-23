@@ -4,7 +4,7 @@
 
 | Bileşen | Değer |
 | --- | --- |
-| GitHub | [beratygt0/Odak](https://github.com/beratygt0/Odak), public, main |
+| GitHub | [beratygt0/Odak](https://github.com/beratygt0/Odak), main |
 | Canlı adres | https://odak-yks.pages.dev |
 | Cloudflare Pages | odak-yks, Direct Upload |
 | D1 | odak-yks-db, binding DB |
@@ -20,10 +20,11 @@
 git clone https://github.com/beratygt0/Odak.git
 cd Odak
 node --version
+npm ci --ignore-scripts
 npm test
 ```
 
-Node 24 gerekir; uygulama runtime'ı için npm paketi kurulumu gerekmez. Testler `node prepare-pwa.mjs --check` ile kabuk bütünlüğünü doğrular, ardından `node --test odak.test.mjs` çalıştırır. Geçici SQLite, sentetik Firebase JWT, Web Crypto ve istemci maketleri kullanılır. Üretime bağlanmaz, fiziksel cihaz testi yerine geçmez.
+Node 24 gerekir. `npm ci --ignore-scripts` sabitlenmiş derleme aracını kurar. Testler geliştirme kabuğunu, uygulamayı ve yayın dosyalarını denetler. Geçici SQLite, sentetik Firebase JWT, Web Crypto ve istemci maketleri kullanılır. Üretime bağlanmaz, fiziksel cihaz testi yerine geçmez.
 
 Statik uygulama varlığı değiştirildiğinde:
 
@@ -35,9 +36,10 @@ npm test
 Yeni kabuk varlığı varsa service-worker.js SHELL listesine ekle. Üretilen index.html ve service-worker.js aynı commit'e alınır. Elle cache sürümü değiştirme. Yerel arayüz kontrolü için Pages dist paketi üretilebilir:
 
 ```bash
-mkdir -p dist
-cp *.js *.css *.svg *.png *.webmanifest index.html _headers _routes.json dist/
+npm run build
 ```
+
+`build.mjs` her çalıştığında `dist/` klasörünü yeniden üretir. Yalnız bu klasörü Wrangler ile yayımla. Kaynak dizinini doğrudan yükleme. Tarayıcıya giden kod herkesçe okunabilir. Sunucu anahtarları yalnız Cloudflare bağlantıları ve gizli ortam değişkenlerinde kalır. Geliştirme kaynaklarının erişimi GitHub depo görünürlüğüne bağlıdır.
 
 `dist/` Git'e girmez. HTML dosyasına çift tıklamak Firebase/API entegrasyonunu test etmez. Gerekirse Wrangler Pages dev ile yalnız yerel D1 emülasyonu, [DATABASE.md](DATABASE.md) şeması ve üretimden bağımsız test ayarları kullan. Gerçek üretim D1 kimliği, remote bağlantı veya gerçek kullanıcı verisi kullanılmaz. Codex bulut ortamı oluşturulmuş olsa bile, bu proje onsuz da Git ve Node 24 üzerinden sürdürülebilir. Tüm gerçek giriş/çevrimdışı davranışlarının yerel emülasyonla doğrulandığını varsayma.
 
@@ -69,7 +71,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 8.7.2), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 8.7.3), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Özel canlı bağlantı Workerı
 
