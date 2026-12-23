@@ -55,7 +55,7 @@ function planner(){
   '<div class="grid planner-grid"><section class="card planner-calendar">'+
   '<div class="calendar-nav"><button type="button" class="soft" data-act="plan-shift:-1" aria-label="Önceki ay">‹</button><b>'+esc(month.label)+'</b><button type="button" class="soft" data-act="plan-shift:1" aria-label="Sonraki ay">›</button></div>'+
   '<div class="planner-days">'+daysHead+blanks+cells+'</div>'+
-  '<div class="row"><small>Görev sayısı takvimde gösterilir.</small>'+btn('plan-day:'+now(),'Bugün','text')+'</div></section>'+
+  '<div class="row"><small>Görevi tutup başka bir güne bırakarak taşıyabilirsin.</small>'+btn('plan-day:'+now(),'Bugün','text')+'</div></section>'+
   '<div class="stack"><section class="card">'+title(fmt(focus,{weekday:'long',day:'numeric',month:'long'}),plus('plan-task','Ekle','text'),current.length?current.filter(t=>t.done).length+' / '+current.length:'')+
   (current.map(task).join('')||empty('Bu gün için görev yok.'))+'</section>'+
   (overdue.length?'<section class="card">'+title('Geciken görevler','',overdue.length)+overdue.map(task).join('')+'</section>':'')+
@@ -115,9 +115,14 @@ function taskDetail(t){
  if(t.name&&(t.bookId||t.src||t.picks?.length)&&t.name!==(book?.name||t.src))bits.push(t.name)
  return bits.filter(Boolean).join(' · ')
 }
+function taskTime(min){
+ if(!min)return ''
+ const h=Math.floor(min/60),m=min%60
+ return [h?h+' saat':'',m?m+' dk':''].filter(Boolean).join(' ')
+}
 function task(t){
- const title=taskTitle(t),detail=taskDetail(t)
- return `<div class="item row task ${t.done?'done':''}">${check('toggle:'+t.id,t)}${tile(t.s)}<div class="grow"><b>${esc(title)}</b><small>${esc(detail||subjects[t.s])}${t.repeat?' · '+esc(repeatLabel(t.repeat)):''}${t.d!==now()?' · '+fmt(t.d):''}</small></div>${t.min?`<span class="time">${t.min} dk</span>`:''}${icon('task:'+t.id,'more','Görevi düzenle · '+title)}</div>`
+ const title=taskTitle(t),detail=taskDetail(t),time=taskTime(t.min)
+ return `<div class="item row task ${t.done?'done':''}" data-task="${t.id}" ${t.done?'':'draggable="true"'}>${check('toggle:'+t.id,t)}<button type="button" class="task-open" data-act="open-task:${t.id}">${tile(t.s)}<span class="grow"><b>${esc(title)}</b><small>${esc(detail||subjects[t.s])}${t.repeat?' · '+esc(repeatLabel(t.repeat)):''}${t.d!==now()?' · '+fmt(t.d):''}</small></span>${time?`<span class="time">${time}</span>`:''}</button></div>`
 }
 function review(t){return `<div class="item row ${t.done?'done':''}">${check('mark:'+t.id+':'+t.d,t)}<div class="grow"><b>${esc(t.name)}</b><small>${dot(t.s)}${subjects[t.s]}</small>${sourceLabel(t)?'<small class="review-source">'+ic('book')+esc(sourceLabel(t))+'</small>':''}</div><span class="time ${t.d<now()&&!t.done?'red':''}">${t.d===now()?'Bugün':fmt(t.d)}</span>${icon('topic:'+t.id,'more','Konuyu düzenle')}</div>`}
 function otherWork(label,items,draw){
@@ -127,7 +132,7 @@ function otherWork(label,items,draw){
 function home(){
  const d=now(),t=db.timer,plan=db.tasks.filter(t=>relevant(t.s)),other=db.tasks.filter(t=>!relevant(t.s)&&(!t.done||t.d>=d)),ts=plan.filter(t=>t.d===d),due=reviews().filter(t=>!t.done&&t.d<=d),left=Math.round((date(examDate)-date(d))/86400000)
  return heading('Merhaba, '+db.name,fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),`<div class="left"><span class="tag fire">${ic('fire')}<span id="streak">0 gün seri</span></span><div class="divider"></div><span class="tag" title="TYT · 19 Haziran 2027 | AYT ve YDT · 20 Haziran 2027">${ic('calendar')}${left>0?'YKS’ye '+left+' gün':left===0?'YKS bugün':'YKS · '+fmt(examDate)}</span></div>`)+
- `<section class="hero"><div id="skyArt" aria-hidden="true"></div><label class="watch-label">${ic('clock')}<select id="timerSubject" aria-label="Ders">${courseOptions(t.s)}</select></label>${t.start||active()?`<small class="watch-state">${t.start?'Çalışma sürüyor':'Duraklatıldı'}</small>`:''}<div class="digits" id="timer">00:00:00</div><div class="pair">${btn('start',t.start?ic('pause')+'Duraklat':ic('play')+(active()?'Devam et':'Başlat'),'primary')}${active()?btn('finish',ic('stop')+'Bitir','soft'):plus('manual','Süre ekle','soft')}</div></section>
+ `<section class="hero"><div id="skyArt" aria-hidden="true"></div><div class="watch-label">${ic('clock')}${t.start?'Çalışma sürüyor':active()?'Duraklatıldı':'Kronometre'}</div><div class="digits" id="timer">00:00:00</div><div class="pair">${btn('start',t.start?ic('pause')+'Duraklat':ic('play')+(active()?'Devam et':'Başlat'),'primary')}${active()?btn('finish',ic('stop')+'Bitir','soft'):plus('manual','Süre ekle','soft')}</div></section>
  <div class="grid"><div class="stack"><section class="card">${title('Bugünün planı',plus('task','Görev ekle','text'),ts.length?ts.filter(t=>t.done).length+' / '+ts.length:'')}${ts.map(task).join('')||empty('İlk görevini ekleyerek gününü planla.')}</section>
  ${due.length?'<section class="card">'+title('Bekleyen tekrarlar')+due.map(review).join('')+'</section>':''}
  ${otherWork('görevler',other.filter(t=>t.d===d),task)}</div>
@@ -146,9 +151,8 @@ function render(){if(!db)return
  $('#primary-nav').innerHTML=Object.entries(nav).map(([k,l])=>`<a href="#${k}" ${k===top?'class="active" aria-current="page"':''}>${ic(k)}<span>${l}</span></a>`).join('')
  $('#prefs').innerHTML='<button id="cloud" data-act="cloud">'+syncStatus()+'</button>'+icon('settings','settings','Ayarlar')+btn('account',esc(db.name[0].toLocaleUpperCase('tr')),'avatar','Hesabım')
  const opened=page==='kaynaklar'&&previous===page?openParts():new Map()
- main.innerHTML=(top==='calisma'?studyTabs(page):'')+({bugun:home,kaynaklar:resources,tekrarlar:repeats,denemeler:tests,istatistik:stats,planlayici:planner,gruplar:groupsPage})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null;state(syncStatus());tick()
- const timerSubject=$('#timerSubject')
- if(timerSubject)timerSubject.onchange=()=>setTimerSubject(+timerSubject.value)
+ main.innerHTML=(top==='calisma'?studyTabs(page):'')+({bugun:home,kaynaklar:resources,tekrarlar:repeats,denemeler:tests,istatistik:stats,planlayici:planner,gruplar:groupsPage})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null; state(syncStatus());tick()
+ if(page==='planlayici')bindPlannerDrag()
 }
 const field=(l,k,v='',t='text',extra='required')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" maxlength="100" ${extra}></label>`,num=(l,k,v,min,max)=>field(l,k,v,'number',`required min="${min}" max="${max}" step="1" inputmode="numeric"`),when=(v,max=true)=>field('Tarih','d',v||now(),'date','required min="2020-01-01" max="'+(max?now():'2099-12-31')+'"'),subject=(v=db.timer.s)=>`<label>Ders<select name="s">${courseOptions(v)}</select></label>`,duo=(a,b)=>'<div class="two">'+a+b+'</div>'
 function modal(h,html,submit,remove='',label='Kaydet'){
@@ -209,11 +213,24 @@ function valid(b){
  return true
 }
 function pause(){const t=db.timer;if(t.start){t.parts.push([t.start,Math.max(t.start,Date.now()),t.s]);t.start=0}}
-function setTimerSubject(s){
- if(!Number.isInteger(s)||s<0||s>=subjects.length||db.timer.s===s)return
- if(db.timer.start){pause();db.timer.s=s;db.timer.start=Date.now()}
- else db.timer.s=s
+function moveTaskTo(id,d){
+ const task=db.tasks.find(x=>x.id===id)
+ if(!task||task.done||!/^\d{4}-\d\d-\d\d$/.test(d)||task.d===d)return false
+ task.d=d
+ planDate=d
  save();render()
+ return true
+}
+function bindPlannerDrag(){
+ for(const row of main.querySelectorAll('.task[draggable=true]')){
+  row.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',row.dataset.task);e.dataTransfer.effectAllowed='move';row.classList.add('dragging')})
+  row.addEventListener('dragend',()=>row.classList.remove('dragging'))
+ }
+ for(const day of main.querySelectorAll('.planner-day')){
+  day.addEventListener('dragover',e=>{e.preventDefault();day.classList.add('drop')})
+  day.addEventListener('dragleave',()=>day.classList.remove('drop'))
+  day.addEventListener('drop',e=>{e.preventDefault();day.classList.remove('drop');if(moveTaskTo(e.dataTransfer.getData('text/plain'),day.dataset.act.split(':')[1]))toast('Görev taşındı')})
+ }
 }
 function act(a,k,j,index){
  const t=db.timer
@@ -224,13 +241,16 @@ function act(a,k,j,index){
  if(a==='plan-task')return edit('task',null,{d:planDate||now()})
  if(a==='day'){selectedDay=k==='clear'||k===selectedDay?'':k;render();if(selectedDay)$('#detail')?.scrollIntoView({block:'nearest'});return}
  if(a==='goals')return openGoals()
+ if(a==='open-task')return openTask(k)
+ if(a==='move-task')return moveTask(k)
  if(['task','topic','book','manual','settings','test'].includes(a))return edit(a,k)
  if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')
- if(a==='start'){if(t.start)pause();else t.start=Date.now();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()}
+ if(a==='start'){if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()}
  if(a==='finish')return finishTimer()
  if(a==='toggle'){
  const x=db.tasks.find(x=>x.id===k)
  if(!x)return
+ if(dlg.open)dlg.close()
  const toggle=()=>{
   x.done=!x.done
   if(!x.done){

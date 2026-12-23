@@ -1558,7 +1558,7 @@ test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
  assert.equal(health.storage,'packed-v2')
- assert.equal(health.version,'8.7.0');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
+ assert.equal(health.version,'8.7.1');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
  assert.equal((await call({action:'key'},{},tokenA)).status,410)
  const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)
@@ -1763,15 +1763,14 @@ test('PWA üst ve alt menüleri güvenli ekran alanlarını korur',()=>{
  assert.match(readFileSync(new URL('./app.js',import.meta.url),'utf8'),/hashchange[^\n]*main\.scrollTop=0/)
 
 })
-test('Kronometre ders seçer, bitince soru sormaz ve hedef kutusunu göstermez',async t=>{
+test('Kronometre eski görünümünde kalır, bitince soru sormaz',async t=>{
  const c=await client(t)
  c.run('db=seed(); db.timer={s:0,start:Date.now()-120000,parts:[]}; render=()=>{}; save=()=>{}')
  const html=c.run('home()')
- assert.match(html,/id="timerSubject"/)
- assert.doesNotMatch(html,/goal-bar|id="coach"|Kronometre</)
+ assert.match(html,/Çalışma sürüyor/)
+ assert.doesNotMatch(html,/timerSubject|goal-bar|id="coach"/)
  c.run('finishTimer()')
  assert.equal(c.run('db.sessions.length'),1)
- assert.equal(c.run('db.sessions[0].s'),0)
  assert.equal(c.run('db.timer.start'),0)
  assert.equal(c.run('!!dlg.open'),false)
 })
@@ -1781,7 +1780,8 @@ test('Kaynaklı görev ders adıyla görünür, yineleme sonraki günü açar',a
  const html=c.run('task(db.tasks[0])')
  assert.match(html,/TYT Matematik/)
  assert.match(html,/345/)
- assert.doesNotMatch(html,/ dk/)
+ assert.match(c.run('taskTime(125)'),/2 saat 5 dk/)
+ assert.doesNotMatch(html,/125 dk/)
  c.run('db.tasks[0].done=true; spawnRepeat(db.tasks[0])')
  assert.equal(c.run('db.tasks.length'),2)
  assert.equal(c.run('db.tasks[1].d'),c.run('add(now(),1)'))

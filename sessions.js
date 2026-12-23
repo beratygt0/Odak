@@ -34,10 +34,10 @@ function editTask(o,put,remove,topic=false){
  const pickPages=new Map()
  modal(remove?'Görevi düzenle':'Yeni görev',
   subject(s)+sourcePicker(s,o)+'<div id="taskPicks" hidden></div>'+
-  field('Görev açıklaması','name',o.name||'','text','maxlength="100" placeholder="İsteğe bağlı"')+
+  field('Ne yapacaksın?','name',o.name||'','text','maxlength="100" placeholder="İsteğe bağlı, örn. ilk iki testi çöz"')+
   '<div class="task-plan">'+when(o.d,false)+
-  '<label>Hedef süre<div class="task-min"><input type="number" min="1" max="1440" inputmode="numeric" name="min" placeholder="İsteğe bağlı" value="'+(o.min||'')+'"><span>dk</span></div></label></div>'+
-  `<label>Yinele<select name="repeat"><option value="">Yineleme</option>${Object.entries(repeatKinds).map(([k,l])=>`<option value="${k}" ${o.repeat===k?'selected':''}>${l}</option>`).join('')}</select></label>`,
+  '<label>Süre<div class="task-min"><input type="number" min="1" max="1440" inputmode="numeric" name="min" placeholder="İsteğe bağlı" value="'+(o.min||'')+'"><span>dk</span></div><small class="min-preview" id="minPreview"></small></label></div>'+
+  `<fieldset class="repeat-picks"><legend>Yinele</legend><label><input type="radio" name="repeat" value="" ${o.repeat?'':'checked'}>Yok</label>${Object.entries(repeatKinds).map(([k,l])=>`<label><input type="radio" name="repeat" value="${k}" ${o.repeat===k?'checked':''}>${l}</label>`).join('')}</fieldset>`,
   f=>{
    const book=oneBook(f.bookId)
    const picks=[...chosen].filter(([,marks])=>marks.size).map(([lineId,marks])=>({lineId,marks:[...marks].sort((a,b)=>a-b)}))
@@ -96,7 +96,26 @@ function editTask(o,put,remove,topic=false){
  }
  els.s.addEventListener('change',()=>{chosen.clear();drawPicks()})
  els.bookId.addEventListener('change',()=>{chosen.clear();drawPicks()})
+ const preview=$('#minPreview')
+ const showMin=()=>{preview.textContent=els.min.value?taskTime(+els.min.value):'Süre yazmazsan listede görünmez.'}
+ els.min.addEventListener('input',showMin)
+ showMin()
  drawPicks()
+}
+function openTask(id){
+ const t=db.tasks.find(x=>x.id===id)
+ if(!t)return
+ const rows=[['Ders',subjects[t.s]],['Kaynak',t.src||'Yok'],['Ayrıntı',taskDetail(t)||t.name||'Yok'],['Gün',fmt(t.d,{weekday:'long',day:'numeric',month:'long'})],['Süre',taskTime(t.min)||'Yok'],['Yineleme',repeatLabel(t.repeat)||'Yok'],['Durum',t.done?'Tamamlandı':'Bekliyor']]
+ dlg.innerHTML=title(taskTitle(t),icon('close','close','Kapat'))+`<div class="task-sheet"><div class="task-meta">${rows.map(([k,v])=>`<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div><div class="task-actions">${btn('task:'+t.id,'Düzenle','primary')}${t.done?'':btn('move-task:'+t.id,'Başka güne taşı','soft')}${btn('toggle:'+t.id,t.done?'Geri al':'Tamamla','soft')}</div></div>`
+ if(!dlg.open)dlg.showModal()
+}
+function moveTask(id){
+ const t=db.tasks.find(x=>x.id===id)
+ if(!t||t.done)return
+ modal('Başka güne taşı',field('Yeni gün','d',t.d,'date','required min="2020-01-01" max="2099-12-31"'),f=>{
+  if(!moveTaskTo(t.id,f.d))return error('Bu görevi o güne taşıyamadım.')
+  return 'Görev taşındı'
+ },'','Taşı')
 }
 // Distribute only the elapsed time. Rounding at cumulative boundaries conserves milliseconds.
 function timeShares(total,weights){

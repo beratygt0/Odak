@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.7.1 kronometre görünümü ve görevler
+
+- Kronometre kutusu eski görünümüne döndü. Ders seçimi kaldırıldı. Bitince ek soru sorulmaz.
+- Görev süresi saat ve dakika olarak yazılır. Göreve dokununca ayrıntı açılır. Tamamlanmamış görev başka güne taşınabilir; planlayıcıda sürükleyerek de taşınır.
+
 ## 23 Aralık 2026 — 8.7.0 kronometre ve görev
 
 - Kronometre bitince kaynak, süre paylaşımı ve tekrar soruları kalkar. Ders, kronometre kutusundaki seçimden gelir; çalışma sırasında ders değişirse süre derslere ayrılır.

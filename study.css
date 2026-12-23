@@ -102,12 +102,24 @@ form>.row:last-child{position:sticky;z-index:1;bottom:-24px;padding:10px 0 16px;
 }
 @media(prefers-reduced-motion:reduce){.complete .meter:before{animation:none;display:none}}
 /* Study flow */
-.watch-label{font-size:.94rem;font-weight:550;display:inline-flex;align-items:center;gap:9px;color:#fff;background:#0c09283d;border:1px solid #ffffff25;padding:4px 10px 4px 13px;border-radius:20px;max-width:100%}
+.watch-label{font-size:.94rem;font-weight:550;display:flex;align-items:center;gap:9px;color:#fff;background:#0c09283d;border:1px solid #ffffff25;padding:7px 13px;border-radius:20px}
 .watch-label .ic{color:var(--focus)}
-.watch-label select{appearance:none;background:transparent;border:0;color:#fff;font:inherit;font-weight:650;max-width:min(62vw,280px);padding:4px 18px 4px 0;background-image:linear-gradient(45deg,transparent 50%,#fff 50%),linear-gradient(135deg,#fff 50%,transparent 50%);background-position:calc(100% - 8px) 55%,calc(100% - 3px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
-.watch-state{display:block;margin-top:8px;color:#fff;opacity:.86}
 .task-picks{display:grid;gap:8px;margin:4px 0 8px}
 .task-picks .test-pills{max-height:160px}
+.task-open{flex:1;min-width:0;justify-content:flex-start;gap:10px;padding:0;background:none;text-align:left}
+.task-open:hover{background:none;color:inherit}
+.task.dragging{opacity:.45}
+.planner-day.drop{border-color:var(--lav);background:var(--soft)}
+.task-sheet{display:grid;gap:14px}
+.task-sheet h2{margin:0}
+.task-meta{display:grid;gap:8px}
+.task-meta div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.task-meta small{color:var(--muted)}
+.task-actions{display:flex;flex-wrap:wrap;gap:8px}
+.repeat-picks{display:flex;flex-wrap:wrap;gap:8px}
+.repeat-picks label{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:999px}
+.repeat-picks input{accent-color:var(--lav)}
+.min-preview{color:var(--muted);font-size:.86rem}
 .flow-steps{display:flex;gap:7px;margin:4px 0;font-size:.82rem;color:var(--muted)}
 .flow-steps span{flex:1;padding:7px 0;border-top:3px solid var(--border)}
 .flow-steps .reached{border-color:var(--lav);color:var(--lav)}
