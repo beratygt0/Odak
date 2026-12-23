@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.6.4 mobil navigasyon
+
+- iOS PWA'da kısa ve uzun sayfalarda alt menünün konum farkını önlemek için mobil uygulama görünüm boyuna sabitlendi. Üst ve alt çubuklar ayrı, içerik kaydırılabilir; güvenli ekran alanları korunur. Firebase, API ve veri kaydı davranışı değişmedi.
+
 ## 23 Aralık 2026 — 8.6.3 kota ve hesap silme
 
 - Ürün sahibinin kararıyla hesap hız sınırı kaldırıldı; yalnız eski odak_rate tablosu ve temizleme işareti kaldırılır. Normal D1 okuma/yazma sırasında sayaç yoktur. Anahtar ve şema güvenlik kayıtları korunur.

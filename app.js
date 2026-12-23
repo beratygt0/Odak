@@ -224,4 +224,4 @@ function act(a,k,j,index){
  save();render();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(...b.dataset.act.split(':'))})
-window.addEventListener('hashchange',()=>{dlg.close();render();window.scrollTo(0,0)})
+window.addEventListener('hashchange',()=>{dlg.close();render();main.scrollTop=0;window.scrollTo(0,0)})

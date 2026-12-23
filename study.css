@@ -14,7 +14,7 @@ details>summary::-webkit-details-marker{display:none}
 header{background:var(--surface);border-color:var(--border)}
 /* iOS standalone draws under the translucent status bar (viewport-fit=cover). */
 #inside>header{padding-top:env(safe-area-inset-top,0px)}
-.top nav a.active,.text,.tag:not(.fire) .ic,.change,#cloud,.guide summary:hover,.lesson:hover,.paper b:last-child{color:var(--lav)}
+#primary-nav a.active,.text,.tag:not(.fire) .ic,.change,#cloud,.guide summary:hover,.lesson:hover,.paper b:last-child{color:var(--lav)}
 nav .active:after{background:var(--lav)}
 .primary{color:#121120}.primary:hover{background:var(--focus)}.soft,.divider{border-color:var(--edge)}
 .avatar,.tabs .chosen{background:color-mix(in srgb,var(--lav) 18%,var(--card));color:var(--focus)}
@@ -368,6 +368,14 @@ button.goal-bar::before{content:"";position:absolute;z-index:-1;right:-65px;bott
 #primary-nav a .ic{width:22px;height:22px}
 #primary-nav a.active:after{display:none}
 main{padding-bottom:116px}
+/* A full-height mobile app shell keeps the bars outside the scrolling content.
+   WebKit standalone can misplace viewport-fixed elements on short documents. */
+@media(max-width:800px){
+ #inside:not([hidden]){display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+ #inside>header,#inside>#warn{flex:none}
+ #inside>main.wrap{flex:1 1 0;min-height:0;margin:0 auto;overflow-y:auto;overscroll-behavior-y:contain;padding-bottom:24px}
+ #inside>#primary-nav{position:relative;inset:auto;flex:none;backdrop-filter:none;background:var(--surface)}
+}
 #msg{bottom:100px}
 .study-sections{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:static;inset:auto;height:auto;z-index:auto;gap:6px;padding:5px;background:var(--card);border:1px solid var(--border);border-radius:15px;margin-bottom:23px;backdrop-filter:none}
 .study-sections a{display:flex;flex-direction:row;height:auto;position:static;gap:7px;padding:10px 5px;border-radius:10px;font-size:.94rem;justify-content:center;min-width:0}

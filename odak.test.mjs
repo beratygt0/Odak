@@ -1558,7 +1558,7 @@ test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
  assert.equal(health.storage,'packed-v2')
- assert.equal(health.version,'8.6.3');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
+ assert.equal(health.version,'8.6.4');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
  assert.equal((await call({action:'key'},{},tokenA)).status,410)
  const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)
@@ -1753,4 +1753,10 @@ test('PWA üst ve alt menüleri güvenli ekran alanlarını korur',()=>{
  assert.match(html,/<div id="inside" hidden><header>/)
  assert.match(css,/#inside>header\s*\{[^}]*padding-top:env\(safe-area-inset-top,0px\)/)
  assert.match(css,/#primary-nav\s*\{[^}]*env\(safe-area-inset-bottom\)/)
+ assert.match(html,/<\/header>.*<main class="wrap"><\/main><nav id="primary-nav"/)
+ assert.match(css,/#inside:not\(\[hidden\]\)\{[^}]*height:100dvh/)
+ assert.match(css,/#inside>main\.wrap\{[^}]*min-height:0[^}]*overflow-y:auto/)
+ assert.match(css,/#inside>#primary-nav\{[^}]*position:relative;inset:auto;flex:none/)
+ assert.match(readFileSync(new URL('./app.js',import.meta.url),'utf8'),/hashchange[^\n]*main\.scrollTop=0/)
+
 })
