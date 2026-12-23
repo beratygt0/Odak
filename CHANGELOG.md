@@ -2,6 +2,13 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 23 Aralık 2026 — 8.7.0 kronometre ve görev
+
+- Kronometre bitince kaynak, süre paylaşımı ve tekrar soruları kalkar. Ders, kronometre kutusundaki seçimden gelir; çalışma sırasında ders değişirse süre derslere ayrılır.
+- Kronometrenin altındaki hedef ve motivasyon kutusu kaldırıldı. Günlük süre hedefi ve Ayarlar’daki hedef formu duruyor.
+- Görev formunda açıklama ve hedef süre isteğe bağlı, kaynak seçilince bölüm ve test seçilebilir, yineleme eklendi. Kaynaklı görev listede ders adıyla görünür.
+- Eski oturum ve görev kayıtları okunmaya devam eder.
+
 ## 23 Aralık 2026 — 8.6.5 iOS tam alt kenar
 
 - WebKit 313800 ile uyumlu olarak iOS kurulum durum çubuğu `black-translucent` yerine `black` seçildi. Mobil uygulama kabuğu ve alt güvenli alan korunur. Eski iOS kurulumlarında yeni meta ayarı için bulut kaydı doğrulandıktan sonra ana ekran simgesini yeniden eklemek gerekebilir. Fiziksel iPhone doğrulaması bekliyor; D1 ve eşitleme davranışı değişmedi.

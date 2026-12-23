@@ -1,37 +1,102 @@
 'use strict'
+const repeatKinds={day:'Her gün',week:'Her hafta',biweek:'Her 2 hafta',month:'Her ay'}
+function repeatLabel(kind){return repeatKinds[kind]||''}
+function nextRepeatDate(d,kind){
+ if(kind==='day')return add(d,1)
+ if(kind==='week')return add(d,7)
+ if(kind==='biweek')return add(d,14)
+ if(kind!=='month')return ''
+ const t=date(d),dayNum=t.getDate()
+ t.setDate(1);t.setMonth(t.getMonth()+1)
+ const last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate()
+ t.setDate(Math.min(dayNum,last))
+ return day(t)
+}
+function taskSig(t){return JSON.stringify([t.name,t.s,t.d,t.min||0,t.bookId||'',t.picks||[],t.repeat||'',!!t.done])}
+function spawnRepeat(task){
+ if(!task.repeat||task.nextId)return
+ const d=nextRepeatDate(task.d,task.repeat)
+ if(!d)return
+ const next={...JSON.parse(JSON.stringify(task)),id:id(),d,done:false,nextId:'',prevId:task.id}
+ next.spawnSig=taskSig(next)
+ task.nextId=next.id
+ db.tasks.push(next)
+}
+function dropRepeat(task){
+ const next=db.tasks.find(t=>t.id===task.nextId)
+ task.nextId=''
+ if(next&&!next.done&&next.spawnSig===taskSig(next))db.tasks=db.tasks.filter(t=>t.id!==next.id)
+}
 function editTask(o,put,remove,topic=false){
  const s=o.s??19
  if(topic)return planReview(o,data=>{put(data);return 'Tekrar planı kaydedildi'},remove)
+ const chosen=new Map((o.picks||[]).map(pick=>[pick.lineId,new Set(pick.marks||[])]))
+ const pickPages=new Map()
  modal(remove?'Görevi düzenle':'Yeni görev',
-  subject(s)+sourcePicker(s,o)+'<div id="taskLine" hidden></div>'+
-  field('Görev adı','name',o.name,'text','required placeholder="Örn. İlk iki testi çöz"')+
+  subject(s)+sourcePicker(s,o)+'<div id="taskPicks" hidden></div>'+
+  field('Görev açıklaması','name',o.name||'','text','maxlength="100" placeholder="İsteğe bağlı"')+
   '<div class="task-plan">'+when(o.d,false)+
-  '<label>Hedef süre<div class="task-min"><input type="number" min="1" max="1440" required inputmode="numeric" name="min" value="'+(o.min||30)+'"><span>dk</span></div></label></div>'+
-  `<label class="left repeat-switch"><input type="checkbox" name="review" ${o.review===true?'checked':''}>Bitirince tekrar planla</label>`,
+  '<label>Hedef süre<div class="task-min"><input type="number" min="1" max="1440" inputmode="numeric" name="min" placeholder="İsteğe bağlı" value="'+(o.min||'')+'"><span>dk</span></div></label></div>'+
+  `<label>Yinele<select name="repeat"><option value="">Yineleme</option>${Object.entries(repeatKinds).map(([k,l])=>`<option value="${k}" ${o.repeat===k?'selected':''}>${l}</option>`).join('')}</select></label>`,
   f=>{
-   const book=oneBook(f.bookId),line=book?.outline?.find(x=>x.id===f.lineId)
-   const row={...f,...linkBook(f,o),lineId:line?.id||'',lineLabel:line?lineName(line):'',min:+f.min,review:!!f.review,done:!!o.done}
+   const book=oneBook(f.bookId)
+   const picks=[...chosen].filter(([,marks])=>marks.size).map(([lineId,marks])=>({lineId,marks:[...marks].sort((a,b)=>a-b)}))
+   const lines=picks.map(pick=>book?.outline?.find(x=>x.id===pick.lineId)).filter(Boolean)
+   const min=f.min===''||f.min==null?0:+f.min
+   if(min&&(!Number.isInteger(min)||min<1||min>1440))return error('Hedef süre 1 ile 1440 dakika arasında olmalı.')
+   if(!book&&!String(f.name||'').trim())return error('Kaynak seç veya görev açıklaması yaz.')
+   const name=String(f.name||'').trim()||(lines.length===1?lines[0].name:book?.name||'')
+   const row={name,d:f.d,s:+f.s,...linkBook(f,o),lineId:lines.length===1?lines[0].id:'',lineLabel:lines.length===1?lineName(lines[0]):'',picks,min,repeat:f.repeat||'',review:!!o.review,done:!!o.done,nextId:o.nextId||'',prevId:o.prevId||''}
    put(row)
    const linked=o.done&&db.topics.find(x=>x.link===o.id)
-   if(linked)Object.assign(linked,{name:f.name,s:row.s,bookId:row.bookId,src:row.src,lineId:row.lineId,lineLabel:row.lineLabel})
+   if(linked)Object.assign(linked,{name:row.name,s:row.s,bookId:row.bookId,src:row.src,lineId:row.lineId,lineLabel:row.lineLabel})
   },remove,remove?'Kaydet':'Görevi ekle')
  sourceWire(o)
- const form=dlg.querySelector('form'),els=form.elements,holder=$('#taskLine'),name=els.namedItem('name')
- let auto=''
- function refresh(){
+ const form=dlg.querySelector('form'),els=form.elements,holder=$('#taskPicks'),name=els.namedItem('name')
+ const previousSubmit=form.onsubmit
+ form.onsubmit=e=>{
   const book=oneBook(els.bookId.value)
-  holder.hidden=!chapters(book).size
-  holder.innerHTML=topicSelect(book,book?.id===o.bookId?o.lineId:'')
-  if(auto&&name.value===auto)name.value=''
-  if(holder.hidden)return
-  holder.querySelector('select').onchange=e=>{
-   const line=book.outline.find(x=>x.id===e.target.value)
-   if(!name.value.trim()||name.value===auto)name.value=auto=line?.name||''
-  }
+  if(!book&&!name.value.trim()){e.preventDefault();return error('Kaynak seç veya görev açıklaması yaz.')}
+  if(book&&!name.value.trim())name.value=book.name
+  previousSubmit(e)
  }
- els.s.addEventListener('change',refresh)
- els.bookId.addEventListener('change',refresh)
- refresh()
+ function drawPicks(){
+  const book=oneBook(els.bookId.value)
+  const rows=(book?.outline||[]).filter(x=>!x.flat||x.total)
+  holder.hidden=!rows.length
+  if(holder.hidden){holder.innerHTML='';return}
+  holder.innerHTML='<div class="task-picks"><b>Bölüm ve testler</b><small>İstersen bu görevdeki testleri seç.</small>'+rows.map(line=>{
+   const marks=chosen.get(line.id)||new Set()
+   if(line.single)return `<button type="button" class="single-mark ${marks.has(1)?'marked':''}" data-pick="${line.id}:1" aria-pressed="${marks.has(1)}">${esc(lineName(line))}</button>`
+   const last=Math.ceil(line.total/pageSize)-1,page=Math.min(last,Math.max(0,pickPages.get(line.id)||0)),first=page*pageSize
+   const nav=last?`<div class="row test-pages"><button type="button" data-pick-page="${line.id}:${page-1}" ${page===0?'disabled':''} aria-label="Önceki testler">‹</button><small>${first+1}–${Math.min(line.total,first+pageSize)} / ${line.total}</small><button type="button" data-pick-page="${line.id}:${page+1}" ${page===last?'disabled':''} aria-label="Sonraki testler">›</button></div>`:''
+   return `<details class="line-card" ${marks.size?'open':''}><summary>${esc(lineName(line))}</summary>${nav}<div class="test-pills">${Array.from({length:Math.min(pageSize,line.total-first)},(_,i)=>{
+    const n=first+i+1,on=marks.has(n)
+    return `<button type="button" class="${on?'marked':''}" data-pick="${line.id}:${n}" aria-pressed="${on}">${n}</button>`
+   }).join('')}</div></details>`
+  }).join('')+'</div>'
+  for(const button of holder.querySelectorAll('[data-pick-page]'))button.onclick=()=>{
+   const [lineId,page]=button.dataset.pickPage.split(':')
+   pickPages.set(lineId,+page)
+   drawPicks()
+  }
+  for(const button of holder.querySelectorAll('[data-pick]'))button.onclick=()=>{
+   const [lineId,num]=button.dataset.pick.split(':'),n=+num
+   if(!chosen.has(lineId))chosen.set(lineId,new Set())
+   const marks=chosen.get(lineId)
+   if(marks.has(n))marks.delete(n);else marks.add(n)
+   if(!marks.size)chosen.delete(lineId)
+   const picked=[...chosen.values()].some(set=>set.size)
+   name.closest('label').hidden=picked
+   if(picked)name.value=''
+   drawPicks()
+  }
+  const picked=[...chosen.values()].some(set=>set.size)
+  name.closest('label').hidden=picked
+ }
+ els.s.addEventListener('change',()=>{chosen.clear();drawPicks()})
+ els.bookId.addEventListener('change',()=>{chosen.clear();drawPicks()})
+ drawPicks()
 }
 // Distribute only the elapsed time. Rounding at cumulative boundaries conserves milliseconds.
 function timeShares(total,weights){
@@ -47,135 +112,20 @@ function timeShares(total,weights){
 }
 function finishTimer(){
  pause()
- const timerRun=timerIdentity(db.timer),parts=capture(),ms=sum(parts.map(x=>x.ms))
- if(!ms){db.timer=zero();render();save();return toast('Oturum bitirildi')}
- render();save()
- const chosen=new Map()
- let manualSubject=db.timer.s
- const elapsed=`<div class="row saved-time"><span class="left">${ic('clock')} Çalışma süresi</span><b>${digital(ms)}</b></div>`
- function selectBook(book){
-  const draft=structuredClone(chosen.get(book.id)?.picks||new Map())
-  sessionProgress(book,'',draft,chooseSources,()=>{
-   const old=chosen.get(book.id)
-   chosen.set(book.id,{book,picks:draft,s:old?.s??book.s})
-   chooseSources()
-   return false
-  },chosen.has(book.id))
- }
- function chooseSources(){
-  const books=db.books.filter(b=>relevant(b.s)&&!chosen.has(b.id)),items=[...chosen.values()]
-  const cards=items.map(({book,picks},i)=>{
-   const n=sum([...picks.values()].map(p=>p.size))
-   return `<div class="row picked-source"><button class="pick-book grow" type="button" data-picked="${i}">${tile(book.s)}<span class="grow">${esc(book.name)}<small>${subjects[book.s]}${n?' · '+n+' '+esc(book.outline.some(x=>x.single)?'adım':book.unit):''}</small></span>${ic('edit')}</button>
-    <button type="button" class="icon" data-drop="${i}" aria-label="${esc(book.name)} seçimini kaldır">${ic('close')}</button></div>`
-  }).join('')
-  const more=books.map((b,i)=>`<button type="button" class="pick-book" data-pick="${i}">${tile(b.s)}<span class="grow">${esc(b.name)}<small>${subjects[b.s]} · %${Math.floor(percentOf(b))}</small></span>${ic('plus')}</button>`).join('')
-  modal('Hangi kaynağı kullandın?',flowHeader(1)+elapsed+
-   (cards?`<div class="picked-list"><b>Seçilen kaynaklar · ${items.length}</b>${cards}</div>`:'')+
-   `<div class="more-books">${more?' <small>'+(cards?'Başka bir kaynak ekleyebilirsin.':'Bir veya birden fazla kaynak seçebilirsin.')+'</small>':cards?'':empty('Henüz bir kaynağın yok.')}
-   ${books.length>5?'<input type="search" id="bookFilter" aria-label="Kaynak ara" placeholder="Kitap veya ders ara">':''}
-   ${more}<small hidden id="bookEmpty">Eşleşen kaynak yok.</small><button type="button" class="text full" id="addBook">${ic('plus')}Yeni kaynak ekle</button></div>`,
-   ()=>{details();return false},'',items.length?'Devam et':'Kaynak kullanmadım')
-  if($('#bookFilter'))$('#bookFilter').oninput=e=>{
-   const q=simpleText(e.target.value)
-   let shown=0
-   for(const el of dlg.querySelectorAll('[data-pick]')){
-    const book=books[+el.dataset.pick]
-    el.hidden=!simpleText(book.name+' '+subjects[book.s]).includes(q)
-    if(!el.hidden)shown++
-   }
-   $('#bookEmpty').hidden=shown>0
-  }
-  for(const el of dlg.querySelectorAll('[data-pick]'))el.onclick=()=>selectBook(books[+el.dataset.pick])
-  for(const el of dlg.querySelectorAll('[data-picked]'))el.onclick=()=>selectBook(items[+el.dataset.picked].book)
-  for(const el of dlg.querySelectorAll('[data-drop]'))el.onclick=()=>{chosen.delete(items[+el.dataset.drop].book.id);chooseSources()}
-  $('#addBook').onclick=()=>{
-   editBook({s:19},data=>db.books.push({id:id(),...data}),'',book=>{
-    save();render();selectBook(book);return false
-   })
-   addBack(chooseSources)
-  }
- }
- function addBack(back){
-  const el=document.createElement('button')
-  el.className='soft';el.type='button';el.textContent='Geri';el.onclick=back
-  dlg.querySelector('form').lastElementChild.prepend(el)
- }
- function details(){
-  const items=[...chosen.values()],many=items.length>1
-  const split=items.map(({book,s},i)=>`<div class="split-row">
-   <div class="row"><div class="grow"><b>${esc(book.name)}</b>${s!==19&&book.s!==19?'<small>'+dot(s)+subjects[s]+'</small>':''}</div><b class="portion"></b></div>
-   ${book.s===19?`<label>Ders<select name="course${i}">${courseOptions(s)}</select></label>`:''}
-   ${many?`<input type="range" aria-label="${esc(book.name)} süre payı" min="0" max="100" step="0.1" data-split="${i}">`:''}</div>`).join('')
-  let weights=items.map(()=>100/items.length)
-  modal(items.length?'Oturum özeti':'Hangi dersi çalıştın?',flowHeader(2)+elapsed+
-    (items.length?(many?'<small>Süreyi kaynaklara eşit böldük. Kaydırarak her birine ayırdığın süreyi değiştirebilirsin.</small>':'')+split:
-    `<label>Ders<select name="subject" required><option value="" disabled ${manualSubject===19?'selected':''}>Ders seç</option>${courseOptions(manualSubject===19?null:manualSubject)}</select></label>`),
-   f=>{
-    for(const [i,item] of items.entries())if(item.book.s===19)item.s=+f['course'+i]
-    if(!items.length)manualSubject=+f.subject
-    const sources=items.map(({book,picks,s})=>({s,bookId:book.id,src:book.name,worked:recordWork(book,picks)}))
-    const records=parts.map(row=>{
-     const record={id:id(),...row,s:sources[0]?.s??manualSubject,timerRun}
-     if(sources.length){
-      const times=timeShares(row.ms,weights)
-      record.sources=sources.map((source,i)=>({...source,ms:times[i]}))
-     }
-     return record
-    })
-    db.sessions.unshift(...records.reverse())
-    db.timer=zero();save();render();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
-    reviewChoice(items,records[0].d)
-    return false
-   },'','Oturumu kaydet')
-  addBack(chooseSources)
-  if(!items.length)return
-  const sliders=[...dlg.querySelectorAll('[data-split]')],labels=dlg.querySelectorAll('.portion')
-  function refresh(){
-   const times=timeShares(ms,weights)
-   labels.forEach((el,i)=>{el.textContent=digital(times[i])})
-   sliders.forEach((el,i)=>{el.value=weights[i];el.setAttribute('aria-valuetext',digital(times[i]))})
-  }
-  sliders.forEach((el,i)=>el.oninput=()=>{
-   const val=+el.value,other=sum(weights.filter((_,j)=>j!==i))
-   weights=weights.map((w,j)=>i===j?val:(100-val)*(other>1e-8?w/other:1/(items.length-1)))
-   refresh()
-  })
-  if(many){
-   const reset=document.createElement('button')
-   reset.type='button';reset.className='text';reset.textContent='Eşit böl'
-   reset.onclick=()=>{weights=items.map(()=>100/items.length);refresh()}
-   $('#error').before(reset)
-  }
-  refresh()
- }
- function reviewChoice(items,d){
-  const summary=flowHeader(3)+`<div class="review-confirm">${ic('check')} ${digital(ms)} kaydedildi</div>`
-  const saved=[]
-  function question(){
-   dlg.innerHTML=title(saved.length?'Başka tekrar eklemek ister misin?':'Tekrar eklemek ister misin?',icon('close','close','Kapat'))+summary+
-    saved.map(t=>`<small>${esc(t.name)}${t.src?' · '+esc(t.src):''}</small>`).join('')+
-    `<div class="pair mt flow-choice"><button type="button" class="soft" id="skipStep">${saved.length?'Bitir':'Hayır'}</button><button type="button" class="primary" id="yesStep">Evet, tekrar ekle</button></div>`
-   dlg.scrollTop=0
-   $('#skipStep').onclick=()=>{dlg.close();toast(saved.length?'Tekrar planın kaydedildi':'Oturum kaydedildi')}
-   $('#yesStep').onclick=()=>{
-    if(items.length<2)return compose(items[0])
-    dlg.innerHTML=title('Hangi kaynaktan tekrar yapacaksın?',icon('close','close','Kapat'))+summary+items.map(({book,s},i)=>`<button type="button" class="pick-book" data-which="${i}">${tile(s)}<span class="grow">${esc(book.name)}<small>${subjects[s]}</small></span>›</button>`).join('')+'<button type="button" class="soft full mt" id="backQuestion">Geri</button>'
-    for(const el of dlg.querySelectorAll('[data-which]'))el.onclick=()=>compose(items[+el.dataset.which])
-    $('#backQuestion').onclick=question
-   }
-  }
-  function compose(item){
-   const line=item?.book.outline.find(x=>!x.flat&&item.picks.get(x.id)?.size&&!saved.some(t=>t.lineId===x.id))
-   planReview({s:item?.s??manualSubject,d,bookId:item?.book.id,lineId:line?.id},data=>{
-    db.topics.push({id:id(),...data});saved.push(data);save();render();question();return false
-   },'',{header:summary,back:question})
-  }
-  question()
- }
- chooseSources()
+ const timerRun=timerIdentity(db.timer),parts=capture(),ms=sum(parts.map(x=>x.ms)),kept=db.timer.s
+ if(!ms){db.timer=zero();db.timer.s=kept;render();save();return toast('Oturum bitirildi')}
+ const records=parts.map(row=>{
+  const subjects=row.subjects||[{s:kept,ms:row.ms}]
+  const primary=[...subjects].sort((a,b)=>b.ms-a.ms||a.s-b.s)[0]
+  const record={id:id(),d:row.d,ms:row.ms,spans:row.spans,s:primary.s,timerRun}
+  if(subjects.length>1)record.subjects=subjects
+  return record
+ })
+ db.sessions.unshift(...records.reverse())
+ db.timer=zero();db.timer.s=kept
+ save();render();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
+ toast('Oturum kaydedildi')
 }
-
 // One topic input accepts free text, catalog suggestions or a source topic.
 // Exact source suggestions carry IDs; the same form is reused from the timer
 // and on completion of a task that explicitly requested a review.

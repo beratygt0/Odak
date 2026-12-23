@@ -109,7 +109,7 @@ function mergeRows(base,local,remote,mergeRow=mergeValue,key=r=>r.id){
 }
 function mergeTask(b,l,r){
  // Source/subject/topic references must stay consistent.
- return mergeObject(b,l,r,['s','bookId','src','lineId','lineLabel'])
+ return mergeObject(b,l,r,['s','bookId','src','lineId','lineLabel','picks'])
 }
 function mergeTopic(b,l,r){
  if(sameState(l,b))return copyValue(r)

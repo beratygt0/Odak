@@ -80,15 +80,6 @@ function readGoals(f){
  if(f.program==='custom'&&!program)throw Error('Bölümünü yaz veya “Henüz karar vermedim” seçeneğini seç.')
  return {lang:f.track==='DİL'&&langs.includes(+f.lang)?+f.lang:null,track:f.track||'',program,university:f.university?.trim()||'',rank,goal:goal||null}
 }
-function goalBar(){
- const {track,program,university,rank}=db
- const info=[rank?'İlk '+tr(rank):'',program,university,tracks[track]?.label].filter(Boolean)
- return `<button type="button" class="goal-bar" data-act="goals">
-  <span class="goal-heading">${ic('goal')}<span>${esc(info.join(' · ')||'YKS hedefini belirle')}</span></span>
-  <span class="goal-edit" aria-label="Hedefi düzenle">${ic('edit')}</span>
-  <span id="coach"></span>
- </button>`
-}
 function openGoals(settings=false){
  const personal=settings?`<label>Adın veya takma adın<input name="name" value="${esc(db.name)}" required maxlength="24"></label>${themePicker()}`:''
  const settingsExtras=settings?`<section class="details"><h3>Uygulama</h3><p class="sub">Odak’ı ana ekrana ekleyerek uygulama görünümünde açabilirsin.</p>${installGuideButton()}</section>`:''

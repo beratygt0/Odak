@@ -8,8 +8,8 @@ function dailyData(){
   bucket.total+=ms
   bucket.parts.set(s,(bucket.parts.get(s)||0)+ms)
  }
- for(const r of db.sessions)for(const piece of r.sources||[r])insert(r.d,piece.s,piece.ms)
- for(const [d,ms] of Object.entries(split()))insert(d,db.timer.s,ms)
+ for(const r of db.sessions)for(const piece of r.sources||r.subjects||[r])insert(r.d,piece.s,piece.ms)
+ for(const row of capture())for(const piece of row.subjects)insert(row.d,piece.s,piece.ms)
  return map
 }
 const ordered=m=>Array.from(m||[]).sort(([a,x],[b,y])=>y-x||a-b)
@@ -61,7 +61,6 @@ function tick(){
  const ruleOpen=$('#weekly .rule')?.open
  setHTML($('#weekly'),streakView(st,n))
  if(ruleOpen)$('#weekly .rule').open=true
- setHTML($('#coach'),motivation(n,goal))
  updateSky(n)
  if(!goal)return
  const percent=Math.min(100,Math.floor(100*n/goal)),parts=ordered(today?.parts)
@@ -99,8 +98,8 @@ function timeline(rows){
   const short=b-a<60000,many=r.spans?.length>1
   const label=a==null?'Saat kaydı yok':wall(a,short)+' – '+wall(b,short)
   const source=r.sources?'':sourceLabel(r)
-  const courses=[...new Set((r.sources||[r]).map(x=>x.s))]
-  const detail=r.sources&&!i?r.sources.map(x=>`<div class="time-book"><small>${dot(x.s)}${esc(x.src)}${r.sources.length>1?' · '+digital(x.ms):''}</small>${x.worked.map(w=>'<small>'+esc(w)+'</small>').join('')}</div>`).join(''):''
+  const courses=[...new Set((r.sources||r.subjects||[r]).map(x=>x.s))]
+  const detail=r.sources&&!i?r.sources.map(x=>`<div class="time-book"><small>${dot(x.s)}${esc(x.src)}${r.sources.length>1?' · '+digital(x.ms):''}</small>${x.worked.map(w=>'<small>'+esc(w)+'</small>').join('')}</div>`).join(''):r.subjects&&!i?r.subjects.map(x=>`<small>${dot(x.s)}${subjects[x.s]} · ${digital(x.ms)}</small>`).join(''):''
   return `<div class="session-row" style="--c:${colors[r.s]}"><div class="grow"><small>${selectedDay?'':fmt(r.d)+' · '}${label}${many?' · '+(i+1)+'. aralık':''}</small>
   <b>${r.live?'Açık oturum':courses.map(s=>subjects[s]).join(' · ')}</b>${detail}${source?'<small>'+esc(source)+'</small>':''}${i?'':(r.worked||[]).map(label=>'<small>'+esc(label)+'</small>').join('')}</div>
   <span>${digital(many?b-a:r.ms)}</span>${r.live||i?'':icon('del:session:'+r.id,'close',many?'Oturumu tüm aralıklarıyla sil':'Oturumu sil')}</div>`
@@ -138,21 +137,4 @@ function stats(){
  <div class="row auto"><small>Günlük ortalama · ${duration(n/daysPassed)}</small>${next<=now()?btn('shift:reset',period?'Bu aya dön':'Bu haftaya dön','text'):'<small>Çalışma saatleri için bir gün seç.</small>'}</div></section>
  ${chosen?`<div class="row mt" id="detail"><b>${fmt(chosen.d,{day:'numeric',month:'long',weekday:'long'})} · ${duration(chosen.n)}</b>${icon('day:clear','close','Gün filtresini kaldır')}</div>`:''}
  <div class="two mt stats-panels">${chosen?log+distribution:distribution+log}</div>`
-}
-function motivation(ms,goal,today=now()){
- const step=goal?Math.min(10,Math.floor(ms*10/goal)):ms?1:0
- const questions=[
-  ['Bugün hangi sorunun sırrını çözmek istersin?', 'Bugün ilk sayfayı hangi dersten açıyorsun?'],
-  ['İlk adımı attın. Şimdi hangi konuyu merak ediyorsun?', 'İlk adım tamam. Sırada hangi test var?'],
-  ['Bugün öğrendiğin neyi bir arkadaşına anlatabilirsin?', 'Az önce çözdüğün sorunun daha kısa bir yolu var mı?'],
-  ['Dün gözünde büyüyen hangi soru bugün daha kolay?', 'Bugünkü denemede karşına çıksa hangi soru seni sevindirir?'],
-  ['Yarı yola az kaldı. Sıradaki küçük hedefin ne?', 'Bir yanlışını şimdi düzeltmek istesen hangisini seçerdin?'],
-  ['Yolu yarıladın. Kısa bir molaya ne dersin?', 'Hedefin yarısı tamam. En çok hangi konuda ilerledin?'],
-  ['Bugün hangi soruda “Şimdi anladım!” dedin?', 'Yarıyı geçtin. Hangi ders sana iyi gelir?'],
-  ['Bugün hangi konuda kendine daha çok güveniyorsun?', 'Defterini kapatsan hangi çözümü baştan anlatabilirsin?'],
-  ['Son beşte bir kaldı. Bugünü nasıl bitirmek istersin?', 'Bugünkü emeğinin karşılığını en çok nerede hissettin?'],
-  ['Son yüzde on! Hangi soruyla noktayı koyacaksın?', 'Hedefe çok yakınsın. Son bir tekrara ne dersin?'],
-  ['Hedef tamam! Bugün en çok neyle gurur duyuyorsun?', 'Bugün sözünü tuttun. Kendine nasıl bir mola vereceksin?']
- ]
- return esc(questions[step][Math.round(+date(today)/86400000)%2])
 }
