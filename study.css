@@ -104,22 +104,6 @@ form>.row:last-child{position:sticky;z-index:1;bottom:-24px;padding:10px 0 16px;
 /* Study flow */
 .watch-label{font-size:.94rem;font-weight:550;display:flex;align-items:center;gap:9px;color:#fff;background:#0c09283d;border:1px solid #ffffff25;padding:7px 13px;border-radius:20px}
 .watch-label .ic{color:var(--focus)}
-.task-picks{display:grid;gap:8px;margin:4px 0 8px}
-.task-picks .test-pills{max-height:160px}
-.task-open{flex:1;min-width:0;justify-content:flex-start;gap:10px;padding:0;background:none;text-align:left}
-.task-open:hover{background:none;color:inherit}
-.task.dragging{opacity:.45}
-.planner-day.drop{border-color:var(--lav);background:var(--soft)}
-.task-sheet{display:grid;gap:14px}
-.task-sheet h2{margin:0}
-.task-meta{display:grid;gap:8px}
-.task-meta div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
-.task-meta small{color:var(--muted)}
-.task-actions{display:flex;flex-wrap:wrap;gap:8px}
-.repeat-picks{display:flex;flex-wrap:wrap;gap:8px}
-.repeat-picks label{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:999px}
-.repeat-picks input{accent-color:var(--lav)}
-.min-preview{color:var(--muted);font-size:.86rem}
 .flow-steps{display:flex;gap:7px;margin:4px 0;font-size:.82rem;color:var(--muted)}
 .flow-steps span{flex:1;padding:7px 0;border-top:3px solid var(--border)}
 .flow-steps .reached{border-color:var(--lav);color:var(--lav)}
@@ -446,3 +430,69 @@ main{padding-bottom:116px}
 .review-chip .ic{width:12px;height:12px}
 .review-chip:disabled{color:var(--focus);opacity:.85}
 @media(max-width:370px){.review-day{min-height:36px}.review-days{gap:2px}.builder-summary{font-size:.72rem}}
+
+/* Tasks share the palette, but keep picker controls out of the study editor. */
+dialog:has(.task-editor,.task-sheet){width:min(94%,470px);padding:clamp(16px,4vw,24px)}
+dialog:has(.task-editor,.task-sheet)>.title{margin-bottom:17px}
+.task-editor,.task-fields,.task-sheet{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.task-fields label{color:var(--muted);font-size:.86rem;font-weight:500;grid-template-columns:minmax(0,1fr)}
+.task-fields :is(input,select),.task-browser input{background-color:var(--inset);border-color:var(--border);color:var(--white);height:46px;min-height:44px;font-weight:400}
+.task-fields :is(input,select):focus,.task-browser input:focus{outline:2px solid var(--lav);outline-offset:1px}
+.task-editor .task-fields .task-plan{grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);gap:12px;align-items:start}
+.task-fields .task-min input{padding-right:32px}
+.task-fields .task-min span{right:10px}
+.task-course{position:relative}
+.task-course select{padding-left:42px}
+#taskCourse{position:absolute;inset:0 auto 0 13px;display:grid;align-items:center;pointer-events:none}
+#taskCourse .ic{width:20px;height:20px}
+.task-editor>.row:last-child{padding-top:4px}
+.task-editor .primary,.task-actions .primary,.task-browser .primary{min-height:46px}
+.task-editor #error{font-size:.88rem;margin:0}
+#taskChoose{color:var(--lav);padding:0 4px;gap:6px;margin-bottom:-8px}
+#taskChoose .ic,.task-actions .ic{width:17px;height:17px}
+#taskSummary{margin-top:10px;max-height:132px;overflow:auto;background:var(--soft);border-radius:11px}
+#taskSummary>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-left:12px;font-size:.85rem;overflow-wrap:anywhere}
+#taskSummary button{padding:0;width:42px;flex:none;color:var(--muted)}
+#taskSummary .ic{width:16px}
+.task-browser{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:12px;height:min(550px,80dvh);grid-template-columns:minmax(0,1fr)}
+.task-browser h2{overflow-wrap:anywhere;max-height:3em;overflow:auto}
+.task-browser>.row:last-child{grid-row:4}
+.task-browser:has(input[hidden]){grid-template-rows:auto minmax(0,1fr) auto}
+.task-browser:has(input[hidden])>.row:last-child{grid-row:3}
+.task-lines{overflow:auto;overscroll-behavior:contain}
+.task-lines>div{border-top:1px solid var(--border)}
+.task-line{width:100%;padding:11px 5px;justify-content:space-between;text-align:left;overflow-wrap:anywhere}
+.task-line small{font-size:.8rem;margin:2px 0 0}
+.task-line>span:last-child{font-size:1.2rem;color:var(--muted)}
+.task-line.picked small,.task-line.picked>span:last-child{color:var(--lav)}
+.task-numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(42px,1fr));gap:6px;padding:4px 2px 14px}
+.task-numbers button{background:var(--soft);font-size:.88rem;padding:0 3px;font-variant-numeric:tabular-nums}
+.task-numbers button[aria-pressed=true]{background:var(--lav);color:var(--bg);font-weight:700}
+.task-open{flex:1;min-width:0;padding:4px 0;text-align:left;justify-content:start}
+.task-open:hover{background:none;color:var(--lav)}
+.task-open b{display:block;overflow-wrap:anywhere}
+.task-open .dot{margin-right:7px;vertical-align:2px}
+.task-open small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.task-info,.task-info>span{display:flex;align-items:center;gap:5px}
+.task-info{flex-wrap:wrap;gap:5px 13px;color:var(--muted);font-size:.78rem;margin-top:6px}
+.task-info .ic{height:14px;width:14px}
+.task[draggable=true],.task[draggable=true] .task-open{cursor:grab}
+.task-grip{padding:0;min-width:34px;touch-action:none;cursor:grab;color:var(--muted)}
+.task-grip span{pointer-events:none;width:14px;height:21px;background:radial-gradient(currentColor 1.4px,transparent 1.8px) 0 0/7px 7px}
+.task.dragging{opacity:.45}
+.planner-calendar .planner-day.drop{outline:2px solid var(--lav);background:var(--lav);color:var(--bg)}
+.task-sheet dl,.task-sheet dd{margin:0}
+.task-sheet dl>div{display:grid;grid-template-columns:30% minmax(0,1fr);gap:12px;border-top:1px solid var(--border);padding:12px 0;font-size:.9rem}
+.task-sheet dt{color:var(--muted)}
+.task-sheet dd{text-align:right;overflow-wrap:anywhere}
+.task-actions{display:flex;gap:9px;flex-wrap:wrap}
+.task-actions button{flex:1 1 auto;padding:10px}
+.task-actions .primary{flex-basis:100%}
+@media(max-width:410px){
+ .task-fields .task-min input::placeholder{font-size:.81rem}
+ .task-fields .task-min input,.task-fields input[type=date]{padding-left:7px}
+ .task-fields input[type=date]{padding-right:4px}
+ .task-editor .task-fields .task-plan{gap:8px}
+ .task-actions button{font-size:.84rem;padding:8px}
+}
+@media(max-width:355px){.task-editor .task-fields .task-plan{grid-template-columns:1fr}}

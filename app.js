@@ -55,7 +55,7 @@ function planner(){
   '<div class="grid planner-grid"><section class="card planner-calendar">'+
   '<div class="calendar-nav"><button type="button" class="soft" data-act="plan-shift:-1" aria-label="Önceki ay">‹</button><b>'+esc(month.label)+'</b><button type="button" class="soft" data-act="plan-shift:1" aria-label="Sonraki ay">›</button></div>'+
   '<div class="planner-days">'+daysHead+blanks+cells+'</div>'+
-  '<div class="row"><small>Görevi tutup başka bir güne bırakarak taşıyabilirsin.</small>'+btn('plan-day:'+now(),'Bugün','text')+'</div></section>'+
+  '<div class="row"><small>Taşımak için görevi bir güne sürükle veya sağdaki tutamaca dokun.</small>'+btn('plan-day:'+now(),'Bugün','text')+'</div></section>'+
   '<div class="stack"><section class="card">'+title(fmt(focus,{weekday:'long',day:'numeric',month:'long'}),plus('plan-task','Ekle','text'),current.length?current.filter(t=>t.done).length+' / '+current.length:'')+
   (current.map(task).join('')||empty('Bu gün için görev yok.'))+'</section>'+
   (overdue.length?'<section class="card">'+title('Geciken görevler','',overdue.length)+overdue.map(task).join('')+'</section>':'')+
@@ -101,19 +101,22 @@ function heading(h,sub,actions=''){return `<div class="row heading"><div><h1>${e
 const title=(h,r='',count='')=>`<div class="row title"><div class="left"><h2>${h}</h2>${count!==''?'<span class="pill">'+count+'</span>':''}</div>${r}</div>`
 const empty=t=>'<div class="empty">'+esc(t)+'</div>',check=(a,t)=>btn(a,t.done?ic('check'):'','check'+(t.done?' on':''),(t.done?'Geri al · ':'Tamamla · ')+taskTitle(t))
 function taskTitle(t){return t.bookId||t.src||t.picks?.length?subjects[t.s]:(t.name||subjects[t.s])}
+function taskDescription(t){
+ const book=oneBook(t.bookId)
+ return t.name===t.src||t.name===book?.name?'':t.name||''
+}
+function taskPickText(pick,book,t){
+ const line=book?.outline?.find(x=>x.id===pick.lineId)
+ const label=line?lineName(line):pick.label||(pick.lineId===t.lineId?t.lineLabel:'')
+ if((line?.single??pick.single)&&label)return label
+ const unit=book?.unit||pick.unit||'test'
+ return [line?.flat?'':label,unit[0].toLocaleUpperCase('tr')+unit.slice(1)+' '+selectedRanges(pick.marks||[])].filter(Boolean).join(' · ')
+}
 function taskDetail(t){
- const bits=[]
- const book=t.bookId&&oneBook(t.bookId)
- if(book||t.src)bits.push(book?.name||t.src)
- if(t.picks?.length)bits.push(t.picks.map(pick=>{
-  const line=book?.outline?.find(x=>x.id===pick.lineId)
-  const label=line?lineName(line):''
-  const unit=book?.unit||'test'
-  return [label,unit[0].toLocaleUpperCase('tr')+unit.slice(1)+' '+selectedRanges(pick.marks||[])].filter(Boolean).join(' · ')
- }).join(' · '))
- else if(t.lineLabel)bits.push(t.lineLabel)
- if(t.name&&(t.bookId||t.src||t.picks?.length)&&t.name!==(book?.name||t.src))bits.push(t.name)
- return bits.filter(Boolean).join(' · ')
+ const book=oneBook(t.bookId),source=book?.name||t.src
+ const lines=t.picks?.length?t.picks.map(p=>taskPickText(p,book,t)):[t.lineLabel]
+ const desc=(source||t.picks?.length||t.bookId)&&taskDescription(t)
+ return [source,...lines,desc&&!lines.includes(desc)&&desc].filter(Boolean).join(' · ')
 }
 function taskTime(min){
  if(!min)return ''
@@ -121,8 +124,17 @@ function taskTime(min){
  return [h?h+' saat':'',m?m+' dk':''].filter(Boolean).join(' ')
 }
 function task(t){
- const title=taskTitle(t),detail=taskDetail(t),time=taskTime(t.min)
- return `<div class="item row task ${t.done?'done':''}" data-task="${t.id}" ${t.done?'':'draggable="true"'}>${check('toggle:'+t.id,t)}<button type="button" class="task-open" data-act="open-task:${t.id}">${tile(t.s)}<span class="grow"><b>${esc(title)}</b><small>${esc(detail||subjects[t.s])}${t.repeat?' · '+esc(repeatLabel(t.repeat)):''}${t.d!==now()?' · '+fmt(t.d):''}</small></span>${time?`<span class="time">${time}</span>`:''}</button></div>`
+ const title=taskTitle(t),detail=taskDetail(t)||subjects[t.s],time=taskTime(t.min)
+ const movable=page==='planlayici'&&!t.done
+ const meta=[time&&ic('clock')+time,t.repeat&&ic('tekrarlar')+esc(repeatLabel(t.repeat)),t.d!==now()&&(page!=='planlayici'||t.d!==planDate)&&fmt(t.d)].filter(Boolean)
+ return `<div class="item row task ${t.done?'done':''}" data-task="${esc(t.id)}" ${movable?'draggable="true"':''}>
+  ${check('toggle:'+t.id,t)}
+  <button type="button" class="task-open" data-act="open-task:${esc(t.id)}">
+   <span class="grow"><b>${dot(t.s)}${esc(title)}</b><small>${esc(detail)}</small>
+   ${meta.length?'<span class="task-info">'+meta.map(m=>'<span>'+m+'</span>').join('')+'</span>':''}</span>
+  </button>
+  ${movable?btn('move-task:'+t.id,'<span aria-hidden="true"></span>','task-grip','Başka güne taşı · '+title):''}
+ </div>`
 }
 function review(t){return `<div class="item row ${t.done?'done':''}">${check('mark:'+t.id+':'+t.d,t)}<div class="grow"><b>${esc(t.name)}</b><small>${dot(t.s)}${subjects[t.s]}</small>${sourceLabel(t)?'<small class="review-source">'+ic('book')+esc(sourceLabel(t))+'</small>':''}</div><span class="time ${t.d<now()&&!t.done?'red':''}">${t.d===now()?'Bugün':fmt(t.d)}</span>${icon('topic:'+t.id,'more','Konuyu düzenle')}</div>`}
 function otherWork(label,items,draw){
@@ -213,23 +225,72 @@ function valid(b){
  return true
 }
 function pause(){const t=db.timer;if(t.start){t.parts.push([t.start,Math.max(t.start,Date.now()),t.s]);t.start=0}}
-function moveTaskTo(id,d){
+function moveTaskTo(id,d,persist=true){
  const task=db.tasks.find(x=>x.id===id)
- if(!task||task.done||!/^\d{4}-\d\d-\d\d$/.test(d)||task.d===d)return false
+ if(!task||task.done||!/^\d{4}-\d\d-\d\d$/.test(d)||d<'2020-01-01'||d>'2099-12-31'||day(date(d))!==d||task.d===d)return false
  task.d=d
+ task.monthDay=0
  planDate=d
- save();render()
+ if(persist){save();render()}
  return true
 }
 function bindPlannerDrag(){
- for(const row of main.querySelectorAll('.task[draggable=true]')){
-  row.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',row.dataset.task);e.dataTransfer.effectAllowed='move';row.classList.add('dragging')})
-  row.addEventListener('dragend',()=>row.classList.remove('dragging'))
+ let activeRow,target
+ const dayAt=(x,y)=>document.elementFromPoint(x,y)?.closest('.planner-calendar .planner-day')
+ function highlight(day){
+  if(day===target)return
+  target?.classList.remove('drop')
+  target=day
+  target?.classList.add('drop')
  }
- for(const day of main.querySelectorAll('.planner-day')){
-  day.addEventListener('dragover',e=>{e.preventDefault();day.classList.add('drop')})
-  day.addEventListener('dragleave',()=>day.classList.remove('drop'))
-  day.addEventListener('drop',e=>{e.preventDefault();day.classList.remove('drop');if(moveTaskTo(e.dataTransfer.getData('text/plain'),day.dataset.act.split(':')[1]))toast('Görev taşındı')})
+ function finish(commit){
+  const row=activeRow,d=target?.dataset.act.split(':')[1]
+  highlight(null)
+  row?.classList.remove('dragging')
+  activeRow=null
+  if(commit&&row&&d&&moveTaskTo(row.dataset.task,d))toast('Görev taşındı')
+ }
+ for(const row of main.querySelectorAll('.task[draggable=true]')){
+  row.ondragstart=e=>{
+   activeRow=row
+   e.dataTransfer.setData('text/plain',row.dataset.task)
+   e.dataTransfer.effectAllowed='move'
+   row.classList.add('dragging')
+  }
+  row.ondragend=()=>finish(false)
+  // Touch dragging starts on the handle only. Leave the row free for scrolling.
+  const handle=row.querySelector('.task-grip')
+  handle.onpointerdown=e=>{
+   if(e.pointerType==='mouse'||!e.isPrimary)return
+   handle.setPointerCapture(e.pointerId)
+   const x=e.clientX,y=e.clientY
+   handle.onpointermove=p=>{
+    if(!activeRow&&Math.hypot(p.clientX-x,p.clientY-y)<7)return
+    activeRow=row;row.classList.add('dragging')
+    const top=main.getBoundingClientRect().top
+    if(p.clientY<top+45)main.scrollTop-=18
+    highlight(dayAt(p.clientX,p.clientY))
+   }
+   handle.onlostpointercapture=handle.onpointercancel=()=>{handle.onpointermove=null;finish(false)}
+   handle.onpointerup=p=>{
+    handle.onpointermove=null
+    // A recent drag can suppress the browser's next synthetic click.
+    if(!activeRow){
+     const fallback=setTimeout(()=>{if(handle.isConnected&&!dlg.open)moveTask(row.dataset.task)},180)
+     handle.onclick=()=>{clearTimeout(fallback);handle.onclick=null}
+     return
+    }
+    handle.onclick=event=>{event.stopPropagation();handle.onclick=null}
+    setTimeout(()=>{handle.onclick=null},400)
+    highlight(dayAt(p.clientX,p.clientY))
+    finish(true)
+   }
+  }
+ }
+ for(const cell of main.querySelectorAll('.planner-calendar .planner-day')){
+  cell.ondragover=e=>{if(activeRow){e.preventDefault();highlight(cell)}}
+  cell.ondragleave=e=>{if(!cell.contains(e.relatedTarget))highlight(null)}
+  cell.ondrop=e=>{if(activeRow){e.preventDefault();highlight(cell);finish(true)}}
  }
 }
 function act(a,k,j,index){

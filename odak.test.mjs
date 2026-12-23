@@ -1789,3 +1789,101 @@ test('Kaynaklı görev ders adıyla görünür, yineleme sonraki günü açar',a
  c.run('db.tasks[0].done=false; dropRepeat(db.tasks[0])')
  assert.equal(c.run('db.tasks.length'),1)
 })
+
+test('Eski görev başlığı, tarih ve süre korunur, kaynak olmadan da okunur',async t=>{
+ const c=await client(t)
+ c.run(`db=seed(); db.tasks=[{id:id(),name:'Paragraf <ödev>',s:0,d:'2027-05-12',min:125,src:'',review:true,done:false}]`)
+ const html=c.run('task(db.tasks[0])')
+ assert.match(html,/Paragraf &lt;ödev&gt;/)
+ assert.match(html,/2 saat 5 dk/)
+ assert.ok(html.includes(c.run('fmt(db.tasks[0].d)')))
+ assert.equal(c.run('taskTime(0)'),'')
+ assert.equal(c.run('taskTime(45)'),'45 dk')
+ assert.equal(c.run('taskTime(120)'),'2 saat')
+ assert.equal(c.run('valid(db)'),true)
+})
+
+test('Görevdeki testler kaynağı işaretlemez, kaynak silinse bile bölüm ve testler okunur',async t=>{
+ const c=await client(t)
+ c.run(`db=seed()
+ const bookForTask={name:'Orijinal',id:id(),unit:'test',s:0,outline:[{id:'a',chapter:'Sayılar',name:'Temel',total:12,n:1,marks:[4]},{id:'b',name:'Kümeler',total:6,n:0}]}
+ db.books.push(bookForTask)
+ const prior=cloneState(bookForTask)
+ const taskPicks=taskSelection(bookForTask,new Map([['a',new Set([7,2,1])],['b',new Set([3])]]),{})
+ db.tasks=[{id:id(),s:0,src:bookForTask.name,bookId:bookForTask.id,name:'Not al',min:0,d:now(),done:false,picks:taskPicks}]`)
+ const detail=c.run('taskDetail(db.tasks[0])')
+ assert.equal(detail,'Orijinal · Sayılar › Temel · Test 1–2, 7 · Kümeler · Test 3 · Not al')
+ assert.equal(c.run('sameState(prior,bookForTask)'),true)
+ c.run('db.books=[]')
+ assert.equal(c.run('taskDetail(db.tasks[0])'),detail)
+ assert.equal(c.run('valid(db)'),true)
+})
+
+test('Planlayıcı yalnız açık görevleri geçerli başka bir güne taşır',async t=>{
+ const c=await client(t)
+ c.run(`db=seed(); page='planlayici'
+ const entry={id:id(),name:'Türev',s:0,src:'',d:'2027-02-14',min:0,done:false,repeat:'month',monthDay:14}
+ db.tasks=[entry]`)
+ assert.equal(c.run("moveTaskTo(entry.id,'2027-02-29',false)"),false)
+ assert.equal(c.run("moveTaskTo(entry.id,'2027-02-14',false)"),false)
+ assert.match(c.run("task(entry)"),/task-grip/)
+ assert.equal(c.run("moveTaskTo(entry.id,'2027-03-21',false)"),true)
+ assert.equal(c.run('planDate'),'2027-03-21')
+ c.run('entry.done=true;spawnRepeat(entry)')
+ assert.equal(c.run('db.tasks[1].d'),'2027-04-21')
+ assert.doesNotMatch(c.run('task(entry)'),/task-grip|draggable="true"/)
+ assert.equal(c.run("moveTaskTo(entry.id,'2027-03-17',false)"),false)
+ assert.equal(c.run('entry.d'),'2027-03-21')
+})
+
+test('Aylık görev kısa aydan sonra ilk gün numarasına döner ve taşınan kopya korunur',async t=>{
+ const c=await client(t)
+ c.run(`db=seed(); db.tasks=[{id:id(),s:0,name:'Deneme',src:'',d:'2027-01-31',min:0,done:true,repeat:'month'}]
+ spawnRepeat(db.tasks[0]);db.tasks[1].done=true;spawnRepeat(db.tasks[1])`)
+ assert.equal(c.run('db.tasks[1].d'),'2027-02-28')
+ assert.equal(c.run('db.tasks[2].d'),'2027-03-31')
+ assert.equal(c.run("nextRepeatDate('2028-01-31','month')"),'2028-02-29')
+ assert.equal(c.run("nextRepeatDate('2028-01-31','biweek')"),'2028-02-14')
+ c.run(`moveTaskTo(db.tasks[2].id,'2027-03-25',false)
+ db.tasks[1].done=false;dropRepeat(db.tasks[1]);db.tasks[1].done=true;spawnRepeat(db.tasks[1])`)
+ assert.equal(c.run('db.tasks.length'),3)
+ assert.equal(c.run('db.tasks[2].d'),'2027-03-25')
+})
+
+test('İki cihazda bağımsız görev alanları ve aynı bölümdeki test ekleme ve çıkarmaları birleşir',async t=>{
+ const c=await client(t)
+ c.run(`const initial=seed()
+ initial.tasks=[{id:id(),s:0,src:'345',bookId:'book',name:'345',d:'2027-05-10',min:0,done:false,picks:[{lineId:'l',marks:[1,2]}]}]
+ const localTasks=cloneState(initial),cloudTasks=cloneState(initial)
+ Object.assign(localTasks.tasks[0],{min:125,picks:[{lineId:'l',label:'Kümeler',unit:'test',marks:[2,4]}]})
+ Object.assign(cloudTasks.tasks[0],{d:'2027-05-12',repeat:'week',picks:[{lineId:'l',label:'Kümeler',marks:[1,2,3]}]})
+ const result=mergeSnapshots(initial,localTasks,cloudTasks)`)
+ assert.equal(c.run('result.tasks[0].picks[0].marks.join()'),'2,3,4')
+ assert.equal(c.run('result.tasks[0].lineLabel'),'Kümeler')
+ assert.equal(c.run('result.tasks[0].min'),125)
+ assert.equal(c.run('result.tasks[0].repeat'),'week')
+ assert.equal(c.run('result.tasks[0].d'),'2027-05-12')
+ assert.equal(c.run('valid(result)'),true)
+ c.run(`Object.assign(cloudTasks.tasks[0],{bookId:'new',src:'Orijinal',name:'Orijinal',picks:[]})`)
+ assert.equal(c.run('mergeSnapshots(initial,localTasks,cloudTasks).tasks[0].picks.length'),0)
+})
+
+test('İki çevrimdışı cihaz aynı görevi tamamlayınca yalnız bir sonraki görev kalır',async t=>{
+ const c=await client(t)
+ c.run(`const initial=seed()
+ initial.tasks=[{id:id(),name:'Paragraf',s:1,d:'2027-03-19',src:'',min:0,done:false,repeat:'week'}]
+ const localTasks=cloneState(initial),cloudTasks=cloneState(initial)
+ localTasks.tasks[0].min=45
+ for(const device of [localTasks,cloudTasks]){db=device;db.tasks[0].done=true;spawnRepeat(db.tasks[0])}
+ db=mergeSnapshots(initial,localTasks,cloudTasks)`)
+ assert.equal(c.run('db.tasks.length'),2)
+ assert.equal(c.run('db.tasks[0].nextId'),c.run('db.tasks[1].id'))
+ assert.equal(c.run('db.tasks[1].d'),'2027-03-26')
+ assert.equal(c.run('db.tasks[1].min'),45)
+ c.run('db.tasks[0].done=false;dropRepeat(db.tasks[0])')
+ assert.equal(c.run('db.tasks.length'),1)
+ c.run(`db=localTasks;moveTaskTo(localTasks.tasks[1].id,'2027-03-29',false);db=mergeSnapshots(initial,localTasks,cloudTasks)`)
+ assert.equal(c.run('db.tasks.length'),2)
+ assert.equal(c.run('db.tasks[1].d'),'2027-03-29')
+ assert.equal(c.run('db.tasks[0].nextId'),c.run('db.tasks[1].id'))
+})

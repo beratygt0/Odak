@@ -84,12 +84,14 @@ Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octe
 | track, lang, program, university, rank, goal, examDay, goalLog | Profil, hedef, uyumluluk ve hedef geçmişi |
 | timer | s ders kodu, start epoch ms, parts zaman aralıkları |
 | sessions | id, s, d, ms; varsa spans, timerRun, src/bookId/worked, sources |
-| tasks | id, s, d, name, min, done, review; isteğe bağlı kaynak/konu bağlantısı |
+| tasks | id, s, d, name, min, done, review, src ve isteğe bağlı bookId, lineId, lineLabel, picks, repeat, monthDay, prevId, nextId, spawnSig |
 | topics | id, s, d, name, checks, isteğe bağlı reviewDates, link ve kaynak bağlantısı |
 | books | id, s, name, unit, total, n, outline, varsa legacyOrder |
 | tests | id, d, name, type, rows (doğru/yanlış), eski weak/lang |
 | _syncReceipts | Son 64 yazma kimliği; eski kayıtta olmayabilir |
 | archive | Eski şema/başlangıç verisi; kullanıcı ekranından geri yüklenmez |
+
+Görevlerde `min=0` hedef süre girilmediğini belirtir. `picks` içindeki bölüm kimliği ve numaralara ek olarak yeni seçimlerde bölüm adı, birim ve tek öğe bilgisi saklanır. Aynı kitaptaki testler cihazlar arasında bölüm ve test numarasına göre birleştirilir. Kitap değişirse bağlantılar birlikte ele alınır. `monthDay` aylık yinelemenin gününü korur. İki cihaz aynı görevi bitirirse aynı `prevId` ile üretilen yeni, dokunulmamış kopyalar birleştirilir. Eski kayıtlarda bu alanlar gerekmez.
 
 - Tarih ve saat birimleri [ARCHITECTURE.md](ARCHITECTURE.md) içinde. Ders indekslerini değiştirme; v1/v2/v3 ve eski geometri kimliği 27 → 2 dönüşümü korunur.
 - `outline` satırları id/name/chapter/total/n, flat/single/alone ve isteğe bağlı marks; numaralar benzersiz, toplam alt satırlardan hesaplanır. `sources`: s, bookId, src, worked, ms; toplam oturumun ms değerine eşit.

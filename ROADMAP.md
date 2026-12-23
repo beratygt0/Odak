@@ -26,7 +26,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 7 | Kronometre | Günlük çalışma | Mevcut sistem var; akademik takipten sonra |
 | 8 | Günlük çalışma hedefi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
 | 9 | Çalışma serisi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
-| 10 | Görev sistemi | Planlama | Mevcut sistem ve temel takvim var; geliştirme sırada |
+| 10 | Görev sistemi | Geliştirmede | Görev formu, test seçimi ve takvimde taşıma yenilendi. Yayın bekliyor |
 | 11 | YKS'ye kalan süre | Planlama | Mevcut; sınav tarihi ve planlayıcı uyumu sırada |
 | 12 | İstatistik | Analiz | Mevcut sistem var; kapsamlı geliştirme sırada |
 | 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |

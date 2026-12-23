@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## Henüz yayımlanmadı — Görevler
+
+- Yeni görev formunda bölüm ve test seçimi ayrı ekranda açılır. Seçilen testler formda özetlenir. Liste, ayrıntılar ve hedef süre gösterimi güncellendi.
+- Planlayıcıdaki görevler dokunmatik tutamaçla veya tarih seçerek taşınabilir. İki cihazda eşzamanlı test seçimi ve yinelenen görevin tamamlanması için birleştirme güncellendi.
+
 ## 23 Aralık 2026 — 8.7.1 kronometre görünümü ve görevler
 
 - Kronometre kutusu eski görünümüne döndü. Ders seçimi kaldırıldı. Bitince ek soru sorulmaz.
