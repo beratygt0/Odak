@@ -47,7 +47,15 @@ function streakView(state,n){
   const d=add(week,i),st=states[d]||'later',t=({pass:'Tamamlandı',rest:'Mola',lost:'Seri kesildi',idle:d===now()?'Bugün':'Çalışılmadı',later:'Yaklaşan gün'})[st]
   return `<div class="${st} ${d===now()?'today':''}" aria-label="${fmt(d)} · ${t}" title="${fmt(d)} · ${t}"><small>${l}</small><i>${st==='pass'?ic('check'):st==='rest'?ic('moon'):st==='lost'?ic('close'):date(d).getDate()}</i></div>`
  }).join('')}</div>
- <p class="sub">${hint}</p><details class="rule"><summary>Seri nasıl işler?</summary><p class="sub">Günde toplam 60 dakika çalıştığında serin bir gün uzar. Günlük hedefin bu süreyi değiştirmez. Serin başladıktan sonra 60 dakikanın altında kaldığın ilk iki gün otomatik olarak mola sayılır. Mola günlerinde serin korunur ama uzamaz. Aynı haftadaki üçüncü eksik günde seri sıfırlanır. Mola hakların her pazartesi yenilenir.</p></details>`
+ <p class="sub">${hint}</p>
+ <div class="streak-help"><p><b>60 dakika</b> çalıştığın her gün serine eklenir. Günlük hedefin bu kuralı değiştirmez.</p>
+ <p>Serin başladıktan sonra haftada <b>2 gün mola</b> verebilirsin. Mola günlerinde serin korunur. Üçüncü eksik günde sıfırlanır.</p>
+ <p>Mola hakların pazartesi yenilenir.</p></div>`
+}
+function showStreak(){
+ const data=dailyData()
+ dlg.innerHTML=title('Seri nasıl işler?',icon('close','close','Kapat'))+streakView(series(data),data.get(now())?.total||0)
+ dlg.showModal()
 }
 function setHTML(el,value){if(el._last!==value){el.innerHTML=value;el._last=value}}
 function tick(){
@@ -58,9 +66,6 @@ function tick(){
  $('#timer').textContent=digital(sum(Object.values(split())))
  $('#studied').textContent=duration(n)
  $('#streak').textContent=st.count+' günlük seri'
- const ruleOpen=$('#weekly .rule')?.open
- setHTML($('#weekly'),streakView(st,n))
- if(ruleOpen)$('#weekly .rule').open=true
  updateSky(n)
  if(!goal)return
  const percent=Math.min(100,Math.floor(100*n/goal)),parts=ordered(today?.parts)

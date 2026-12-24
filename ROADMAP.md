@@ -1,6 +1,6 @@
 # Odak — geliştirme yol haritası
 
-**Durum: 23 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.7.3) farklı kavramlardır.
+**Durum: 24 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.8.0) farklı kavramlardır.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
@@ -9,6 +9,7 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Altyapı, Firebase hesap akışı, otomatik bulut eşitlemesi, cihazda çevrimdışı açılış ve beş ana menü canlıda.
 - Kaynaklar, konu listesi ve tekrarlar için ilk geliştirme uygulandı; **bu sistemler henüz bitmiş değil**.
 - **Aktif aşama: Kaynaklar ve tekrarlar.** Kullanım akışları yeterince iyi hale gelmeden kronometreye geçilmeyecek.
+- 8.8.0 ile Bugün ekranı sadeleşti. Oturum sonunda yalnız ders seçiliyor. Testli görevlerde her test tek tek işaretleniyor.
 - 8.7.2 ile görev formu ve planlayıcı yenilendi. 8.7.0 — kronometre bitince ek soru sorulmaz, ders kronometre kutusundan seçilir, görev formu sadeleşir. 8.6.5 — iOS PWA altındaki WebKit boşluğunu önlemek için şeffaf olmayan durum çubuğu kullanılıyor; eski kurulumda simge yeniden eklenmesi gerekebilir, fiziksel iPhone testi bekliyor. 8.6.4 — Mobil uygulama kabuğunda alt menü içerik uzunluğundan bağımsız hale getirildi. 8.6.3 — D1 hız sayacı kaldırıldı; hesap silme Firebase onayı sonrası Worker tarafından tamamlanır. 8.6.2 için Google OAuth dönüş adresi eklendi ve hesap seçim ekranı doğrulandı; gerçek iPhone testi kullanıcıya ait. Olay tabanlı eşitleme, şifreleme ve tek D1 çalışma kaydı korunuyor. Fiziksel çoklu cihaz testi ürün sahibinin bir haftalık kullanımına bırakıldı.
 
 ## 16 sistemin durumu
@@ -23,10 +24,10 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 4 | Konu listelemesi | Akademik takip | İlk katalog güncellemesi canlı; kaynak ve ders uyumu gözden geçirilecek |
 | 5 | Tekrar sistemi | Akademik takip | Geliştiriliyor; tek konu alanı ve serbest tarih seçimi canlı |
 | 6 | Deneme takip sistemi | Akademik takip | Mevcut sistem var; kapsamlı geliştirme sırada |
-| 7 | Kronometre | Günlük çalışma | Mevcut sistem var; akademik takipten sonra |
+| 7 | Kronometre | Günlük çalışma | Bitir ekranında ders seçimi uygulandı |
 | 8 | Günlük çalışma hedefi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
 | 9 | Çalışma serisi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
-| 10 | Görev sistemi | Uygulandı | Görev formu, test seçimi ve takvimde taşıma 8.7.2 ile yenilendi |
+| 10 | Görev sistemi | Uygulandı | Kaydırmalı süre seçimi ve test bazlı görev ilerlemesi eklendi |
 | 11 | YKS'ye kalan süre | Planlama | Mevcut; sınav tarihi ve planlayıcı uyumu sırada |
 | 12 | İstatistik | Analiz | Mevcut sistem var; kapsamlı geliştirme sırada |
 | 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |

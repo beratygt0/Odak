@@ -112,20 +112,30 @@ function mergeTask(b,l,r){
  if(sameState(r,b)||sameState(l,r))return copyValue(l)
  // Never attach tests from one book to a different book or subject.
  const row=mergeObject(b,l,r,['s','bookId','src','lineId','lineLabel','picks'])
- if(!b.bookId||[l,r].some(t=>t.bookId!==b.bookId||t.s!==b.s)){
+ if([l,r].some(t=>t.bookId!==b.bookId||t.s!==b.s)){
   if(row.name===l.src||row.name===r.src)row.name=row.src||row.name
   return row
  }
  row.src=mergeValue(b.src,l.src,r.src)
- if(sameState(l.picks,b.picks)&&sameState(r.picks,b.picks))return row
+ if(sameState(l.picks,b.picks)&&sameState(r.picks,b.picks)&&l.done===b.done&&r.done===b.done)return row
+ if(!b.picks?.length&&!l.picks?.length&&!r.picks?.length)return row
  // Per-test membership keeps concurrent additions and removals independent.
  const [base,left,right]=[b,l,r].map(t=>new Map((t.picks||[]).map(p=>[p.lineId,p])))
  row.picks=[]
  for(const key of new Set([...right.keys(),...left.keys()])){
   const [before,a,c]=[base,left,right].map(m=>new Set(m.get(key)?.marks))
   const marks=[...new Set([...c,...a])].filter(n=>!before.has(n)||(a.has(n)&&c.has(n))).sort((x,y)=>x-y)
-  if(marks.length)row.picks.push({...copyValue(left.get(key)),...copyValue(right.get(key)),marks})
+  if(!marks.length)continue
+  const pick={...copyValue(left.get(key)),...copyValue(right.get(key)),marks}
+  const [prior,localChecks,remoteChecks]=[b,l,r].map((task,i)=>{
+   const p=[base,left,right][i].get(key)
+   return p?checkedTests(task,p):new Set()
+  })
+  const checked=marks.filter(n=>mergeValue(prior.has(n),localChecks.has(n),remoteChecks.has(n)))
+  if(checked.length||row.done||pick.checked)pick.checked=checked
+  row.picks.push(pick)
  }
+ updateTaskProgress(row)
  const pick=row.picks.length===1?row.picks[0]:null
  row.lineId=pick?.lineId||''
  row.lineLabel=pick?.label||[r,l,b].find(t=>row.lineId&&t.lineId===row.lineId)?.lineLabel||''
@@ -154,6 +164,20 @@ function mergeTasks(base,local,remote){
   const next=parent.done&&nextTask(parent,child.id)
   if(next)Object.assign(child,next)
   else{skip.add(child);parent.nextId=''}
+ }
+ // Independent per-test edits can finish a task for the first time here.
+ const original=new Map(base.map(t=>[t.id,t]))
+ for(const t of tasks){
+  const prev=original.get(t.id)
+  if(!prev||prev.done===t.done||!t.picks?.length)continue
+  const child=byId.get(t.nextId)
+  if(t.done&&t.repeat&&!child&&!children.has(t.id)){
+   const next=nextTask(t,id())
+   if(next){t.nextId=next.id;tasks.push(next)}
+  }
+  if(!t.done&&child&&child.spawnSig===taskSig(child)){
+   skip.add(child);t.nextId=''
+  }
  }
  return tasks.filter(t=>!skip.has(t))
 }

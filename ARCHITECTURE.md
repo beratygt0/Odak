@@ -81,6 +81,8 @@ Uygulamanın açılmış hesabı `db` içinde tek durumdur. URL hash'leri: #bugu
 
 ## PWA sürüm protokolü
 
+Yayın paketi, herkese açık giriş sayfasının birebir kopyasını `odak-shell.bin` olarak içerir. Bu dosya hesap verisi taşımaz. Cloudflare canlı HTML sayfasına analiz betiği ekleyebildiğinden çevrimdışı kurulum bu kopyayı HTML dosyasının özgün SHA-256 değeriyle doğrular. İnternet yokken istemci kopyayı HTML olarak açar.
+
 Service worker yalnız listeli statik varlıkları SHA-256 bütünlük ile sürümlü Cache Storage'a yükler. Ana sayfa ağ öncelikli (destekleniyorsa 3,5 saniye fetch zaman aşımı); ağ hatasında doğrulanmış kabuk. API, kullanıcı verisi ve üçüncü taraf origin'ler cache dışı. HTML/CSS/JS parmak izleri eski worker'ın yeni JS/CSS'i eski cache ile karıştırmasını önler.
 
 HTML `odak-release` ile worker `GET_RELEASE` kimliği karşılaştırılır. Aynı sürümde sessiz etkinleşme; farklı sürümde açık form, bitmemiş kronometre, bekleyen kayıt ve hesap işlemi korunur. Yalnız gerçekten kronometrenin geciktirdiği güncelleme görünür uyarı verir. Eski protokolden ilk geçişte önceki davranış bir kez görülebilir.

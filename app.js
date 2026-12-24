@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),key='odak.v1'
 const paths={
+info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6M12 7v.25',
 calisma:'M12 6Q7 3 2 5v14q5-2 10 1 5-2 10-1V5q-5-2-10 1v14',
 planlayici:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 5 2 2 4-4',
 gruplar:'M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
@@ -100,7 +101,7 @@ function reviews(visible=true){return db.topics.filter(t=>relevant(t.s)===visibl
 function heading(h,sub,actions=''){return `<div class="row heading"><div><h1>${esc(h)}</h1><div class="sub">${esc(sub)}</div></div>${actions}</div>`}
 const title=(h,r='',count='')=>`<div class="row title"><div class="left"><h2>${h}</h2>${count!==''?'<span class="pill">'+count+'</span>':''}</div>${r}</div>`
 const empty=t=>'<div class="empty">'+esc(t)+'</div>',check=(a,t)=>btn(a,t.done?ic('check'):'','check'+(t.done?' on':''),(t.done?'Geri al · ':'Tamamla · ')+taskTitle(t))
-function taskTitle(t){return t.bookId||t.src||t.picks?.length?subjects[t.s]:(t.name||subjects[t.s])}
+function taskTitle(t){return subjects[t.s]}
 function taskDescription(t){
  const book=oneBook(t.bookId)
  return t.name===t.src||t.name===book?.name?'':t.name||''
@@ -115,7 +116,7 @@ function taskPickText(pick,book,t){
 function taskDetail(t){
  const book=oneBook(t.bookId),source=book?.name||t.src
  const lines=t.picks?.length?t.picks.map(p=>taskPickText(p,book,t)):[t.lineLabel]
- const desc=(source||t.picks?.length||t.bookId)&&taskDescription(t)
+ const desc=taskDescription(t)
  return [source,...lines,desc&&!lines.includes(desc)&&desc].filter(Boolean).join(' · ')
 }
 function taskTime(min){
@@ -124,13 +125,18 @@ function taskTime(min){
  return [h?h+' saat':'',m?m+' dk':''].filter(Boolean).join(' ')
 }
 function task(t){
- const title=taskTitle(t),detail=taskDetail(t)||subjects[t.s],time=taskTime(t.min)
+ const title=taskTitle(t),time=taskTime(t.min),book=oneBook(t.bookId)
+ const detail=t.picks?.length>1?[book?.name||t.src,t.picks.map(p=>{
+  const line=book?.outline?.find(x=>x.id===p.lineId)
+  return line?.name||p.label
+ }).filter(Boolean).join(', '),taskDescription(t)].filter(Boolean).join(' · ')||taskDetail(t):taskDetail(t)
+ const {count,total}=taskProgress(t)
  const movable=page==='planlayici'&&!t.done
- const meta=[time&&ic('clock')+time,t.repeat&&ic('tekrarlar')+esc(repeatLabel(t.repeat)),t.d!==now()&&(page!=='planlayici'||t.d!==planDate)&&fmt(t.d)].filter(Boolean)
+ const meta=[total&&'<b class="test-count">'+count+' / '+total+' '+esc(t.picks[0].unit||book?.unit||'test')+'</b>',time&&ic('clock')+time,t.repeat&&ic('tekrarlar')+esc(repeatLabel(t.repeat)),t.d!==now()&&(page!=='planlayici'||t.d!==planDate)&&fmt(t.d)].filter(Boolean)
  return `<div class="item row task ${t.done?'done':''}" data-task="${esc(t.id)}" ${movable?'draggable="true"':''}>
-  ${check('toggle:'+t.id,t)}
+  ${total?`<button type="button" class="test-ring" data-act="open-task:${esc(t.id)}" style="--progress:${100*count/total}%" aria-label="${esc(title)} · ${count} / ${total} tamamlandı">${t.done?ic('check'):'<span></span>'}</button>`:check('toggle:'+t.id,t)}
   <button type="button" class="task-open" data-act="open-task:${esc(t.id)}">
-   <span class="grow"><b>${dot(t.s)}${esc(title)}</b><small>${esc(detail)}</small>
+   <span class="grow"><b>${dot(t.s)}${esc(title)}</b>${detail?'<small>'+esc(detail)+'</small>':''}
    ${meta.length?'<span class="task-info">'+meta.map(m=>'<span>'+m+'</span>').join('')+'</span>':''}</span>
   </button>
   ${movable?btn('move-task:'+t.id,'<span aria-hidden="true"></span>','task-grip','Başka güne taşı · '+title):''}
@@ -141,17 +147,23 @@ function otherWork(label,items,draw){
  if(!items.length)return ''
  return `<details class="card outside"><summary>Diğer derslerdeki ${label} (${items.length})</summary><small>Dersini düzenleyerek bu kayıtları planına taşıyabilirsin.</small>${items.map(draw).join('')}</details>`
 }
+function todayReview(r){
+ const label=[r.name,sourceLabel(r)].filter(Boolean).join(' · ')
+ return `<div class="item row task ${r.done?'done':''}">
+  ${btn('mark:'+r.id+':'+r.d,r.done?ic('check'):'','check'+(r.done?' on':''),(r.done?'Geri al':'Tamamla')+' · '+r.name)}
+  <button class="task-open" type="button" data-act="topic:${esc(r.id)}"><span class="grow">
+  <b>${dot(r.s)}${esc(subjects[r.s])}<span class="repeat-tag">${ic('tekrarlar')}Tekrar</span></b><small>${esc(label)}</small>
+  </span></button></div>`
+}
 function home(){
- const d=now(),t=db.timer,plan=db.tasks.filter(t=>relevant(t.s)),other=db.tasks.filter(t=>!relevant(t.s)&&(!t.done||t.d>=d)),ts=plan.filter(t=>t.d===d),due=reviews().filter(t=>!t.done&&t.d<=d),left=Math.round((date(examDate)-date(d))/86400000)
- return heading('Merhaba, '+db.name,fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),`<div class="left"><span class="tag fire">${ic('fire')}<span id="streak">0 gün seri</span></span><div class="divider"></div><span class="tag" title="TYT · 19 Haziran 2027 | AYT ve YDT · 20 Haziran 2027">${ic('calendar')}${left>0?'YKS’ye '+left+' gün':left===0?'YKS bugün':'YKS · '+fmt(examDate)}</span></div>`)+
+ const d=now(),t=db.timer,plan=db.tasks.filter(t=>relevant(t.s)),other=db.tasks.filter(t=>!relevant(t.s)&&(!t.done||t.d>=d)),ts=plan.filter(t=>t.d===d),due=reviews().filter(t=>t.d===d),items=[...ts,...due],left=Math.round((date(examDate)-date(d))/86400000)
+ return heading('Merhaba, '+db.name,fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),`<div class="left"><button class="tag fire streak-info" type="button" data-act="streak" aria-describedby="streakHelp" title="Seri nasıl işler?">${ic('fire')}<span id="streak">0 gün seri</span>${ic('info')}<span id="streakHelp" hidden>Seri nasıl işler?</span></button><div class="divider"></div><span class="tag" title="TYT · 19 Haziran 2027 | AYT ve YDT · 20 Haziran 2027">${ic('calendar')}${left>0?'YKS’ye '+left+' gün':left===0?'YKS bugün':'YKS · '+fmt(examDate)}</span></div>`)+
  `<section class="hero"><div id="skyArt" aria-hidden="true"></div><div class="watch-label">${ic('clock')}${t.start?'Çalışma sürüyor':active()?'Duraklatıldı':'Kronometre'}</div><div class="digits" id="timer">00:00:00</div><div class="pair">${btn('start',t.start?ic('pause')+'Duraklat':ic('play')+(active()?'Devam et':'Başlat'),'primary')}${active()?btn('finish',ic('stop')+'Bitir','soft'):plus('manual','Süre ekle','soft')}</div></section>
- <div class="grid"><div class="stack"><section class="card">${title('Bugünün planı',plus('task','Görev ekle','text'),ts.length?ts.filter(t=>t.done).length+' / '+ts.length:'')}${ts.map(task).join('')||empty('İlk görevini ekleyerek gününü planla.')}</section>
- ${due.length?'<section class="card">'+title('Bekleyen tekrarlar')+due.map(review).join('')+'</section>':''}
+ <div class="grid"><div class="stack"><section class="card">${title('Bugünün planı',plus('task','Görev ekle','text'),items.length?items.filter(t=>t.done).length+' / '+items.length:'')}${(ts.map(task).join('')+due.map(todayReview).join(''))||empty('Bugün için planın yok.')}</section>
  ${otherWork('görevler',other.filter(t=>t.d===d),task)}</div>
  <div class="stack"><section class="card">${title(db.goal?'Günlük hedef':'Bugünkü çalışman',db.goal?icon('goals','edit','Günlük hedefi düzenle'):'')}
  ${db.goal?`<div class="target"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="#323140" stroke-width="10" fill="none"/><g id="arcs"></g></svg><b id="pct"></b></div><div><div class="sub">Çalışılan süre</div><div id="studied" class="amount"></div><div class="sub" style="margin-top:12px">Hedef</div><div class="amount">${duration(db.goal*60000)}</div></div></div>
- <div id="ring-list"></div><div class="foot row"><span class="left">${ic('clock')}Kalan süre</span><b id="remain"></b></div>`:`<div class="daily-empty"><span class="tile">${ic('clock')}</span><div class="grow"><span id="studied" class="amount"></span><small>Çalışılan süre</small></div>${btn('goals','Süre hedefi belirle','text')}</div>`}</section><section id="weekly" class="card"></section>
- <section class="card">${title('Sıradaki tekrar')}${reviews().filter(r=>!r.done).slice(0,1).map(review).join('')||'<p class="sub">Planladığın ilk tekrar burada görünecek.</p>'}${plus('topic','Tekrar ekle','text mt')}</section></div></div>`
+ <div id="ring-list"></div><div class="foot row"><span class="left">${ic('clock')}Kalan süre</span><b id="remain"></b></div>`:`<div class="daily-empty"><span class="tile">${ic('clock')}</span><div class="grow"><span id="studied" class="amount"></span><small>Çalışılan süre</small></div>${btn('goals','Süre hedefi belirle','text')}</div>`}</section></div></div>`
 }
 function repeats(){let all=reviews(),list=(h,a,t)=>'<section class="card">'+title(h,'',a.length)+(a.map(review).join('')||empty(t))+'</section>';return heading('Tekrarlar','Kendi tekrar takvimini oluştur.',plus('topic','Tekrar ekle'))+'<div class="stack">'+list('Bugün ve gecikenler',all.filter(t=>!t.done&&t.d<=now()),'Bekleyen tekrarın yok.')+list('Yaklaşanlar',all.filter(t=>!t.done&&t.d>now()),'Yeni bir tekrar tarihi seç.')+list('Tamamlananlar',all.filter(t=>t.done).reverse(),'Henüz tekrar tamamlamadın.')+otherWork('tekrarlar',reviews(false),review)+'</div>'}
 const net=([a,b])=>a-b/4,score=t=>sum(t.rows.map(net)),tr=n=>n.toLocaleString('tr-TR'),tabs=(a,list,v)=>'<div class="left tabs">'+list.map((name,i)=>btn(a+':'+i,name,i===v?'chosen':'')).join('')+'</div>'
@@ -208,7 +220,7 @@ function valid(b){
    if(list==='books'&&(!pos(o.n)||!pos(o.total)||o.n>o.total||!str(o.unit)||!o.unit))return false
    if(list==='tasks'&&(!pos(o.min)||!str(o.src)))return false
    if(list==='tasks'&&o.repeat!=null&&o.repeat!==''&&!['day','week','biweek','month'].includes(o.repeat))return false
-   if(list==='tasks'&&o.picks!=null&&(!Array.isArray(o.picks)||!o.picks.every(pick=>pick&&str(pick.lineId)&&Array.isArray(pick.marks)&&pick.marks.every(n=>pos(n)&&n>0))))return false
+   if(list==='tasks'&&o.picks!=null&&(!Array.isArray(o.picks)||!o.picks.every(pick=>pick&&str(pick.lineId)&&Array.isArray(pick.marks)&&pick.marks.every(n=>pos(n)&&n>0)&&(pick.checked==null||Array.isArray(pick.checked)&&pick.checked.every(n=>pick.marks.includes(n))))))return false
    if(list==='sessions'&&o.subjects!=null&&(!Array.isArray(o.subjects)||!o.subjects.length||!o.subjects.every(x=>x&&sub(x)&&pos(x.ms))||sum(o.subjects.map(x=>x.ms))!==o.ms))return false
    if(list==='sessions'&&o.sources!=null&&(!Array.isArray(o.sources)||!o.sources.length||!o.sources.every(x=>x&&str(x.bookId)&&str(x.src)&&sub(x)&&pos(x.ms)&&Array.isArray(x.worked)&&x.worked.every(w=>typeof w==='string'))||sum(o.sources.map(x=>x.ms))!==o.ms))return false
    if(list==='sessions'&&o.worked!=null&&(!Array.isArray(o.worked)||!o.worked.every(x=>typeof x==='string')))return false
@@ -295,6 +307,8 @@ function bindPlannerDrag(){
 }
 function act(a,k,j,index){
  const t=db.timer
+ if(a==='streak')return showStreak()
+ if(a==='task-test')return toggleTaskTest(k,+j,+index)
  if(a==='cloud')return cloud();if(a==='account')return account();if(a==='close')return dlg.close()
  if(a==='pwa-guide')return openInstallGuide()
  if(a==='plan-day'){planDate=k;render();return}
@@ -311,6 +325,7 @@ function act(a,k,j,index){
  if(a==='toggle'){
  const x=db.tasks.find(x=>x.id===k)
  if(!x)return
+ if(taskProgress(x).total)return openTask(k)
  if(dlg.open)dlg.close()
  const toggle=()=>{
   x.done=!x.done

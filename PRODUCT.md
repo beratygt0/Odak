@@ -35,7 +35,7 @@ Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gru
 - Tek konu alanına elle yazılabilir veya ders/kayıtlı kaynak önerisinden seçim yapılabilir. Yöntem seçmek için ek alt menü yoktur. Kaynak bağlantısı isteğe bağlıdır.
 - Takvimden istenilen sayıda tarih seçilir, aylar arasında dolaşılabilir, tekrar dokunarak kaldırılır. En az bir tarih gerekir; yeni tarih bugün veya gelecektedir. Sabit tekrar sırası/aralığı dayatılmaz. Eski 1, 7, 14, 28 günlük planlar tarih ve işaretleriyle korunur.
 - Bugün/geciken, yaklaşan ve tamamlanan tekrarlar ayrı görünür. Her tarih ayrı tamamlanır; tamamlanmış tarihi kaldırmak için önce işaret geri alınır. Aynı konu farklı kaynaklardan tekrar planlanabilir.
-- Görev veya oturum bitiminde tekrar eklemek isteğe bağlıdır. Form kapanırsa önceden tamamlanan çalışma/görev kaybolmaz.
+- Kronometre bitiminde ve yeni görevlerde tekrar sorulmaz. Eski görevlerin kayıtlı tekrar tercihleri korunur.
 
 ### Denemeler
 
@@ -53,9 +53,10 @@ Eski dört alanlı TYT kayıtları kendi şemasıyla okunur. AYT sekmesi görün
 
 ## Günlük çalışma
 
-- Bugün ekranında kronometre, o günün planı, hedef ve özetler. Kronometrenin dersi başlamadan seçilir; çalışma sürerken ders değişirse önceki süre eski derse yazılır. Kronometre başlat, duraklat, devam et, bitir. Bitince kaynak, test veya tekrar sorulmaz; süre seçilen derse kaydedilir. Ölçüm zaman damgalarına dayanır; arka planda gerçek geçen süre korunur, gece yarısını aşan çalışma günlere ayrılır. Manuel süre eklenebilir.
+- Bugünün planında o günün görevleri ve tekrarları tek sayaçta toplanır. Tamamlananlar aynı listede kalır. Geciken ve yaklaşan tekrarlar Çalışma içindeki Tekrarlar sekmesinde bulunur. Seri simgesine dokununca haftalık durum ve kurallar açılır.
+- Kronometre başlarken ders sorulmaz. Bitir süreyi duraklatır. Öğrenci derse dokunduğunda süre seçtiği derse kaydolur. Seçim ekranı kapanırsa süre duraklatılmış halde korunur. Gece yarısını aşan çalışmada her günün süresi ayrı hesaplanır. Manuel süre eklenebilir.
 - Yeni görevde önce ders, ardından kaynak seçilir. Kaynak yoksa görev açıklaması gerekir. Kaynak varsa açıklama isteğe bağlıdır. Bölüm ve testler ayrı ekranda seçilir. Seçimi uygulayınca formda özet görünür ve açıklama alanı kapanır. Test seçimi ve görevi tamamlama, kaynak ilerlemesini değiştirmez.
-- Tarih, isteğe bağlı hedef süre ve Yinele alanları aynı formdadır. Hedef süre dakika olarak girilir. Liste ve ayrıntılarda 125 dakika “2 saat 5 dk” olarak gösterilir. Kaynaklı görevlerde dersin altında kaynak, bölümler, testler ve varsa açıklama yer alır.
+- Tarih, isteğe bağlı hedef süre ve Yinele alanları aynı formdadır. Hedef süre saat ve dakika sütunları kaydırılarak seçilir. Sıfır süre hedefi kaldırır. Liste ve ayrıntılarda 125 dakika “2 saat 5 dk” olarak gösterilir. Her görevin başlığı derstir. Altında açıklama ve varsa kaynak bilgisi yer alır. Testli görevlerde seçilen numaralar ayrıntıda işaretlenir. Son test işaretlenince görev tamamlanır. İşaret geri alınırsa görev yeniden açılır. Her yineleme boş işaretlerle başlar.
 - Göreve dokununca ayrıntılar ve düzenleme açılır. Bekleyen görev “Başka güne taşı” ile veya planlayıcıda güne sürüklenerek taşınır. Telefonda görev satırının sağındaki tutamaç sürüklenebilir. Tutamaca dokununca gün seçilir.
 - Yineleme seçenekleri yok, her gün, her hafta, her 2 hafta ve her aydır. Tamamlama sonraki görevi oluşturur. Kısa ayın sonuna denk gelen görev, sonraki ayda mümkünse asıl gününe döner. Tamamlama geri alınınca yalnızca değiştirilmemiş sonraki görev kaldırılır. Eski “Bitirince tekrar planla” tercihleri korunur. İşaretlenmiş tekrar da kaldırılacaksa geri alma sırasında kullanıcı uyarılır.
 - Hedef çemberi ders renkleriyle toplam süreyi ve oranları gösterir. Hedef aşılabilir, hedef yoksa toplam süre görülür. Hedef sıralama ve bölüm Ayarlar’dan düzenlenir. Kronometrenin altındaki hedef ve motivasyon kutusu yoktur.

@@ -18,6 +18,7 @@ function nextTask(task,nextId){
  const d=nextRepeatDate(task.d,task.repeat,monthDay)
  if(!d||d>'2099-12-31')return
  const next={...JSON.parse(JSON.stringify(task)),id:nextId,d,monthDay,done:false,review:false,nextId:'',prevId:task.id}
+ for(const p of next.picks||[])delete p.checked
  next.spawnSig=taskSig(next)
  return next
 }
@@ -39,9 +40,73 @@ function taskSelection(book,chosen,old){
  const lines=new Map((book?.outline||[]).map(x=>[x.id,x]))
  return [...chosen].filter(([,marks])=>marks.size).map(([lineId,set])=>{
   const line=lines.get(lineId),marks=[...set].sort((a,b)=>a-b)
-  if(!line)return {...saved.get(lineId),lineId,marks}
-  return {lineId,marks,label:lineName(line),unit:book.unit,single:!!line.single}
+  const pick=line?{lineId,marks,label:lineName(line),unit:book.unit,single:!!line.single}:{...saved.get(lineId),lineId,marks}
+  const prior=saved.get(lineId)
+  if(prior&&(!book||book.id===old.bookId)){
+   const done=checkedTests(old,prior)
+   if(done.size||old.done)pick.checked=marks.filter(n=>done.has(n))
+  }else if(old.done)pick.checked=[]
+  return pick
  })
+}
+function bindTaskDuration(form){
+ const button=form.querySelector('#durationToggle'),input=form.elements.min,panel=form.querySelector('#durationPanel')
+ const wheels=[...panel.querySelectorAll('[role=spinbutton]')]
+ const values=[Math.floor(+input.value/60),+input.value%60]
+ function sync(){
+  const min=values[0]*60+values[1]
+  input.value=min||''
+  button.querySelector('span').textContent=taskTime(min)||'Seç'
+  for(const [i,wheel] of wheels.entries()){
+   wheel.setAttribute('aria-valuenow',values[i])
+   wheel.setAttribute('aria-valuetext',values[i]+(i?' dakika':' saat'))
+   wheel.querySelector('.current')?.classList.remove('current')
+   wheel.children[values[i]].classList.add('current')
+  }
+ }
+ function select(i,n){
+  values[i]=Math.max(0,Math.min(n,wheels[i].children.length-1))
+  if(values[0]===24&&values[1]){
+   values[1-i]=i?23:0
+   align(1-i)
+  }
+  sync()
+ }
+ function align(i){
+  const wheel=wheels[i]
+  wheel.scrollTop=values[i]*wheel.firstElementChild.offsetHeight
+ }
+ function read(i){
+  const w=wheels[i]
+  if(!w.offsetHeight)return
+  const n=Math.round(w.scrollTop/w.firstElementChild.offsetHeight)
+  if(values[i]!==n)select(i,n)
+ }
+ wheels.forEach((wheel,i)=>{
+  const max=i?59:24
+  wheel.innerHTML=Array.from({length:max+1},(_,n)=>'<span aria-hidden="true">'+pad(n)+'</span>').join('')
+  wheel.onscroll=()=>read(i)
+  wheel.onclick=e=>{
+   if(e.target===wheel)return
+   select(i,Number(e.target.textContent));align(i)
+  }
+  wheel.onkeydown=e=>{
+   const n=values[i],keys={ArrowUp:n+1,ArrowDown:n-1,PageUp:n+5,PageDown:n-5,Home:0,End:max}
+   if(!Object.hasOwn(keys,e.key))return
+   e.preventDefault();select(i,keys[e.key]);align(i)
+  }
+ })
+ function close(){
+  panel.hidden=true;button.setAttribute('aria-expanded','false');button.focus({preventScroll:true})
+ }
+ button.onclick=()=>{
+  if(!panel.hidden)return close()
+  panel.hidden=false;button.setAttribute('aria-expanded','true')
+  align(0);align(1);sync()
+  panel.scrollIntoView({block:'nearest'})
+ }
+ panel.querySelector('.text').onclick=()=>{values.fill(0);sync();close()}
+ panel.querySelector('.soft').onclick=()=>{read(0);read(1);close()}
 }
 function editTask(o,put,remove,topic=false){
  if(topic)return planReview(o,data=>{put(data);return 'Tekrar planı kaydedildi'},remove)
@@ -59,7 +124,17 @@ function editTask(o,put,remove,topic=false){
    <label id="taskDescription">Görev açıklaması<input name="description" maxlength="100" value="${esc(original)}" placeholder="Örn. Paragraf sorularını çöz"></label>
    <div class="task-plan">
     ${when(o.d,false)}
-    <label>Hedef süre<span class="task-min"><input type="number" min="1" max="1440" inputmode="numeric" name="min" placeholder="İsteğe bağlı" value="${esc(o.min||'')}"><span>dk</span></span></label>
+    <div class="duration-field"><span id="durationLabel">Hedef süre</span>
+     <input type="hidden" name="min" value="${esc(o.min||'')}">
+     <button id="durationToggle" type="button" aria-expanded="false" aria-controls="durationPanel" aria-labelledby="durationLabel durationValue">${ic('clock')}<span id="durationValue">${taskTime(o.min)||'Seç'}</span></button>
+    </div>
+    <div id="durationPanel" hidden>
+     <div class="rollers">
+      <div><div role="spinbutton" aria-label="Saat" tabindex="0" aria-valuemin="0" aria-valuemax="24"></div><b>saat</b></div>
+      <div><div role="spinbutton" aria-label="Dakika" tabindex="0" aria-valuemin="0" aria-valuemax="59"></div><b>dk</b></div>
+     </div>
+     <div class="row"><button type="button" class="text">Süreyi kaldır</button><button type="button" class="soft">Bitti</button></div>
+    </div>
    </div>
    <label>Yinele<select name="repeat"><option value="">Yineleme yok</option>${plan}</select></label>
   </div>`,f=>{
@@ -75,7 +150,12 @@ function editTask(o,put,remove,topic=false){
    const description=picks.length?(keep&&o.picks?.length?original:''):f.description
    const row={name:description||source.src||o.name||'',d:o.done?o.d:f.d,...source,lineId,lineLabel,picks,min,repeat:f.repeat||'',review:!!o.review,done:!!o.done}
    if(o.d!==row.d||o.repeat!==row.repeat)row.monthDay=0
+   updateTaskProgress(row)
+   if(o.done&&!row.done&&db.topics.some(x=>x.link===o.id))return error('Önce görevdeki tamamlamayı geri al.')
+   const wasDone=o.done
    put(row)
+   if(o.id&&row.done&&!wasDone)spawnRepeat(o)
+   if(o.id&&!row.done&&wasDone)dropRepeat(o)
    if(page==='planlayici'&&relevant(row.s))planDate=row.d
    const linked=o.done&&db.topics.find(x=>x.link===o.id)
    if(linked)Object.assign(linked,{name:row.name,s:row.s,bookId:row.bookId,src:row.src,lineId:row.lineId,lineLabel:row.lineLabel})
@@ -83,6 +163,7 @@ function editTask(o,put,remove,topic=false){
  const form=dlg.querySelector('form'),els=form.elements,initialBook=els.bookId.value
  const choose=$('#taskChoose'),summary=$('#taskSummary'),description=$('#taskDescription')
  form.classList.add('task-editor')
+ bindTaskDuration(form)
  if(o.done)els.d.readOnly=true
  function update(){
   const book=oneBook(els.bookId.value),picks=taskSelection(book,chosen,o)
@@ -204,16 +285,75 @@ function pickTaskTests(form,book,chosen,old,update){
  draw();dlg.scrollTop=0
  panel.querySelector('.icon').focus({preventScroll:true})
 }
+function checkedTests(task,pick){
+ return new Set(pick.checked??(task.done?pick.marks:[]))
+}
+function taskProgress(task){
+ let count=0,total=0
+ for(const pick of task.picks||[]){
+  total+=pick.marks.length
+  count+=checkedTests(task,pick).size
+ }
+ return {count,total}
+}
+function updateTaskProgress(task){
+ const {total,count}=taskProgress(task)
+ if(total)task.done=count===total
+}
+function setTaskTest(task,i,n){
+ const pick=task.picks?.[i]
+ if(!pick?.marks.includes(n))return false
+ const wasDone=task.done,checks=checkedTests(task,pick)
+ if(checks.has(n))checks.delete(n);else checks.add(n)
+ // Old completed records have no explicit per-test state.
+ if(wasDone)for(const p of task.picks)p.checked??=[...p.marks]
+ pick.checked=[...checks].sort((a,b)=>a-b)
+ updateTaskProgress(task)
+ if(!wasDone&&task.done)spawnRepeat(task)
+ if(wasDone&&!task.done)dropRepeat(task)
+ return true
+}
+function toggleTaskTest(key,i,n){
+ const t=db.tasks.find(x=>x.id===key)
+ if(!t)return
+ const wasDone=t.done
+ if(wasDone&&db.topics.some(x=>x.link===key&&x.checks.some(Boolean))&&
+    !confirm('Bu göreve bağlı tekrarlar ve işaretleri de silinecek. Geri al?'))return
+ if(!setTaskTest(t,i,n))return
+ if(wasDone&&!t.done)db.topics=db.topics.filter(x=>x.link!==key)
+ save();render()
+ const scroll=dlg.scrollTop
+ openTask(key)
+ dlg.scrollTop=scroll
+ dlg.querySelector('[data-act="task-test:'+CSS.escape(key)+':'+i+':'+n+'"]')?.focus({preventScroll:true})
+}
+function taskChecklist(t,book){
+ const {count,total}=taskProgress(t)
+ return `<div class="test-work">
+  <div class="row"><b>${esc(book?.name||t.src||'Testler')}</b><span class="test-score" aria-live="polite">${t.done?ic('check'):''}${count} / ${total}</span></div>
+  <progress value="${count}" max="${total}" aria-label="Görev ilerlemesi"></progress>
+  ${t.picks.map((p,i)=>{
+   const line=book?.outline?.find(x=>x.id===p.lineId),unit=book?.unit||p.unit||'test'
+   const label=line?lineName(line):p.label||(t.lineId===p.lineId&&t.lineLabel)||'Bölüm '+(i+1)
+   const done=checkedTests(t,p)
+   const single=line?.single??p.single
+   return `<div class="test-section">${single?'':'<small>'+esc(label)+'</small>'}<div class="test-grid">
+    ${p.marks.map(n=>`<button type="button" class="${single?'single':''}" data-act="task-test:${esc(t.id)}:${i}:${n}" aria-pressed="${done.has(n)}" aria-label="${esc(single?label:label+' · '+unit+' '+n)}">${single?esc(label):n}${done.has(n)?ic('check'):''}</button>`).join('')}
+   </div></div>`
+  }).join('')}
+ </div>`
+}
 function openTask(id){
  const t=db.tasks.find(x=>x.id===id)
  if(!t)return
- const book=oneBook(t.bookId),src=book?.name||t.src,desc=taskDescription(t)
- const picks=t.picks?.map(p=>taskPickText(p,book,t))||[]
- const rows=[['Kaynak',src||(picks.length?'Eski kaynak':'')],['Bölüm',!picks.length&&t.lineLabel],['Görev açıklaması',desc],['Tarih',fmt(t.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})],['Hedef süre',taskTime(t.min)],['Yinele',repeatLabel(t.repeat)||'Yineleme yok']]
- dlg.innerHTML=title('Görev ayrıntıları',icon('close','close','Kapat'))+`<div class="task-sheet">
-  <div class="left">${tile(t.s)}<div><b>${esc(subjects[t.s])}</b><small>${t.done?'Tamamlandı':'Bekliyor'}</small></div></div>
-  <dl>${rows.filter(([,v])=>v).map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}${k==='Kaynak'?picks.map(p=>'<small>'+esc(p)+'</small>').join(''):''}</dd></div>`).join('')}</dl>
-  <div class="task-actions">${btn('task:'+id,ic('edit')+'Düzenle')}${t.done?'':btn('move-task:'+id,ic('calendar')+'Başka güne taşı')}${btn('toggle:'+id,t.done?'Geri al':ic('check')+'Tamamla','primary')}</div></div>`
+ const book=oneBook(t.bookId),tests=taskProgress(t).total
+ const desc=tests?taskDescription(t):taskDetail(t)
+ const meta=[fmt(t.d,{weekday:'short',day:'numeric',month:'long',year:'numeric'}),taskTime(t.min),repeatLabel(t.repeat)].filter(Boolean)
+ dlg.innerHTML=title(t.done?'Tamamlandı':'Görev ayrıntıları',icon('close','close','Kapat'))+`<div class="task-sheet">
+  <div class="left">${tile(t.s)}<div class="grow"><b>${esc(subjects[t.s])}</b><small>${esc(meta.join(' · '))}</small></div></div>
+  ${desc?'<div class="task-desc">'+esc(desc)+'</div>':''}
+  ${tests?taskChecklist(t,book):''}
+  <div class="task-actions">${btn('task:'+id,ic('edit')+'Düzenle')}${t.done?'':btn('move-task:'+id,ic('calendar')+'Başka güne taşı')}${tests?'':btn('toggle:'+id,t.done?'Geri al':ic('check')+'Tamamla','primary')}</div></div>`
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
@@ -238,24 +378,32 @@ function timeShares(total,weights){
  })
 }
 function finishTimer(){
+ if(!active())return
  pause()
- const timerRun=timerIdentity(db.timer),parts=capture(),ms=sum(parts.map(x=>x.ms)),kept=db.timer.s
- if(!ms){db.timer=zero();db.timer.s=kept;render();save();return toast('Oturum bitirildi')}
- const records=parts.map(row=>{
-  const subjects=row.subjects||[{s:kept,ms:row.ms}]
-  const primary=[...subjects].sort((a,b)=>b.ms-a.ms||a.s-b.s)[0]
-  const record={id:id(),d:row.d,ms:row.ms,spans:row.spans,s:primary.s,timerRun}
-  if(subjects.length>1)record.subjects=subjects
-  return record
- })
- db.sessions.unshift(...records.reverse())
- db.timer=zero();db.timer.s=kept
- save();render();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
- toast('Oturum kaydedildi')
+ const run=timerIdentity(db.timer),ms=sum(capture().map(x=>x.ms))
+ if(!ms){db.timer=zero();render();save();return toast('Oturum bitirildi')}
+ // Save the paused timer before opening the chooser. Closing it never loses time.
+ save();render()
+ const ids=[...new Set([...groups().flatMap(([,list])=>list),19])]
+ dlg.innerHTML=title('Hangi derse çalıştın?',icon('close','close','Duraklatılmış oturuma dön'))+
+  `<div class="finish-choices"><div class="finish-time">${ic('clock')}${digital(ms)}</div>
+  <div class="course-grid">${ids.map(s=>`<button type="button" data-course="${s}">${dot(s)}${esc(subjects[s])}</button>`).join('')}</div></div>`
+ if(!dlg.open)dlg.showModal()
+ dlg.scrollTop=0
+ for(const button of dlg.querySelectorAll('[data-course]'))button.onclick=()=>{
+  if(!recordTimer(run,+button.dataset.course))return dlg.close()
+  dlg.close();save();render();pwaTimerStateChanged()
+  toast('Oturum kaydedildi')
+ }
 }
-// One topic input accepts free text, catalog suggestions or a source topic.
-// Exact source suggestions carry IDs; the same form is reused from the timer
-// and on completion of a task that explicitly requested a review.
+function recordTimer(run,s){
+ if(!run||timerIdentity(db.timer)!==run||db.timer.start||!subjects[s]||db.sessions.some(r=>r.timerRun===run))return false
+ const records=capture().map(({d,ms,spans})=>({id:id(),d,ms,spans,s,timerRun:run}))
+ if(!records.length)return false
+ db.sessions.unshift(...records.reverse())
+ db.timer=zero()
+ return true
+}
 function reviewSuggestions(s,bookId,query){
  const chosenBook=bookId&&oneBook(bookId),books=chosenBook?[chosenBook]:matching(s)
  const sources=books.flatMap(b=>(b.outline||[]).filter(x=>!x.flat).map(x=>({name:x.name,s:b.s===19?s:b.s,bookId:b.id,lineId:x.id,detail:b.name+(x.chapter?' · '+x.chapter:'')})))

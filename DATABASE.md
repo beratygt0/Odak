@@ -41,7 +41,7 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 
 | İstek | Sonuç |
 | --- | --- |
-| GET /api/health | ready, version 8.7.3, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
+| GET /api/health | ready, version 8.8.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
 | GET /api/live | Doğrulanmış aynı kökenli WebSocket, ready/change revizyon bildirimi; kullanıcı verisi taşımaz |
 | POST /api/cloud · read | Accept: application/octet-stream ile ikili içerik ve X-Odak-Revision; satır yoksa 404 |
 | POST /api/cloud · save, revision 0 | INSERT OR IGNORE; başarılıysa revision 1 |
@@ -90,6 +90,8 @@ Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octe
 | tests | id, d, name, type, rows (doğru/yanlış), eski weak/lang |
 | _syncReceipts | Son 64 yazma kimliği; eski kayıtta olmayabilir |
 | archive | Eski şema/başlangıç verisi; kullanıcı ekranından geri yüklenmez |
+
+Görevlerin `picks[].checked` listesi yalnız o görevde tamamlanmış birim numaralarını tutar. Eski tamamlanmış görevde eksik liste tüm seçimlerin işaretli olduğu anlamına gelir. Birleşim her test için ayrı yapılır. Kaynaklardaki işaretler bağımsızdır.
 
 Görevlerde `min=0` hedef süre girilmediğini belirtir. `picks` içindeki bölüm kimliği ve numaralara ek olarak yeni seçimlerde bölüm adı, birim ve tek öğe bilgisi saklanır. Aynı kitaptaki testler cihazlar arasında bölüm ve test numarasına göre birleştirilir. Kitap değişirse bağlantılar birlikte ele alınır. `monthDay` aylık yinelemenin gününü korur. İki cihaz aynı görevi bitirirse aynı `prevId` ile üretilen yeni, dokunulmamış kopyalar birleştirilir. Eski kayıtlarda bu alanlar gerekmez.
 

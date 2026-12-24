@@ -10,7 +10,7 @@ const read=file=>readFileSync(new URL(file,dist),'utf8')
 const html=read('index.html'),worker=read('service-worker.js')
 const links=[...html.matchAll(/(?:src|href)="\/(odak\.(?:js|css))\?v=(\w+)"/g)]
 test('Yayın paketinde yalnız uygulama varlıkları ve Pages çalışma dosyaları bulunur',()=>{
- const allowed=['index.html','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png']
+ const allowed=['index.html','odak-shell.bin','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png']
  assert.deepEqual(readdirSync(dist).sort(),allowed.sort())
  assert.equal(links.length,2)
  assert.equal(html.match(/<script\b/g)?.length,1)
@@ -30,7 +30,8 @@ test('Yayındaki çevrimdışı önbellek küçültülmüş dosyaların gerçek 
  await install
  assert.equal(release,html.match(/name="odak-release" content="([^"]+)"/)[1])
  const urls=stored.map(r=>r.url)
- for(const path of ['/',...links.map(([,n,v])=>'/'+n+'?v='+v)])assert.ok(urls.includes(origin+path))
+ assert.equal(read('odak-shell.bin'),html)
+ for(const path of ['/odak-shell.bin',...links.map(([,n,v])=>'/'+n+'?v='+v)])assert.ok(urls.includes(origin+path))
  for(const request of stored){
   const url=new URL(request.url)
   assert.equal(url.origin,origin)

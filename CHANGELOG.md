@@ -2,6 +2,13 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 24 Aralık 2026 — 8.8.0 Bugünün planı
+
+- Günlük görevler ve tekrarlar tek listede. Seri kuralları bilgi düğmesinde.
+- Kronometre bitiminde yalnız ders seçilir. Seçim kapatılırsa oturum duraklatılmış halde kalır.
+- Hedef süre saat ve dakika kaydırılarak seçilir. Görevlerin başlığı ders adı oldu. Testler görev içinde tek tek işaretlenebilir ve cihazlar arasında eşitlenir.
+- Çevrimdışı açılış için canlı HTML dönüşümünden etkilenmeyen doğrulanmış bir kopya kullanılır.
+
 ## 23 Aralık 2026 — 8.7.3 Yayın paketi
 
 - Kullanılmayan gizli saklama uyarısı kaldırıldı. Gerçek kayıt hatası bildirimleri korundu.
