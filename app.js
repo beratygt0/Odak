@@ -17,7 +17,8 @@ plus:'M12 5v14M5 12h14',play:'M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z',pa
 math:'M4 7h6M7 4v6m7-3h6M5 14l5 5m0-5l-5 5m9-4h6m-6 4h6',
 book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
 triangle:'M3 20L12 3l9 17zM7 13h10M10 20V13',science:'M8 3h8M10 3v7l-7 10h18l-7-10V3M7 15h10',
-clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',goal:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',more:'M4 12h.3m7.5 0h.3m7.5 0h.3'}
+clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',goal:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',more:'M4 12h.3m7.5 0h.3m7.5 0h.3',
+trash:'M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13'}
 const ic=k=>`<svg aria-hidden="true" class="ic" viewBox="0 0 24 24" fill="${['play','pause','stop'].includes(k)?'currentColor':'none'}" stroke="currentColor" stroke-width="${k=='more'?3.5:1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const btn=(a,v,c='soft',label='')=>`<button type="button" data-act="${esc(a)}" class="${c}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${v}</button>`,icon=(a,k,l)=>btn(a,ic(k),'icon',l),plus=(a,l,c='primary')=>btn(a,ic('plus')+l,c)
@@ -63,12 +64,13 @@ function planner(){
   '<div class="grid planner-grid"><section class="card planner-calendar">'+
   '<div class="calendar-nav"><button type="button" class="soft" data-act="plan-shift:-1" aria-label="Önceki ay">‹</button><b>'+esc(month.label)+'</b><button type="button" class="soft" data-act="plan-shift:1" aria-label="Sonraki ay">›</button></div>'+
   '<div class="planner-days">'+daysHead+blanks+cells+'</div>'+
-  '<div class="row"><small>Taşımak için görevi bir güne sürükle veya sağdaki tutamaca dokun.</small>'+btn('plan-day:'+now(),'Bugün','text')+'</div></section>'+
+  '<div class="row"><small>Taşımak için görevi bir güne sürükle. Silmek için alttaki çöpe bırak.</small>'+btn('plan-day:'+now(),'Bugün','text')+'</div></section>'+
   '<div class="stack"><section class="card routine-card">'+title('Rutinler',db.tasks.some(t=>t.routine)?btn('manage-routines','Düzenle','text'):'')+
   (routines.map(task).join('')||empty('Bu gün için rutin yok.'))+'</section><section class="card">'+title(fmt(focus,{weekday:'long',day:'numeric',month:'long'}),plus('plan-task','Ekle','text'),current.length?current.filter(t=>t.done).length+' / '+current.length:'')+
   (current.map(task).join('')||empty('Bu gün için görev yok.'))+'</section>'+
   (overdue.length?'<section class="card">'+title('Geciken görevler','',overdue.length)+overdue.map(task).join('')+'</section>':'')+
-  otherWork('görevler',tasksBySubject(other),task)+'</div></div>'
+  otherWork('görevler',tasksBySubject(other),task)+'</div></div>'+
+  '<div class="planner-trash" hidden aria-label="Görevi sil">'+ic('trash')+'<span>Sil</span></div>'
 }
 function groupsPage(){return '<div class="heading"><h1>Gruplar</h1></div>'}
 const options=(list,s)=>list.map((x,i)=>`<option value="${i}" ${i===s?'selected':''}>${esc(x)}</option>`).join('')
@@ -143,7 +145,7 @@ function taskPill(t,fields,open,toggle,movable=false){
   <button type="button" class="task-open" data-act="${esc(open)}">
    <span class="grow"><b class="task-subject">${esc(heading)}</b>${fields.filter(Boolean).map((field,i)=>'<span class="task-part">'+esc(' · '+field)+'</span>').join('')}</span>
   </button>
-  ${movable?btn('move-task:'+t.id,'<span aria-hidden="true"></span>','task-grip','Başka güne taşı · '+heading):''}
+  ${movable?btn('task:'+t.id,ic('edit'),'icon task-edit','Görevi düzenle · '+heading):''}
  </div>`
 }
 function task(t){
@@ -254,63 +256,120 @@ function moveTaskTo(id,d,persist=true){
  if(persist){save();render()}
  return true
 }
+function removePlannerTask(id){
+ const task=db.tasks.find(x=>x.id===id)
+ if(!task||task.done||!regularTask(task))return false
+ db.tasks=db.tasks.filter(x=>x.id!==id)
+ save();render();toast('Görev silindi')
+ return true
+}
 function bindPlannerDrag(){
- let activeRow,target
+ let activeRow,target,trashHot=false,holdTimer
+ const trashEl=()=>main.querySelector('.planner-trash')
  const dayAt=(x,y)=>document.elementFromPoint(x,y)?.closest('.planner-calendar .planner-day')
+ const trashAt=(x,y)=>document.elementFromPoint(x,y)?.closest('.planner-trash')
+ function showTrash(on){
+  const el=trashEl()
+  if(!el)return
+  el.hidden=!on
+  if(!on)el.classList.remove('hot')
+ }
  function highlight(day){
   if(day===target)return
   target?.classList.remove('drop')
   target=day
   target?.classList.add('drop')
  }
+ function markTrash(on){
+  trashHot=!!on
+  trashEl()?.classList.toggle('hot',trashHot)
+ }
+ function startDrag(row){
+  activeRow=row
+  row.classList.add('dragging')
+  showTrash(true)
+ }
+ function trackPoint(x,y){
+  const over=trashAt(x,y)
+  markTrash(!!over)
+  highlight(over?null:dayAt(x,y))
+  const top=main.getBoundingClientRect().top
+  if(y<top+45)main.scrollTop-=18
+ }
  function finish(commit){
-  const row=activeRow,d=target?.dataset.act.split(':')[1]
+  const row=activeRow,d=target?.dataset.act.split(':')[1],remove=trashHot
   highlight(null)
+  markTrash(false)
+  showTrash(false)
   row?.classList.remove('dragging')
   activeRow=null
-  if(commit&&row&&d&&moveTaskTo(row.dataset.task,d))toast('Görev taşındı')
+  clearTimeout(holdTimer)
+  holdTimer=null
+  if(!commit||!row)return
+  if(remove)return removePlannerTask(row.dataset.task)
+  if(d&&moveTaskTo(row.dataset.task,d))toast('Görev taşındı')
  }
  for(const row of main.querySelectorAll('.task[draggable=true]')){
+  const lockDrag=control=>{
+   if(!control)return
+   control.addEventListener('pointerdown',()=>{row.draggable=false})
+   control.addEventListener('pointerup',()=>{row.draggable=true})
+   control.addEventListener('pointercancel',()=>{row.draggable=true})
+  }
+  lockDrag(row.querySelector('.task-edit'))
+  lockDrag(row.querySelector('.task-circle'))
   row.ondragstart=e=>{
-   activeRow=row
+   if(e.target.closest('.task-edit,.task-circle')){e.preventDefault();return}
+   startDrag(row)
    e.dataTransfer.setData('text/plain',row.dataset.task)
    e.dataTransfer.effectAllowed='move'
-   row.classList.add('dragging')
   }
   row.ondragend=()=>finish(false)
-  // Touch dragging starts on the handle only. Leave the row free for scrolling.
-  const handle=row.querySelector('.task-grip')
-  handle.onpointerdown=e=>{
+  // Touch: hold the row to drag. A short tap still opens the task; vertical move scrolls.
+  row.onpointerdown=e=>{
    if(e.pointerType==='mouse'||!e.isPrimary)return
-   handle.setPointerCapture(e.pointerId)
+   if(e.target.closest('button'))return
    const x=e.clientX,y=e.clientY
-   handle.onpointermove=p=>{
-    if(!activeRow&&Math.hypot(p.clientX-x,p.clientY-y)<7)return
-    activeRow=row;row.classList.add('dragging')
-    const top=main.getBoundingClientRect().top
-    if(p.clientY<top+45)main.scrollTop-=18
-    highlight(dayAt(p.clientX,p.clientY))
-   }
-   handle.onlostpointercapture=handle.onpointercancel=()=>{handle.onpointermove=null;finish(false)}
-   handle.onpointerup=p=>{
-    handle.onpointermove=null
-    // A recent drag can suppress the browser's next synthetic click.
-    if(!activeRow){
-     const fallback=setTimeout(()=>{if(handle.isConnected&&!dlg.open)moveTask(row.dataset.task)},180)
-     handle.onclick=()=>{clearTimeout(fallback);handle.onclick=null}
+   holdTimer=setTimeout(()=>{
+    holdTimer=null
+    startDrag(row)
+    row.setPointerCapture(e.pointerId)
+   },280)
+   row.onpointermove=p=>{
+    if(holdTimer&&Math.hypot(p.clientX-x,p.clientY-y)>8){
+     clearTimeout(holdTimer)
+     holdTimer=null
+     row.onpointermove=null
      return
     }
-    handle.onclick=event=>{event.stopPropagation();handle.onclick=null}
-    setTimeout(()=>{handle.onclick=null},400)
-    highlight(dayAt(p.clientX,p.clientY))
-    finish(true)
+    if(!activeRow)return
+    p.preventDefault()
+    trackPoint(p.clientX,p.clientY)
    }
+   const stop=(commit,p)=>{
+    row.onpointermove=null
+    row.onpointerup=null
+    row.onpointercancel=null
+    row.onlostpointercapture=null
+    if(holdTimer){clearTimeout(holdTimer);holdTimer=null}
+    if(!activeRow)return
+    if(commit&&p)trackPoint(p.clientX,p.clientY)
+    finish(commit)
+   }
+   row.onpointerup=p=>stop(true,p)
+   row.onpointercancel=row.onlostpointercapture=()=>stop(false)
   }
  }
  for(const cell of main.querySelectorAll('.planner-calendar .planner-day')){
-  cell.ondragover=e=>{if(activeRow){e.preventDefault();highlight(cell)}}
+  cell.ondragover=e=>{if(activeRow){e.preventDefault();markTrash(false);highlight(cell)}}
   cell.ondragleave=e=>{if(!cell.contains(e.relatedTarget))highlight(null)}
-  cell.ondrop=e=>{if(activeRow){e.preventDefault();highlight(cell);finish(true)}}
+  cell.ondrop=e=>{if(activeRow){e.preventDefault();markTrash(false);highlight(cell);finish(true)}}
+ }
+ const bin=trashEl()
+ if(bin){
+  bin.ondragover=e=>{if(activeRow){e.preventDefault();highlight(null);markTrash(true)}}
+  bin.ondragleave=e=>{if(!bin.contains(e.relatedTarget))markTrash(false)}
+  bin.ondrop=e=>{if(activeRow){e.preventDefault();markTrash(true);finish(true)}}
  }
 }
 function act(a,k,j,index){

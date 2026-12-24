@@ -2037,14 +2037,32 @@ test('Planlayıcı yalnız açık görevleri geçerli başka bir güne taşır',
  db.tasks=[entry]`)
  assert.equal(c.run("moveTaskTo(entry.id,'2027-02-29',false)"),false)
  assert.equal(c.run("moveTaskTo(entry.id,'2027-02-14',false)"),false)
- assert.match(c.run("task(entry)"),/task-grip/)
+ assert.match(c.run("task(entry)"),/task-edit/)
+ assert.match(c.run("task(entry)"),/data-act="task:/)
+ assert.doesNotMatch(c.run("task(entry)"),/task-grip/)
+ assert.match(c.run('planner()'),/planner-trash/)
  assert.equal(c.run("moveTaskTo(entry.id,'2027-03-21',false)"),true)
  assert.equal(c.run('planDate'),'2027-03-21')
  c.run('entry.done=true;spawnRepeat(entry)')
  assert.equal(c.run('db.tasks[1].d'),'2027-04-21')
- assert.doesNotMatch(c.run('task(entry)'),/task-grip|draggable="true"/)
+ assert.doesNotMatch(c.run('task(entry)'),/task-edit|task-grip|draggable="true"/)
  assert.equal(c.run("moveTaskTo(entry.id,'2027-03-17',false)"),false)
  assert.equal(c.run('entry.d'),'2027-03-21')
+})
+
+test('Planlayıcı çöp hedefi yalnız açık normal görevi siler',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();page='planlayici';save=()=>{};render=()=>{}
+ const open={id:id(),name:'Limit',s:0,src:'',d:now(),min:0,done:false}
+ const done={id:id(),name:'Türev',s:0,src:'',d:now(),min:0,done:true}
+ const routine={id:id(),routine:true,repeat:'day',name:'',description:'',src:'',s:0,min:0,d:now(),done:false}
+ db.tasks=[open,done,routine]`)
+ assert.equal(c.run('removePlannerTask(done.id)'),false)
+ assert.equal(c.run('removePlannerTask(routine.id)'),false)
+ assert.equal(c.run('db.tasks.length'),3)
+ assert.equal(c.run('removePlannerTask(open.id)'),true)
+ assert.equal(c.run('db.tasks.map(t=>t.id).join()'),c.run('[done.id,routine.id].join()'))
+ assert.equal(c.run('valid(db)'),true)
 })
 
 test('Aylık görev kısa aydan sonra ilk gün numarasına döner ve taşınan kopya korunur',async t=>{

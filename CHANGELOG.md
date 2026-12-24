@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 24 Aralık 2026 — 8.8.6 Planlayıcı silme ve düzenleme
+
+- Planlayıcıda bekleyen görev sürüklenince altta kırmızı çöp ve Sil yazısı görünür. Görevi oraya bırakmak kaydı siler.
+- Görev satırının sağındaki tutamaç kalem ikonuyla değişti; kalem görev düzenleme formunu açar.
+- Tamamlanmamış normal görevleri başka güne sürükleyerek taşıma korunur. Telefonda satıra basılı tutmak sürüklemeyi başlatır.
+
 ## 24 Aralık 2026 — 8.8.5 Ders sıralaması
 
 - Bugün ekranında görev, rutin ve tekrarlar ders sırasına göre yan yana sıralanır. Planlayıcı ve rutin düzenleme listeleri de aynı ders sırasını kullanır. Verilerin saklama sırası değişmez.
