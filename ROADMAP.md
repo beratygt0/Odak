@@ -33,7 +33,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 5 | Tekrar sistemi | Akademik takip | Geliştiriliyor; tek konu alanı ve serbest tarih seçimi canlı |
 | 6 | Deneme takip sistemi | Akademik takip | Mevcut sistem var; kapsamlı geliştirme sırada |
 | 7 | Kronometre | Günlük çalışma | Bitir ekranında ders seçimi uygulandı |
-| 8 | Günlük çalışma hedefi | Günlük çalışma | Daire ve kaydırmalı saat-dakika seçici canlıya hazır; entegre geliştirme sırada |
+| 8 | Günlük çalışma hedefi | Günlük çalışma | Daire ve kaydırmalı saat-dakika seçici canlı; entegre geliştirme sırada |
 | 9 | Çalışma serisi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
 | 10 | Görev sistemi | Uygulandı | Ortak görev baloncuğu, ders sırası, kaydırmalı süre, test ilerlemesi ve ayrı rutin sistemi canlı; gerçek kullanım geri bildirimi bekliyor |
 | 11 | YKS'ye kalan süre | Planlama | Mevcut; sınav tarihi ve planlayıcı uyumu sırada |
