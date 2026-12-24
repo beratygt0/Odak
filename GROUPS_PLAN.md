@@ -237,7 +237,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G12 — Duyurular
 - **Bağımlılık:** G10.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Kurucu ve yönetici kısa duyuru oluşturur, düzenler ve siler. Metin düz yazıdır, istemci `esc()` ile çizer. Her duyurunun raporlanabilir kimliği vardır. Sohbet, yanıt zinciri ve DM yok. Yerel Node 24 `npm test` 132/132. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G13 başlanmadı.
 - **Kabul:** Kurucu/yönetici kısa duyuru oluşturur, düzenler ve siler; güvenli metin ve raporlanabilir içerik. Sohbet, yanıt zinciri ve DM yok.
 
 ### G13 — Gizlilik ayarları ve uçtan uca erişim kontrolü

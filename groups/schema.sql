@@ -175,3 +175,14 @@ CREATE TABLE IF NOT EXISTS group_founder_transfers (
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS group_founder_transfers_group ON group_founder_transfers(group_id, status);
+
+CREATE TABLE IF NOT EXISTS group_announcements (
+  id TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS group_announcements_group ON group_announcements(group_id, created);

@@ -624,3 +624,5 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 #group-goal{display:grid;gap:8px;margin-top:8px}
 .group-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #group-settings{display:grid;gap:8px}
+.group-announces{display:grid;gap:8px;margin-top:8px}
+#group-announce{display:grid;gap:8px}

@@ -432,6 +432,13 @@ async function groupsSchema(db){
     db.prepare('CREATE INDEX IF NOT EXISTS group_founder_transfers_group ON group_founder_transfers(group_id, status)'),
     db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v7',unixepoch())")
    ])
+   let v8
+   try{v8=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v8'").first()}catch{}
+   if(!v8)await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS group_announcements (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, body TEXT NOT NULL, created_by TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL) WITHOUT ROWID'),
+    db.prepare('CREATE INDEX IF NOT EXISTS group_announcements_group ON group_announcements(group_id, created)'),
+    db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v8',unixepoch())")
+   ])
   })()
   groupsSchemaCache.set(db,promise)
   promise.catch(()=>{if(groupsSchemaCache.get(db)===promise)groupsSchemaCache.delete(db)})
@@ -462,6 +469,12 @@ async function inviteLimited(db,accountId,now){
  return !!(row&&now-row.window_start<inviteWindowSec&&row.attempts>=inviteAttemptLimit)
 }
 function staffRole(role){return role==='founder'||role==='admin'}
+function cleanAnnouncement(value){
+ if(typeof value!=='string')return null
+ const text=value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,'').trim()
+ if(!text||text.length>280)return null
+ return text
+}
 async function kickMemberRoom(env,groupId,memberId){
  if(!env.GROUPS||!memberId)return
  try{await groupRoomFor(env,groupId).fetch('https://odak.internal/kick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:memberId})})}catch{}
@@ -476,6 +489,7 @@ async function closeGroup(env,db,groupId){
   db.prepare('DELETE FROM group_goals WHERE group_id=?').bind(groupId),
   db.prepare('DELETE FROM group_achievements WHERE group_id=?').bind(groupId),
   db.prepare('DELETE FROM group_founder_transfers WHERE group_id=?').bind(groupId),
+  db.prepare('DELETE FROM group_announcements WHERE group_id=?').bind(groupId),
   db.prepare('DELETE FROM groups WHERE id=?').bind(groupId)
  ])
 }
@@ -1269,6 +1283,40 @@ async function groupsApi(r,env,deps){
   const actor=(await groupRows(db,'SELECT role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
   if(actor?.role!=='founder')return json({},403)
   await closeGroup(env,db,body.groupId)
+  return json({ok:true,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='announceList'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const membership=(await groupRows(db,'SELECT role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!membership)return json({},403)
+  const rows=await groupRows(db,'SELECT id,body,created,updated FROM group_announcements WHERE group_id=? ORDER BY created DESC LIMIT 8',[body.groupId])
+  return json({announcements:rows.map(row=>({id:row.id,body:row.body,created:row.created,updated:row.updated,reportable:true})),canEdit:staffRole(membership.role),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='announceSet'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const membership=(await groupRows(db,'SELECT role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!staffRole(membership?.role))return json({},403)
+  const text=cleanAnnouncement(body.body)
+  if(!text)return json({},400)
+  const now=Math.floor(Date.now()/1000)
+  if(body.id!=null){
+   if(typeof body.id!=='string'||!/^[0-9a-f-]{36}$/.test(body.id))return json({},400)
+   const existing=(await groupRows(db,'SELECT id FROM group_announcements WHERE id=? AND group_id=?',[body.id,body.groupId]))[0]
+   if(!existing)return json({},404)
+   noteGroupMeta(await db.prepare('UPDATE group_announcements SET body=?,updated=? WHERE id=? AND group_id=?').bind(text,now,body.id,body.groupId).run())
+   return json({id:body.id,body:text,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  }
+  const count=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_announcements WHERE group_id=?',[body.groupId]))[0]
+  if((count?.n||0)>=8)return json({error:'announce_limit'},409)
+  const id=crypto.randomUUID()
+  noteGroupMeta(await db.prepare('INSERT INTO group_announcements(id,group_id,body,created_by,created,updated) VALUES(?,?,?,?,?,?)').bind(id,body.groupId,text,accountId,now,now).run())
+  return json({id,body:text,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='announceDelete'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId)||typeof body.id!=='string'||!/^[0-9a-f-]{36}$/.test(body.id))return json({},400)
+  const membership=(await groupRows(db,'SELECT role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!staffRole(membership?.role))return json({},403)
+  noteGroupMeta(await db.prepare('DELETE FROM group_announcements WHERE id=? AND group_id=?').bind(body.id,body.groupId).run())
   return json({ok:true,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  return json({},400)
