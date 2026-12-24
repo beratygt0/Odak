@@ -96,3 +96,17 @@ AFTER INSERT ON group_members
 BEGIN
   UPDATE groups SET member_count=(SELECT COUNT(*) FROM group_members WHERE group_id=NEW.group_id), updated=NEW.joined WHERE id=NEW.group_id;
 END;
+
+CREATE TABLE IF NOT EXISTS group_invites (
+  group_id TEXT PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,
+  created INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS group_invite_attempts (
+  account_id TEXT PRIMARY KEY,
+  window_start INTEGER NOT NULL,
+  attempts INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS groups_public_created ON groups(visibility, created);

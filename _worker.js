@@ -394,11 +394,42 @@ async function groupsSchema(db){
     db.prepare("CREATE TRIGGER IF NOT EXISTS group_members_count_insert AFTER INSERT ON group_members BEGIN UPDATE groups SET member_count=(SELECT COUNT(*) FROM group_members WHERE group_id=NEW.group_id), updated=NEW.joined WHERE id=NEW.group_id; END"),
     db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v2',unixepoch())")
    ])
+   let v3
+   try{v3=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v3'").first()}catch{}
+   if(!v3)await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS group_invites (group_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, created INTEGER NOT NULL) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS group_invite_attempts (account_id TEXT PRIMARY KEY, window_start INTEGER NOT NULL, attempts INTEGER NOT NULL) WITHOUT ROWID'),
+    db.prepare('CREATE INDEX IF NOT EXISTS groups_public_created ON groups(visibility, created)'),
+    db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v3',unixepoch())")
+   ])
   })()
   groupsSchemaCache.set(db,promise)
   promise.catch(()=>{if(groupsSchemaCache.get(db)===promise)groupsSchemaCache.delete(db)})
  }
  return promise
+}
+const inviteAttemptLimit=8,inviteWindowSec=900
+function publicGroupMeta(row){
+ return {id:row.id,name:row.name,description:row.description,iconKey:row.icon_key,category:row.category,visibility:row.visibility,joinMode:row.join_mode,capacity:row.capacity,memberCount:row.member_count}
+}
+function newInviteCode(){
+ const bytes=crypto.getRandomValues(new Uint8Array(18))
+ return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
+}
+function likeSafe(value){return value.replace(/[\\%_]/g,'\\$&')}
+async function noteInviteAttempt(db,accountId,now){
+ const row=(await groupRows(db,'SELECT window_start,attempts FROM group_invite_attempts WHERE account_id=?',[accountId]))[0]
+ if(!row||now-row.window_start>=inviteWindowSec){
+  await db.prepare('INSERT OR REPLACE INTO group_invite_attempts(account_id,window_start,attempts) VALUES(?,?,1)').bind(accountId,now).run()
+  return 1
+ }
+ const attempts=row.attempts+1
+ await db.prepare('UPDATE group_invite_attempts SET attempts=? WHERE account_id=?').bind(attempts,accountId).run()
+ return attempts
+}
+async function inviteLimited(db,accountId,now){
+ const row=(await groupRows(db,'SELECT window_start,attempts FROM group_invite_attempts WHERE account_id=?',[accountId]))[0]
+ return !!(row&&now-row.window_start<inviteWindowSec&&row.attempts>=inviteAttemptLimit)
 }
 function publicProfile(row){
  return {profileId:row.profile_id,nickname:row.nickname,avatarKey:row.avatar_key,share:{live:!!row.share_live,lesson:!!row.share_lesson,profile:!!row.share_profile,subjects:!!row.share_subjects,rank:!!row.share_rank,goal:!!row.share_goal}}
@@ -492,11 +523,18 @@ async function groupsApi(r,env,deps){
   }
   const now=Math.floor(Date.now()/1000),groupId=crypto.randomUUID(),memberId=crypto.randomUUID()
   const created={groupId,memberId,role:'founder'}
+  let inviteCode=null,inviteHash=null
+  if(visibility==='private'){
+   inviteCode=newInviteCode()
+   inviteHash=await sha256('odak-invite-v1:'+inviteCode)
+   created.inviteCode=inviteCode
+  }
   try{
    const statements=[
     db.prepare('INSERT INTO groups(id,name,description,icon_key,category,visibility,join_mode,capacity,member_count,founder_account_id,created,updated) VALUES(?,?,?,?,?,?,?,?,1,?,?,?)').bind(groupId,name,description,iconKey,category,visibility,joinMode,capacity,accountId,now,now),
     db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined) VALUES(?,?,?,?,?)').bind(groupId,accountId,memberId,'founder',now)
    ]
+   if(inviteHash)statements.push(db.prepare('INSERT INTO group_invites(group_id,token_hash,created) VALUES(?,?,?)').bind(groupId,inviteHash,now))
    if(idem)statements.push(db.prepare('INSERT INTO group_idempotency(account_id,idem_key,action,response,created) VALUES(?,?,?,?,?)').bind(accountId,idem,'create',JSON.stringify(created),now))
    await db.batch(statements)
   }catch(e){
@@ -521,8 +559,23 @@ async function groupsApi(r,env,deps){
   }
   const existing=(await groupRows(db,'SELECT member_id,role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
   if(existing)return json({groupId:body.groupId,memberId:existing.member_id,role:existing.role,status:'member',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
-  const group=(await groupRows(db,'SELECT id,join_mode,capacity,member_count FROM groups WHERE id=?',[body.groupId]))[0]
+  const group=(await groupRows(db,'SELECT id,visibility,join_mode,capacity,member_count FROM groups WHERE id=?',[body.groupId]))[0]
   if(!group)return json({},404)
+  if(group.visibility==='private'){
+   const nowInvite=Math.floor(Date.now()/1000)
+   if(await inviteLimited(db,accountId,nowInvite))return json({error:'invite_limited'},429)
+   const code=typeof body.inviteCode==='string'?body.inviteCode.trim():''
+   if(!code||code.length>64){
+    await noteInviteAttempt(db,accountId,nowInvite)
+    return json({error:'invite_required'},403)
+   }
+   const hash=await sha256('odak-invite-v1:'+code)
+   const invite=(await groupRows(db,'SELECT group_id FROM group_invites WHERE group_id=? AND token_hash=?',[body.groupId,hash]))[0]
+   if(!invite){
+    await noteInviteAttempt(db,accountId,nowInvite)
+    return json({error:'invite_invalid'},403)
+   }
+  }
   const owned=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_members WHERE account_id=?',[accountId]))[0]
   if((owned?.n||0)>=3)return json({error:'group_limit'},409)
   const now=Math.floor(Date.now()/1000)
@@ -609,8 +662,54 @@ async function groupsApi(r,env,deps){
  if(body.action==='get'){
   if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
   const snapshot=await groupSnapshot(db,accountId,body.groupId)
-  if(!snapshot)return json({},403)
-  return json({...snapshot,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  if(snapshot)return json({...snapshot,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const group=(await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE id=?',[body.groupId]))[0]
+  if(!group||group.visibility!=='public')return json({},403)
+  return json({group:publicGroupMeta(group),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='discover'){
+  const q=typeof body.q==='string'?body.q.trim():''
+  if(q.length>40)return json({},400)
+  const category=groupCategories.has(body.category)?body.category:null
+  if(body.category!=null&&body.category!==''&&!category)return json({},400)
+  const page=Number.isSafeInteger(body.page)&&body.page>0?body.page:1
+  const pageSize=Number.isSafeInteger(body.pageSize)&&body.pageSize>0?Math.min(body.pageSize,20):10
+  const hasSpace=body.hasSpace===true
+  const where=['visibility=?'],binds=['public']
+  if(q){where.push("name LIKE ? ESCAPE '\\'");binds.push('%'+likeSafe(q)+'%')}
+  if(category){where.push('category=?');binds.push(category)}
+  if(hasSpace)where.push('member_count<capacity')
+  const offset=(page-1)*pageSize
+  const listed=await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE '+where.join(' AND ')+' ORDER BY created DESC, id DESC LIMIT ? OFFSET ?',[...binds,pageSize+1,offset])
+  return json({groups:listed.slice(0,pageSize).map(publicGroupMeta),page,pageSize,hasMore:listed.length>pageSize,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='invite'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const actor=(await groupRows(db,'SELECT role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(actor?.role!=='founder')return json({},403)
+  const existing=(await groupRows(db,'SELECT group_id FROM group_invites WHERE group_id=?',[body.groupId]))[0]
+  if(existing&&body.renew!==true)return json({groupId:body.groupId,active:true,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const now=Math.floor(Date.now()/1000),inviteCode=newInviteCode(),inviteHash=await sha256('odak-invite-v1:'+inviteCode)
+  await db.prepare('INSERT OR REPLACE INTO group_invites(group_id,token_hash,created) VALUES(?,?,?)').bind(body.groupId,inviteHash,now).run()
+  return json({groupId:body.groupId,inviteCode,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='resolveInvite'){
+  const now=Math.floor(Date.now()/1000)
+  if(await inviteLimited(db,accountId,now))return json({error:'invite_limited'},429)
+  const code=typeof body.inviteCode==='string'?body.inviteCode.trim():''
+  if(!code||code.length>64){
+   await noteInviteAttempt(db,accountId,now)
+   return json({error:'invite_invalid'},403)
+  }
+  const hash=await sha256('odak-invite-v1:'+code)
+  const invite=(await groupRows(db,'SELECT group_id FROM group_invites WHERE token_hash=?',[hash]))[0]
+  if(!invite){
+   await noteInviteAttempt(db,accountId,now)
+   return json({error:'invite_invalid'},403)
+  }
+  const group=(await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE id=?',[invite.group_id]))[0]
+  if(!group)return json({},404)
+  return json({group:publicGroupMeta(group),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  return json({},400)
 }

@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — G3 açık/özel grup, davet ve arama (yayın yok)
+
+- Açık grup doğrudan veya yönetici onayıyla katılır. Özel grup keşif ve aramada görünmez; geçerli davet kodu gerekir.
+- Davet yenilenince eski kod kapanır. Kod düz metin saklanmaz. Deneme limiti vardır.
+- Keşif yalnız grup metadata döner; üye adı ve avatarı dışarı çıkmaz. Üretim yayını yok. G4 başlanmadı.
+
 ## 25 Aralık 2026 — G2 grup oluşturma ve sınırlar (yayın yok)
 
 - Grup oluşturma kurucuyu üye yapar. Kullanıcı en fazla 3 grupta olabilir; kapasite 8/16/24/32/48/64.

@@ -192,7 +192,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G3 — Açık/özel gruplar, katılım yöntemi, davet ve arama
 - **Bağımlılık:** G2.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Açık grup doğrudan veya onaylı katılır. Özel grup keşif/aramada yok; yalnız geçerli davet kodu ile açılır. Yenilemede eski kod kapanır. Davet denemesi 8/15 dk. Arama parametreli ve sayfalı; dışarıya yalnız grup metadata. Yerel Node 24 `npm test` 123/123. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G4 başlanmadı.
 - **Kabul:** Açık grup doğrudan/onay seçenekli; özel grup keşfette yok; kod/bağlantı yenilenince eskisi kapanır; davet deneme limiti, güvenli arama, sayfalama ve dışarıya yalnız grup metadata.
 
 ### G4 — Gruplarım, oluşturma akışı ve detay iskeleti
