@@ -1,6 +1,6 @@
 # Odak — geliştirme yol haritası
 
-**Durum: 24 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.8.2) farklı kavramlardır.
+**Durum: 24 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.8.3) farklı kavramlardır.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
@@ -9,6 +9,7 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Altyapı, Firebase hesap akışı, otomatik bulut eşitlemesi, cihazda çevrimdışı açılış ve beş ana menü canlıda.
 - Kaynaklar, konu listesi ve tekrarlar için ilk geliştirme uygulandı; **bu sistemler henüz bitmiş değil**.
 - **Aktif aşama: Kaynaklar ve tekrarlar.** Kullanım akışları yeterince iyi hale gelmeden kronometreye geçilmeyecek.
+- 8.8.3 ile görev ayrıntıları ve planlayıcı kartları iyileştirildi, taşıma ekranı dar ekranlara uyarlandı.
 - 8.8.2 ile test seçimi görev açıklamasını koruyor. Oturum sonunda üç ders öne çıkıyor. İstatistiklerde ders dağılımı oturumların üstünde.
 - 8.8.1 ile görevlerde bitirilen testler kaynağa işleniyor. Bağlantı durumu Hesabım içinde ve uzun kesinti sonrası yeniden bağlanma otomatik.
 - 8.8.0 ile Bugün ekranı sadeleşti. Oturum sonunda yalnız ders seçiliyor. Testli görevlerde her test tek tek işaretleniyor.

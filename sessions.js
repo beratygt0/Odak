@@ -318,6 +318,26 @@ function setTaskTest(task,i,n){
  if(wasDone&&!task.done)dropRepeat(task)
  return true
 }
+function completeTaskTests(t){
+ if(t.done||!taskProgress(t).total)return false
+ for(const pick of t.picks){
+  const checks=checkedTests(t,pick)
+  const missing=pick.marks.filter(n=>!checks.has(n))
+  pick.checked=[...new Set(pick.marks)].sort((a,b)=>a-b)
+  if(missing.length)applyTaskMarks(db,t,pick,missing,true)
+ }
+ t.sourceApplied=true
+ updateTaskProgress(t)
+ if(t.done)spawnRepeat(t)
+ return t.done
+}
+function completeTask(key){
+ const t=db.tasks.find(x=>x.id===key)
+ if(!t||t.done)return
+ if(!taskProgress(t).total)return act('toggle',key)
+ if(!completeTaskTests(t))return
+ dlg.close();save();render();toast('Görev tamamlandı')
+}
 function toggleTaskTest(key,i,n){
  const t=db.tasks.find(x=>x.id===key)
  if(!t)return
@@ -359,19 +379,21 @@ function openTask(id){
  const book=oneBook(t.bookId),tests=taskProgress(t).total
  const desc=taskDescription(t),source=tests?'':taskDetail(t,false)
  const meta=[fmt(t.d,{weekday:'short',day:'numeric',month:'long',year:'numeric'}),taskTime(t.min),repeatLabel(t.repeat)].filter(Boolean)
- dlg.innerHTML=title(t.done?'Tamamlandı':'Görev ayrıntıları',icon('close','close','Kapat'))+`<div class="task-sheet">
+ const action=t.done?btn('close','Bitti','soft task-finish'):btn('complete-task:'+id,ic('check')+'Tamamla','primary task-finish')
+ dlg.innerHTML=title(t.done?'Tamamlandı':'Görev ayrıntıları',action)+`<div class="task-sheet">
   <div class="left">${tile(t.s)}<div class="grow"><b>${esc(subjects[t.s])}</b><small>${esc(meta.join(' · '))}</small></div></div>
   ${desc?'<div class="task-desc">'+esc(desc)+'</div>':''}
   ${source&&source!==desc?'<small class="task-desc">'+esc(source)+'</small>':''}
   ${tests?taskChecklist(t,book):''}
-  <div class="task-actions">${btn('task:'+id,ic('edit')+'Düzenle')}${t.done?'':btn('move-task:'+id,ic('calendar')+'Başka güne taşı')}${tests?'':btn('toggle:'+id,t.done?'Geri al':ic('check')+'Tamamla','primary')}</div></div>`
+  <div class="task-actions">${btn('task:'+id,ic('edit')+'Düzenle')}${t.done?'':btn('move-task:'+id,ic('calendar')+'Başka güne taşı')}${!tests&&t.done?btn('toggle:'+id,'Geri al'):''}</div>
+  ${t.done?'':btn('close','Kapat','text task-dismiss')}</div>`
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
 function moveTask(id){
  const t=db.tasks.find(x=>x.id===id)
  if(!t||t.done)return
- modal('Başka güne taşı',field('Yeni gün','d',t.d,'date','required min="2020-01-01" max="2099-12-31"'),f=>{
+ modal('Başka güne taşı',`<div class="move-task-summary"><b>${dot(t.s)}${esc(taskTitle(t))}</b><small>${esc(taskDetail(t))}</small></div><div class="move-task-date">${field('Yeni gün','d',t.d,'date','required min="2020-01-01" max="2099-12-31"')}</div>`,f=>{
   if(!moveTaskTo(t.id,f.d,false))return error('Bu görevi o güne taşıyamadım.')
   return 'Görev taşındı'
  },'','Taşı')

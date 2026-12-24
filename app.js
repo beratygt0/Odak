@@ -135,14 +135,17 @@ function task(t){
  const description=taskDescription(t)
  const detail=total?[book?.name||t.src,...new Set(topics)].filter(Boolean).join(' · '):taskDetail(t,false)
  const progress=total&&!t.done?'<span class="task-remaining">'+esc(taskRemaining(t,book,count,total))+'</span>':''
- const movable=page==='planlayici'&&!t.done
+ const inPlanner=page==='planlayici',movable=inPlanner&&!t.done
+ const pickDetails=inPlanner&&total?t.picks.map(p=>taskPickText(p,book,t)).filter(Boolean):[]
+ const source=inPlanner&&total?book?.name||t.src:detail
  const meta=[time&&ic('clock')+time,t.repeat&&ic('tekrarlar')+esc(repeatLabel(t.repeat)),t.d!==now()&&(page!=='planlayici'||t.d!==planDate)&&fmt(t.d)].filter(Boolean)
- return `<div class="item row task ${t.done?'done':''}" data-task="${esc(t.id)}" ${movable?'draggable="true"':''}>
+ return `<div class="item row task ${inPlanner?'planner-task ':''}${t.done?'done':''}" data-task="${esc(t.id)}" ${movable?'draggable="true"':''}>
   ${total?'':check('toggle:'+t.id,t)}
   <button type="button" class="task-open" data-act="open-task:${esc(t.id)}">
    ${total?'<span class="task-book">'+ic(t.done?'check':'book')+'</span>':''}
    <span class="grow"><span class="task-heading"><b>${dot(t.s)}${esc(title)}</b>${progress}</span>${description?'<small class="task-note">'+esc(description)+'</small>':''}
-   ${detail&&detail!==description?'<small>'+esc(detail)+'</small>':''}
+   ${source&&source!==description?'<small class="'+(inPlanner?'planner-task-source':'')+'">'+esc(source)+'</small>':''}
+   ${pickDetails.length?'<span class="planner-task-picks">'+pickDetails.map(label=>'<span>'+esc(label)+'</span>').join('')+'</span>':''}
    ${meta.length?'<span class="task-info">'+meta.map(m=>'<span>'+m+'</span>').join('')+'</span>':''}
    ${count&&!t.done?'<span class="task-track" aria-hidden="true"><span style="width:'+100*count/total+'%"></span></span>':''}</span>
   </button>
@@ -166,7 +169,7 @@ function home(){
  const d=now(),t=db.timer,plan=db.tasks.filter(t=>relevant(t.s)),other=db.tasks.filter(t=>!relevant(t.s)&&(!t.done||t.d>=d)),ts=plan.filter(t=>t.d===d),due=reviews().filter(t=>t.d===d),items=[...ts,...due],left=Math.round((date(examDate)-date(d))/86400000)
  return heading('Merhaba, '+db.name,fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),`<div class="left"><button class="tag fire streak-info" type="button" data-act="streak" aria-describedby="streakHelp" title="Seri nasıl işler?">${ic('fire')}<span id="streak">0 gün seri</span>${ic('info')}<span id="streakHelp" hidden>Seri nasıl işler?</span></button><div class="divider"></div><span class="tag" title="TYT · 19 Haziran 2027 | AYT ve YDT · 20 Haziran 2027">${ic('calendar')}${left>0?'YKS’ye '+left+' gün':left===0?'YKS bugün':'YKS · '+fmt(examDate)}</span></div>`)+
  `<section class="hero"><div id="skyArt" aria-hidden="true"></div><div class="watch-label">${ic('clock')}${t.start?'Çalışma sürüyor':active()?'Duraklatıldı':'Kronometre'}</div><div class="digits" id="timer">00:00:00</div><div class="pair">${btn('start',t.start?ic('pause')+'Duraklat':ic('play')+(active()?'Devam et':'Başlat'),'primary')}${active()?btn('finish',ic('stop')+'Bitir','soft'):plus('manual','Süre ekle','soft')}</div></section>
- <div class="grid"><div class="stack"><section class="card">${title('Bugünün planı',plus('task','Görev ekle','text'),items.length?items.filter(t=>t.done).length+' / '+items.length:'')}${(ts.map(task).join('')+due.map(todayReview).join(''))||empty('Bugün için planın yok.')}</section>
+ <div class="grid home-grid"><div class="stack"><section class="card daily-plan">${title('Bugünün planı',plus('task','Görev ekle','text'),items.length?items.filter(t=>t.done).length+' / '+items.length:'')}${(ts.map(task).join('')+due.map(todayReview).join(''))||empty('Bugün için planın yok.')}</section>
  ${otherWork('görevler',other.filter(t=>t.d===d),task)}</div>
  <div class="stack"><section class="card">${title(db.goal?'Günlük hedef':'Bugünkü çalışman',db.goal?icon('goals','edit','Günlük hedefi düzenle'):'')}
  ${db.goal?`<div class="target"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="#323140" stroke-width="10" fill="none"/><g id="arcs"></g></svg><b id="pct"></b></div><div><div class="sub">Çalışılan süre</div><div id="studied" class="amount"></div><div class="sub" style="margin-top:12px">Hedef</div><div class="amount">${duration(db.goal*60000)}</div></div></div>
@@ -324,6 +327,7 @@ function act(a,k,j,index){
  if(a==='day'){selectedDay=k==='clear'||k===selectedDay?'':k;render();if(selectedDay)$('#detail')?.scrollIntoView({block:'nearest'});return}
  if(a==='goals')return openGoals()
  if(a==='open-task')return openTask(k)
+ if(a==='complete-task')return completeTask(k)
  if(a==='move-task')return moveTask(k)
  if(['task','topic','book','manual','settings','test'].includes(a))return edit(a,k)
  if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')

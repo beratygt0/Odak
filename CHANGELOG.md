@@ -2,6 +2,13 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 24 Aralık 2026 — 8.8.3 Görev kartları
+
+- Bugünün planı masaüstünde hedef kartının alt hizasına uzanır.
+- Planlayıcı görevleri kaynak ve test numaralarını gösterir. Fare ve klavye etkileşimi belirginleşti.
+- Görev ayrıntısının sağ üstünde Tamamla düğmesi kalan testleri kaynağa işleyerek görevi bitirir.
+- Görevi taşıma ekranında tarih alanı ve düğme dar ekranlarda sığar.
+
 ## 24 Aralık 2026 — 8.8.2 Görev açıklamaları ve ders seçimi
 
 - Görev açıklaması test seçildikten sonra da düzenlenebilir ve kaydedilir. Bugün, Planlayıcı ve görev ayrıntısında ayrı satırda görünür.
