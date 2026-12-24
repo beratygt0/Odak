@@ -42,7 +42,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |
 | 14 | Gezegen temaları | Deneyim | Üç tema mevcut; geliştirme sırada |
 | 15 | Geri bildirim sistemi | Deneyim | Henüz yok |
-| 16 | Çalışma grupları | Gruplar | Menü boş; G1 prototipi üretim dışı dalda, canlı test ortamı bekliyor |
+| 16 | Çalışma grupları | Gruplar | Menü boş; G1 test ortamı preview D1/DO üzerinde doğrulanıyor |
 
 Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sistemin kapsamı korunmuştur.
 
@@ -90,7 +90,7 @@ Profil, tema, ayarlar, navigasyon ayrıntıları, boş durumlar, erişilebilirli
 
 ### 7 — Gruplar
 
-Menü boş kalır. G0 planı onaylandı. G1 teknik prototip üretim dışı dalda kısmen uygulandı; Pages/Worker test ortamı doğrulaması Cloudflare kimliği bekliyor. Üretim yayını G16 ve ayrı onay ister.
+Menü boş kalır. G0 planı onaylandı. G1 teknik prototip üretim dışı dalda; preview D1 göçü, kota sayaçları ve ayrı SQLite Worker doğrulandı. Üretim yayını G16 ve ayrı onay ister.
 
 ### 8 — Erken erişime hazırlık
 

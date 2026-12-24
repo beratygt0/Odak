@@ -6,7 +6,7 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 
 - Gruplar için eklemeli D1 şeması, Firebase kimlikli `/api/groups` ve ayrı SQLite Durable Object oda prototipi eklendi.
 - Üretim sürümü 8.8.9, `main` ve odak-yks.pages.dev değişmedi. Gruplar menüsü boş.
-- Yerel test 121/121. Canlı test ortamı Cloudflare kimliği nedeniyle doğrulanamadı.
+- Yerel test 121/121. Preview D1 göç tekrarı, kota sayaçları ve `odak-groups-preview` SQLite DO health doğrulandı. Üretim yayını yok.
 
 ## 24 Aralık 2026 — 8.8.9 Planlayıcı tekrarları ve günlük hedef
 

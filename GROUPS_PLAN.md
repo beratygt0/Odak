@@ -182,8 +182,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G1 — Hibrit teknik prototip, eklemeli D1 şeması, kimlik ve minimum grup API
 - **Bağımlılık:** G0.
-- **Durum:** kısmi — 25 Aralık 2026. Dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5), kod commit `db7d5ef`. Yerel Node 24 `npm test` 121/121 geçti. Eklemeli şema, `/api/groups` kimliği, izin varsayılanları, WebSocket üyelik denetimi ve SQLite `GroupRoom` hibernation kodu hazır. Üretim D1/DO bağlanmadı; paket sürümü 8.8.9 kaldı; `main` ve odak-yks.pages.dev güncellenmedi.
-- **Blocker:** 25 Aralık dördüncü devam turunda `whoami` ve D1 listeleme çalıştı (`odak-yks-preview-db`, `odak-yks-db`). Hemen ardından Pages/Worker/D1 sorgu çağrıları `Unauthorized` / kimlik istedi. Üretim D1’e yazılmadı. Pages + ayrı Worker/DO binding, uzak D1 göç tekrarı ve canlı kota ölçümü yapılmadı. G2’ye geçilmedi.
+- **Durum:** doğrulama sürüyor — 25 Aralık 2026. Dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Yerel Node 24 `npm test` 121/121. `odak-yks-preview-db` üzerinde göç iki kez uygulandı; ikinci geçiş `rows_read=0`, `rows_written=0`. Boş `group_profiles` okuması `rows_read=1`, `rows_written=0`. Test Worker `odak-groups-preview` SQLite `GroupRoom` ile ayağa kalktı; `/health` `odak-groups-v1` döndü. Pages preview’a `GROUPS` bağlandı. Üretim D1/DO, `main` ve odak-yks.pages.dev değişmedi; `/api/groups` üretimde 404.
 - **Kabul:** Pages + ayrı Worker/DO binding ve SQLite/hybrid dağıtım yolu, Hibernation ve Free desteği test ortamında doğrulanır; üretim D1/DO bağlanmaz. API ve WebSocket kimlik doğrulaması, izin bazlı veri modeli, göç tekrar testi, D1 sayaçları ve temel kota ölçümü çalışır. Prototip Free ile mümkün değilse ilerlemeden Berat'a alternatif sun.
 
 ### G2 — Oluşturma, üç grup ve kapasite sınırı
