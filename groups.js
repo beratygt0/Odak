@@ -57,7 +57,7 @@ function groupsHomeView(){
 }
 function groupCard(group){
  return '<button type="button" class="card group-card" data-act="groups-open:'+esc(group.id)+'">'+
-  groupIcon(group.iconKey)+'<div><b>'+esc(group.name)+'</b><small>'+esc(String(group.memberCount))+' üye · '+esc(groupRole(group.role))+' · '+esc(groupAccessLabel(group))+'</small>'+
+  groupIcon(group.iconKey)+'<div class="grow"><b>'+esc(group.name)+'</b><small>'+esc(String(group.memberCount))+' üye · '+esc(groupRole(group.role))+' · '+esc(groupAccessLabel(group))+'</small>'+
   (group.description?'<small class="group-desc">'+esc(group.description)+'</small>':'')+'</div></button>'
 }
 function iconPicker(selected='default'){
@@ -95,7 +95,7 @@ function groupsDetailView(){
  if(!detail)return '<section class="card"><p>Grup yükleniyor…</p></section>'
  const group=detail.group
  const members=detail.members||[]
- const room=members.length?members.map(m=>m.blocked?'<article class="card group-member"><b>Engelli üye</b></article>':'<article class="card group-member'+(m.status==='studying'?' studying':'')+'">'+renderAvatar(m.avatarKey)+'<div><b>'+esc(m.nickname||'Üye')+'</b><small>'+esc(groupRole(m.role))+' · '+groupMemberStatus(m)+'</small><small class="group-today" data-today="'+esc(String(m.todayMs||0))+'" data-start="'+(m.status==='studying'&&m.live?.start?esc(String(m.live.start)):'')+'">Bugün '+duration(groupTodayMs(m))+'</small></div>'+(detail.me?.memberId!==m.memberId?btn('groups-report-member:'+m.memberId,'Bildir')+btn('groups-block:'+m.memberId,'Engelle'):'')+'</article>').join(''):'<p>Üye listesi yok.</p>'
+ const room=members.length?members.map(m=>m.blocked?'<article class="card group-member"><b>Engelli üye</b></article>':'<article class="card group-member'+(m.status==='studying'?' studying':'')+'">'+renderAvatar(m.avatarKey)+'<div class="grow"><b>'+esc(m.nickname||'Üye')+'</b><small>'+esc(groupRole(m.role))+' · '+groupMemberStatus(m)+'</small><small class="group-today" data-today="'+esc(String(m.todayMs||0))+'" data-start="'+(m.status==='studying'&&m.live?.start?esc(String(m.live.start)):'')+'">Bugün '+duration(groupTodayMs(m))+'</small></div>'+(detail.me?.memberId!==m.memberId?'<div class="group-member-actions">'+btn('groups-report-member:'+m.memberId,'Bildir')+btn('groups-block:'+m.memberId,'Engelle')+'</div>':'')+'</article>').join(''):'<p>Üye listesi yok.</p>'
  return '<div class="group-list"><section class="card group-hero">'+groupIcon(group.iconKey)+'<div><h2>'+esc(group.name)+'</h2><p>'+esc(String(group.memberCount))+' üye · '+esc(groupAccessLabel(group))+'</p></div></section>'+
   (group.description?'<section class="card"><p class="group-desc">'+esc(group.description)+'</p></section>':'')+
   room+'</div>'+

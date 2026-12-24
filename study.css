@@ -610,8 +610,8 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 .group-tabs{margin:0 0 16px}
 .group-list{display:grid;gap:12px;margin:0 0 16px}
 .group-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.group-card{display:flex;gap:14px;align-items:center;width:100%;text-align:left}
-.group-card .grow{flex:1;min-width:0}
+.group-card,button.group-card{display:flex;gap:14px;align-items:flex-start;justify-content:flex-start;width:100%;text-align:left}
+.group-card .grow{flex:1;min-width:0;text-align:left}
 .group-card small,.group-member small,.muted{display:block;color:var(--muted);margin-top:4px}
 .group-desc{white-space:pre-wrap;overflow-wrap:anywhere}
 .group-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--soft);color:var(--lav);flex:none;font-size:1.15rem}
@@ -622,7 +622,8 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 .group-icon-pick,.group-choice{position:relative}
 .group-icon-pick input,.group-choice input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;min-height:0;padding:0;margin:0;border:0}
 .group-icon-pick.chosen,.group-choice.chosen,.group-icon-pick:has(input:checked),.group-choice:has(input:checked){border-color:var(--lav);background:color-mix(in srgb,var(--lav) 16%,var(--card))}
-.group-member{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.group-member{display:flex;gap:12px;align-items:flex-start;justify-content:flex-start;flex-wrap:wrap}
+.group-member-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .group-member.studying{border-color:var(--lav);box-shadow:0 0 0 1px color-mix(in srgb,var(--lav) 55%,transparent)}
 .group-room{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 #group-create,#group-join,#group-search,#group-profile{display:grid;gap:10px}
@@ -632,7 +633,7 @@ textarea{display:block;width:100%;min-width:0;font:inherit;color:inherit;backgro
 #group-create textarea,#group-settings textarea,#group-announce textarea{min-height:96px;resize:vertical}
 .social-avatar{width:48px;height:48px;color:var(--lav);flex:none}
 .group-profile{display:grid;gap:10px;justify-items:start}
-.group-member{display:grid;gap:6px;justify-items:start;text-align:left}
+.group-member>.grow{display:grid;gap:4px;min-width:0}
 .group-goal{display:grid;gap:6px}
 .group-goal.celebrate{animation:goal-pop .6s ease}
 @media (prefers-reduced-motion:reduce){.group-goal.celebrate{animation:none}}
