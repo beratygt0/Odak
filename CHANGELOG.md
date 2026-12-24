@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — Önizleme giriş düzeltmesi (yayın yok)
+
+- Önizleme girişindeki `storage_unavailable` hatası, preview ortamında eksik `ODAK_DATA_KEY_1` yüzündendi.
+- Preview’a üretimden ayrı Secret eklendi. Üretim D1, `main` ve odak-yks.pages.dev değişmedi.
+
 ## 25 Aralık 2026 — G15 önizleme ve kabul testi (yayın yok)
 
 - İzole önizleme dalda yayınlandı. Üretim D1/DO ve odak-yks.pages.dev değişmedi.
