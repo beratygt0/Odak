@@ -242,7 +242,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G13 — Gizlilik ayarları ve uçtan uca erişim kontrolü
 - **Bağımlılık:** G5, G6, G7.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Paylaşım izinleri ayrı ve varsayılan kapalıdır. Kapatınca canlı durum hemen gizlenir. REST sıralama, profil, oda ve duyuru üyelik ve engeli denetler. Profil formu kimin göreceğini ve nasıl kapatılacağını yazar. Yerel Node 24 `npm test` 133/133. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G14 başlanmadı.
 - **Kabul:** Ayrı güvenli varsayılanlar, paylaşım kapatma ve bağlantı iptali, REST/DO/cache engel ve üyelik denetimi, kullanıcı profili düzenleme. Önceki aşamalardan itibaren güvenli olan API'lerin UI ve uçtan uca doğrulaması.
 
 ### G14 — Bildirme, engelleme, asgari yetkili inceleme

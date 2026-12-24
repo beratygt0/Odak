@@ -602,6 +602,27 @@ async function publishPresence(env,accountId,body){
  }
  return json({ok:true,serverTime:updatedAt,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
 }
+async function refreshSharedPresence(env,accountId){
+ const profile=await ensureProfile(env.DB,accountId)
+ const groups=await groupRows(env.DB,'SELECT group_id,member_id FROM group_members WHERE account_id=?',[accountId])
+ const updatedAt=Date.now()
+ for(const row of groups){
+  if(!env.GROUPS)continue
+  const room=groupRoomFor(env,row.group_id)
+  if(!profile.share_live){
+   await room.fetch('https://odak.internal/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:row.member_id,status:'idle',start:0,lesson:null,updatedAt,eventId:'revoke-'+updatedAt})})
+  }
+  const members=await groupRows(env.DB,'SELECT account_id,member_id FROM group_members WHERE group_id=?',[row.group_id])
+  const presence=await readRoomPresence(env,row.group_id)
+  for(const viewer of members){
+   const snapshot=await groupSnapshot(env.DB,viewer.account_id,row.group_id)
+   if(!snapshot)continue
+   applyLivePresence(snapshot,await groupLiveRows(env.DB,row.group_id),presence,viewer.account_id,updatedAt)
+   const target=snapshot.members.find(m=>m.memberId===row.member_id)
+   try{await room.fetch('https://odak.internal/deliver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:viewer.member_id,payload:{type:'presence',groupId:row.group_id,member:target,serverTime:updatedAt}})})}catch{}
+  }
+ }
+}
 function cleanNickname(value){
  if(value==null||value==='')return ''
  if(typeof value!=='string')return null
@@ -882,10 +903,17 @@ async function groupsApi(r,env,deps){
   if(!membership)return json({},403)
   const range=periodRange(period)
   const members=await groupRows(db,'SELECT m.member_id,m.account_id,m.joined,p.nickname,p.avatar_key,p.share_rank,p.share_profile FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[body.groupId])
+  const blocks=await groupRows(db,'SELECT blocker_account_id,blocked_account_id FROM group_blocks WHERE blocker_account_id=? OR blocked_account_id=?',[accountId,accountId])
+  const blocked=new Set()
+  for(const row of blocks){
+   if(row.blocker_account_id===accountId)blocked.add(row.blocked_account_id)
+   if(row.blocked_account_id===accountId)blocked.add(row.blocker_account_id)
+  }
   const presence=body.activeOnly?await readRoomPresence(env,body.groupId):{}
   const rows=[]
   for(const member of members){
    const self=member.account_id===accountId
+   if(!self&&blocked.has(member.account_id))continue
    if(!self&&!member.share_rank)continue
    if(body.activeOnly){
     const live=presence[member.member_id]
@@ -950,6 +978,7 @@ async function groupsApi(r,env,deps){
   const next={live:flag(body.live),lesson:flag(body.lesson),profile:flag(body.profile),subjects:flag(body.subjects),rank:flag(body.rank),goal:flag(body.goal)}
   if(Object.values(next).some(v=>v===null))return json({},400)
   noteGroupMeta(await db.prepare('UPDATE group_profiles SET share_live=?,share_lesson=?,share_profile=?,share_subjects=?,share_rank=?,share_goal=?,updated=? WHERE account_id=?').bind(next.live,next.lesson,next.profile,next.subjects,next.rank,next.goal,Math.floor(Date.now()/1000),accountId).run())
+  await refreshSharedPresence(env,accountId)
   return json({profile:publicProfile(await ensureProfile(db,accountId)),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='presence')return publishPresence(env,accountId,body)

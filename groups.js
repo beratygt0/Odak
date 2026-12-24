@@ -147,6 +147,7 @@ function groupsProfileForm(){
  return '<section class="card group-profile">'+renderAvatar(profile.avatarKey)+'<form id="group-profile"><label>Takma ad<input name="nickname" maxlength="24" value="'+esc(profile.nickname||'')+'"></label>'+
   '<label>Avatar anahtarı<input name="avatarKey" maxlength="24" value="'+esc(profile.avatarKey||'default')+'"></label>'+
   '<p class="muted">Kişisel hesap adın, e-postan ve fotoğrafın buraya aktarılmaz. Bilinmeyen avatar anahtarı varsayılan baş-omuz simgesine döner.</p>'+
+  '<p class="muted">Paylaşımlar varsayılan kapalıdır ve yalnız ortak grup üyelerine açılır. Kapattığında durum, ders, profil, sıralama ve hedef katkısı hemen gizlenir.</p>'+
   shareToggle('live','Canlı durum',share.live)+shareToggle('lesson','Ders',share.lesson)+shareToggle('profile','Profil ve süreler',share.profile)+
   shareToggle('subjects','Ders dağılımı',share.subjects)+shareToggle('rank','Sıralama',share.rank)+shareToggle('goal','Haftalık hedef',share.goal)+
   '<button class="primary">Kaydet</button></form></section>'

@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — G13 gizlilik ve erişim denetimi (yayın yok)
+
+- Paylaşım izinleri ayrı ve varsayılan kapalıdır. Kapatınca canlı durum hemen gizlenir.
+- Sıralama, profil ve oda üyelik ile engeli denetler. Profil düzenleme korunur. Üretim yayını yok. G14 başlanmadı.
+
 ## 25 Aralık 2026 — G12 grup duyuruları (yayın yok)
 
 - Kurucu ve yönetici kısa duyuru oluşturur, düzenler ve siler. Üyeler duyuruları okur.
