@@ -72,13 +72,21 @@ function groupsDiscoverView(){
   (data.groups.length?data.groups.map(g=>'<article class="card group-card">'+groupIcon(g.iconKey)+'<div><b>'+esc(g.name)+'</b><small>'+esc(g.memberCount+' / '+g.capacity)+' · '+esc(groupCategoriesUi[g.category]||g.category)+'</small><small>'+esc(g.description||'')+'</small></div>'+btn('groups-join-open:'+g.id,g.joinMode==='approval'?'Başvur':'Katıl')+'</article>').join(''):'<section class="card"><p>Açık grup bulunamadı.</p></section>')+
   '<div class="row">'+(data.page>1?btn('groups-page:'+(data.page-1),'Önceki'):'')+(data.hasMore?btn('groups-page:'+(data.page+1),'Sonraki'):'')+'</div>'
 }
+function groupsRankView(){
+ const data=groupState.rank
+ const period=groupState.rankPeriod||'day'
+ const tabs='<div class="left tabs">'+btn('groups-rank:day','Günlük',period==='day'?'chosen':'')+btn('groups-rank:week','Haftalık',period==='week'?'chosen':'')+btn('groups-rank:month','Aylık',period==='month'?'chosen':'')+btn('groups-rank-active',groupState.rankActive?'Aktifler açık':'Aktifler')+'</div>'
+ if(!data)return tabs+'<p>Sıralama yükleniyor…</p>'
+ const rows=(data.rows||[]).map(row=>'<article class="card"><b>'+row.rank+'. '+esc(row.nickname||'Üye')+'</b><small>'+duration(row.ms||0)+(row.self?' · Sen':'')+'</small></article>').join('')
+ return tabs+(data.me?'<p>Sıran: '+data.me.rank+'</p>':'<p>Sıralamaya katılmıyorsun.</p>')+(rows||'<p>Bu dönemde sıralama yok.</p>')
+}
 function groupsDetailView(){
  const detail=groupState.detail
  if(!detail)return '<section class="card"><p>Grup yükleniyor…</p></section>'
  const group=detail.group
  const members=detail.members||[]
  const room=members.length?members.map(m=>m.blocked?'<article class="card group-member"><b>Engelli üye</b></article>':'<button type="button" class="card group-member" data-act="groups-member:'+esc(m.memberId)+'">'+renderAvatar(m.avatarKey)+'<b>'+esc(m.nickname||'Üye')+'</b><small>'+groupMemberStatus(m)+'</small>'+(m.live?.start&&m.status==='studying'?'<small class="group-live" data-start="'+esc(String(m.live.start))+'">'+digital(Math.max(0,Date.now()-m.live.start))+'</small>':'')+(m.live&&m.live.lesson!=null?'<small>Ders paylaşılıyor</small>':'')+'</button>').join(''):'<p>Üye listesi yok.</p>'
- const rank='<p>Sıralama henüz hazır değil. Günlük, haftalık ve aylık görünüm sonra gelecek.</p>'
+ const rank=groupsRankView()
  return '<section class="card">'+groupIcon(group.iconKey)+'<h2>'+esc(group.name)+'</h2><p>'+esc(group.memberCount+' / '+group.capacity)+' üye · Paylaşım açık: '+members.filter(m=>m.status!=='hidden').length+'</p><p>'+esc(group.description||'')+'</p><p>Bugünkü paylaşılan süre: —</p><p>Haftalık hedef yok</p></section>'+
   '<div class="left tabs">'+btn('groups-tab:room','Çalışma odası',groupState.tab==='room'?'chosen':'')+btn('groups-tab:rank','Sıralama',groupState.tab==='rank'?'chosen':'')+'</div>'+
   (groupState.tab==='rank'?rank:'<div class="group-room">'+room+'</div>')+
@@ -104,8 +112,8 @@ function groupsMemberProfileView(){
  const profile=data.profile||{}
  if(!profile.profileShared&&!profile.share)return '<section class="card">'+renderAvatar('default')+'<p>Bu üye profilini paylaşmıyor.</p>'+btn('groups-open:'+groupState.detailId,'Gruba dön')+'</section>'
  return '<section class="card group-profile">'+renderAvatar(profile.avatarKey)+'<h2>'+esc(profile.nickname||'Üye')+'</h2>'+
-  (profile.stats?'<p>Bugün: — · Hafta: — · Ay: —</p><p>Son 7 gün ve süreler sıralama aşamasında dolacak.</p>':'<p>Süre istatistikleri paylaşılmıyor.</p>')+
-  (profile.subjects!==undefined?'<p>Ders dağılımı sonra dolacak.</p>':'<p>Ders dağılımı paylaşılmıyor.</p>')+
+  (profile.stats?'<p>Bugün: '+duration(profile.stats.today||0)+' · Hafta: '+duration(profile.stats.week||0)+' · Ay: '+duration(profile.stats.month||0)+'</p><p>Son 7 gün: '+(profile.stats.last7||[]).map(x=>duration(x.ms||0)).join(' · ')+'</p>':'<p>Süre istatistikleri paylaşılmıyor.</p>')+
+  (profile.subjects!==undefined?'<p>Ders dağılımı: '+esc(Object.entries(profile.subjects||{}).map(([s,ms])=>s+' '+duration(ms)).join(', ')||'yok')+'</p>':'<p>Ders dağılımı paylaşılmıyor.</p>')+
   btn('groups-open:'+groupState.detailId,'Gruba dön')+'</section>'
 }
 async function refreshGroups(){
@@ -114,7 +122,10 @@ async function refreshGroups(){
  if(groupState.offline){groupState.loading=false;render();return}
  try{
   if(groupState.view==='discover')groupState.discover=await groupsApi({action:'discover',q:groupState.q,category:groupState.category,hasSpace:groupState.hasSpace,page:groupState.page,pageSize:10})
-  else if(groupState.view==='detail'&&groupState.detailId)groupState.detail=await groupsApi({action:'get',groupId:groupState.detailId})
+  else if(groupState.view==='detail'&&groupState.detailId){
+   groupState.detail=await groupsApi({action:'get',groupId:groupState.detailId})
+   if(groupState.tab==='rank')groupState.rank=await groupsApi({action:'rank',groupId:groupState.detailId,period:groupState.rankPeriod||'day',activeOnly:!!groupState.rankActive})
+  }
   else if(groupState.view==='profile')groupState.profile=(await groupsApi({action:'profile'})).profile
   else if(groupState.view==='member'&&groupState.detailId&&groupState.memberId)groupState.memberProfile=await groupsApi({action:'memberProfile',groupId:groupState.detailId,memberId:groupState.memberId})
   else groupState.home=await groupsApi({action:'list'})
@@ -179,10 +190,29 @@ function currentPresence(){
  if(active())return {status:'break',start:0,lesson:db.timer.s}
  return {status:'idle',start:0,lesson:null}
 }
+const socialTimer={sessionId:'',timerRun:''}
+async function syncSocialTimer(){
+ if(!db||!navigator.onLine||typeof getFirebaseToken!=='function')return
+ const run=typeof timerIdentity==='function'?timerIdentity(db.timer):''
+ try{
+  if(db.timer.start){
+   if(!socialTimer.sessionId||socialTimer.timerRun!==run){
+    const started=await groupsApi({action:'timerStart',timerRun:run,lesson:db.timer.s})
+    socialTimer.sessionId=started.sessionId;socialTimer.timerRun=run
+   }else await groupsApi({action:'timerResume',sessionId:socialTimer.sessionId})
+  }else if(active()&&socialTimer.sessionId){
+   await groupsApi({action:'timerPause',sessionId:socialTimer.sessionId})
+  }else if(!active()&&socialTimer.sessionId){
+   await groupsApi({action:'timerFinish',sessionId:socialTimer.sessionId})
+   socialTimer.sessionId='';socialTimer.timerRun=''
+  }
+ }catch{}
+}
 async function groupsPresenceChanged(){
  if(!navigator.onLine||typeof getFirebaseToken!=='function')return
  const presence=currentPresence()
  try{await groupsApi({action:'presence',status:presence.status,start:presence.start,lesson:presence.lesson,eventId:id().replace(/-/g,'').slice(0,16)})}catch{}
+ await syncSocialTimer()
  schedulePresenceHeartbeat()
 }
 function schedulePresenceHeartbeat(){
@@ -255,7 +285,9 @@ async function groupsAct(a,k){
  if(a==='groups-view'){groupState.view=k;groupState.page=1;if(k==='home'||k==='discover'||k==='profile')await refreshGroups();else render();return}
  if(a==='groups-member'){groupState.view='member';groupState.memberId=k;await refreshGroups();return}
  if(a==='groups-open'){groupState.view='detail';groupState.detailId=k;groupState.tab='room';await refreshGroups();return}
- if(a==='groups-tab'){groupState.tab=k;render();return}
+ if(a==='groups-tab'){groupState.tab=k;if(k==='rank')await refreshGroups();else render();return}
+ if(a==='groups-rank'){groupState.rankPeriod=k;await refreshGroups();return}
+ if(a==='groups-rank-active'){groupState.rankActive=!groupState.rankActive;await refreshGroups();return}
  if(a==='groups-page'){groupState.page=+k;await refreshGroups();return}
  if(a==='groups-join-open'){
   try{

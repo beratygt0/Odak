@@ -402,6 +402,13 @@ async function groupsSchema(db){
     db.prepare('CREATE INDEX IF NOT EXISTS groups_public_created ON groups(visibility, created)'),
     db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v3',unixepoch())")
    ])
+   let v4
+   try{v4=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v4'").first()}catch{}
+   if(!v4)await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS social_timer_sessions (session_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, timer_run TEXT NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER, paused_ms INTEGER NOT NULL DEFAULT 0, pause_started INTEGER, status TEXT NOT NULL, lesson INTEGER, verified INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, UNIQUE (account_id, timer_run)) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS social_daily (account_id TEXT NOT NULL, day TEXT NOT NULL, ms INTEGER NOT NULL, subjects TEXT NOT NULL DEFAULT \'{}\', PRIMARY KEY (account_id, day)) WITHOUT ROWID'),
+    db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v4',unixepoch())")
+   ])
   })()
   groupsSchemaCache.set(db,promise)
   promise.catch(()=>{if(groupsSchemaCache.get(db)===promise)groupsSchemaCache.delete(db)})
@@ -519,6 +526,75 @@ function sharedProfileView(row,self){
  if(self||share.subjects)out.subjects=null
  return out
 }
+const istanbulDay=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms))
+function istanbulMidnightAfter(ms){
+ const day=istanbulDay(ms)
+ let lo=ms,hi=ms+36*3600000
+ while(hi-lo>500){
+  const mid=Math.floor((lo+hi)/2)
+  if(istanbulDay(mid)===day)lo=mid
+  else hi=mid
+ }
+ return hi
+}
+function periodRange(period,now=Date.now()){
+ const today=istanbulDay(now)
+ if(period==='month')return {start:today.slice(0,8)+'01',end:today}
+ if(period==='week'){
+  const utc=Date.parse(today+'T12:00:00+03:00')
+  const weekday=new Date(utc).getUTCDay()
+  const mondayOffset=weekday===0?6:weekday-1
+  const monday=istanbulDay(utc-mondayOffset*86400000)
+  return {start:monday,end:today}
+ }
+ return {start:today,end:today}
+}
+function last7Days(now=Date.now()){
+ const days=[]
+ for(let i=6;i>=0;i--)days.push(istanbulDay(now-i*86400000))
+ return days
+}
+async function readDaily(db,accountId){
+ return groupRows(db,'SELECT day,ms,subjects FROM social_daily WHERE account_id=?',[accountId])
+}
+function sumDays(rows,start,end,joinedDay){
+ let ms=0
+ const subjects={}
+ for(const row of rows){
+  if(row.day<start||row.day>end)continue
+  if(joinedDay&&row.day<joinedDay)continue
+  ms+=row.ms
+  try{
+   const parsed=JSON.parse(row.subjects||'{}')
+   for(const [k,v] of Object.entries(parsed))subjects[k]=(subjects[k]||0)+Number(v||0)
+  }catch{}
+ }
+ return {ms,subjects}
+}
+async function addVerifiedDaily(db,accountId,start,end,lesson){
+ let t=start
+ while(t<end){
+  const day=istanbulDay(t)
+  const sliceEnd=Math.min(end,istanbulMidnightAfter(t))
+  const ms=Math.max(0,sliceEnd-t)
+  if(ms){
+   const current=(await groupRows(db,'SELECT ms,subjects FROM social_daily WHERE account_id=? AND day=?',[accountId,day]))[0]
+   const subjects=(()=>{try{return JSON.parse(current?.subjects||'{}')}catch{return {}}})()
+   if(Number.isSafeInteger(lesson))subjects[lesson]=(subjects[lesson]||0)+ms
+   noteGroupMeta(await db.prepare('INSERT INTO social_daily(account_id,day,ms,subjects) VALUES(?,?,?,?) ON CONFLICT(account_id,day) DO UPDATE SET ms=social_daily.ms+excluded.ms, subjects=?').bind(accountId,day,ms,JSON.stringify(subjects),JSON.stringify(subjects)).run())
+  }
+  t=sliceEnd
+ }
+}
+async function profileStats(db,accountId,joined){
+ const rows=await readDaily(db,accountId)
+ const joinedDay=joined?istanbulDay(joined*1000):null
+ const today=sumDays(rows,...Object.values(periodRange('day')),joinedDay)
+ const week=sumDays(rows,...Object.values(periodRange('week')),joinedDay)
+ const month=sumDays(rows,...Object.values(periodRange('month')),joinedDay)
+ const last7=last7Days().map(day=>({day,ms:sumDays(rows,day,day,joinedDay).ms}))
+ return {today:today.ms,week:week.ms,month:month.ms,last7,subjects:month.subjects}
+}
 async function groupRows(db,sql,binds){
  const result=await db.prepare(sql).bind(...binds).all()
  noteGroupMeta(result)
@@ -592,7 +668,75 @@ async function groupsApi(r,env,deps){
   if(!target)return json({},403)
   const blocked=(await groupRows(db,'SELECT 1 AS n FROM group_blocks WHERE (blocker_account_id=? AND blocked_account_id=?) OR (blocker_account_id=? AND blocked_account_id=?)',[accountId,target.account_id,target.account_id,accountId]))[0]
   if(blocked&&target.account_id!==accountId)return json({},403)
-  return json({memberId:target.member_id,profile:sharedProfileView(target,target.account_id===accountId),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const self=target.account_id===accountId
+  const profile=sharedProfileView(target,self)
+  if(profile.stats){
+   const stats=await profileStats(db,target.account_id)
+   profile.stats={today:stats.today,week:stats.week,month:stats.month,last7:stats.last7}
+   if(profile.subjects!==undefined)profile.subjects=stats.subjects
+  }else if(profile.subjects!==undefined){
+   profile.subjects=(await profileStats(db,target.account_id)).subjects
+  }
+  return json({memberId:target.member_id,profile,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='timerStart'){
+  const timerRun=typeof body.timerRun==='string'&&body.timerRun.length>=8&&body.timerRun.length<=80?body.timerRun:null
+  if(!timerRun)return json({},400)
+  const existing=(await groupRows(db,'SELECT session_id,started_at,status FROM social_timer_sessions WHERE account_id=? AND timer_run=?',[accountId,timerRun]))[0]
+  if(existing)return json({sessionId:existing.session_id,startedAt:existing.started_at,status:existing.status,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const open=(await groupRows(db,'SELECT session_id FROM social_timer_sessions WHERE account_id=? AND status IN (\'open\',\'paused\')',[accountId]))[0]
+  if(open)return json({error:'session_open'},409)
+  const sessionId=crypto.randomUUID(),startedAt=Date.now()
+  const lesson=Number.isSafeInteger(body.lesson)?body.lesson:null
+  noteGroupMeta(await db.prepare('INSERT INTO social_timer_sessions(session_id,account_id,timer_run,started_at,status,lesson,created) VALUES(?,?,?,?,\'open\',?,?)').bind(sessionId,accountId,timerRun,startedAt,lesson,Math.floor(startedAt/1000)).run())
+  return json({sessionId,startedAt,status:'open',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='timerPause'||body.action==='timerResume'){
+  if(typeof body.sessionId!=='string')return json({},400)
+  const row=(await groupRows(db,'SELECT session_id,status,pause_started,paused_ms FROM social_timer_sessions WHERE session_id=? AND account_id=?',[body.sessionId,accountId]))[0]
+  if(!row)return json({},403)
+  const now=Date.now()
+  if(body.action==='timerPause'&&row.status==='open')noteGroupMeta(await db.prepare('UPDATE social_timer_sessions SET status=\'paused\',pause_started=? WHERE session_id=?').bind(now,row.session_id).run())
+  if(body.action==='timerResume'&&row.status==='paused')noteGroupMeta(await db.prepare('UPDATE social_timer_sessions SET status=\'open\',paused_ms=?,pause_started=NULL WHERE session_id=?').bind(row.paused_ms+(row.pause_started?now-row.pause_started:0),row.session_id).run())
+  return json({sessionId:row.session_id,status:body.action==='timerPause'?'paused':'open',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='timerFinish'){
+  if(typeof body.sessionId!=='string')return json({error:'unverified'},409)
+  const row=(await groupRows(db,'SELECT session_id,started_at,ended_at,paused_ms,pause_started,status,lesson,verified FROM social_timer_sessions WHERE session_id=? AND account_id=?',[body.sessionId,accountId]))[0]
+  if(!row)return json({error:'unverified'},409)
+  if(row.verified)return json({sessionId:row.session_id,verified:true,duplicate:true,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const endedAt=Date.now()
+  let paused=row.paused_ms||0
+  if(row.status==='paused'&&row.pause_started)paused+=endedAt-row.pause_started
+  const activeMs=Math.max(0,endedAt-row.started_at-paused)
+  if(activeMs>12*3600000)return json({error:'session_too_long'},400)
+  await addVerifiedDaily(db,accountId,row.started_at,row.started_at+activeMs,row.lesson)
+  noteGroupMeta(await db.prepare('UPDATE social_timer_sessions SET status=\'done\',ended_at=?,paused_ms=?,pause_started=NULL,verified=1 WHERE session_id=? AND verified=0').bind(endedAt,paused,row.session_id).run())
+  return json({sessionId:row.session_id,verified:true,ms:activeMs,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='rank'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const period=['day','week','month'].includes(body.period)?body.period:'day'
+  const membership=(await groupRows(db,'SELECT member_id FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!membership)return json({},403)
+  const range=periodRange(period)
+  const members=await groupRows(db,'SELECT m.member_id,m.account_id,m.joined,p.nickname,p.avatar_key,p.share_rank,p.share_profile FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[body.groupId])
+  const presence=body.activeOnly?await readRoomPresence(env,body.groupId):{}
+  const rows=[]
+  for(const member of members){
+   const self=member.account_id===accountId
+   if(!self&&!member.share_rank)continue
+   if(body.activeOnly){
+    const live=presence[member.member_id]
+    if(!live||live.status!=='studying'||Date.now()-live.updatedAt>groupLiveTtlMs)continue
+   }
+   const daily=await readDaily(db,member.account_id)
+   const totals=sumDays(daily,range.start,range.end,istanbulDay(member.joined*1000))
+   rows.push({memberId:member.member_id,nickname:self||member.share_profile?member.nickname:'',avatarKey:self||member.share_profile?member.avatar_key:'default',ms:totals.ms,self})
+  }
+  rows.sort((a,b)=>b.ms-a.ms||a.memberId.localeCompare(b.memberId))
+  const ranked=rows.map((row,i)=>({rank:i+1,...row}))
+  return json({period,range,rows:ranked,me:ranked.find(r=>r.self)||null,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='share'){
   const flag=v=>v===true?1:v===false?0:null

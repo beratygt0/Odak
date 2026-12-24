@@ -110,3 +110,26 @@ CREATE TABLE IF NOT EXISTS group_invite_attempts (
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS groups_public_created ON groups(visibility, created);
+
+CREATE TABLE IF NOT EXISTS social_timer_sessions (
+  session_id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  timer_run TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER,
+  paused_ms INTEGER NOT NULL DEFAULT 0,
+  pause_started INTEGER,
+  status TEXT NOT NULL,
+  lesson INTEGER,
+  verified INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL,
+  UNIQUE (account_id, timer_run)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS social_daily (
+  account_id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  ms INTEGER NOT NULL,
+  subjects TEXT NOT NULL DEFAULT '{}',
+  PRIMARY KEY (account_id, day)
+) WITHOUT ROWID;

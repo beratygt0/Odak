@@ -212,7 +212,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G7 — Sıralamalar ve profil istatistikleri
 - **Bağımlılık:** G6.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Günlük/haftalık/aylık sıralama, izinli son 7 gün ve ders dağılımı, yalnız sunucuda başlatılıp bitirilen doğrulanmış süre. Elle kayıt sıralamaya girmez. Hafta pazartesi, ayın ilk günü. `social_daily` hesap başına tek kayıt. Aynı `timer_run` ikinci kez sayılmaz. Yanıtlarda rowsRead/rowsWritten ölçülür. Yerel Node 24 `npm test` 127/127. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G8 başlanmadı.
 - **Kabul:** Günlük/haftalık/aylık, izinli detaylı profil (son 7 gün, ders dağılımı), doğrulanmış tamamlanmış süre; elle kayıt yok; dönem sınırları, üç grupta tek kişisel kayıt, offline ve multi-device dedup. Gerçek okuma/yazma ölçümü.
 
 ### G8 — Haftalık ortak grup hedefi

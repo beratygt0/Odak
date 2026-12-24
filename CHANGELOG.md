@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — G7 sıralama ve profil istatistikleri (yayın yok)
+
+- Günlük, haftalık ve aylık sıralama yalnız doğrulanmış tamamlanmış kronometre süresini kullanır.
+- İzinli profil son 7 gün ve ders dağılımını gösterir. Elle eklenen süre sıralamaya girmez.
+- Aynı oturum iki kez sayılmaz; kişisel gün özeti gruplar arasında kopyalanmaz. Üretim yayını yok. G8 başlanmadı.
+
 ## 25 Aralık 2026 — G6 canlı çalışma odası (yayın yok)
 
 - Tek kronometre olayları izinli grup odalarına gider. İstemci süreyi zaman damgasından hesaplar.
