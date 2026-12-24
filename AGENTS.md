@@ -27,6 +27,7 @@ Bu belge insan ve yapay zekâ geliştiricilerinin ortak başlangıç noktasıdı
 - Kullanıcı metinlerini güvenli DOM veya `esc()` ile işle; SQL parametreleri `.bind()` kullanır. Hesap kimliğini doğrulamadan bulut okuma/yazma yapma.
 - Sırları, tokenları, Firebase parolalarını, gerçek çalışma kayıtlarını veya veritabanı yedeklerini Git'e, çıktılara veya sohbetlere koyma. Testler gerçek hesap verisi yerine sentetik veriler kullanır.
 - Üretim Pages projesini, D1'i veya Firebase yapılandırmasını sıradan görev sırasında silme, sıfırlama, yeniden oluşturma ya da taşıma. 23 Aralık 2026 onaylı tek seferlik packed-v2 D1 temizliği dışında dağıtımda veri sıfırlama yapılmaz. Firebase kimlikleri ayrıca yetkili yönetimden silinir; gerçek durum doğrulanmadan temizlendi denmez.
+- Görev/rutin sıralaması görüntüleme katmanında ders kataloğuna göre yapılır. Ders kimlikleri veya veri kayıtlarının sırası değiştirilmez. Rutin tanımı ve günlük oluşumu mevcut görev şemasındadır; rutinler takvim sayısına girmez. Görev detayındaki Tamam kapatır, Görev Tamamlandı tamamlar.
 - Adlandırılmış işlevler ve mevcut yardımcıları kullan; sırf modernleştirmek için çalışan mimariyi değiştirme. Öğrenciye yönelik özgün, sade tasarımı ve erişilebilirliği koru.
 
 ## 4. Test ve yayın
@@ -35,7 +36,7 @@ Bu belge insan ve yapay zekâ geliştiricilerinin ortak başlangıç noktasıdı
 - Yeni hata senaryosunu mümkün olduğunda otomatik testle yeniden üret. İşlevleri değiştirmeden yalnız doküman güncelleniyorsa bağlantı, doğruluk ve diff kontrolü yeterlidir.
 - Rutin uygulama geliştirmesi doğrudan `main` üzerinden yürür. GitHub Actions testleri başarılı olunca mevcut https://odak-yks.pages.dev adresine dağıtır. Önceki test ortamı şimdilik kullanılmaz; silinmez.
 - Yalnız Markdown değişikliklerinde commit mesajına `[skip ci]` eklenir. Uygulama koduna dokunulmadığında yeni site yayını gerekmez.
-- Geliştirici kod, otomatik test, gerektiğinde hedefli teknik kontrol, dağıtım ve hata düzeltmesini üstlenir. Berat normal sitede gerçek kullanım testini yapar. Kota tüketen tekrarlı tarayıcı incelemeleri ve gereksiz yayınlardan kaçın.
+- Geliştirici kod, otomatik test, gerektiğinde hedefli teknik kontrol, dağıtım ve hata düzeltmesini üstlenir. Berat normal sitede gerçek kullanım testini yapar. Kota tüketen tekrarlı tarayıcı incelemeleri ve gereksiz yayınlardan kaçın. Ürün sahibi yerel testleri açıkça istemezse ek yerel test çalıştırma; otomatik yayın kapısını değiştirme ve atlanan kontrolleri belirt.
 - Başarılı olmayan veya hiç çalıştırılmayan testi başarılı gösterme. Canlı yayın, otomatik test, gerçek cihaz testi ve erken erişim duyurusu ayrı durumlardır.
 - İş sonunda ilgili belgeleri güncelle; durum değiştiyse ROADMAP, ürün davranışı değiştiyse PRODUCT, altyapı değiştiyse ilgili teknik belge ve CHANGELOG. Aynı ayrıntıyı farklı belgelere kopyalama.
 
@@ -47,4 +48,4 @@ Her görev sonunda diff üzerinden değişen davranışları ilgili belgelerle k
 
 Yeni geliştiriciye verilecek başlangıç isteği:
 
-> Odak'ın güncel main dalını aç. AGENTS, DEVIR ve ROADMAP'i oku; görevin ilgili PRODUCT ve teknik bölümlerine bak. Mevcut hesapları, veri uyumluluğunu, sadeliği ve ücretsiz mimariyi koruyarak aktif geliştirmeyi sürdür. Otomatik test ve yetkili dağıtımı üstlen; sonucu ve kalan gerçek kullanım testini doğru bildir.
+> Odak'ın güncel main dalını aç. AGENTS, DEVIR ve ROADMAP'i oku; görevin ilgili PRODUCT ve teknik bölümlerine bak. Mevcut hesapları, veri uyumluluğunu, sadeliği ve ücretsiz mimariyi koruyarak ürün sahibinin güncel talebini gerçekleştir. Otomatik test ve yetkili dağıtımı üstlen; sonucu ve kalan gerçek kullanım testini doğru bildir.

@@ -40,19 +40,25 @@ const activeNav=p=>Object.hasOwn(studySections,p)?'calisma':p
 function studyTabs(p){
  return '<nav class="study-sections" aria-label="Çalışma bölümleri">'+Object.entries(studySections).map(([k,l])=>'<a href="#calisma/'+k+'" '+(p===k?'class="selected" aria-current="page"':'')+'>'+ic(k)+l+'</a>').join('')+'</nav>'
 }
+// Use the curriculum order without changing stored task order or numeric course IDs.
+function tasksBySubject(items){
+ const order=[...common,geometryId,...new Set(Object.values(advanced).flat()),...langs,19]
+ const rank=s=>{const i=order.indexOf(s);return i<0?order.length+Number(s):i}
+ return [...items].sort((a,b)=>rank(a.s)-rank(b.s))
+}
 let planDate=''
 function planner(){
  const focus=planDate||now(),month=calendar(1,focus),plan=db.tasks.filter(t=>regularTask(t)&&relevant(t.s)),other=db.tasks.filter(t=>regularTask(t)&&!relevant(t.s))
  const byDay=new Map()
  for(const t of plan){if(!byDay.has(t.d))byDay.set(t.d,[]);byDay.get(t.d).push(t)}
- const current=byDay.get(focus)||[],overdue=plan.filter(t=>!t.done&&t.d<now()&&t.d!==focus).sort((a,b)=>a.d.localeCompare(b.d))
+ const current=tasksBySubject(byDay.get(focus)||[]),overdue=tasksBySubject(plan.filter(t=>!t.done&&t.d<now()&&t.d!==focus).sort((a,b)=>a.d.localeCompare(b.d)))
  const daysHead=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(d=>'<span class="planner-weekday">'+d+'</span>').join('')
  const blanks='<span aria-hidden="true"></span>'.repeat((date(month.from).getDay()+6)%7)
  const cells=month.dates.map(d=>{
   const items=byDay.get(d)||[],pending=items.filter(t=>!t.done).length
   return `<button type="button" class="planner-day ${d===now()?'today':''} ${d===focus?'selected':''}" data-act="plan-day:${d}" aria-pressed="${d===focus}" aria-label="${esc(fmt(d,{day:'numeric',month:'long',year:'numeric'})+' · '+items.length+' görev, '+pending+' bekleyen')}"><span>${date(d).getDate()}</span>${items.length?'<span class="planner-count '+(pending?'':'complete')+'">'+items.length+'</span>':''}</button>`
  }).join('')
- const routines=routineDays(focus)
+ const routines=tasksBySubject(routineDays(focus))
  return heading('Planlayıcı','Görevlerini güne göre planla.','<div class="planner-add">'+plus('plan-routine','Rutin ekle','soft')+plus('plan-task','Görev ekle')+'</div>')+
   '<div class="grid planner-grid"><section class="card planner-calendar">'+
   '<div class="calendar-nav"><button type="button" class="soft" data-act="plan-shift:-1" aria-label="Önceki ay">‹</button><b>'+esc(month.label)+'</b><button type="button" class="soft" data-act="plan-shift:1" aria-label="Sonraki ay">›</button></div>'+
@@ -62,7 +68,7 @@ function planner(){
   (routines.map(task).join('')||empty('Bu gün için rutin yok.'))+'</section><section class="card">'+title(fmt(focus,{weekday:'long',day:'numeric',month:'long'}),plus('plan-task','Ekle','text'),current.length?current.filter(t=>t.done).length+' / '+current.length:'')+
   (current.map(task).join('')||empty('Bu gün için görev yok.'))+'</section>'+
   (overdue.length?'<section class="card">'+title('Geciken görevler','',overdue.length)+overdue.map(task).join('')+'</section>':'')+
-  otherWork('görevler',other,task)+'</div></div>'
+  otherWork('görevler',tasksBySubject(other),task)+'</div></div>'
 }
 function groupsPage(){return '<div class="heading"><h1>Gruplar</h1></div>'}
 const options=(list,s)=>list.map((x,i)=>`<option value="${i}" ${i===s?'selected':''}>${esc(x)}</option>`).join('')
@@ -157,11 +163,11 @@ function todayReview(r){
  return taskPill(r,['Tekrar',r.name,sourceLabel(r)],'topic:'+r.id,'mark:'+r.id+':'+r.d)
 }
 function home(){
- const d=now(),t=db.timer,plan=db.tasks.filter(t=>regularTask(t)&&relevant(t.s)),other=db.tasks.filter(t=>regularTask(t)&&!relevant(t.s)&&(!t.done||t.d>=d)),ts=[...routineDays(d),...plan.filter(t=>t.d===d)],due=reviews().filter(t=>t.d===d),items=[...ts,...due],left=Math.round((date(examDate)-date(d))/86400000)
+ const d=now(),t=db.timer,plan=db.tasks.filter(t=>regularTask(t)&&relevant(t.s)),other=db.tasks.filter(t=>regularTask(t)&&!relevant(t.s)&&(!t.done||t.d>=d)),ts=[...routineDays(d),...plan.filter(t=>t.d===d)],due=reviews().filter(t=>t.d===d),items=tasksBySubject([...ts,...due]),left=Math.round((date(examDate)-date(d))/86400000)
  return heading('Merhaba, '+db.name,fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),`<div class="left"><button class="tag fire streak-info" type="button" data-act="streak" aria-describedby="streakHelp" title="Seri nasıl işler?">${ic('fire')}<span id="streak">0 gün seri</span>${ic('info')}<span id="streakHelp" hidden>Seri nasıl işler?</span></button><div class="divider"></div><span class="tag" title="TYT · 19 Haziran 2027 | AYT ve YDT · 20 Haziran 2027">${ic('calendar')}${left>0?'YKS’ye '+left+' gün':left===0?'YKS bugün':'YKS · '+fmt(examDate)}</span></div>`)+
  `<section class="hero"><div id="skyArt" aria-hidden="true"></div><div class="watch-label">${ic('clock')}${t.start?'Çalışma sürüyor':active()?'Duraklatıldı':'Kronometre'}</div><div class="digits" id="timer">00:00:00</div><div class="pair">${btn('start',t.start?ic('pause')+'Duraklat':ic('play')+(active()?'Devam et':'Başlat'),'primary')}${active()?btn('finish',ic('stop')+'Bitir','soft'):plus('manual','Süre ekle','soft')}</div></section>
- <div class="grid home-grid"><div class="stack"><section class="card daily-plan">${title('Bugünün planı',plus('task','Görev ekle','text'),items.length?items.filter(t=>t.done).length+' / '+items.length:'')}${(ts.map(task).join('')+due.map(todayReview).join(''))||empty('Bugün için planın yok.')}</section>
- ${otherWork('görevler',other.filter(t=>t.d===d),task)}</div>
+ <div class="grid home-grid"><div class="stack"><section class="card daily-plan">${title('Bugünün planı',plus('task','Görev ekle','text'),items.length?items.filter(t=>t.done).length+' / '+items.length:'')}${items.map(t=>due.includes(t)?todayReview(t):task(t)).join('')||empty('Bugün için planın yok.')}</section>
+ ${otherWork('görevler',tasksBySubject(other.filter(t=>t.d===d)),task)}</div>
  <div class="stack"><section class="card">${title(db.goal?'Günlük hedef':'Bugünkü çalışman',db.goal?icon('goals','edit','Günlük hedefi düzenle'):'')}
  ${db.goal?`<div class="target"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="#323140" stroke-width="10" fill="none"/><g id="arcs"></g></svg><b id="pct"></b></div><div><div class="sub">Çalışılan süre</div><div id="studied" class="amount"></div><div class="sub" style="margin-top:12px">Hedef</div><div class="amount">${duration(db.goal*60000)}</div></div></div>
  <div id="ring-list"></div><div class="foot row"><span class="left">${ic('clock')}Kalan süre</span><b id="remain"></b></div>`:`<div class="daily-empty"><span class="tile">${ic('clock')}</span><div class="grow"><span id="studied" class="amount"></span><small>Çalışılan süre</small></div>${btn('goals','Süre hedefi belirle','text')}</div>`}</section></div></div>`

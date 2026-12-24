@@ -1,6 +1,6 @@
 # Odak — geliştirici devri
 
-24 Aralık 2026 itibarıyla başlangıç referansı: uygulama 8.8.4. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
+24 Aralık 2026 itibarıyla başlangıç referansı: uygulama 8.8.5. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
 
 ## İlk okumada
 
@@ -23,7 +23,7 @@
 | Tekrar ve oturum | sessions.js, app.js, lessons.js, resources.js |
 | Deneme | exams.js, analytics.js |
 | Kronometre, hedef, seri | app.js, sessions.js, analytics.js, theme.js |
-| Planlayıcı | app.js, sessions.js |
+| Planlayıcı, görevler ve rutinler | app.js, sessions.js, lessons.js, study.css, sync.js |
 | Profil ve görünüm | profile.js, theme.js, app.css, study.css |
 | Hesap ve çevrimdışı | auth.js, offline.js, sync.js, _worker.js |
 | Eşitleme | sync.js, _worker.js, realtime/worker.mjs |
@@ -34,7 +34,7 @@ Bu liste başlangıç noktasıdır; çağrı ve veri bağımlılıklarını kodd
 
 ## Şimdi yapılacak iş
 
-Kaynaklar, konu listesi ve tekrarlar aktif aşamadır. Önce mevcut akışları incele ve ürün sahibiyle belirlenen iyileştirmeleri uygula. Ardından denemeler, kronometre/hedef/seri, planlama, istatistik, profil/tema/geri bildirim, en son gruplar. Gruplar şimdilik boş kalır. Yol haritasındaki açık maddeler otomatik olarak tamamlanmış sayılmaz.
+8.8.5 ile görev/rutin düzenlemeleri devralmaya hazırdır. Son kullanıcı talebi ders bazlı sıralamaydı: Bugün görev, rutin ve tekrarları birlikte; Planlayıcı her kutuyu ayrı sıralar. Rutinler günlük bağımsız ilerler ve takvimdeki görev sayısını değiştirmez. Kaynak test işaretleriyle görev işaretleri arasındaki mevcut bağlantıyı ve güvenli geri almayı koru. Görev ayrıntısındaki Tamam yalnızca kapatır; Görev Tamamlandı ayrı eylemdir. Önce ürün sahibinin son geri bildirimini al; açık yol haritası maddelerini kendiliğinden tamamlanmış sayma. Gruplar en son, şimdilik boş.
 
 ## Korunacak altyapı
 
@@ -42,8 +42,8 @@ Mevcut odak-yks.pages.dev adresi, Cloudflare Pages ve D1, Firebase Authenticatio
 
 ## Açık doğrulamalar
 
-Fiziksel iPhone alt menü ve Google giriş dönüşü, uzun süre kapalı PWA, çoklu cihaz ve çevrimdışı eşitleme, gerçek CPU/kota ölçümü ve felaket kurtarma denemesi henüz tamamlanmış kabul edilmez. Önceki otomatik test ve yayın kanıtı DEPLOYMENT.md içindedir. Yeni görevde gerekli testleri çalıştır; yalnız belge değişikliğinde diff ve bağlantı kontrolü yap, [skip ci] kullan.
+Fiziksel iPhone alt menü ve Google giriş dönüşü, uzun süre kapalı PWA, çoklu cihaz ve çevrimdışı eşitleme, gerçek CPU/kota ölçümü ve felaket kurtarma denemesi henüz tamamlanmış kabul edilmez. 8.8.4 için 117/117 otomatik test, dar ekran simülasyonları ve canlı yayın doğrulandı. 8.8.5 için ürün sahibinin talebiyle ek yerel test çalıştırılmadı. Yayın kanıtı DEPLOYMENT.md içindedir. Yeni görevde gerekli testleri çalıştır; yalnız belge değişikliğinde diff ve bağlantı kontrolü yap, [skip ci] kullan.
 
 ## İş teslimi
 
-Değişen dosyaları, davranışı, test sonuçlarını, yayın durumunu, açık riskleri ve ilgili belge güncellemelerini bildir. Kod ile belge çelişkisini sessizce bırakma. Önceki sohbetlere veya belirli bir AI aboneliğine ihtiyaç duyulmaz.
+Değişen dosyaları, davranışı, test sonuçlarını, yayın durumunu, açık riskleri ve ilgili belge güncellemelerini bildir. Kod ile belge çelişkisini sessizce bırakma. Önceki sohbetlere veya belirli bir AI aboneliğine ihtiyaç duyulmaz. Depo: beratygt0/Odak, dal: main. Yeni ajan yalnız ilgili dosyaları okuyarak çalışabilir; kullanıcı verilerine veya üretim sırlarına ihtiyaç duymaz.

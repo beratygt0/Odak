@@ -26,11 +26,11 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | --- | --- |
 | `index.html` | HTML kabuğu, giriş/içerik, üst-alt menü, dialog, PWA meta ve betik sırası |
 | `startup.js` | Uzayan ilk açılışta Türkçe yeniden dene; oturum veya kayıt temizlemez |
-| `app.js` | Bellekteki db, seed, ortak yardımcılar, zaman, rota/render/tick, Bugün, planlayıcı, görev/tekrar işareti, legacy valid |
+| `app.js` | Bellekteki db, seed, ortak yardımcılar, zaman, rota/render/tick, Bugün, planlayıcı, ders bazlı görev/rutin/tekrar sıralaması ve işareti, legacy valid |
 | `profile.js` | Profil, puan türü, program, hedef formu ve upgrade/migrasyon |
 | `lessons.js` | Sabit ders kimlikleri, katalog, ders renkleri, kaynak seçici, manuel süre, konu araması |
 | `resources.js` | Kaynak oluşturma/düzenleme, hiyerarşi, normalizeBook/recalc, işaretler ve sayfalama |
-| `sessions.js` | Görev düzenleme, kronometre bitirme, çoklu kaynak süreleri, ortak konu alanı/tekrar takvimi |
+| `sessions.js` | Görev ve rutin düzenleme, rutinlerin tarih bazlı görünümü ve eski yinelemelerin geçişi, kronometre bitirme, çoklu kaynak süreleri, ortak konu alanı/tekrar takvimi |
 | `analytics.js` | Günlük özet, seri, hedef, motivasyon ve hafta/ay/gün istatistikleri |
 | `exams.js` | Sınav türleri, soru şemaları, eski TYT uyumu, netler ve deneme trendi |
 | `theme.js` | Gezegen renkleri, ikon, tema meta ve dinamik kronometre sahnesi |

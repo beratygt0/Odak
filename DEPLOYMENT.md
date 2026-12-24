@@ -71,7 +71,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 8.8.4), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 8.8.5), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Özel canlı bağlantı Workerı
 
@@ -101,7 +101,9 @@ Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmak
 
 ## Yayın kanıtı ve sorun çözme
 
-Son doğrulanmış uygulama yayını (23 Aralık 2026): [df7fdc2](https://github.com/beratygt0/Odak/commit/df7fdc23e0062aa55b0659dcac8646ca99d050ec), [Actions 51307635538](https://github.com/beratygt0/Odak/actions/runs/51307635538). Node 24 üzerinde npm test, üretim Pages dağıtımı ve 8.6.5 API sağlık doğrulaması başarılı; preview işi atlandı. Gerçek iPhone doğrulaması bekliyor.
+8.8.4 (24 Aralık 2026): [70f9bf2](https://github.com/beratygt0/Odak/commit/70f9bf2a01e610ef88c30e39936be0de2d6e3c7d), [Actions 51648174807](https://github.com/beratygt0/Odak/actions/runs/51648174807). 117/117 test, üretim yayını ve canlı varlık doğrulaması başarılı; gerçek iPhone testi bekliyor. 8.8.5 için ürün sahibinin talebiyle yerel test çalıştırılmadı; yayın durumu Actions üzerinden doğrulanır.
+
+Önceki doğrulanmış uygulama yayını (23 Aralık 2026): [df7fdc2](https://github.com/beratygt0/Odak/commit/df7fdc23e0062aa55b0659dcac8646ca99d050ec), [Actions 51307635538](https://github.com/beratygt0/Odak/actions/runs/51307635538). Node 24 üzerinde npm test, üretim Pages dağıtımı ve 8.6.5 API sağlık doğrulaması başarılı; preview işi atlandı. Gerçek iPhone doğrulaması bekliyor.
 
 23 Aralık 2026: [8a8f708](https://github.com/beratygt0/Odak/commit/8a8f708c7d5e1b7bf6de35d05939c2cd5f2b6a7b), [Actions 51177863145](https://github.com/beratygt0/Odak/actions/runs/51177863145), 81/81 test ve üretim yayını başarılı; canlı API 8.3 / packed-v2. Her iki ortamın study tablosu 0 kayıt; eski preview insert'leri reddedilir. Firebase Authentication'daki iki eski hesap silindi ve proje kullanıcı listesinin boş olduğu doğrulandı. Gerçek cihaz ve büyük hesap CPU testleri bekliyor.
 

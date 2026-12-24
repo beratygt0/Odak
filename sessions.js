@@ -86,7 +86,7 @@ function migrateTaskRoutines(data){
  }
 }
 function manageRoutines(){
- const rows=db.tasks.filter(t=>t.routine)
+ const rows=tasksBySubject(db.tasks.filter(t=>t.routine))
  dlg.innerHTML=title('Rutinler',btn('close','Tamam','soft task-close'))+
  '<div class="routine-list">'+rows.map(r=>btn('task:'+r.id,
   '<span class="grow"><b>'+esc(taskTitle(r))+'</b><small>'+esc([taskDetail(r),repeatLabel(r.repeat)].filter(Boolean).join(' · '))+'</small></span>'+ic('edit'),'soft routine-edit')).join('')+'</div>'
