@@ -101,7 +101,9 @@ Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmak
 
 ## Yayın kanıtı ve sorun çözme
 
-8.8.4 (24 Aralık 2026): [70f9bf2](https://github.com/beratygt0/Odak/commit/70f9bf2a01e610ef88c30e39936be0de2d6e3c7d), [Actions 51648174807](https://github.com/beratygt0/Odak/actions/runs/51648174807). 117/117 test, üretim yayını ve canlı varlık doğrulaması başarılı; gerçek iPhone testi bekliyor. 8.8.5 için ürün sahibinin talebiyle yerel test çalıştırılmadı; yayın durumu Actions üzerinden doğrulanır.
+8.8.4 (24 Aralık 2026): [70f9bf2](https://github.com/beratygt0/Odak/commit/70f9bf2a01e610ef88c30e39936be0de2d6e3c7d), [Actions 51648174807](https://github.com/beratygt0/Odak/actions/runs/51648174807). 117/117 test, üretim yayını ve canlı varlık doğrulaması başarılı; gerçek iPhone testi bekliyor. 8.8.5 için ürün sahibinin talebiyle yerel test çalıştırılmadı.
+
+Son doğrulanmış yayın, 24 Aralık 2026: [18d04a6](https://github.com/beratygt0/Odak/commit/18d04a68f843d0493945461d1b0d844ff3461b5e), [Actions 51649702135](https://github.com/beratygt0/Odak/actions/runs/51649702135). Otomatik test, üretim Pages dağıtımı ve API 8.8.5 sağlık doğrulaması başarılı. İlk yayın girişimindeki eski sabit sürüm testi paket sürümüne bağlandı.
 
 Önceki doğrulanmış uygulama yayını (23 Aralık 2026): [df7fdc2](https://github.com/beratygt0/Odak/commit/df7fdc23e0062aa55b0659dcac8646ca99d050ec), [Actions 51307635538](https://github.com/beratygt0/Odak/actions/runs/51307635538). Node 24 üzerinde npm test, üretim Pages dağıtımı ve 8.6.5 API sağlık doğrulaması başarılı; preview işi atlandı. Gerçek iPhone doğrulaması bekliyor.
 
