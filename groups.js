@@ -72,7 +72,7 @@ function accessPicker(selected='open'){
  ).join('')+'</div></fieldset>'
 }
 function groupsCreateForm(){
- return '<section class="card"><form id="group-create"><label>Ad<input name="name" maxlength="40" required></label>'+
+ return '<section class="card"><form id="group-create" class="group-form"><label>Ad<input name="name" maxlength="40" required></label>'+
   '<label>Bu gruptaki takma adın<input name="nickname" maxlength="24" required></label>'+
   '<label>Açıklama<textarea name="description" rows="4"></textarea></label>'+
   iconPicker()+accessPicker()+
@@ -80,7 +80,7 @@ function groupsCreateForm(){
 }
 function groupsJoinForm(){
  const target=groupState.joinTarget
- return '<section class="card"><form id="group-join">'+
+ return '<section class="card"><form id="group-join" class="group-form">'+
   (target?'<p>'+esc(target.name)+' grubuna katıl</p>':'<label>Davet kodu<input name="inviteCode" maxlength="64" required></label>')+
   '<label>Bu gruptaki takma adın<input name="nickname" maxlength="24" required></label>'+
   '<button class="primary">'+(target?.joinMode==='approval'?'Başvur':'Katıl')+'</button></form></section>'
@@ -95,10 +95,10 @@ function groupsDetailView(){
  if(!detail)return '<section class="card"><p>Grup yükleniyor…</p></section>'
  const group=detail.group
  const members=detail.members||[]
- const room=members.length?members.map(m=>m.blocked?'<article class="card group-member"><b>Engelli üye</b></article>':'<article class="card group-member'+(m.status==='studying'?' studying':'')+'">'+renderAvatar(m.avatarKey)+'<div class="grow"><b>'+esc(m.nickname||'Üye')+'</b><small>'+esc(groupRole(m.role))+' · '+groupMemberStatus(m)+'</small><small class="group-today" data-today="'+esc(String(m.todayMs||0))+'" data-start="'+(m.status==='studying'&&m.live?.start?esc(String(m.live.start)):'')+'">Bugün '+duration(groupTodayMs(m))+'</small></div>'+(detail.me?.memberId!==m.memberId?'<div class="group-member-actions">'+btn('groups-report-member:'+m.memberId,'Bildir')+btn('groups-block:'+m.memberId,'Engelle')+'</div>':'')+'</article>').join(''):'<p>Üye listesi yok.</p>'
- return '<div class="group-list"><section class="card group-hero">'+groupIcon(group.iconKey)+'<div><h2>'+esc(group.name)+'</h2><p>'+esc(String(group.memberCount))+' üye · '+esc(groupAccessLabel(group))+'</p></div></section>'+
-  (group.description?'<section class="card"><p class="group-desc">'+esc(group.description)+'</p></section>':'')+
-  room+'</div>'+
+ const room=members.length?members.map(m=>m.blocked?'<article class="group-member"><b>Engelli üye</b></article>':'<article class="group-member'+(m.status==='studying'?' studying':'')+'">'+renderAvatar(m.avatarKey)+'<div class="grow"><b>'+esc(m.nickname||'Üye')+'</b><small>'+esc(groupRole(m.role))+' · '+groupMemberStatus(m)+'</small><small class="group-today" data-today="'+esc(String(m.todayMs||0))+'" data-start="'+(m.status==='studying'&&m.live?.start?esc(String(m.live.start)):'')+'">Bugün '+duration(groupTodayMs(m))+'</small></div>'+(detail.me?.memberId!==m.memberId?'<div class="group-member-actions">'+btn('groups-report-member:'+m.memberId,'Bildir','text')+btn('groups-block:'+m.memberId,'Engelle','text')+'</div>':'')+'</article>').join(''):'<p>Üye listesi yok.</p>'
+ return '<section class="card group-room-card"><div class="group-hero">'+groupIcon(group.iconKey)+'<div><h2>'+esc(group.name)+'</h2><p>'+esc(String(group.memberCount))+' üye · '+esc(groupAccessLabel(group))+'</p></div></div>'+
+  (group.description?'<p class="group-desc">'+esc(group.description)+'</p>':'')+
+  '<div class="group-members">'+room+'</div></section>'+
   groupsManageCard()+
   '<div class="group-actions">'+btn('groups-settings',groupState.settings?'Ayarları kapat':'Ayarlar')+btn('groups-report-group','Grubu bildir')+(detail.me?.role!=='founder'?btn('groups-leave','Ayrıl'):'')+btn('groups-view:home','Gruplarım')+'</div>'
 }
@@ -115,7 +115,7 @@ function groupsManageCard(){
  if(detail.transfer?.mine)html+='<section class="card"><p>Kuruculuk sana önerildi.</p>'+btn('groups-transfer-accept','Kabul et','primary')+'</section>'
  if(role==='founder'){
   const group=detail.group
-  html+='<section class="card"><form id="group-settings"><label>Ad<input name="name" maxlength="40" value="'+esc(group.name)+'" required></label>'+
+  html+='<section class="card"><form id="group-settings" class="group-form"><label>Ad<input name="name" maxlength="40" value="'+esc(group.name)+'" required></label>'+
    '<label>Açıklama<textarea name="description" rows="4">'+esc(group.description||'')+'</textarea></label>'+
    iconPicker(group.iconKey)+accessPicker(groupAccessValue(group))+
    '<button class="primary">Ayarları kaydet</button></form>'+
@@ -130,7 +130,7 @@ function groupsManageCard(){
 function groupsAnnounceCard(){
  const data=groupState.announcements
  const rows=(data?.announcements||[]).map(item=>'<article class="card group-announce"><p>'+esc(item.body)+'</p>'+btn('groups-report-announce:'+item.id,'Bildir')+(data.canEdit?btn('groups-announce-edit:'+item.id,'Düzenle')+btn('groups-announce-delete:'+item.id,'Sil'):'')+'</article>').join('')
- return '<div class="group-announces"><b>Duyurular</b>'+(rows||'<p>Duyuru yok.</p>')+(data?.canEdit?'<form id="group-announce"><label>Duyuru<textarea name="body" maxlength="280" required></textarea></label><input type="hidden" name="id" value="'+esc(groupState.announceEdit||'')+'"><button class="primary">'+(groupState.announceEdit?'Güncelle':'Yayınla')+'</button></form>':'')+'</div>'
+ return '<div class="group-announces"><b>Duyurular</b>'+(rows||'<p>Duyuru yok.</p>')+(data?.canEdit?'<form id="group-announce" class="group-form"><label>Duyuru<textarea name="body" maxlength="280" required></textarea></label><input type="hidden" name="id" value="'+esc(groupState.announceEdit||'')+'"><button class="primary">'+(groupState.announceEdit?'Güncelle':'Yayınla')+'</button></form>':'')+'</div>'
 }
 function groupsGoalCard(){
  const data=groupState.goal

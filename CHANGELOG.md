@@ -7,6 +7,7 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 - Gruplar ekranı sadeleştirildi: Profil sekmesi, keşfet filtreleri, kapasite ve 3 grup sınırı kalktı.
 - Keşfet tüm grupları üye sayısına göre listeler. Özel grup davet ister. Takma ad grup bazlıdır.
 - Çalışan üye çerçevesi değişir; süre cihazda akar. Ayarlar ayrı düğmededir. Üretim yayını yok.
+- Açıklama ve duyuru alanları sitenin koyu alan stiline alındı. Grup ekranı tek kartta ad, açıklama ve üye listesini gösterir.
 
 ## 25 Aralık 2026 — Önizleme çalışma alanı kaydı (yayın yok)
 

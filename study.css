@@ -22,7 +22,7 @@ nav .active:after{background:var(--lav)}
 .subject>.ic{color:var(--course)}.subject select{width:auto;max-width:100%}
 .goal-bar{background:var(--tint);border-color:color-mix(in srgb,var(--lav) 15%,var(--surface))}
 .goal-bar:hover{background:var(--soft);border-color:var(--edge)}
-input,select,.tabs,.details{background-color:var(--inset);border-color:var(--edge)}option,optgroup{background:var(--card);color:var(--white)}
+input,select,textarea,.tabs,.details{background-color:var(--inset);border-color:var(--edge);color:var(--white)}option,optgroup{background:var(--card);color:var(--white)}
 label,legend,.tag,.foot b{color:var(--white)}
 .tabs .chosen{color:var(--white)}.bar,.pill{background:var(--soft)}.column:not(:last-child) div{background:color-mix(in srgb,var(--lav) 78%,var(--inset))}.column span{color:var(--focus)}
 :focus-visible{outline-color:var(--focus)}
@@ -616,7 +616,13 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 .group-desc{white-space:pre-wrap;overflow-wrap:anywhere}
 .group-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--soft);color:var(--lav);flex:none;font-size:1.15rem}
 .group-hero{display:flex;gap:14px;align-items:center}
+.group-room-card{display:grid;gap:16px}
+.group-room-card .group-desc{margin:0;color:var(--muted)}
+.group-members{display:grid}
+.group-members .group-member{padding:14px 0;border-top:1px solid var(--border);border-radius:0;background:transparent;box-shadow:none}
+.group-members .group-member.studying{margin:8px 0;padding:14px;border:1px solid var(--lav);border-radius:14px;background:color-mix(in srgb,var(--lav) 10%,var(--card))}
 .group-icons,.group-access{border:0;padding:0;margin:0}
+.group-icons legend,.group-access legend{font-size:.91rem;color:var(--white);margin-bottom:8px;padding:0}
 .group-icons>div,.group-access>div{display:flex;flex-wrap:wrap;gap:8px}
 .group-icon-pick,.group-choice{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:12px;background:var(--inset);cursor:pointer}
 .group-icon-pick,.group-choice{position:relative}
@@ -629,7 +635,7 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 #group-create,#group-join,#group-search,#group-profile{display:grid;gap:10px}
 #group-create,#group-join,#group-settings,#group-announce,#group-goal{display:grid;gap:14px}
 #group-create label,#group-join label,#group-settings label,#group-announce label,#group-goal label{display:grid;gap:6px}
-textarea{display:block;width:100%;min-width:0;font:inherit;color:inherit;background:#12121c;border:1px solid #414053;padding:10px 12px;border-radius:10px}
+textarea,.group-form textarea{display:block;width:100%;min-width:0;font:inherit;color:var(--white);background-color:var(--inset);border:1px solid var(--edge);padding:10px 12px;border-radius:10px;-webkit-appearance:none;appearance:none}
 #group-create textarea,#group-settings textarea,#group-announce textarea{min-height:96px;resize:vertical}
 .social-avatar{width:48px;height:48px;color:var(--lav);flex:none}
 .group-profile{display:grid;gap:10px;justify-items:start}
