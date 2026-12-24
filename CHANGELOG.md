@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 24 Aralık 2026 — 8.8.2 Görev açıklamaları ve ders seçimi
+
+- Görev açıklaması test seçildikten sonra da düzenlenebilir ve kaydedilir. Bugün, Planlayıcı ve görev ayrıntısında ayrı satırda görünür.
+- Oturum sonunda bugünün planı ve son çalışmalar dikkate alınarak üç ders gösterilir. Diğer dersler tek dokunuşla açılır.
+- Günlük, haftalık ve aylık istatistiklerde ders dağılımı çalışma kayıtlarının üstüne taşındı.
+
 ## 24 Aralık 2026 — 8.8.1 Görev ve kaynak ilerlemesi
 
 - Görevde tamamlanan testler kaynağa da işlenir. 8.8.0 sürümünde tek tek işaretlenen testler aktarılır. Geri alırken elle veya başka bir görevde işaretlenmiş testler korunur.

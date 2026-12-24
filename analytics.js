@@ -141,5 +141,5 @@ function stats(){
  <div class="study-plot ${period?'month':'workweek'}">${bars}</div>
  <div class="row auto"><small>Günlük ortalama · ${duration(n/daysPassed)}</small>${next<=now()?btn('shift:reset',period?'Bu aya dön':'Bu haftaya dön','text'):'<small>Çalışma saatleri için bir gün seç.</small>'}</div></section>
  ${chosen?`<div class="row mt" id="detail"><b>${fmt(chosen.d,{day:'numeric',month:'long',weekday:'long'})} · ${duration(chosen.n)}</b>${icon('day:clear','close','Gün filtresini kaldır')}</div>`:''}
- <div class="two mt stats-panels">${chosen?log+distribution:distribution+log}</div>`
+ <div class="stack mt stats-panels">${distribution}${log}</div>`
 }

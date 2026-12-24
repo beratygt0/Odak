@@ -112,8 +112,13 @@ function mergeTask(b,l,r){
  if(sameState(r,b)||sameState(l,r))return copyValue(l)
  // Never attach tests from one book to a different book or subject.
  const row=mergeObject(b,l,r,['s','bookId','src','lineId','lineLabel','picks'])
+ if([b,l,r].some(t=>t.description!=null)){
+  const note=t=>t.description??(t.name===t.src?'':t.name)
+  row.description=mergeValue(note(b),note(l),note(r))
+  row.name=row.description||row.src||row.name
+ }
  if([l,r].some(t=>t.bookId!==b.bookId||t.s!==b.s)){
-  if(row.name===l.src||row.name===r.src)row.name=row.src||row.name
+  if(!row.description&&(row.name===l.src||row.name===r.src))row.name=row.src||row.name
   return row
  }
  row.src=mergeValue(b.src,l.src,r.src)

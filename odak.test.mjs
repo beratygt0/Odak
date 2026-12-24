@@ -1589,7 +1589,7 @@ test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
  assert.equal(health.storage,'packed-v2')
- assert.equal(health.version,'8.8.1');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
+ assert.equal(health.version,'8.8.2');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
  assert.equal((await call({action:'key'},{},tokenA)).status,410)
  const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)
@@ -1803,7 +1803,7 @@ test('Bitir süreyi duraklatır, yalnız ders seçimi oturumu kaydeder',async t=
  c.run('finishTimer()')
  assert.equal(c.run('db.sessions.length'),0)
  assert.equal(c.run('db.timer.start'),0)
- assert.match(c.run('dlg.innerHTML'),/Hangi derse çalıştın/)
+ assert.match(c.run('dlg.innerHTML'),/Ders seç/)
  assert.doesNotMatch(c.run('dlg.innerHTML'),/Kaynak|Tekrar/)
  c.run('const finishedRun=timerIdentity(db.timer)')
  assert.equal(c.run('recordTimer(finishedRun,1)'),true)
@@ -1812,6 +1812,77 @@ test('Bitir süreyi duraklatır, yalnız ders seçimi oturumu kaydeder',async t=
  assert.equal(c.run('db.sessions[0].s'),1)
  assert.ok(c.run('db.sessions[0].ms')>=120000)
 })
+test('Oturum seçicisi bugünkü planı ve son dersleri öne çıkarır, alan dışı dersleri gizler',async t=>{
+ const c=await client(t)
+ const html=c.run(`db=seed();db.track='EA'
+ db.tasks=[{d:now(),s:4},{d:now(),s:4},{d:now(),s:20,done:true},{d:add(now(),1),s:23}]
+ db.sessions=[{s:28},{s:3},{s:1}]
+ finishCourses()`)
+ const [quick,rest]=html.split('<details>')
+ assert.deepEqual([...quick.matchAll(/data-course="(\d+)"/g)].map(m=>+m[1]),[4,3,1])
+ assert.match(rest,/Diğer dersler/)
+ assert.match(rest,/Genel çalışma/)
+ assert.doesNotMatch(html,/AYT Fizik/)
+ assert.equal((html.match(/data-course="4"/g)||[]).length,1)
+ for(const track of ['SAY','SÖZ','EA','TYT','DİL','']){
+  const rendered=c.run('db.track='+JSON.stringify(track)+';finishCourses()')
+  const ids=[...rendered.matchAll(/data-course="(\d+)"/g)].map(m=>+m[1])
+  assert.equal(new Set(ids).size,ids.length)
+  assert.equal(ids.length,c.run('groups().flatMap(g=>g[1]).length+1'))
+ }
+})
+
+test('Ders dağılımı gün, hafta ve ay görünümünde oturumların üstündedir',async t=>{
+ const c=await client(t)
+ c.run("db=seed();db.sessions=[{s:0,d:now(),ms:60000}]")
+ for(const period of [0,1])for(const chosen of [true,false]){
+  const html=c.run('period='+period+';selectedDay='+(chosen?'now()':"''")+';stats()')
+  const chart=html.indexOf(chosen?'Günün ders dağılımı':'Ders dağılımı')
+  assert.ok(chart!==-1&&chart<html.indexOf(chosen?'Çalışma saatleri</h2>':'Oturumlar</h2>'))
+  assert.match(html,/stack mt stats-panels/)
+ }
+})
+
+test('Testli görevin açıklaması formda, listede, ayrıntıda ve yinelemede korunur',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.track='EA'
+ const lineId=id(),bookId=id(),note='Yanlışları <incele>'
+ db.books=[{id:bookId,s:0,name:'Kitap',unit:'test',n:0,total:3,outline:[{id:lineId,name:'Konu',chapter:'',n:0,total:3}]}]
+ const entry={id:id(),name:'Kitap',s:0,src:'Kitap',min:0,d:now(),bookId,done:false,picks:[{lineId,marks:[1,2]}]}
+ db.tasks=[entry]
+ let submitTask
+ modal=(title,html,submit)=>{submitTask=submit}
+ bindTaskDuration=()=>{};sourceWire=()=>{}
+ const fieldStub={value:bookId,options:[{}],addEventListener(){}}
+ const formStub=dlg.querySelector('form')
+ formStub.elements={bookId:fieldStub,s:{...fieldStub,value:'0'},description:{disabled:false}}
+ formStub.classList.add=()=>{}
+ editTask(entry,data=>Object.assign(entry,data),'task:'+entry.id)
+ submitTask({s:'0',d:now(),bookId,description:note,repeat:'day'})
+ openTask(entry.id)`)
+ assert.equal(c.run('formStub.elements.description.disabled'),false)
+ assert.equal(c.run('taskDescription(entry)'), 'Yanlışları <incele>')
+ for(const view of ['home()','planner()','dlg.innerHTML'])assert.match(c.run(view),/Yanlışları &lt;incele&gt;/)
+ assert.equal(c.run('taskDescription(nextTask(entry,id()))'),'Yanlışları <incele>')
+ assert.equal(c.run('valid(db)'),true)
+ c.run("submitTask({s:'0',d:now(),bookId,description:''})")
+ assert.equal(c.run('taskDescription(entry)'),'')
+ assert.doesNotMatch(c.run('task(entry)'),/Yanlışları/)
+ c.run("submitTask({s:'0',d:now(),bookId,description:'Kitap'})")
+ assert.equal(c.run('taskDescription(entry)'),'Kitap')
+})
+
+test('Bir cihazda açıklama düzenlenirken diğerinde test işaretlenebilir',async t=>{
+ const c=await client(t)
+ c.run(`db=seed()
+ const oldTask={id:id(),name:'Kitap',src:'Kitap',bookId:'b',s:0,d:now(),min:0,done:false,picks:[{lineId:'l',marks:[1,2]}]}
+ const changed={...oldTask,name:'Önce çöz',description:'Önce çöz'},progress=cloneState(oldTask)
+ setTaskTest(progress,0,1)
+ const combined=mergeTask(oldTask,changed,progress)`)
+ assert.equal(c.run('taskDescription(combined)'),'Önce çöz')
+ assert.equal(c.run('taskProgress(combined).count'),1)
+})
+
 test('Kaynaklı görev ders adıyla görünür, yineleme sonraki günü açar',async t=>{
  const c=await client(t)
  c.run(`db=seed(); db.tasks=[{id:'11111111-1111-4111-8111-111111111111',name:'345',s:0,d:now(),min:0,done:false,bookId:'book',src:'345',repeat:'day',picks:[{lineId:'line',marks:[1,2]}]}]`)
@@ -1935,7 +2006,7 @@ test('Bugünün planı görevlerle yalnız bugünkü tekrarları birlikte sayar'
  home()`)
  assert.match(html,/Bugünün planı/)
  assert.match(html,/1 \/ 2/)
- assert.match(html,/TYT Matematik<\/b><\/span><small>Denklem çöz/)
+ assert.match(html,/TYT Matematik<\/b><\/span><small class="task-note">Denklem çöz/)
  assert.equal((html.match(/<small>Paragraf<\/small>/g)||[]).length,1)
  assert.match(html,/data-act="streak"/)
  assert.doesNotMatch(html,/id="weekly"|Sıradaki tekrar|Bekleyen tekrarlar|Yarın çalış/)

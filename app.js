@@ -103,6 +103,7 @@ const title=(h,r='',count='')=>`<div class="row title"><div class="left"><h2>${h
 const empty=t=>'<div class="empty">'+esc(t)+'</div>',check=(a,t)=>btn(a,t.done?ic('check'):'','check'+(t.done?' on':''),(t.done?'Geri al · ':'Tamamla · ')+taskTitle(t))
 function taskTitle(t){return subjects[t.s]}
 function taskDescription(t){
+ if(typeof t.description==='string')return t.description
  const book=oneBook(t.bookId)
  return t.name===t.src||t.name===book?.name?'':t.name||''
 }
@@ -113,10 +114,10 @@ function taskPickText(pick,book,t){
  const unit=book?.unit||pick.unit||'test'
  return [line?.flat?'':label,unit[0].toLocaleUpperCase('tr')+unit.slice(1)+' '+selectedRanges(pick.marks||[])].filter(Boolean).join(' · ')
 }
-function taskDetail(t){
+function taskDetail(t,includeDescription=true){
  const book=oneBook(t.bookId),source=book?.name||t.src
  const lines=t.picks?.length?t.picks.map(p=>taskPickText(p,book,t)):[t.lineLabel]
- const desc=taskDescription(t)
+ const desc=includeDescription&&taskDescription(t)
  return [source,...lines,desc&&!lines.includes(desc)&&desc].filter(Boolean).join(' · ')
 }
 function taskTime(min){
@@ -131,7 +132,8 @@ function task(t){
   const line=book?.outline?.find(x=>x.id===p.lineId)
   return line?.flat?'':line?.name||p.label||t.lineLabel
  }).filter(Boolean)
- const detail=total?[book?.name||t.src,...new Set(topics),taskDescription(t)].filter(Boolean).join(' · '):taskDetail(t)
+ const description=taskDescription(t)
+ const detail=total?[book?.name||t.src,...new Set(topics)].filter(Boolean).join(' · '):taskDetail(t,false)
  const progress=total&&!t.done?'<span class="task-remaining">'+esc(taskRemaining(t,book,count,total))+'</span>':''
  const movable=page==='planlayici'&&!t.done
  const meta=[time&&ic('clock')+time,t.repeat&&ic('tekrarlar')+esc(repeatLabel(t.repeat)),t.d!==now()&&(page!=='planlayici'||t.d!==planDate)&&fmt(t.d)].filter(Boolean)
@@ -139,7 +141,8 @@ function task(t){
   ${total?'':check('toggle:'+t.id,t)}
   <button type="button" class="task-open" data-act="open-task:${esc(t.id)}">
    ${total?'<span class="task-book">'+ic(t.done?'check':'book')+'</span>':''}
-   <span class="grow"><span class="task-heading"><b>${dot(t.s)}${esc(title)}</b>${progress}</span>${detail?'<small>'+esc(detail)+'</small>':''}
+   <span class="grow"><span class="task-heading"><b>${dot(t.s)}${esc(title)}</b>${progress}</span>${description?'<small class="task-note">'+esc(description)+'</small>':''}
+   ${detail&&detail!==description?'<small>'+esc(detail)+'</small>':''}
    ${meta.length?'<span class="task-info">'+meta.map(m=>'<span>'+m+'</span>').join('')+'</span>':''}
    ${count&&!t.done?'<span class="task-track" aria-hidden="true"><span style="width:'+100*count/total+'%"></span></span>':''}</span>
   </button>
@@ -222,7 +225,7 @@ function valid(b){
    if(!str(o.id)||!/^[\da-f-]{36}$/.test(o.id)||(list!=='tests'&&!sub(o))||(list!=='books'&&!ok(o.d))||(list!=='sessions'&&!str(o.name)))return false
    if(list==='books'&&!outlineValid(o))return false
    if(list==='books'&&(!pos(o.n)||!pos(o.total)||o.n>o.total||!str(o.unit)||!o.unit))return false
-   if(list==='tasks'&&(!pos(o.min)||!str(o.src)))return false
+   if(list==='tasks'&&(!pos(o.min)||!str(o.src)||o.description!=null&&!str(o.description)))return false
    if(list==='tasks'&&o.repeat!=null&&o.repeat!==''&&!['day','week','biweek','month'].includes(o.repeat))return false
    if(list==='tasks'&&o.picks!=null&&(!Array.isArray(o.picks)||!o.picks.every(pick=>pick&&str(pick.lineId)&&Array.isArray(pick.marks)&&pick.marks.every(n=>pos(n)&&n>0)&&(pick.checked==null||Array.isArray(pick.checked)&&pick.checked.every(n=>pick.marks.includes(n))))))return false
    if(list==='sessions'&&o.subjects!=null&&(!Array.isArray(o.subjects)||!o.subjects.length||!o.subjects.every(x=>x&&sub(x)&&pos(x.ms))||sum(o.subjects.map(x=>x.ms))!==o.ms))return false

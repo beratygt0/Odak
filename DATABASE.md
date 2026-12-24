@@ -41,7 +41,7 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 
 | İstek | Sonuç |
 | --- | --- |
-| GET /api/health | ready, version 8.8.1, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
+| GET /api/health | ready, version 8.8.2, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
 | GET /api/live | Doğrulanmış aynı kökenli WebSocket, ready/change revizyon bildirimi; kullanıcı verisi taşımaz |
 | POST /api/cloud · read | Accept: application/octet-stream ile ikili içerik ve X-Odak-Revision; satır yoksa 404 |
 | POST /api/cloud · save, revision 0 | INSERT OR IGNORE; başarılıysa revision 1 |
@@ -84,7 +84,7 @@ Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octe
 | track, lang, program, university, rank, goal, examDay, goalLog | Profil, hedef, uyumluluk ve hedef geçmişi |
 | timer | s ders kodu, start epoch ms, parts zaman aralıkları |
 | sessions | id, s, d, ms; varsa spans, timerRun, src/bookId/worked, sources |
-| tasks | id, s, d, name, min, done, review, src ve isteğe bağlı bookId, lineId, lineLabel, picks, repeat, monthDay, prevId, nextId, spawnSig |
+| tasks | id, s, d, name, min, done, review, src ve isteğe bağlı description, bookId, lineId, lineLabel, picks, repeat, monthDay, prevId, nextId, spawnSig |
 | topics | id, s, d, name, checks, isteğe bağlı reviewDates, link ve kaynak bağlantısı |
 | books | id, s, name, unit, total, n, outline, varsa legacyOrder |
 | tests | id, d, name, type, rows (doğru/yanlış), eski weak/lang |
@@ -92,6 +92,8 @@ Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octe
 | archive | Eski şema/başlangıç verisi; kullanıcı ekranından geri yüklenmez |
 
 Görevlerin `picks[].checked` listesi yalnız o görevde tamamlanmış birim numaralarını tutar. Eski tamamlanmış görevde eksik liste tüm seçimlerin işaretli olduğu anlamına gelir. Birleşim her test için ayrı yapılır. Kaynak satırında isteğe bağlı `taskMarks`, yalnız görevden eklenen `marks` alt kümesidir. Elle değişen işaretler bu kümeden çıkar. `sourceApplied` ile 8.8.0 sürümündeki açık test işaretleri bir kez uygulanır. Yalnızca toplu bitirilmiş eski görevlerden işaret üretilmez.
+
+Görev açıklaması `description` alanında saklanır ve test seçiminden bağımsız birleştirilir. Boş metin açıklamanın kaldırıldığını gösterir. Alan yoksa eski `name` değeri kaynak adından farklı olduğunda açıklama olarak okunur.
 
 Görevlerde `min=0` hedef süre girilmediğini belirtir. `picks` içindeki bölüm kimliği ve numaralara ek olarak yeni seçimlerde bölüm adı, birim ve tek öğe bilgisi saklanır. Aynı kitaptaki testler cihazlar arasında bölüm ve test numarasına göre birleştirilir. Kitap değişirse bağlantılar birlikte ele alınır. `monthDay` aylık yinelemenin gününü korur. İki cihaz aynı görevi bitirirse aynı `prevId` ile üretilen yeni, dokunulmamış kopyalar birleştirilir. Eski kayıtlarda bu alanlar gerekmez.
 

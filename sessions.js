@@ -12,7 +12,11 @@ function nextRepeatDate(d,kind,anchor){
  t.setDate(Math.min(dayNum,last))
  return day(t)
 }
-function taskSig(t){return JSON.stringify([t.name,t.s,t.d,t.min||0,t.bookId||'',t.picks||[],t.repeat||'',!!t.done])}
+function taskSig(t){
+ const fields=[t.name,t.s,t.d,t.min||0,t.bookId||'',t.picks||[],t.repeat||'',!!t.done]
+ if(t.description!=null)fields.push(t.description)
+ return JSON.stringify(fields)
+}
 function nextTask(task,nextId){
  const monthDay=task.repeat==='month'?task.monthDay||date(task.d).getDate():0
  const d=nextRepeatDate(task.d,task.repeat,monthDay)
@@ -147,8 +151,8 @@ function editTask(o,put,remove,topic=false){
    const lineId=picks.length===1?picks[0].lineId:!picks.length&&keep&&!o.picks?.length?o.lineId||'':''
    const line=book?.outline?.find(x=>x.id===lineId)
    const lineLabel=line?lineName(line):picks[0]?.label&&picks.length===1?picks[0].label:lineId===o.lineId?o.lineLabel||'':''
-   const description=picks.length?(keep&&o.picks?.length?original:''):f.description
-   const row={name:description||source.src||o.name||'',d:o.done?o.d:f.d,...source,lineId,lineLabel,picks,min,repeat:f.repeat||'',review:!!o.review,done:!!o.done}
+   const description=f.description
+   const row={description,name:description||source.src||'',d:o.done?o.d:f.d,...source,lineId,lineLabel,picks,min,repeat:f.repeat||'',review:!!o.review,done:!!o.done}
    if(o.d!==row.d||o.repeat!==row.repeat)row.monthDay=0
    updateTaskProgress(row)
    if(o.done&&!row.done&&db.topics.some(x=>x.link===o.id))return error('Önce görevdeki tamamlamayı geri al.')
@@ -161,7 +165,7 @@ function editTask(o,put,remove,topic=false){
    if(linked)Object.assign(linked,{name:row.name,s:row.s,bookId:row.bookId,src:row.src,lineId:row.lineId,lineLabel:row.lineLabel})
   },remove,remove?'Kaydet':'Görev ekle')
  const form=dlg.querySelector('form'),els=form.elements,initialBook=els.bookId.value
- const choose=$('#taskChoose'),summary=$('#taskSummary'),description=$('#taskDescription')
+ const choose=$('#taskChoose'),summary=$('#taskSummary')
  form.classList.add('task-editor')
  bindTaskDuration(form)
  if(o.done)els.d.readOnly=true
@@ -173,7 +177,6 @@ function editTask(o,put,remove,topic=false){
   const canPick=book?.outline?.some(x=>!x.flat||!x.single)
   choose.hidden=!canPick
   choose.innerHTML=ic(picks.length?'edit':'plus')+(picks.length?'Seçimi düzenle':book?.unit==='test'?'Bölüm ve test seç':'Bölüm ve birim seç')
-  description.hidden=els.description.disabled=!!picks.length
   els.description.placeholder=els.bookId.value?'İsteğe bağlı':'Örn. Paragraf sorularını çöz'
   summary.hidden=!picks.length
   summary.innerHTML=picks.map((p,i)=>`<div>${esc(taskPickText(p,book,o))}<button type="button" data-remove-pick="${i}" aria-label="${esc(taskPickText(p,book,o))} seçimini kaldır">${ic('close')}</button></div>`).join('')
@@ -354,11 +357,12 @@ function openTask(id){
  const t=db.tasks.find(x=>x.id===id)
  if(!t)return
  const book=oneBook(t.bookId),tests=taskProgress(t).total
- const desc=tests?taskDescription(t):taskDetail(t)
+ const desc=taskDescription(t),source=tests?'':taskDetail(t,false)
  const meta=[fmt(t.d,{weekday:'short',day:'numeric',month:'long',year:'numeric'}),taskTime(t.min),repeatLabel(t.repeat)].filter(Boolean)
  dlg.innerHTML=title(t.done?'Tamamlandı':'Görev ayrıntıları',icon('close','close','Kapat'))+`<div class="task-sheet">
   <div class="left">${tile(t.s)}<div class="grow"><b>${esc(subjects[t.s])}</b><small>${esc(meta.join(' · '))}</small></div></div>
   ${desc?'<div class="task-desc">'+esc(desc)+'</div>':''}
+  ${source&&source!==desc?'<small class="task-desc">'+esc(source)+'</small>':''}
   ${tests?taskChecklist(t,book):''}
   <div class="task-actions">${btn('task:'+id,ic('edit')+'Düzenle')}${t.done?'':btn('move-task:'+id,ic('calendar')+'Başka güne taşı')}${tests?'':btn('toggle:'+id,t.done?'Geri al':ic('check')+'Tamamla','primary')}</div></div>`
  if(!dlg.open)dlg.showModal()
@@ -384,6 +388,22 @@ function timeShares(total,weights){
   return part
  })
 }
+function finishCourses(){
+ const available=[...groups().flatMap(([,ids])=>ids),19],today=now()
+ const quick=new Set()
+ function suggest(s){
+  if(s!==19&&available.includes(s)&&quick.size<3)quick.add(s)
+ }
+ for(const t of db.tasks)if(!t.done&&t.d===today)suggest(t.s)
+ for(const r of db.sessions){
+  if(quick.size===3)break
+  for(const part of r.sources||r.subjects||[r])suggest(part.s)
+ }
+ for(const s of [0,1,geometryId])suggest(s)
+ const option=s=>`<button type="button" data-course="${s}">${dot(s)}${esc(subjects[s])}</button>`
+ return `<div class="finish-choices">${[...quick].map(option).join('')}
+  <details><summary>Diğer dersler</summary>${available.filter(s=>!quick.has(s)).map(option).join('')}</details></div>`
+}
 function finishTimer(){
  if(!active())return
  pause()
@@ -391,10 +411,7 @@ function finishTimer(){
  if(!ms){db.timer=zero();render();save();return toast('Oturum bitirildi')}
  // Save the paused timer before opening the chooser. Closing it never loses time.
  save();render()
- const ids=[...new Set([...groups().flatMap(([,list])=>list),19])]
- dlg.innerHTML=title('Hangi derse çalıştın?',icon('close','close','Duraklatılmış oturuma dön'))+
-  `<div class="finish-choices"><div class="finish-time">${ic('clock')}${digital(ms)}</div>
-  <div class="course-grid">${ids.map(s=>`<button type="button" data-course="${s}">${dot(s)}${esc(subjects[s])}</button>`).join('')}</div></div>`
+ dlg.innerHTML=title('Ders seç',icon('close','close','Duraklatılmış oturuma dön'),digital(ms))+finishCourses()
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
  for(const button of dlg.querySelectorAll('[data-course]'))button.onclick=()=>{

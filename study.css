@@ -467,6 +467,7 @@ dialog:has(.task-editor,.task-sheet)>.title{margin-bottom:17px}
 .task-open b{display:block;overflow-wrap:anywhere}
 .task-open .dot{margin-right:7px;vertical-align:2px}
 .task-open small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.task-open small.task-note{display:block;color:var(--white);font-size:.87rem;overflow-wrap:anywhere;margin:4px 0 2px}
 .task-info,.task-info>span{display:flex;align-items:center;gap:5px}
 .task-info{flex-wrap:wrap;gap:5px 13px;color:var(--muted);font-size:.78rem;margin-top:6px}
 .task-info .ic{height:14px;width:14px}
@@ -492,7 +493,7 @@ dialog:has(.task-editor,.task-sheet)>.title{margin-bottom:17px}
 .streak-help{border-top:1px solid var(--border);margin-top:15px;font-size:.91rem;color:var(--muted)}
 .streak-help p{margin:12px 0 0}
 .streak-help b{color:var(--white)}
-.repeat-tag,.finish-time{display:inline-flex;align-items:center;color:var(--lav);gap:4px;font-size:.78rem;font-weight:600}
+.repeat-tag{display:inline-flex;align-items:center;color:var(--lav);gap:4px;font-size:.78rem;font-weight:600}
 .repeat-tag{margin-left:10px;vertical-align:middle}
 .repeat-tag .ic{width:14px;height:14px}
 .task-book{display:grid;place-items:center;flex:none;width:23px;color:var(--muted)}
@@ -519,12 +520,19 @@ dialog:has(.task-editor,.task-sheet)>.title{margin-bottom:17px}
 .test-grid .ic{width:13px;height:13px;stroke-width:3;position:absolute;right:3px;top:2px}
 .test-grid .single{grid-column:1/-1;justify-content:start;text-align:left;padding:10px 32px 10px 12px;overflow-wrap:anywhere}
 .single .ic{top:50%;right:12px;transform:translateY(-50%);width:17px;height:17px}
-.finish-time{font-variant-numeric:tabular-nums;font-size:1.12rem;gap:8px;letter-spacing:.035em;margin:0 0 16px}
-.course-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.course-grid button{justify-content:flex-start;text-align:left;background:var(--soft);padding:10px;min-height:49px;font-size:.87rem;gap:8px;overflow-wrap:anywhere}
-.course-grid .dot{flex:none}
-.course-grid button:is(:hover,:focus-visible),.test-grid button:focus-visible{box-shadow:inset 0 0 0 1px var(--lav)}
-.course-grid button:last-child:nth-child(odd){grid-column:1/-1}
+dialog:has(.finish-choices){width:min(92%,385px);padding:16px 20px 12px}
+dialog:has(.finish-choices) .title{margin:0 0 6px}
+dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-nums;background:none;color:var(--muted);padding:0}
+.finish-choices button,.finish-choices summary{display:flex;align-items:center;justify-content:flex-start;gap:12px;text-align:left;min-height:49px;width:100%;padding:6px 4px;font-size:.96rem;font-weight:500}
+.finish-choices button{border-radius:9px}
+.finish-choices .dot{flex:none;margin:0}
+.finish-choices summary{list-style:none;justify-content:space-between;color:var(--lav);font-size:.9rem}
+.finish-choices summary::-webkit-details-marker{display:none}
+.finish-choices details>summary:after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:5px}
+.finish-choices details{margin-top:4px;border-top:1px solid var(--border)}
+.finish-choices details[open] summary:after{transform:rotate(225deg)}
+.finish-choices button:is(:hover,:focus-visible){background:var(--soft)}
+.test-grid button:focus-visible{box-shadow:inset 0 0 0 1px var(--lav)}
 
 /* Duration wheels */
 .duration-field{display:grid;gap:6px;color:var(--muted);font-size:.86rem;font-weight:500;min-width:0}
@@ -543,7 +551,6 @@ dialog:has(.task-editor,.task-sheet)>.title{margin-bottom:17px}
 .rollers .current{color:var(--white);font-size:1.38rem;font-weight:600}
 #durationPanel .soft{background:none;border:0;color:var(--lav)}
 @media(max-width:385px){
- .course-grid button{font-size:.79rem;padding:8px;gap:6px}
  #durationToggle{font-size:.83rem}
  .task-editor .task-fields .task-plan{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
  #durationToggle .ic{display:none}
