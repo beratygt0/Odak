@@ -247,7 +247,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G14 — Bildirme, engelleme, asgari yetkili inceleme
 - **Bağımlılık:** G5, G10, G12.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Üye kişi, grup ve duyuru bildirebilir; engel iki yönlü erişimi keser. Bildirim 8/15 dk ile sınırlıdır. İnceleme yalnız `ODAK_GROUP_REVIEWERS` hesabına açıktır; normal kullanıcı kuyruğu okuyamaz. Raporlar 90 gün sonra silinir. Yerel Node 24 `npm test` 134/134. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G15 başlanmadı.
 - **Kabul:** Kişi/grup/duyuru raporu, erişim engeli, bildirim kötüye kullanım kontrolleri, yetkili inceleme ve kayıt durumu, saklama/silme kuralları. Moderasyon olmadığı halde yayınlama yok.
 
 ### G15 — Önizleme, performans ve kabul testi

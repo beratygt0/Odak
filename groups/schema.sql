@@ -186,3 +186,23 @@ CREATE TABLE IF NOT EXISTS group_announcements (
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS group_announcements_group ON group_announcements(group_id, created);
+
+CREATE TABLE IF NOT EXISTS group_reports (
+  id TEXT PRIMARY KEY,
+  reporter_account_id TEXT NOT NULL,
+  target_kind TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  group_id TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS group_reports_status ON group_reports(status, created);
+
+CREATE TABLE IF NOT EXISTS group_report_attempts (
+  account_id TEXT PRIMARY KEY,
+  window_start INTEGER NOT NULL,
+  attempts INTEGER NOT NULL
+) WITHOUT ROWID;

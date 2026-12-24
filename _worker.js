@@ -439,6 +439,14 @@ async function groupsSchema(db){
     db.prepare('CREATE INDEX IF NOT EXISTS group_announcements_group ON group_announcements(group_id, created)'),
     db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v8',unixepoch())")
    ])
+   let v9
+   try{v9=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v9'").first()}catch{}
+   if(!v9)await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS group_reports (id TEXT PRIMARY KEY, reporter_account_id TEXT NOT NULL, target_kind TEXT NOT NULL, target_id TEXT NOT NULL, group_id TEXT NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL) WITHOUT ROWID'),
+    db.prepare('CREATE INDEX IF NOT EXISTS group_reports_status ON group_reports(status, created)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS group_report_attempts (account_id TEXT PRIMARY KEY, window_start INTEGER NOT NULL, attempts INTEGER NOT NULL) WITHOUT ROWID'),
+    db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v9',unixepoch())")
+   ])
   })()
   groupsSchemaCache.set(db,promise)
   promise.catch(()=>{if(groupsSchemaCache.get(db)===promise)groupsSchemaCache.delete(db)})
@@ -469,6 +477,30 @@ async function inviteLimited(db,accountId,now){
  return !!(row&&now-row.window_start<inviteWindowSec&&row.attempts>=inviteAttemptLimit)
 }
 function staffRole(role){return role==='founder'||role==='admin'}
+const reportAttemptLimit=8,reportWindowSec=900,reportRetainSec=90*86400
+function isGroupReviewer(env,accountId){
+ return String(env.ODAK_GROUP_REVIEWERS||'').split(',').map(value=>value.trim()).filter(Boolean).includes(accountId)
+}
+function cleanReportReason(value){
+ if(typeof value!=='string')return null
+ const text=value.replace(/[\u0000-\u001F\u007F]/g,'').trim()
+ if(!text||text.length>160)return null
+ return text
+}
+async function purgeExpiredReports(db){
+ const cutoff=Math.floor(Date.now()/1000)-reportRetainSec
+ noteGroupMeta(await db.prepare('DELETE FROM group_reports WHERE created<?').bind(cutoff).run())
+}
+async function reportLimited(db,accountId,now){
+ const row=(await groupRows(db,'SELECT window_start,attempts FROM group_report_attempts WHERE account_id=?',[accountId]))[0]
+ if(!row||now-row.window_start>=reportWindowSec){
+  await db.prepare('INSERT OR REPLACE INTO group_report_attempts(account_id,window_start,attempts) VALUES(?,?,1)').bind(accountId,now).run()
+  return false
+ }
+ if(row.attempts>=reportAttemptLimit)return true
+ await db.prepare('UPDATE group_report_attempts SET attempts=? WHERE account_id=?').bind(row.attempts+1,accountId).run()
+ return false
+}
 function cleanAnnouncement(value){
  if(typeof value!=='string')return null
  const text=value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,'').trim()
@@ -532,6 +564,8 @@ async function purgeAccountGroups(env,accountId){
   db.prepare('DELETE FROM social_timer_sessions WHERE account_id=?').bind(accountId),
   db.prepare('DELETE FROM social_daily WHERE account_id=?').bind(accountId),
   db.prepare('DELETE FROM group_profiles WHERE account_id=?').bind(accountId),
+  db.prepare('DELETE FROM group_reports WHERE reporter_account_id=?').bind(accountId),
+  db.prepare('DELETE FROM group_report_attempts WHERE account_id=?').bind(accountId),
   db.prepare("UPDATE group_founder_transfers SET status='cancelled',updated=? WHERE (from_account_id=? OR to_account_id=?) AND status='pending'").bind(now,accountId,accountId)
  ])
 }
@@ -834,7 +868,8 @@ async function groupsApi(r,env,deps){
  const db=env.DB,accountId=auth.accountId
  groupMeter.reads=0;groupMeter.writes=0
  const profile=await ensureProfile(db,accountId)
- if(body.action==='profile')return json({profile:publicProfile(profile),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ await purgeExpiredReports(db)
+ if(body.action==='profile')return json({profile:publicProfile(profile),reviewer:isGroupReviewer(env,accountId),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  if(body.action==='updateProfile'){
   const nickname=cleanNickname(body.nickname)
   const avatarKey=cleanAvatarKey(body.avatarKey)
@@ -1347,6 +1382,67 @@ async function groupsApi(r,env,deps){
   if(!staffRole(membership?.role))return json({},403)
   noteGroupMeta(await db.prepare('DELETE FROM group_announcements WHERE id=? AND group_id=?').bind(body.id,body.groupId).run())
   return json({ok:true,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='block'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId)||typeof body.memberId!=='string'||!/^[0-9a-f-]{36}$/.test(body.memberId))return json({},400)
+  const viewer=(await groupRows(db,'SELECT member_id FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!viewer)return json({},403)
+  const target=(await groupRows(db,'SELECT account_id FROM group_members WHERE group_id=? AND member_id=?',[body.groupId,body.memberId]))[0]
+  if(!target||target.account_id===accountId)return json({},400)
+  noteGroupMeta(await db.prepare('INSERT OR IGNORE INTO group_blocks(blocker_account_id,blocked_account_id,created) VALUES(?,?,?)').bind(accountId,target.account_id,Math.floor(Date.now()/1000)).run())
+  return json({ok:true,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='unblock'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId)||typeof body.memberId!=='string'||!/^[0-9a-f-]{36}$/.test(body.memberId))return json({},400)
+  const viewer=(await groupRows(db,'SELECT member_id FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!viewer)return json({},403)
+  const target=(await groupRows(db,'SELECT account_id FROM group_members WHERE group_id=? AND member_id=?',[body.groupId,body.memberId]))[0]
+  if(!target)return json({},404)
+  noteGroupMeta(await db.prepare('DELETE FROM group_blocks WHERE blocker_account_id=? AND blocked_account_id=?').bind(accountId,target.account_id).run())
+  return json({ok:true,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='report'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const kind=body.kind==='member'||body.kind==='group'||body.kind==='announcement'?body.kind:null
+  const reason=cleanReportReason(body.reason)
+  if(!kind||!reason)return json({},400)
+  const membership=(await groupRows(db,'SELECT member_id FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!membership)return json({},403)
+  const now=Math.floor(Date.now()/1000)
+  if(await reportLimited(db,accountId,now))return json({error:'report_limited'},429)
+  let targetId=body.groupId
+  if(kind==='member'){
+   if(typeof body.memberId!=='string'||!/^[0-9a-f-]{36}$/.test(body.memberId))return json({},400)
+   const target=(await groupRows(db,'SELECT account_id,member_id FROM group_members WHERE group_id=? AND member_id=?',[body.groupId,body.memberId]))[0]
+   if(!target||target.account_id===accountId)return json({},400)
+   targetId=target.member_id
+  }
+  if(kind==='announcement'){
+   if(typeof body.announcementId!=='string'||!/^[0-9a-f-]{36}$/.test(body.announcementId))return json({},400)
+   const announcement=(await groupRows(db,'SELECT id FROM group_announcements WHERE id=? AND group_id=?',[body.announcementId,body.groupId]))[0]
+   if(!announcement)return json({},404)
+   targetId=announcement.id
+  }
+  const existing=(await groupRows(db,"SELECT id,status FROM group_reports WHERE reporter_account_id=? AND target_kind=? AND target_id=? AND status IN ('open','reviewing')",[accountId,kind,targetId]))[0]
+  if(existing)return json({id:existing.id,status:existing.status,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const id=crypto.randomUUID()
+  noteGroupMeta(await db.prepare('INSERT INTO group_reports(id,reporter_account_id,target_kind,target_id,group_id,reason,status,created,updated) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,accountId,kind,targetId,body.groupId,reason,'open',now,now).run())
+  return json({id,status:'open',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='reportList'){
+  if(!isGroupReviewer(env,accountId))return json({},403)
+  const rows=await groupRows(db,"SELECT id,target_kind,target_id,group_id,reason,status,created,updated FROM group_reports WHERE status IN ('open','reviewing') ORDER BY created LIMIT 40",[])
+  return json({reports:rows.map(row=>({id:row.id,kind:row.target_kind,targetId:row.target_id,groupId:row.group_id,reason:row.reason,status:row.status,created:row.created,updated:row.updated})),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='reportReview'){
+  if(!isGroupReviewer(env,accountId))return json({},403)
+  if(typeof body.id!=='string'||!/^[0-9a-f-]{36}$/.test(body.id))return json({},400)
+  const status=body.status==='reviewing'||body.status==='closed'?body.status:null
+  if(!status)return json({},400)
+  const existing=(await groupRows(db,'SELECT id FROM group_reports WHERE id=?',[body.id]))[0]
+  if(!existing)return json({},404)
+  noteGroupMeta(await db.prepare('UPDATE group_reports SET status=?,updated=? WHERE id=?').bind(status,Math.floor(Date.now()/1000),body.id).run())
+  return json({id:body.id,status,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  return json({},400)
 }

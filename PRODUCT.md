@@ -18,7 +18,7 @@ Tüm YKS puan türleri desteklenir: SAY, EA, SÖZ, DİL, TYT. Yeni hesap kişise
 
 ## Gezinme
 
-Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gruplar**. Çalışma içinde Kaynaklar ve Denemeler alt sekmeleri. Gruplar sekmesi Gruplarım, oluşturma, davet, keşfet, sosyal profil, sıralama, haftalık hedef, başarılar, yönetim ve duyuruları gösterir; paylaşım izinleri ayrı ve varsayılan kapalıdır. Üretim yayını ayrı onay ister. Eski kaynak ve deneme adresleri ilgili Çalışma sekmesine, eski tekrar adresleri Planlayıcı’ya yönlenir. Planlayıcı aylık takvim, seçili günün rutinleri, görevleri ve tekrarları, geciken görevler ve seçilen tarihe rutin, tekrar veya görev eklemeyi destekler.
+Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gruplar**. Çalışma içinde Kaynaklar ve Denemeler alt sekmeleri. Gruplar sekmesi Gruplarım, oluşturma, davet, keşfet, sosyal profil, sıralama, haftalık hedef, başarılar, yönetim, duyurular, bildirme ve engeli gösterir; paylaşım izinleri ayrı ve varsayılan kapalıdır. Üretim yayını ayrı onay ister. Eski kaynak ve deneme adresleri ilgili Çalışma sekmesine, eski tekrar adresleri Planlayıcı’ya yönlenir. Planlayıcı aylık takvim, seçili günün rutinleri, görevleri ve tekrarları, geciken görevler ve seçilen tarihe rutin, tekrar veya görev eklemeyi destekler.
 
 ## Akademik takip
 
