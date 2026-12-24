@@ -207,7 +207,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G6 — Canlı çalışma odası ve doğrulanabilir kronometre entegrasyonu
 - **Bağımlılık:** G4, G5.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Mevcut tek kronometre start/pause/finish olayları en fazla üç odaya gider. DO snapshot + presence olayları, istemci sayacı, mola, izinli ders, bağlantı bazlı filtre, 90 sn geçerlilik, hibernation, reconnect ve 60 sn sınırlı HTTP fallback vardır. Saniyelik D1 çağrısı yok. Yerel Node 24 `npm test` 126/126. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G7 başlanmadı.
 - **Kabul:** Tek kronometre, DO/WebSocket snapshot + olaylar, istemci sayaçları, mola ve izinli ders bilgisi; kullanıcıya özel veri filtreleri, token/üyelik iptali, hibernation, reconnect, geçerlilik süresi, sınırlı fallback. Tek oturum, sunucu zamanları, çakışma ve çevrimdışı doğrulama testleri. Saniyelik D1 çağrısı yok.
 
 ### G7 — Sıralamalar ve profil istatistikleri

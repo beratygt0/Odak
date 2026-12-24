@@ -440,6 +440,64 @@ function publicMember(row,blocked,viewerAccountId){
  const shareProfile=row.account_id===viewerAccountId||!!row.share_profile
  return {memberId:row.member_id,profileId:shareProfile?row.profile_id:undefined,nickname:shareProfile?row.nickname:'',avatarKey:shareProfile?row.avatar_key:'default',profileShared:!!row.share_profile,role:row.role,status:shareLive?'idle':'hidden',live:shareLive?{sharing:true}:null}
 }
+const groupLiveTtlMs=90000
+function applyLivePresence(snapshot,rows,presence,viewerAccountId,now=Date.now()){
+ if(!snapshot?.members)return snapshot
+ const byMember=new Map((rows||[]).map(row=>[row.member_id,row]))
+ snapshot.members=snapshot.members.map(member=>{
+  if(member.blocked)return member
+  const row=byMember.get(member.memberId)
+  const self=row?.account_id===viewerAccountId
+  const shareLive=self||!!row?.share_live
+  const liveRow=presence?.[member.memberId]
+  let status='hidden',live=null
+  if(shareLive){
+   if(!liveRow||liveRow.status==='idle')status='idle'
+   else if(now-liveRow.updatedAt>groupLiveTtlMs)status='stale'
+   else status=liveRow.status==='break'?'break':'studying'
+   if(liveRow&&status!=='idle')live={start:liveRow.start||0,updatedAt:liveRow.updatedAt,lesson:(self||row?.share_lesson)?liveRow.lesson:null}
+  }
+  return {...member,status,live}
+ })
+ return snapshot
+}
+async function groupLiveRows(db,groupId){
+ return groupRows(db,'SELECT m.member_id,m.account_id,p.share_live,p.share_lesson FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
+}
+async function readRoomPresence(env,groupId){
+ if(!env.GROUPS)return {}
+ try{
+  const response=await groupRoomFor(env,groupId).fetch('https://odak.internal/live')
+  if(!response.ok)return {}
+  const data=await response.json()
+  return data?.presence&&typeof data.presence==='object'?data.presence:{}
+ }catch{return {}}
+}
+async function publishPresence(env,accountId,body){
+ const status=body.status==='break'||body.status==='idle'||body.status==='studying'?body.status:null
+ const eventId=typeof body.eventId==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(body.eventId)?body.eventId:null
+ const start=Number.isSafeInteger(body.start)?body.start:0
+ const lesson=Number.isSafeInteger(body.lesson)?body.lesson:null
+ if(!status||!eventId)return json({},400)
+ const profile=await ensureProfile(env.DB,accountId)
+ const groups=await groupRows(env.DB,'SELECT group_id,member_id FROM group_members WHERE account_id=?',[accountId])
+ const updatedAt=Date.now()
+ for(const row of groups){
+  if(!env.GROUPS)continue
+  const room=groupRoomFor(env,row.group_id)
+  await room.fetch('https://odak.internal/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:row.member_id,status:profile.share_live?status:'idle',start:profile.share_live?start:0,lesson:profile.share_live&&profile.share_lesson?lesson:null,updatedAt,eventId})})
+  const members=await groupRows(env.DB,'SELECT account_id,member_id FROM group_members WHERE group_id=?',[row.group_id])
+  const presence=await readRoomPresence(env,row.group_id)
+  for(const viewer of members){
+   const snapshot=await groupSnapshot(env.DB,viewer.account_id,row.group_id)
+   if(!snapshot)continue
+   applyLivePresence(snapshot,await groupLiveRows(env.DB,row.group_id),presence,viewer.account_id,updatedAt)
+   const target=snapshot.members.find(m=>m.memberId===row.member_id)
+   try{await room.fetch('https://odak.internal/deliver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:viewer.member_id,payload:{type:'presence',groupId:row.group_id,member:target,serverTime:updatedAt}})})}catch{}
+  }
+ }
+ return json({ok:true,serverTime:updatedAt,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+}
 function cleanNickname(value){
  if(value==null||value==='')return ''
  if(typeof value!=='string')return null
@@ -497,7 +555,7 @@ async function groupSnapshot(db,accountId,groupId){
  if(!membership)return null
  const group=(await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE id=?',[groupId]))[0]
  if(!group)return null
- const rows=await groupRows(db,'SELECT m.member_id,m.role,m.account_id,p.profile_id,p.nickname,p.avatar_key,p.share_live,p.share_profile FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
+ const rows=await groupRows(db,'SELECT m.member_id,m.role,m.account_id,p.profile_id,p.nickname,p.avatar_key,p.share_live,p.share_lesson,p.share_profile FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
  const blocks=await groupRows(db,'SELECT blocker_account_id,blocked_account_id FROM group_blocks WHERE blocker_account_id=? OR blocked_account_id=?',[accountId,accountId])
  const blocked=new Set()
  for(const row of blocks){
@@ -542,6 +600,14 @@ async function groupsApi(r,env,deps){
   if(Object.values(next).some(v=>v===null))return json({},400)
   noteGroupMeta(await db.prepare('UPDATE group_profiles SET share_live=?,share_lesson=?,share_profile=?,share_subjects=?,share_rank=?,share_goal=?,updated=? WHERE account_id=?').bind(next.live,next.lesson,next.profile,next.subjects,next.rank,next.goal,Math.floor(Date.now()/1000),accountId).run())
   return json({profile:publicProfile(await ensureProfile(db,accountId)),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='presence')return publishPresence(env,accountId,body)
+ if(body.action==='room'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const snapshot=await groupSnapshot(db,accountId,body.groupId)
+  if(!snapshot)return json({},403)
+  applyLivePresence(snapshot,await groupLiveRows(db,body.groupId),await readRoomPresence(env,body.groupId),accountId)
+  return json({...snapshot,serverTime:Date.now(),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='create'){
   const name=typeof body.name==='string'?body.name.trim():''
@@ -702,7 +768,10 @@ async function groupsApi(r,env,deps){
  if(body.action==='get'){
   if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
   const snapshot=await groupSnapshot(db,accountId,body.groupId)
-  if(snapshot)return json({...snapshot,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  if(snapshot){
+   applyLivePresence(snapshot,await groupLiveRows(db,body.groupId),await readRoomPresence(env,body.groupId),accountId)
+   return json({...snapshot,serverTime:Date.now(),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  }
   const group=(await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE id=?',[body.groupId]))[0]
   if(!group||group.visibility!=='public')return json({},403)
   return json({group:publicGroupMeta(group),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
@@ -775,6 +844,7 @@ async function groupsSocket(r,env,deps){
  await ensureProfile(env.DB,accountId)
  const snapshot=await groupSnapshot(env.DB,accountId,groupId)
  if(!snapshot)return json({},403)
+ applyLivePresence(snapshot,await groupLiveRows(env.DB,groupId),await readRoomPresence(env,groupId),accountId)
  const room=groupRoomFor(env,groupId)
  const response=await room.fetch('https://odak.internal/subscribe',{headers:{
   Upgrade:'websocket','Sec-WebSocket-Protocol':groupsProtocol,
@@ -782,7 +852,7 @@ async function groupsSocket(r,env,deps){
  }})
  if(response.status!==101)return json({},response.status===429?429:503)
  try{
-  await room.fetch('https://odak.internal/snapshot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:snapshot.me.memberId,payload:snapshot})})
+  await room.fetch('https://odak.internal/snapshot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:snapshot.me.memberId,payload:{...snapshot,serverTime:Date.now()}})})
  }catch{
   try{response.webSocket?.close(1011,'snapshot failed')}catch{}
   return json({},503)

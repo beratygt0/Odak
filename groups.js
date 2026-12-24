@@ -77,12 +77,12 @@ function groupsDetailView(){
  if(!detail)return '<section class="card"><p>Grup yükleniyor…</p></section>'
  const group=detail.group
  const members=detail.members||[]
- const room=members.length?members.map(m=>m.blocked?'<article class="card group-member"><b>Engelli üye</b></article>':'<button type="button" class="card group-member" data-act="groups-member:'+esc(m.memberId)+'">'+renderAvatar(m.avatarKey)+'<b>'+esc(m.nickname||'Üye')+'</b><small>'+(m.status==='hidden'?'Durum paylaşmıyor':m.status==='idle'?'Aktif oturum yok':'Durum paylaşmıyor')+'</small></button>').join(''):'<p>Üye listesi yok.</p>'
+ const room=members.length?members.map(m=>m.blocked?'<article class="card group-member"><b>Engelli üye</b></article>':'<button type="button" class="card group-member" data-act="groups-member:'+esc(m.memberId)+'">'+renderAvatar(m.avatarKey)+'<b>'+esc(m.nickname||'Üye')+'</b><small>'+groupMemberStatus(m)+'</small>'+(m.live?.start&&m.status==='studying'?'<small class="group-live" data-start="'+esc(String(m.live.start))+'">'+digital(Math.max(0,Date.now()-m.live.start))+'</small>':'')+(m.live&&m.live.lesson!=null?'<small>Ders paylaşılıyor</small>':'')+'</button>').join(''):'<p>Üye listesi yok.</p>'
  const rank='<p>Sıralama henüz hazır değil. Günlük, haftalık ve aylık görünüm sonra gelecek.</p>'
  return '<section class="card">'+groupIcon(group.iconKey)+'<h2>'+esc(group.name)+'</h2><p>'+esc(group.memberCount+' / '+group.capacity)+' üye · Paylaşım açık: '+members.filter(m=>m.status!=='hidden').length+'</p><p>'+esc(group.description||'')+'</p><p>Bugünkü paylaşılan süre: —</p><p>Haftalık hedef yok</p></section>'+
   '<div class="left tabs">'+btn('groups-tab:room','Çalışma odası',groupState.tab==='room'?'chosen':'')+btn('groups-tab:rank','Sıralama',groupState.tab==='rank'?'chosen':'')+'</div>'+
   (groupState.tab==='rank'?rank:'<div class="group-room">'+room+'</div>')+
-  btn('groups-view:home','Gruplarım')
+  btn('groups-reload','Yenile')+btn('groups-view:home','Gruplarım')
 }
 function shareToggle(name,label,on){
  return '<label class="row"><input type="checkbox" name="'+name+'" '+(on?'checked':'')+'> '+label+'</label>'
@@ -161,8 +161,94 @@ function bindGroupForms(){
    await groupsApi({action:'share',live:!!profileForm.live.checked,lesson:!!profileForm.lesson.checked,profile:!!profileForm.profile.checked,subjects:!!profileForm.subjects.checked,rank:!!profileForm.rank.checked,goal:!!profileForm.goal.checked})
    toast('Sosyal profil kaydedildi.')
    await refreshGroups()
+   if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
   }catch{toast('Profil kaydedilemedi.')}
  }
+}
+function groupMemberStatus(member){
+ if(member.status==='hidden')return 'Durum paylaşmıyor'
+ if(member.status==='stale')return 'Veri güncel değil'
+ if(member.status==='break')return 'Mola'
+ if(member.status==='studying')return 'Çalışıyor'
+ return 'Aktif oturum yok'
+}
+const groupLive={socket:null,groupId:'',retry:0,timer:null,fallbackAt:0,heartbeat:null,clock:null}
+function currentPresence(){
+ if(!db)return {status:'idle',start:0,lesson:null}
+ if(db.timer.start)return {status:'studying',start:db.timer.start,lesson:db.timer.s}
+ if(active())return {status:'break',start:0,lesson:db.timer.s}
+ return {status:'idle',start:0,lesson:null}
+}
+async function groupsPresenceChanged(){
+ if(!navigator.onLine||typeof getFirebaseToken!=='function')return
+ const presence=currentPresence()
+ try{await groupsApi({action:'presence',status:presence.status,start:presence.start,lesson:presence.lesson,eventId:id().replace(/-/g,'').slice(0,16)})}catch{}
+ schedulePresenceHeartbeat()
+}
+function schedulePresenceHeartbeat(){
+ clearTimeout(groupLive.heartbeat)
+ if(!db||!active()||!navigator.onLine)return
+ groupLive.heartbeat=setTimeout(()=>groupsPresenceChanged(),45000)
+}
+function stopGroupRoom(){
+ if(groupLive.socket){try{groupLive.socket.close()}catch{};groupLive.socket=null}
+ clearTimeout(groupLive.timer);if(typeof clearInterval==='function')clearInterval(groupLive.clock)
+ groupLive.groupId=''
+}
+async function connectGroupRoom(){
+ if(!groupState.detailId||groupState.view!=='detail'||page!=='gruplar'||!navigator.onLine)return stopGroupRoom()
+ if(groupLive.socket&&groupLive.groupId===groupState.detailId)return
+ stopGroupRoom()
+ const token=typeof getFirebaseToken==='function'?await getFirebaseToken():''
+ if(!token||typeof WebSocket!=='function')return scheduleGroupFallback()
+ const endpoint=new URL('/api/groups/live',location.href)
+ endpoint.protocol=endpoint.protocol==='https:'?'wss:':'ws:'
+ endpoint.searchParams.set('group',groupState.detailId)
+ try{
+  const socket=new WebSocket(endpoint.href,['odak-groups-v1',token])
+  groupLive.socket=socket;groupLive.groupId=groupState.detailId
+  socket.onmessage=event=>{
+   if(groupLive.socket!==socket)return
+   let message
+   try{message=JSON.parse(event.data)}catch{return}
+   if(message?.type==='snapshot'&&message.group){groupState.detail={group:message.group,me:message.me,members:message.members};if(page==='gruplar')render()}
+   if(message?.type==='presence'&&message.member&&groupState.detail?.members){
+    groupState.detail.members=groupState.detail.members.map(m=>m.memberId===message.member.memberId?{...m,...message.member}:m)
+    if(page==='gruplar'&&groupState.view==='detail')render()
+   }
+  }
+  socket.onclose=()=>{
+   if(groupLive.socket!==socket)return
+   groupLive.socket=null
+   const wait=Math.min(30000,1000*2**groupLive.retry++)
+   groupLive.timer=setTimeout(()=>connectGroupRoom(),wait)
+  }
+ }catch{scheduleGroupFallback()}
+ scheduleGroupFallback()
+ startGroupClock()
+}
+function startGroupClock(){
+ if(typeof clearInterval==='function')clearInterval(groupLive.clock)
+ groupLive.clock=setInterval(()=>{
+  if(page!=='gruplar'||groupState.view!=='detail')return
+  for(const node of document.querySelectorAll?.('.group-live')||[]){
+   const start=+node.dataset.start
+   if(start)node.textContent=digital(Math.max(0,Date.now()-start))
+  }
+ },1000)
+}
+async function scheduleGroupFallback(){
+ if(groupLive.socket||!groupState.detailId||Date.now()-groupLive.fallbackAt<60000)return
+ groupLive.fallbackAt=Date.now()
+ try{
+  groupState.detail=await groupsApi({action:'room',groupId:groupState.detailId})
+  if(page==='gruplar'&&groupState.view==='detail')render()
+ }catch{}
+}
+function syncGroupRoom(){
+ if(page==='gruplar'&&groupState.view==='detail'&&groupState.detailId)connectGroupRoom()
+ else stopGroupRoom()
+ schedulePresenceHeartbeat()
 }
 async function groupsAct(a,k){
  if(a==='groups-reload')return refreshGroups()

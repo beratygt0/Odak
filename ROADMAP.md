@@ -42,7 +42,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |
 | 14 | Gezegen temaları | Deneyim | Üç tema mevcut; geliştirme sırada |
 | 15 | Geri bildirim sistemi | Deneyim | Henüz yok |
-| 16 | Çalışma grupları | Gruplar | G5 sosyal profil dalda; üretim yayını yok |
+| 16 | Çalışma grupları | Gruplar | G6 canlı oda dalda; üretim yayını yok |
 
 Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sistemin kapsamı korunmuştur.
 
@@ -90,7 +90,7 @@ Profil, tema, ayarlar, navigasyon ayrıntıları, boş durumlar, erişilebilirli
 
 ### 7 — Gruplar
 
-G0 planı onaylandı. G1–G5 üretim dışı dalda; Gruplarım, detay iskeleti ve sosyal profil vardır. Preview D1 ve ayrı SQLite Worker kullanıldı. Üretim yayını G16 ve ayrı onay ister.
+G0 planı onaylandı. G1–G6 üretim dışı dalda; Gruplarım, sosyal profil ve canlı oda vardır. Preview D1 ve ayrı SQLite Worker kullanıldı. Üretim yayını G16 ve ayrı onay ister.
 
 ### 8 — Erken erişime hazırlık
 

@@ -190,6 +190,7 @@ function render(){if(!db)return
  if(page==='planlayici')bindPlannerDrag()
  if(page==='gruplar'&&typeof bindGroupForms==='function')bindGroupForms()
  if(page==='gruplar'&&previous!==page&&typeof refreshGroups==='function')refreshGroups()
+ if(typeof syncGroupRoom==='function')syncGroupRoom()
 }
 const field=(l,k,v='',t='text',extra='required')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" maxlength="100" ${extra}></label>`,num=(l,k,v,min,max)=>field(l,k,v,'number',`required min="${min}" max="${max}" step="1" inputmode="numeric"`),when=(v,max=true)=>field('Tarih','d',v||now(),'date','required min="2020-01-01" max="'+(max?now():'2099-12-31')+'"'),subject=(v=db.timer.s)=>`<label>Ders<select name="s">${courseOptions(v)}</select></label>`,duo=(a,b)=>'<div class="two">'+a+b+'</div>'
 function modal(h,html,submit,remove='',label='Kaydet'){
@@ -398,7 +399,7 @@ function act(a,k,j,index){
  if(['task','topic','book','manual','settings','test'].includes(a))return edit(a,k)
  if(a==='del'&&k==='task'&&db.tasks.some(t=>t.id===j&&t.routine))return modal('Rutini sil','<p>Rutin bundan sonra tekrarlanmayacak. Tamamlanan ve kısmen yapılan günler korunur.</p>',()=>{db.tasks=db.tasks.filter(t=>t.id!==j);return 'Rutin silindi'},'','Sil')
  if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')
- if(a==='start'){if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()}
+ if(a==='start'){if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()}
  if(a==='finish')return finishTimer()
  if(a==='toggle'){
  const x=db.tasks.find(x=>x.id===k)
@@ -436,7 +437,7 @@ function act(a,k,j,index){
  if(a==='period'){selectedDay='';anchor='';period=+k;render();return}
  if(a==='shift'){selectedDay='';anchor=k==='reset'?'':periodStart(period,anchor||now(),+k);render();return}
  if(a==='kind'){const name=paperTabs()[k];kind=examOrder().find(t=>paperName(t)===name);render();return}
- save();render();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
+ save();render();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(...b.dataset.act.split(':'))})
 window.addEventListener('hashchange',()=>{dlg.close();render();main.scrollTop=0;window.scrollTo(0,0)})

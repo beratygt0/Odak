@@ -479,7 +479,7 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
  const context=vm.createContext({indexedDB:fakeIndexedDB(offlineRecords,authKeys),navigator,matchMedia:()=>({matches:false}),isSecureContext:false,crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,Response,Blob,CompressionStream,DecompressionStream,fetch,console,
   document,sessionStorage:{get length(){return sessionRecords.size},key(i){return [...sessionRecords.keys()][i]??null},getItem(k){return sessionRecords.get(k)??null},removeItem(k){sessionRecords.delete(k)},setItem(k,v){sessionRecords.set(k,String(v))}},
   window:windowNode,localStorage:{get length(){return storage.size},key(i){return [...storage.keys()][i]??null},removeItem(k){storage.delete(k)},setItem(k,v){if(storageFails)throw Error('quota');storage.set(k,String(v))},getItem(k){return storage.get(k)??null}},confirm:()=>true,
-  setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,URL,WebSocket:socketClass,location:{hash:'',href:host+'/'}})
+  setInterval(fn,ms){intervals.push({fn,ms})},clearInterval(){},setTimeout,clearTimeout,URL,WebSocket:socketClass,location:{hash:'',href:host+'/'}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
  for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.-]+)\?/g)){
   if(name==='sync.js'){
@@ -2304,7 +2304,7 @@ test('G1 grup göçü tekrar güvenli, kimlik ve izinler sızdırmaz',async t=>{
  const listed=await (await groups({action:'list'})).json()
  assert.equal(listed.groups.length,1)
  const own=await (await groups({action:'get',groupId:created.groupId})).json()
- assert.equal(own.members[0].status,'hidden')
+ assert.equal(own.members[0].status,'idle')
  assert.equal(own.members[0].live,null)
  assert.doesNotMatch(JSON.stringify(own),/uid-student-a|account_id|founder_account_id/)
  const outsider=await groups({action:'get',groupId:created.groupId},tokenB)
@@ -2331,7 +2331,8 @@ test('G1 grup WebSocket kimlik ve üyelik ister; oda hibernation kullanır',asyn
    events.push({id,path,member:init.headers['X-Odak-Member']})
    return {status:101}
   }
-  events.push({id,path,payload:JSON.parse(init.body)})
+  if(path==='/live')return Response.json({presence:{}})
+  events.push({id,path,payload:JSON.parse(init.body||'{}')})
   return new Response(null,{status:204})
  }})}
  const groups=(payload,token=tokenA)=>apiHandler(new Request(host+'/api/groups',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(payload)}),env,{jwks})
@@ -2343,7 +2344,7 @@ test('G1 grup WebSocket kimlik ve üyelik ister; oda hibernation kullanır',asyn
  assert.equal((await socket(tokenA)).status,101)
  assert.equal(events.at(-2).path,'/subscribe')
  assert.equal(events.at(-1).path,'/snapshot')
- assert.equal(events.at(-1).payload.payload.members[0].status,'hidden')
+ assert.equal(events.at(-1).payload.payload.members[0].status,'idle')
  const roomSource=readFileSync(new URL('./groups/worker.mjs',import.meta.url),'utf8').replace("import { DurableObject } from 'cloudflare:workers'","class DurableObject {constructor(){}}")
  const {GroupRoom,default:worker}=await import('data:text/javascript;base64,'+Buffer.from(roomSource).toString('base64'))
  assert.equal((await worker.fetch(new Request(host+'/'))).status,404)
@@ -2548,4 +2549,66 @@ test('G5 ayrı takma ad, varsayılan avatar, ortak grup erişimi ve opt-in izinl
  const c=await client(t)
  assert.match(c.run('renderAvatar("default")'),/social-avatar/)
  assert.equal(c.run('renderAvatar("gelecek-karakter")'),c.run('renderAvatar("default")'))
+})
+
+test('G6 tek kronometre, oda presence, filtre, hibernation ve sınırlı fallback',async t=>{
+ const DB=localDB(':memory:')
+ t.after(()=>DB.close())
+ const rooms=new Map()
+ const env={DB,FIREBASE_PROJECT_ID:'odak-test-proj',ODAK_DATA_KEY_1:'ab'.repeat(32),GROUPS:{idFromName:id=>id,get:id=>{
+  if(!rooms.has(id))rooms.set(id,{presence:{},kicked:[]})
+  const room=rooms.get(id)
+  return {async fetch(url,init={}){
+   const path=new URL(url).pathname
+   if(path==='/subscribe')return {status:101}
+   if(path==='/live')return Response.json({presence:room.presence})
+   if(path==='/presence'){
+    const body=JSON.parse(init.body)
+    room.presence[body.member]={status:body.status,start:body.start,lesson:body.lesson,updatedAt:body.updatedAt,eventId:body.eventId}
+    return Response.json({presence:room.presence})
+   }
+   if(path==='/kick'){room.kicked.push(JSON.parse(init.body).member);return new Response(null,{status:204})}
+   return new Response(null,{status:204})
+  }}
+ }}}
+ await apiHandler(new Request(host+'/api/health'),env)
+ const {jwks,sign}=await signerPromise
+ const tokenA=await sign(baseClaims('uid-g6-a')),tokenB=await sign(baseClaims('uid-g6-b')),tokenC=await sign(baseClaims('uid-g6-c'))
+ const groups=(payload,token=tokenA)=>apiHandler(new Request(host+'/api/groups',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(payload)}),env,{jwks})
+ const created=await (await groups({action:'create',name:'Oda6',visibility:'public',joinMode:'open',capacity:8})).json()
+ assert.equal((await groups({action:'join',groupId:created.groupId},tokenB)).status,200)
+ assert.equal((await groups({action:'presence',status:'studying',start:Date.now()-5000,lesson:3,eventId:'eventg6a'},tokenC)).status,200)
+ const hidden=await (await groups({action:'get',groupId:created.groupId},tokenB)).json()
+ const founder=hidden.members.find(m=>m.role==='founder')
+ assert.equal(founder.status,'hidden')
+ assert.equal(founder.live,null)
+ await groups({action:'share',live:true,lesson:false,profile:false,subjects:false,rank:false,goal:false})
+ const started=Date.now()-8000
+ assert.equal((await groups({action:'presence',status:'studying',start:started,lesson:3,eventId:'eventg6b'})).status,200)
+ const shared=await (await groups({action:'room',groupId:created.groupId},tokenB)).json()
+ const live=shared.members.find(m=>m.role==='founder')
+ assert.equal(live.status,'studying')
+ assert.equal(live.live.lesson,null)
+ assert.ok(live.live.start===started)
+ await groups({action:'share',live:true,lesson:true,profile:false,subjects:false,rank:false,goal:false})
+ assert.equal((await groups({action:'presence',status:'break',start:0,lesson:3,eventId:'eventg6c'})).status,200)
+ const paused=await (await groups({action:'get',groupId:created.groupId},tokenB)).json()
+ assert.equal(paused.members.find(m=>m.role==='founder').status,'break')
+ assert.equal(paused.members.find(m=>m.role==='founder').live.lesson,3)
+ const room=[...rooms.values()][0]
+ room.presence[live.memberId].updatedAt=Date.now()-120000
+ const stale=await (await groups({action:'room',groupId:created.groupId},tokenB)).json()
+ assert.equal(stale.members.find(m=>m.role==='founder').status,'stale')
+ assert.equal((await groups({action:'room',groupId:created.groupId},tokenC)).status,403)
+ assert.doesNotMatch(JSON.stringify(shared),/uid-g6-a|account_id|firebase:/)
+ const studyBefore=DB.prepare('SELECT COUNT(*) AS n FROM study').first().n
+ await groups({action:'presence',status:'studying',start:Date.now(),lesson:1,eventId:'eventg6d'})
+ assert.equal(DB.prepare('SELECT COUNT(*) AS n FROM study').first().n,studyBefore)
+ const roomSource=readFileSync(new URL('./groups/worker.mjs',import.meta.url),'utf8')
+ assert.match(roomSource,/acceptWebSocket/)
+ assert.match(roomSource,/\/kick/)
+ assert.doesNotMatch(readFileSync(new URL('./groups.js',import.meta.url),'utf8'),/setInterval\([^)]*groupsApi/)
+ const c=await client(t)
+ assert.equal(c.run('typeof groupsPresenceChanged'),'function')
+ assert.equal(c.run('typeof syncGroupRoom'),'function')
 })

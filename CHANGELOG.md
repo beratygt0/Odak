@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — G6 canlı çalışma odası (yayın yok)
+
+- Tek kronometre olayları izinli grup odalarına gider. İstemci süreyi zaman damgasından hesaplar.
+- Durum, mola ve ders paylaşımı opt-in’dir. Kopuk bağlantı mola sayılmaz; süre aşımında veri güncel değil gösterilir.
+- Saniyelik D1 yoklaması yok. Üretim yayını yok. G7 başlanmadı.
+
 ## 25 Aralık 2026 — G5 sosyal profil ve avatar (yayın yok)
 
 - Takma ad kişisel hesap adından ayrıdır. Varsayılan avatar özgün baş-omuz simgesidir; bilinmeyen anahtar buna döner.
