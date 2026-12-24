@@ -227,7 +227,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G10 — Yönetim, roller, kuruculuk ve hesap silme
 - **Bağımlılık:** G2, G4.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Kurucu ayar, kapasite, katılım, davet, başvuru, rol, devir ve silme yetkisine sahiptir. Yönetici davet, başvuru ve normal üye çıkarma yapar; kurucu ve diğer yöneticilere dokunamaz. Kurucu kabul edilmiş devir veya grup silme olmadan ayrılamaz. Hesap silme bekleyen devri tamamlar veya grubu kapatır; diğer üyelerin `study` kaydı durur. Yerel Node 24 `npm test` 130/130. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G11 başlanmadı.
 - **Kabul:** Yetki matrisi, davet/üyelik yönetimi, kapasite ve katılım yöntemi; kabul edilmiş devir veya açık silme olmadan gönüllü ayrılma yok. Hesap silme sahipsiz grup bırakmaz ve diğer kişisel verileri bozmaz. Yetki/yarış testleri.
 
 ### G11 — Keşfet arayüzü

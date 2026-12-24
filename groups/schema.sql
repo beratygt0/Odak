@@ -77,6 +77,13 @@ BEGIN
   SELECT RAISE(ABORT,'bad_capacity');
 END;
 
+CREATE TRIGGER IF NOT EXISTS groups_capacity_update
+BEFORE UPDATE OF capacity ON groups
+WHEN NEW.capacity NOT IN (8,16,24,32,48,64) OR NEW.capacity < NEW.member_count
+BEGIN
+  SELECT RAISE(ABORT,'bad_capacity');
+END;
+
 CREATE TRIGGER IF NOT EXISTS group_members_account_limit
 BEFORE INSERT ON group_members
 WHEN (SELECT COUNT(*) FROM group_members WHERE account_id=NEW.account_id) >= 3
@@ -156,3 +163,15 @@ CREATE TABLE IF NOT EXISTS group_achievements (
   week_start TEXT NOT NULL,
   PRIMARY KEY (group_id, achievement_key)
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS group_founder_transfers (
+  id TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL,
+  from_account_id TEXT NOT NULL,
+  to_account_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS group_founder_transfers_group ON group_founder_transfers(group_id, status);
