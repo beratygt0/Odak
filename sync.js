@@ -87,7 +87,7 @@ function mergeObject(base,local,remote,atomicFields=[]){
  const group=o=>Object.fromEntries(atomicFields.filter(k=>Object.hasOwn(o||{},k)).map(k=>[k,o[k]]))
  return {...result,...mergeValue(group(base),group(local),group(remote))}
 }
-function mergeRows(base,local,remote,mergeRow=mergeValue,key=r=>r.id){
+function mergeRows(base,local,remote,mergeRow=mergeValue,key=r=>r.id,mergeNew=(l,r)=>copyValue(r)){
  const index=rows=>{
   if(!Array.isArray(rows)||rows.some(r=>!r||typeof key(r)!=='string'))throw Error('Bulut kayıt biçimi doğrulanamadı.')
   const map=new Map(rows.map(r=>[key(r),r]))
@@ -101,7 +101,7 @@ function mergeRows(base,local,remote,mergeRow=mergeValue,key=r=>r.id){
   let value
   if(before!==undefined&&(left===undefined||right===undefined))continue
   if(left===undefined||right===undefined)value=copyValue(left??right)
-  else if(before===undefined)value=copyValue(right)
+  else if(before===undefined)value=mergeNew(left,right)
   else value=mergeRow(before,left,right)
   if(value!==undefined)merged.push(value)
  }
@@ -147,7 +147,8 @@ function mergeTask(b,l,r){
  return row
 }
 function mergeTasks(base,local,remote){
- const tasks=mergeRows(base,local,remote,mergeTask)
+ const tasks=mergeRows(base,local,remote,mergeTask,t=>t.id,(l,r)=>
+  l.routineId&&l.routineId===r.routineId?mergeTask(emptyRoutineDay(r),l,r):copyValue(r))
  const known=new Set(base.map(t=>t.id)),byId=new Map(tasks.map(t=>[t.id,t]))
  const children=new Map(),skip=new Set()
  // Two offline completions can create different IDs for the same occurrence.

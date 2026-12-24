@@ -2,6 +2,13 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 24 Aralık 2026 — 8.8.4 Görevler ve rutinler
+
+- Bugün ve Planlayıcı tek tip, yuvarlak tamamlanma düğmeli görev satırı kullanır.
+- Ders seçimi görev oluşturmak için yeterlidir. Yineleme ayrı Rutin ekle akışına taşındı. Rutinler takvim görev sayısını değiştirmez ve tamamlanmadan sonraki tarihlerde de görünür.
+- Eski yinelenen görevlerin geçmişi korunur. Rutinlerin günlük ilerlemesi ayrı eşitlenir.
+- Ayrıntıda üstteki Tamam kapatır; alttaki Görev Tamamlandı görevi bitirir.
+
 ## 24 Aralık 2026 — 8.8.3 Görev kartları
 
 - Bugünün planı masaüstünde hedef kartının alt hizasına uzanır.

@@ -42,7 +42,7 @@ function studyTabs(p){
 }
 let planDate=''
 function planner(){
- const focus=planDate||now(),month=calendar(1,focus),plan=db.tasks.filter(t=>relevant(t.s)),other=db.tasks.filter(t=>!relevant(t.s))
+ const focus=planDate||now(),month=calendar(1,focus),plan=db.tasks.filter(t=>regularTask(t)&&relevant(t.s)),other=db.tasks.filter(t=>regularTask(t)&&!relevant(t.s))
  const byDay=new Map()
  for(const t of plan){if(!byDay.has(t.d))byDay.set(t.d,[]);byDay.get(t.d).push(t)}
  const current=byDay.get(focus)||[],overdue=plan.filter(t=>!t.done&&t.d<now()&&t.d!==focus).sort((a,b)=>a.d.localeCompare(b.d))
@@ -52,12 +52,14 @@ function planner(){
   const items=byDay.get(d)||[],pending=items.filter(t=>!t.done).length
   return `<button type="button" class="planner-day ${d===now()?'today':''} ${d===focus?'selected':''}" data-act="plan-day:${d}" aria-pressed="${d===focus}" aria-label="${esc(fmt(d,{day:'numeric',month:'long',year:'numeric'})+' · '+items.length+' görev, '+pending+' bekleyen')}"><span>${date(d).getDate()}</span>${items.length?'<span class="planner-count '+(pending?'':'complete')+'">'+items.length+'</span>':''}</button>`
  }).join('')
- return heading('Planlayıcı','Görevlerini güne göre planla.',plus('plan-task','Görev ekle'))+
+ const routines=routineDays(focus)
+ return heading('Planlayıcı','Görevlerini güne göre planla.','<div class="planner-add">'+plus('plan-routine','Rutin ekle','soft')+plus('plan-task','Görev ekle')+'</div>')+
   '<div class="grid planner-grid"><section class="card planner-calendar">'+
   '<div class="calendar-nav"><button type="button" class="soft" data-act="plan-shift:-1" aria-label="Önceki ay">‹</button><b>'+esc(month.label)+'</b><button type="button" class="soft" data-act="plan-shift:1" aria-label="Sonraki ay">›</button></div>'+
   '<div class="planner-days">'+daysHead+blanks+cells+'</div>'+
   '<div class="row"><small>Taşımak için görevi bir güne sürükle veya sağdaki tutamaca dokun.</small>'+btn('plan-day:'+now(),'Bugün','text')+'</div></section>'+
-  '<div class="stack"><section class="card">'+title(fmt(focus,{weekday:'long',day:'numeric',month:'long'}),plus('plan-task','Ekle','text'),current.length?current.filter(t=>t.done).length+' / '+current.length:'')+
+  '<div class="stack"><section class="card routine-card">'+title('Rutinler',db.tasks.some(t=>t.routine)?btn('manage-routines','Düzenle','text'):'')+
+  (routines.map(task).join('')||empty('Bu gün için rutin yok.'))+'</section><section class="card">'+title(fmt(focus,{weekday:'long',day:'numeric',month:'long'}),plus('plan-task','Ekle','text'),current.length?current.filter(t=>t.done).length+' / '+current.length:'')+
   (current.map(task).join('')||empty('Bu gün için görev yok.'))+'</section>'+
   (overdue.length?'<section class="card">'+title('Geciken görevler','',overdue.length)+overdue.map(task).join('')+'</section>':'')+
   otherWork('görevler',other,task)+'</div></div>'
@@ -125,32 +127,26 @@ function taskTime(min){
  const h=Math.floor(min/60),m=min%60
  return [h?h+' saat':'',m?m+' dk':''].filter(Boolean).join(' ')
 }
-function task(t){
- const title=taskTitle(t),time=taskTime(t.min),book=oneBook(t.bookId)
- const {count,total}=taskProgress(t)
- const topics=(t.picks||[]).map(p=>{
-  const line=book?.outline?.find(x=>x.id===p.lineId)
-  return line?.flat?'':line?.name||p.label||t.lineLabel
- }).filter(Boolean)
- const description=taskDescription(t)
- const detail=total?[book?.name||t.src,...new Set(topics)].filter(Boolean).join(' · '):taskDetail(t,false)
- const progress=total&&!t.done?'<span class="task-remaining">'+esc(taskRemaining(t,book,count,total))+'</span>':''
- const inPlanner=page==='planlayici',movable=inPlanner&&!t.done
- const pickDetails=inPlanner&&total?t.picks.map(p=>taskPickText(p,book,t)).filter(Boolean):[]
- const source=inPlanner&&total?book?.name||t.src:detail
- const meta=[time&&ic('clock')+time,t.repeat&&ic('tekrarlar')+esc(repeatLabel(t.repeat)),t.d!==now()&&(page!=='planlayici'||t.d!==planDate)&&fmt(t.d)].filter(Boolean)
- return `<div class="item row task ${inPlanner?'planner-task ':''}${t.done?'done':''}" data-task="${esc(t.id)}" ${movable?'draggable="true"':''}>
-  ${total?'':check('toggle:'+t.id,t)}
-  <button type="button" class="task-open" data-act="open-task:${esc(t.id)}">
-   ${total?'<span class="task-book">'+ic(t.done?'check':'book')+'</span>':''}
-   <span class="grow"><span class="task-heading"><b>${dot(t.s)}${esc(title)}</b>${progress}</span>${description?'<small class="task-note">'+esc(description)+'</small>':''}
-   ${source&&source!==description?'<small class="'+(inPlanner?'planner-task-source':'')+'">'+esc(source)+'</small>':''}
-   ${pickDetails.length?'<span class="planner-task-picks">'+pickDetails.map(label=>'<span>'+esc(label)+'</span>').join('')+'</span>':''}
-   ${meta.length?'<span class="task-info">'+meta.map(m=>'<span>'+m+'</span>').join('')+'</span>':''}
-   ${count&&!t.done?'<span class="task-track" aria-hidden="true"><span style="width:'+100*count/total+'%"></span></span>':''}</span>
+function taskCircle(action,t,label){
+ return `<button type="button" class="task-circle ${t.done?'on':''}" data-act="${esc(action)}" aria-pressed="${!!t.done}" aria-label="${esc((t.done?'Geri al · ':'Tamamla · ')+label)}">${t.done?ic('check'):''}</button>`
+}
+function taskPill(t,fields,open,toggle,movable=false){
+ const heading=taskTitle(t)
+ return `<div class="item row task task-pill ${t.done?'done':''}" data-task="${esc(t.id)}" ${movable?'draggable="true"':''}>
+  ${taskCircle(toggle,t,heading)}
+  <button type="button" class="task-open" data-act="${esc(open)}">
+   <span class="grow"><b class="task-subject">${esc(heading)}</b>${fields.filter(Boolean).map((field,i)=>'<span class="task-part">'+esc(' · '+field)+'</span>').join('')}</span>
   </button>
-  ${movable?btn('move-task:'+t.id,'<span aria-hidden="true"></span>','task-grip','Başka güne taşı · '+title):''}
+  ${movable?btn('move-task:'+t.id,'<span aria-hidden="true"></span>','task-grip','Başka güne taşı · '+heading):''}
  </div>`
+}
+function task(t){
+ const detail=taskDetail(t,false),desc=taskDescription(t)
+ const {count,total}=taskProgress(t)
+ const routine=routineTemplate(t)
+ const fields=[detail,desc!==detail?desc:'',taskTime(t.min),total&&count&&!t.done?taskRemaining(t,oneBook(t.bookId),count,total):'',repeatLabel(routine?.repeat||t.repeat),
+  !t.routineId&&t.d!==(page==='planlayici'?planDate||now():now())?fmt(t.d):'']
+ return taskPill(t,fields,'open-task:'+t.id,'task-toggle:'+t.id,page==='planlayici'&&!t.done&&regularTask(t))
 }
 function review(t){return `<div class="item row ${t.done?'done':''}">${check('mark:'+t.id+':'+t.d,t)}<div class="grow"><b>${esc(t.name)}</b><small>${dot(t.s)}${subjects[t.s]}</small>${sourceLabel(t)?'<small class="review-source">'+ic('book')+esc(sourceLabel(t))+'</small>':''}</div><span class="time ${t.d<now()&&!t.done?'red':''}">${t.d===now()?'Bugün':fmt(t.d)}</span>${icon('topic:'+t.id,'more','Konuyu düzenle')}</div>`}
 function otherWork(label,items,draw){
@@ -158,15 +154,10 @@ function otherWork(label,items,draw){
  return `<details class="card outside"><summary>Diğer derslerdeki ${label} (${items.length})</summary><small>Dersini düzenleyerek bu kayıtları planına taşıyabilirsin.</small>${items.map(draw).join('')}</details>`
 }
 function todayReview(r){
- const label=[r.name,sourceLabel(r)].filter(Boolean).join(' · ')
- return `<div class="item row task ${r.done?'done':''}">
-  ${btn('mark:'+r.id+':'+r.d,r.done?ic('check'):'','check'+(r.done?' on':''),(r.done?'Geri al':'Tamamla')+' · '+r.name)}
-  <button class="task-open" type="button" data-act="topic:${esc(r.id)}"><span class="grow">
-  <b>${dot(r.s)}${esc(subjects[r.s])}<span class="repeat-tag">${ic('tekrarlar')}Tekrar</span></b><small>${esc(label)}</small>
-  </span></button></div>`
+ return taskPill(r,['Tekrar',r.name,sourceLabel(r)],'topic:'+r.id,'mark:'+r.id+':'+r.d)
 }
 function home(){
- const d=now(),t=db.timer,plan=db.tasks.filter(t=>relevant(t.s)),other=db.tasks.filter(t=>!relevant(t.s)&&(!t.done||t.d>=d)),ts=plan.filter(t=>t.d===d),due=reviews().filter(t=>t.d===d),items=[...ts,...due],left=Math.round((date(examDate)-date(d))/86400000)
+ const d=now(),t=db.timer,plan=db.tasks.filter(t=>regularTask(t)&&relevant(t.s)),other=db.tasks.filter(t=>regularTask(t)&&!relevant(t.s)&&(!t.done||t.d>=d)),ts=[...routineDays(d),...plan.filter(t=>t.d===d)],due=reviews().filter(t=>t.d===d),items=[...ts,...due],left=Math.round((date(examDate)-date(d))/86400000)
  return heading('Merhaba, '+db.name,fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),`<div class="left"><button class="tag fire streak-info" type="button" data-act="streak" aria-describedby="streakHelp" title="Seri nasıl işler?">${ic('fire')}<span id="streak">0 gün seri</span>${ic('info')}<span id="streakHelp" hidden>Seri nasıl işler?</span></button><div class="divider"></div><span class="tag" title="TYT · 19 Haziran 2027 | AYT ve YDT · 20 Haziran 2027">${ic('calendar')}${left>0?'YKS’ye '+left+' gün':left===0?'YKS bugün':'YKS · '+fmt(examDate)}</span></div>`)+
  `<section class="hero"><div id="skyArt" aria-hidden="true"></div><div class="watch-label">${ic('clock')}${t.start?'Çalışma sürüyor':active()?'Duraklatıldı':'Kronometre'}</div><div class="digits" id="timer">00:00:00</div><div class="pair">${btn('start',t.start?ic('pause')+'Duraklat':ic('play')+(active()?'Devam et':'Başlat'),'primary')}${active()?btn('finish',ic('stop')+'Bitir','soft'):plus('manual','Süre ekle','soft')}</div></section>
  <div class="grid home-grid"><div class="stack"><section class="card daily-plan">${title('Bugünün planı',plus('task','Görev ekle','text'),items.length?items.filter(t=>t.done).length+' / '+items.length:'')}${(ts.map(task).join('')+due.map(todayReview).join(''))||empty('Bugün için planın yok.')}</section>
@@ -229,6 +220,7 @@ function valid(b){
    if(list==='books'&&!outlineValid(o))return false
    if(list==='books'&&(!pos(o.n)||!pos(o.total)||o.n>o.total||!str(o.unit)||!o.unit))return false
    if(list==='tasks'&&(!pos(o.min)||!str(o.src)||o.description!=null&&!str(o.description)))return false
+   if(list==='tasks'&&(o.routine!=null&&typeof o.routine!=='boolean'||o.routineId!=null&&(!str(o.routineId)||!/^[\da-f-]{36}$/.test(o.routineId))||o.routine&&(o.routineId||o.done||!repeatKinds[o.repeat])))return false
    if(list==='tasks'&&o.repeat!=null&&o.repeat!==''&&!['day','week','biweek','month'].includes(o.repeat))return false
    if(list==='tasks'&&o.picks!=null&&(!Array.isArray(o.picks)||!o.picks.every(pick=>pick&&str(pick.lineId)&&Array.isArray(pick.marks)&&pick.marks.every(n=>pos(n)&&n>0)&&(pick.checked==null||Array.isArray(pick.checked)&&pick.checked.every(n=>pick.marks.includes(n))))))return false
    if(list==='sessions'&&o.subjects!=null&&(!Array.isArray(o.subjects)||!o.subjects.length||!o.subjects.every(x=>x&&sub(x)&&pos(x.ms))||sum(o.subjects.map(x=>x.ms))!==o.ms))return false
@@ -249,7 +241,7 @@ function valid(b){
 function pause(){const t=db.timer;if(t.start){t.parts.push([t.start,Math.max(t.start,Date.now()),t.s]);t.start=0}}
 function moveTaskTo(id,d,persist=true){
  const task=db.tasks.find(x=>x.id===id)
- if(!task||task.done||!/^\d{4}-\d\d-\d\d$/.test(d)||d<'2020-01-01'||d>'2099-12-31'||day(date(d))!==d||task.d===d)return false
+ if(!task||task.done||!regularTask(task)||!/^\d{4}-\d\d-\d\d$/.test(d)||d<'2020-01-01'||d>'2099-12-31'||day(date(d))!==d||task.d===d)return false
  task.d=d
  task.monthDay=0
  planDate=d
@@ -324,12 +316,16 @@ function act(a,k,j,index){
  if(a==='plan-day'){planDate=k;render();return}
  if(a==='plan-shift'){planDate=periodStart(1,planDate||now(),+k);render();return}
  if(a==='plan-task')return edit('task',null,{d:planDate||now()})
+ if(a==='plan-routine')return edit('task',null,{d:planDate||now(),routine:true,repeat:'day'})
+ if(a==='manage-routines')return manageRoutines()
  if(a==='day'){selectedDay=k==='clear'||k===selectedDay?'':k;render();if(selectedDay)$('#detail')?.scrollIntoView({block:'nearest'});return}
  if(a==='goals')return openGoals()
  if(a==='open-task')return openTask(k)
  if(a==='complete-task')return completeTask(k)
+ if(a==='task-toggle')return toggleTaskCompletion(k)
  if(a==='move-task')return moveTask(k)
  if(['task','topic','book','manual','settings','test'].includes(a))return edit(a,k)
+ if(a==='del'&&k==='task'&&db.tasks.some(t=>t.id===j&&t.routine))return modal('Rutini sil','<p>Rutin bundan sonra tekrarlanmayacak. Tamamlanan ve kısmen yapılan günler korunur.</p>',()=>{db.tasks=db.tasks.filter(t=>t.id!==j);return 'Rutin silindi'},'','Sil')
  if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')
  if(a==='start'){if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()}
  if(a==='finish')return finishTimer()

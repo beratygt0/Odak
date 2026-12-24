@@ -1589,7 +1589,7 @@ test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
  assert.equal(health.storage,'packed-v2')
- assert.equal(health.version,'8.8.3');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
+ assert.equal(health.version,'8.8.4');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
  assert.equal((await call({action:'key'},{},tokenA)).status,410)
  const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)
@@ -1863,7 +1863,8 @@ test('Testli görevin açıklaması formda, listede, ayrıntıda ve yinelemede k
  assert.equal(c.run('formStub.elements.description.disabled'),false)
  assert.equal(c.run('taskDescription(entry)'), 'Yanlışları <incele>')
  for(const view of ['home()','planner()','dlg.innerHTML'])assert.match(c.run(view),/Yanlışları &lt;incele&gt;/)
- assert.equal(c.run('taskDescription(nextTask(entry,id()))'),'Yanlışları <incele>')
+ assert.equal(c.run('entry.repeat'),'')
+ assert.equal(c.run('taskDescription(routineDay({...entry,routine:true,repeat:"day"},add(now(),1)))'),'Yanlışları <incele>')
  assert.equal(c.run('valid(db)'),true)
  c.run("submitTask({s:'0',d:now(),bookId,description:''})")
  assert.equal(c.run('taskDescription(entry)'),'')
@@ -1928,15 +1929,15 @@ test('Görevi planlamak kaynağı işaretlemez, kaynak silinse bile bölüm ve t
  assert.equal(c.run('valid(db)'),true)
 })
 
-test('Planlayıcı kaynak ve test numaralarını gösterir; Bugün sade kalır',async t=>{
+test('Görev baloncuğu iki ekranda aynı içeriği gösterir',async t=>{
  const c=await client(t)
  c.run(`db=seed();page='planlayici';db.tasks=[{id:id(),name:'Orijinal',s:0,d:now(),min:75,src:'Orijinal',repeat:'week',done:false,picks:[{lineId:'l',marks:[1,2,4,12],label:'Temel'}]}]`)
  const html=c.run('task(db.tasks[0])')
- assert.match(html,/planner-task-picks/)
+ assert.match(html,/task-pill/)
  assert.match(html,/Temel · Test 1–2, 4, 12/)
  assert.match(html,/1 saat 15 dk/)
  assert.match(html,/Her hafta/)
- assert.doesNotMatch(c.run("page='bugun';task(db.tasks[0])"),/planner-task-picks/)
+ assert.equal(c.run("page='bugun';task(db.tasks[0])").match(/<span class="grow">.*<\/span>/)[0],html.match(/<span class="grow">.*<\/span>/)[0])
  assert.match(c.run('moveTask(db.tasks[0].id);dlg.innerHTML'),/move-task-date/)
 })
 test('Ayrıntıdaki Tamamla kalan testleri ve kaynağı tek işlemde tamamlar',async t=>{
@@ -1945,8 +1946,8 @@ test('Ayrıntıdaki Tamamla kalan testleri ve kaynağı tek işlemde tamamlar',a
  db.books=[{id:b,s:0,name:'Kitap',unit:'test',n:1,total:6,outline:[{id:l,name:'Temel',chapter:'',n:1,total:6,marks:[1]}]}]
  db.tasks=[{id:taskKey,s:0,src:'Kitap',name:'Kitap',bookId:b,d:now(),min:0,done:false,repeat:'day',picks:[{lineId:l,marks:[1,2,4]}]}]
  setTaskTest(db.tasks[0],0,2);openTask(taskKey)`)
- assert.match(c.run('dlg.innerHTML'),/data-act="complete-task:/)
- assert.match(c.run('dlg.innerHTML'),/task-dismiss/)
+ assert.match(c.run('dlg.innerHTML'),/data-act="close" class="soft task-close" >Tamam/)
+ assert.match(c.run('dlg.innerHTML'),/data-act="task-toggle:[^"]+" class="primary task-complete"/)
  assert.equal(c.run('completeTaskTests(db.tasks[0])'),true)
  assert.equal(c.run('db.tasks[0].done'),true)
  assert.equal(c.run('db.books[0].outline[0].marks.join()'),'1,2,4')
@@ -1955,12 +1956,78 @@ test('Ayrıntıdaki Tamamla kalan testleri ve kaynağı tek işlemde tamamlar',a
  assert.equal(c.run('taskProgress(db.tasks[1]).count'),0)
  assert.equal(c.run('completeTaskTests(db.tasks[0])'),false)
  c.run('openTask(taskKey)')
- assert.match(c.run('dlg.innerHTML'),/task-finish" >Bitti/)
+ assert.match(c.run('dlg.innerHTML'),/task-close" >Tamam/)
  c.run('setTaskTest(db.tasks[0],0,1)')
  assert.equal(c.run('db.tasks[0].done'),false)
  assert.equal(c.run('db.books[0].outline[0].marks.join()'),'1,2,4')
  assert.equal(c.run('db.tasks.length'),1)
  assert.equal(c.run('valid(db)'),true)
+})
+
+test('Rutinler tamamlanmadan gelecekteki günlerde görünür, görev sayısını etkilemez',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.track='EA';page='planlayici';planDate=now()
+ const r={id:id(),routine:true,repeat:'day',name:'',description:'',src:'',s:0,min:0,d:now(),done:false}
+ const weekly={...r,id:id(),repeat:'week',s:1}
+ db.tasks=[r,weekly]`)
+ assert.equal(c.run('routineDays(now()).length'),2)
+ assert.equal(c.run('routineDays(add(now(),1)).length'),1)
+ assert.equal(c.run('routineDays(add(now(),7)).length'),2)
+ assert.equal(c.run('db.tasks.length'),2)
+ const html=c.run('planner()')
+ assert.match(html,/Rutinler/)
+ assert.doesNotMatch(html,/class="planner-count/)
+ assert.ok(html.indexOf('Rutinler')<html.indexOf('Bu gün için görev yok.'))
+ assert.doesNotMatch(c.run('home()'),/plan-routine/)
+ assert.match(c.run('home()'),/TYT Matematik/)
+ c.run(`const keyForDay=routineDays(now())[0].id
+ openTask(keyForDay)`)
+ assert.equal(c.run('db.tasks.length'),2)
+ c.run('render=()=>{};save=()=>{};toggleTaskCompletion(keyForDay)')
+ assert.equal(c.run('routineDays(now())[0].done'),true)
+ assert.equal(c.run('routineDays(add(now(),1))[0].done'),false)
+ assert.equal(c.run('db.tasks.length'),3)
+ c.run('toggleTaskCompletion(keyForDay)')
+ assert.equal(c.run('routineDays(now())[0].done'),false)
+ assert.equal(c.run('valid(db)'),true)
+})
+
+test('Eski yinelenen görevler tek rutine dönüşür ve her günün eski kaydı korunur',async t=>{
+ const c=await client(t)
+ c.run(`db=seed()
+ const old={id:id(),repeat:'month',name:'Soru çöz',src:'',s:0,min:0,d:'2027-01-31',done:true}
+ db.tasks=[old];spawnRepeat(old)
+ const beforeIds=db.tasks.map(t=>t.id)`)
+ await c.run('upgrade(db)')
+ assert.equal(c.run('db.tasks.filter(t=>t.routine).length'),1)
+ assert.equal(c.run('db.tasks.filter(t=>t.routineId).length'),2)
+ assert.equal(c.run('beforeIds.every(key=>db.tasks.some(t=>t.id===key))'),true)
+ assert.equal(c.run('routineDays("2027-01-31")[0].done'),true)
+ assert.equal(c.run('routineDays("2027-03-31").length'),1)
+ assert.equal(c.run('routineDays("2027-03-28").length'),0)
+ await c.run('upgrade(db)')
+ assert.equal(c.run('db.tasks.length'),3)
+ assert.equal(c.run('valid(db)'),true)
+})
+
+test('İki cihaz aynı rutin gününü ilk kez işaretlerken testler ve kaynak birleşir',async t=>{
+ const c=await client(t)
+ c.run(`db=seed()
+ const bookId=id(),lineId=id()
+ db.books=[{id:bookId,name:'Kitap',unit:'test',s:0,n:0,total:4,outline:[{id:lineId,name:'Konu',chapter:'',n:0,total:4}]}]
+ db.tasks=[{id:id(),routine:true,repeat:'day',name:'Kitap',src:'Kitap',s:0,min:0,d:now(),done:false,bookId,picks:[{lineId,marks:[1,3]}]}]
+ const before=cloneState(db),left=cloneState(db),right=cloneState(db)
+ db=left;const first=taskById(routineDays(now())[0].id,true);setTaskTest(first,0,1)
+ db=right;const second=taskById(routineDays(now())[0].id,true);setTaskTest(second,0,3)
+ db=mergeSnapshots(before,left,right)`)
+ assert.equal(c.run('db.tasks.length'),2)
+ assert.equal(c.run('routineDays(now())[0].done'),true)
+ assert.equal(c.run('db.books[0].outline[0].marks.join()'),'1,3')
+ assert.equal(c.run('routineDays(add(now(),1))[0].done'),false)
+ assert.equal(c.run('valid(db)'),true)
+ c.run('save=()=>{};render=()=>{};toggleTaskCompletion(routineDays(now())[0].id)')
+ assert.equal(c.run('db.books[0].n'),0)
+ assert.equal(c.run('routineDays(now())[0].done'),false)
 })
 
 test('Planlayıcı yalnız açık görevleri geçerli başka bir güne taşır',async t=>{
@@ -2041,8 +2108,8 @@ test('Bugünün planı görevlerle yalnız bugünkü tekrarları birlikte sayar'
  home()`)
  assert.match(html,/Bugünün planı/)
  assert.match(html,/1 \/ 2/)
- assert.match(html,/TYT Matematik<\/b><\/span><small class="task-note">Denklem çöz/)
- assert.equal((html.match(/<small>Paragraf<\/small>/g)||[]).length,1)
+ assert.match(html,/TYT Matematik<\/b><span class="task-part"> · Denklem çöz/)
+ assert.equal((html.match(/ · Paragraf<\/span>/g)||[]).length,1)
  assert.match(html,/data-act="streak"/)
  assert.doesNotMatch(html,/id="weekly"|Sıradaki tekrar|Bekleyen tekrarlar|Yarın çalış/)
 })
@@ -2053,7 +2120,7 @@ test('Görev testleri kaynakta tek tek ilerler ve yineleme boş başlar',async t
  const testTask={id:id(),name:'Soru',s:0,d:now(),min:0,done:false,bookId:'b',src:'Kitap',repeat:'day',picks:[{lineId:'l',marks:[2,7]},{lineId:'k',marks:[1]}]}
  db.tasks=[testTask];db.books=[{id:'b',name:'Kitap',unit:'test',outline:[{id:'l',marks:[4],total:8,n:1},{id:'k',total:1,n:0}]}]
  recalc(db.books[0])`)
- assert.match(c.run('task(testTask)'),/3 test</)
+ assert.match(c.run('task(testTask)'),/Test 2, 7 · Test 1/)
  assert.equal(c.run('setTaskTest(testTask,0,9)'),false)
  c.run('setTaskTest(testTask,0,7);setTaskTest(testTask,1,1)')
  assert.equal(c.run('taskProgress(testTask).count'),2)

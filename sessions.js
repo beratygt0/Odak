@@ -12,6 +12,87 @@ function nextRepeatDate(d,kind,anchor){
  t.setDate(Math.min(dayNum,last))
  return day(t)
 }
+function regularTask(t){return !t.routine&&!t.routineId}
+function routineDue(r,d){
+ if(d<r.d||d>'2099-12-31')return false
+ const days=(Date.parse(d)-Date.parse(r.d))/86400000
+ if(r.repeat==='day')return true
+ if(r.repeat==='week'||r.repeat==='biweek')return days%(r.repeat==='week'?7:14)===0
+ if(r.repeat==='month'){
+  const target=date(d),last=new Date(target.getFullYear(),target.getMonth()+1,0).getDate()
+  return target.getDate()===Math.min(r.monthDay||date(r.d).getDate(),last)
+ }
+ return false
+}
+function routineOccurrenceId(r,d){return r.id.slice(0,24)+d.replaceAll('-','')+'0000'}
+function emptyRoutineDay(t){
+ const row=JSON.parse(JSON.stringify(t))
+ row.done=false;row.review=false;row.sourceApplied=true
+ for(const pick of row.picks||[])delete pick.checked
+ return row
+}
+function routineDay(r,d){
+ const row=emptyRoutineDay(r)
+ delete row.routine
+ return {...row,id:routineOccurrenceId(r,d),d,routineId:r.id,repeat:'',monthDay:0}
+}
+function routineTemplate(t){return t.routineId?db.tasks.find(r=>r.routine&&r.id===t.routineId):undefined}
+function routineDays(d){
+ const templates=new Set(db.tasks.filter(t=>t.routine).map(t=>t.id))
+ const stored=db.tasks.filter(t=>t.routineId&&t.d===d&&(templates.has(t.routineId)||t.done||taskProgress(t).count))
+ const existing=new Set(stored.map(t=>t.routineId))
+ return [...stored,...db.tasks.filter(r=>r.routine&&!existing.has(r.id)&&routineDue(r,d)).map(r=>routineDay(r,d))]
+}
+function taskById(key,store=false){
+ if(typeof key!=='string')return
+ const saved=db.tasks.find(t=>!t.routine&&t.id===key)
+ if(saved)return saved
+ const suffix=key.slice(24)
+ if(!/^\d{8}0000$/.test(suffix))return
+ const d=suffix.slice(0,4)+'-'+suffix.slice(4,6)+'-'+suffix.slice(6,8)
+ if(day(date(d))!==d)return
+ const r=db.tasks.find(t=>t.routine&&routineOccurrenceId(t,d)===key&&routineDue(t,d))
+ if(!r)return
+ const row=routineDay(r,d)
+ if(store)db.tasks.push(row)
+ return row
+}
+// Keep old occurrence IDs and their progress. One template per legacy chain.
+function migrateTaskRoutines(data){
+ const tasks=data.tasks,byId=new Map(tasks.map(t=>[t.id,t])),chains=new Map()
+ for(const t of tasks){
+  if(!regularTask(t)||!repeatKinds[t.repeat])continue
+  let root=t.id,cursor=t
+  const seen=new Set([root])
+  while(cursor?.prevId&&!seen.has(cursor.prevId)){
+   root=cursor.prevId;seen.add(root);cursor=byId.get(root)
+  }
+  const group=chains.get(root)||[]
+  group.push(t);chains.set(root,group)
+ }
+ for(const [root,group] of chains){
+  // Stable across devices, distinct from the original and daily IDs.
+  const key=root.slice(0,24)+'eeeeeeeeeeee'
+  const latest=group.reduce((a,b)=>a.d>b.d?a:b)
+  if(!byId.has(key)){
+   const template={...emptyRoutineDay(latest),id:key,routine:true,repeat:latest.repeat}
+   delete template.prevId;delete template.nextId;delete template.spawnSig
+   tasks.push(template)
+  }
+  for(const t of group){
+   t.routineId=key;t.repeat=''
+   delete t.prevId;delete t.nextId;delete t.spawnSig
+  }
+ }
+}
+function manageRoutines(){
+ const rows=db.tasks.filter(t=>t.routine)
+ dlg.innerHTML=title('Rutinler',btn('close','Tamam','soft task-close'))+
+ '<div class="routine-list">'+rows.map(r=>btn('task:'+r.id,
+  '<span class="grow"><b>'+esc(taskTitle(r))+'</b><small>'+esc([taskDetail(r),repeatLabel(r.repeat)].filter(Boolean).join(' · '))+'</small></span>'+ic('edit'),'soft routine-edit')).join('')+'</div>'
+ if(!dlg.open)dlg.showModal()
+ dlg.scrollTop=0
+}
 function taskSig(t){
  const fields=[t.name,t.s,t.d,t.min||0,t.bookId||'',t.picks||[],t.repeat||'',!!t.done]
  if(t.description!=null)fields.push(t.description)
@@ -27,7 +108,7 @@ function nextTask(task,nextId){
  return next
 }
 function spawnRepeat(task){
- if(!task.repeat||db.tasks.some(x=>x.id===task.nextId||x.prevId===task.id))return
+ if(!regularTask(task)||!task.repeat||db.tasks.some(x=>x.id===task.nextId||x.prevId===task.id))return
  const next=nextTask(task,id())
  if(!next)return
  task.nextId=next.id
@@ -115,9 +196,10 @@ function bindTaskDuration(form){
 function editTask(o,put,remove,topic=false){
  if(topic)return planReview(o,data=>{put(data);return 'Tekrar planı kaydedildi'},remove)
  const s=o.s??19,chosen=new Map((o.picks||[]).map(p=>[p.lineId,new Set(p.marks)]))
+ const routine=!!o.routine
  const plan=Object.entries(repeatKinds).map(([k,label])=>`<option value="${k}" ${o.repeat===k?'selected':''}>${label}</option>`).join('')
  const original=taskDescription(o)
- modal(remove?'Görevi düzenle':'Yeni görev',`
+ modal(routine?(remove?'Rutini düzenle':'Yeni rutin'):(remove?'Görevi düzenle':'Yeni görev'),`
   <div class="task-fields">
    <label>Ders<span class="task-course"><span id="taskCourse"></span><select name="s">${courseOptions(s)}</select></span></label>
    <div class="task-source">
@@ -127,7 +209,7 @@ function editTask(o,put,remove,topic=false){
    </div>
    <label id="taskDescription">Görev açıklaması<input name="description" maxlength="100" value="${esc(original)}" placeholder="Örn. Paragraf sorularını çöz"></label>
    <div class="task-plan">
-    ${when(o.d,false)}
+    ${routine?field('Başlangıç','d',o.d||now(),'date','required min="2020-01-01" max="2099-12-31"'):when(o.d,false)}
     <div class="duration-field"><span id="durationLabel">Hedef süre</span>
      <input type="hidden" name="min" value="${esc(o.min||'')}">
      <button id="durationToggle" type="button" aria-expanded="false" aria-controls="durationPanel" aria-labelledby="durationLabel durationValue">${ic('clock')}<span id="durationValue">${taskTime(o.min)||'Seç'}</span></button>
@@ -140,21 +222,21 @@ function editTask(o,put,remove,topic=false){
      <div class="row"><button type="button" class="text">Süreyi kaldır</button><button type="button" class="soft">Bitti</button></div>
     </div>
    </div>
-   <label>Yinele<select name="repeat"><option value="">Yineleme yok</option>${plan}</select></label>
+   ${routine?'<label>Sıklık<select name="repeat">'+plan+'</select></label>':''}
   </div>`,f=>{
    const book=oneBook(f.bookId),keep=els.bookId.value===initialBook
    const picks=taskSelection(book,chosen,o),min=Number(f.min||0)
    if(!Number.isInteger(min)||min<0||min>1440||f.min&&min===0)return error('Hedef süre 1 ile 1440 dakika arasında olmalı.')
    const source=linkBook(f,o)
    if(f.bookId==='previous'&&keep)source.bookId=o.bookId||''
-   if(!source.src&&!f.description&&!picks.length)return error('Görev açıklaması yaz veya kaynak seç.')
+   if(!subjects[+f.s]||routine&&!repeatKinds[f.repeat])return error('Ders ve sıklığı kontrol et.')
    const lineId=picks.length===1?picks[0].lineId:!picks.length&&keep&&!o.picks?.length?o.lineId||'':''
    const line=book?.outline?.find(x=>x.id===lineId)
    const lineLabel=line?lineName(line):picks[0]?.label&&picks.length===1?picks[0].label:lineId===o.lineId?o.lineLabel||'':''
    const description=f.description
-   const row={description,name:description||source.src||'',d:o.done?o.d:f.d,...source,lineId,lineLabel,picks,min,repeat:f.repeat||'',review:!!o.review,done:!!o.done}
+   const row={description,name:description||source.src||'',d:o.done?o.d:f.d,...source,lineId,lineLabel,picks,min,repeat:routine?f.repeat:'',review:!!o.review,done:!!o.done,...(routine?{routine:true}:{})}
    if(o.d!==row.d||o.repeat!==row.repeat)row.monthDay=0
-   updateTaskProgress(row)
+   if(!routine)updateTaskProgress(row)
    if(o.done&&!row.done&&db.topics.some(x=>x.link===o.id))return error('Önce görevdeki tamamlamayı geri al.')
    const wasDone=o.done
    put(row)
@@ -163,7 +245,7 @@ function editTask(o,put,remove,topic=false){
    if(page==='planlayici'&&relevant(row.s))planDate=row.d
    const linked=o.done&&db.topics.find(x=>x.link===o.id)
    if(linked)Object.assign(linked,{name:row.name,s:row.s,bookId:row.bookId,src:row.src,lineId:row.lineId,lineLabel:row.lineLabel})
-  },remove,remove?'Kaydet':'Görev ekle')
+  },remove,remove?'Kaydet':routine?'Rutin ekle':'Görev ekle')
  const form=dlg.querySelector('form'),els=form.elements,initialBook=els.bookId.value
  const choose=$('#taskChoose'),summary=$('#taskSummary')
  form.classList.add('task-editor')
@@ -332,14 +414,32 @@ function completeTaskTests(t){
  return t.done
 }
 function completeTask(key){
- const t=db.tasks.find(x=>x.id===key)
+ const t=taskById(key,true)
  if(!t||t.done)return
  if(!taskProgress(t).total)return act('toggle',key)
  if(!completeTaskTests(t))return
  dlg.close();save();render();toast('Görev tamamlandı')
 }
+function toggleTaskCompletion(key){
+ const t=taskById(key,true)
+ if(!t)return
+ if(!t.done)return completeTask(key)
+ if(!taskProgress(t).total)return act('toggle',key)
+ if(db.topics.some(x=>x.link===key&&x.checks.some(Boolean))&&
+    !confirm('Bu göreve bağlı tekrarlar ve işaretleri de silinecek. Geri al?'))return
+ for(const pick of t.picks){
+  const checked=[...checkedTests(t,pick)]
+  pick.checked=[]
+  applyTaskMarks(db,t,pick,checked,false)
+ }
+ t.done=false;t.sourceApplied=true
+ dropRepeat(t)
+ db.topics=db.topics.filter(x=>x.link!==key)
+ if(dlg.open)dlg.close()
+ save();render();toast('Görev geri alındı')
+}
 function toggleTaskTest(key,i,n){
- const t=db.tasks.find(x=>x.id===key)
+ const t=taskById(key,true)
  if(!t)return
  const wasDone=t.done
  if(wasDone&&db.topics.some(x=>x.link===key&&x.checks.some(Boolean))&&
@@ -374,25 +474,26 @@ function taskChecklist(t,book){
  </div>`
 }
 function openTask(id){
- const t=db.tasks.find(x=>x.id===id)
+ const t=taskById(id)
  if(!t)return
  const book=oneBook(t.bookId),tests=taskProgress(t).total
  const desc=taskDescription(t),source=tests?'':taskDetail(t,false)
- const meta=[fmt(t.d,{weekday:'short',day:'numeric',month:'long',year:'numeric'}),taskTime(t.min),repeatLabel(t.repeat)].filter(Boolean)
- const action=t.done?btn('close','Bitti','soft task-finish'):btn('complete-task:'+id,ic('check')+'Tamamla','primary task-finish')
+ const routine=routineTemplate(t)
+ const meta=[fmt(t.d,{weekday:'short',day:'numeric',month:'long',year:'numeric'}),taskTime(t.min),repeatLabel(routine?.repeat||t.repeat)].filter(Boolean)
+ const action=btn('close','Tamam','soft task-close')
  dlg.innerHTML=title(t.done?'Tamamlandı':'Görev ayrıntıları',action)+`<div class="task-sheet">
   <div class="left">${tile(t.s)}<div class="grow"><b>${esc(subjects[t.s])}</b><small>${esc(meta.join(' · '))}</small></div></div>
   ${desc?'<div class="task-desc">'+esc(desc)+'</div>':''}
   ${source&&source!==desc?'<small class="task-desc">'+esc(source)+'</small>':''}
   ${tests?taskChecklist(t,book):''}
-  <div class="task-actions">${btn('task:'+id,ic('edit')+'Düzenle')}${t.done?'':btn('move-task:'+id,ic('calendar')+'Başka güne taşı')}${!tests&&t.done?btn('toggle:'+id,'Geri al'):''}</div>
-  ${t.done?'':btn('close','Kapat','text task-dismiss')}</div>`
+  <div class="task-actions">${routine?btn('task:'+routine.id,ic('edit')+'Rutini düzenle'):btn('task:'+id,ic('edit')+'Düzenle')}${t.done||t.routineId?'':btn('move-task:'+id,ic('calendar')+'Başka güne taşı')}</div>
+  ${btn('task-toggle:'+id,t.done?'Geri al':ic('check')+'Görev Tamamlandı',t.done?'soft task-complete':'primary task-complete')}</div>`
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
 function moveTask(id){
  const t=db.tasks.find(x=>x.id===id)
- if(!t||t.done)return
+ if(!t||t.done||!regularTask(t))return
  modal('Başka güne taşı',`<div class="move-task-summary"><b>${dot(t.s)}${esc(taskTitle(t))}</b><small>${esc(taskDetail(t))}</small></div><div class="move-task-date">${field('Yeni gün','d',t.d,'date','required min="2020-01-01" max="2099-12-31"')}</div>`,f=>{
   if(!moveTaskTo(t.id,f.d,false))return error('Bu görevi o güne taşıyamadım.')
   return 'Görev taşındı'
@@ -416,7 +517,7 @@ function finishCourses(){
  function suggest(s){
   if(s!==19&&available.includes(s)&&quick.size<3)quick.add(s)
  }
- for(const t of db.tasks)if(!t.done&&t.d===today)suggest(t.s)
+ for(const t of [...db.tasks.filter(regularTask),...routineDays(today)])if(!t.done&&t.d===today)suggest(t.s)
  for(const r of db.sessions){
   if(quick.size===3)break
   for(const part of r.sources||r.subjects||[r])suggest(part.s)

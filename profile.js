@@ -119,6 +119,7 @@ async function upgrade(p){
   rows?.forEach(mergeGeometry)
  }
  for(const b of [...p.books,...(p.archive?.books||[])])normalizeBook(b)
+ migrateTaskRoutines(p)
  // Backfill explicit checks from 8.8.0 once. Later manual corrections must stay put.
  for(const task of p.tasks){
   if(task.sourceApplied||!task.picks?.some(pick=>pick.checked?.length))continue
