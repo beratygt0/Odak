@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — G9 grup başarıları (yayın yok)
+
+- İlk Adım, Birlikte Başardık, Düzenli Takım ve Takım Ruhu kalıcıdır; tekrar hesap aynı kaydı çoğaltmaz.
+- Başarılar süre rekoru, ceza veya satın alma çağrısı taşımaz. Üretim yayını yok. G10 başlanmadı.
+
 ## 25 Aralık 2026 — G8 haftalık ortak hedef (yayın yok)
 
 - Kurucu veya yönetici haftalık grup hedefi koyabilir. Katkı isteğe bağlıdır ve `share_goal` iznine bağlıdır.

@@ -416,6 +416,12 @@ async function groupsSchema(db){
     db.prepare('CREATE INDEX IF NOT EXISTS group_goals_group_week ON group_goals(group_id, week_start, status)'),
     db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v5',unixepoch())")
    ])
+   let v6
+   try{v6=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v6'").first()}catch{}
+   if(!v6)await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS group_achievements (group_id TEXT NOT NULL, achievement_key TEXT NOT NULL, earned_at INTEGER NOT NULL, week_start TEXT NOT NULL, PRIMARY KEY (group_id, achievement_key)) WITHOUT ROWID'),
+    db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v6',unixepoch())")
+   ])
   })()
   groupsSchemaCache.set(db,promise)
   promise.catch(()=>{if(groupsSchemaCache.get(db)===promise)groupsSchemaCache.delete(db)})
@@ -611,12 +617,36 @@ async function goalProgress(db,groupId,goal){
  }
  return {ms,contributors}
 }
+const groupAchievementMeta={
+ first_step:{key:'first_step',name:'İlk Adım'},
+ together:{key:'together',name:'Birlikte Başardık'},
+ steady:{key:'steady',name:'Düzenli Takım'},
+ team_spirit:{key:'team_spirit',name:'Takım Ruhu'}
+}
+async function awardGroupAchievements(db,groupId,weekStart,contributors){
+ const done=await groupRows(db,"SELECT DISTINCT week_start FROM group_goals WHERE group_id=? AND status='done'",[groupId])
+ const weeks=done.length
+ const now=Math.floor(Date.now()/1000)
+ const grant=async key=>{
+  noteGroupMeta(await db.prepare('INSERT OR IGNORE INTO group_achievements(group_id,achievement_key,earned_at,week_start) VALUES(?,?,?,?)').bind(groupId,key,now,weekStart).run())
+ }
+ if(weeks>=1)await grant('first_step')
+ if(weeks>=2)await grant('together')
+ if(weeks>=3)await grant('steady')
+ if(contributors>1)await grant('team_spirit')
+}
+async function listGroupAchievements(db,groupId){
+ const rows=await groupRows(db,'SELECT achievement_key,earned_at,week_start FROM group_achievements WHERE group_id=? ORDER BY earned_at,achievement_key',[groupId])
+ return rows.map(row=>({key:row.achievement_key,name:groupAchievementMeta[row.achievement_key]?.name||row.achievement_key,earnedAt:row.earned_at,weekStart:row.week_start}))
+}
 async function currentGoal(db,groupId){
  const week=weekBounds()
  const active=(await groupRows(db,"SELECT id,group_id,week_start,target_ms,started_at,progress_ms,status FROM group_goals WHERE group_id=? AND status='active' ORDER BY started_at DESC",[groupId]))[0]
  if(active&&active.week_start!==week.start){
   const frozen=await goalProgress(db,groupId,active)
-  noteGroupMeta(await db.prepare("UPDATE group_goals SET status=?,progress_ms=?,updated=? WHERE id=?").bind(frozen.ms>=active.target_ms?'done':'archived',frozen.ms,Math.floor(Date.now()/1000),active.id).run())
+  const finished=frozen.ms>=active.target_ms
+  noteGroupMeta(await db.prepare("UPDATE group_goals SET status=?,progress_ms=?,updated=? WHERE id=?").bind(finished?'done':'archived',frozen.ms,Math.floor(Date.now()/1000),active.id).run())
+  if(finished)await awardGroupAchievements(db,groupId,active.week_start,frozen.contributors)
   return null
  }
  if(!active){
@@ -626,6 +656,7 @@ async function currentGoal(db,groupId){
  const live=await goalProgress(db,groupId,active)
  if(live.ms>=active.target_ms&&active.status==='active'){
   noteGroupMeta(await db.prepare("UPDATE group_goals SET status='done',progress_ms=?,updated=? WHERE id=?").bind(live.ms,Math.floor(Date.now()/1000),active.id).run())
+  await awardGroupAchievements(db,groupId,active.week_start,live.contributors)
   return {...active,status:'done',progressMs:live.ms,contributors:live.contributors,celebrate:true}
  }
  return {...active,progressMs:live.ms,contributors:live.contributors,celebrate:false}
@@ -787,9 +818,10 @@ async function groupsApi(r,env,deps){
   const membership=(await groupRows(db,'SELECT role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
   if(!membership)return json({},403)
   const goal=await currentGoal(db,body.groupId)
+  await awardGroupAchievements(db,body.groupId,goal?.week_start||weekBounds().start,goal?.contributors||0)
   const archive=await groupRows(db,"SELECT id,week_start,target_ms,started_at,progress_ms,status FROM group_goals WHERE group_id=? AND status IN ('done','archived') ORDER BY week_start DESC LIMIT 12",[body.groupId])
   const week=weekBounds()
-  return json({goal:goal?{id:goal.id,weekStart:goal.week_start,weekEnd:week.end,targetMs:goal.target_ms,startedAt:goal.started_at,progressMs:goal.progressMs,status:goal.status,celebrate:!!goal.celebrate,contributors:goal.contributors||0}:null,archive:archive.map(row=>({id:row.id,weekStart:row.week_start,targetMs:row.target_ms,progressMs:row.progress_ms,status:row.status,startedAt:row.started_at})),canEdit:membership.role==='founder'||membership.role==='admin',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  return json({goal:goal?{id:goal.id,weekStart:goal.week_start,weekEnd:week.end,targetMs:goal.target_ms,startedAt:goal.started_at,progressMs:goal.progressMs,status:goal.status,celebrate:!!goal.celebrate,contributors:goal.contributors||0}:null,archive:archive.map(row=>({id:row.id,weekStart:row.week_start,targetMs:row.target_ms,progressMs:row.progress_ms,status:row.status,startedAt:row.started_at})),achievements:await listGroupAchievements(db,body.groupId),canEdit:membership.role==='founder'||membership.role==='admin',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='goalSet'){
   if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)

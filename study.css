@@ -622,3 +622,4 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 @media (prefers-reduced-motion:reduce){.group-goal.celebrate{animation:none}}
 @keyframes goal-pop{from{transform:scale(.98);opacity:.7}to{transform:none;opacity:1}}
 #group-goal{display:grid;gap:8px;margin-top:8px}
+.group-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}

@@ -148,3 +148,11 @@ CREATE TABLE IF NOT EXISTS group_goals (
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS group_goals_group_week ON group_goals(group_id, week_start, status);
+
+CREATE TABLE IF NOT EXISTS group_achievements (
+  group_id TEXT NOT NULL,
+  achievement_key TEXT NOT NULL,
+  earned_at INTEGER NOT NULL,
+  week_start TEXT NOT NULL,
+  PRIMARY KEY (group_id, achievement_key)
+) WITHOUT ROWID;

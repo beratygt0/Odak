@@ -222,7 +222,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G9 — Grup başarıları
 - **Bağımlılık:** G8.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). İlk Adım, Birlikte Başardık, Düzenli Takım ve Takım Ruhu sunucuda idempotent yazılır. Başarılar grup kartında sade listelenir. Baskı, süre rekoru veya satın alma teşviki yok. Yerel Node 24 `npm test` 129/129. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G10 başlanmadı.
 - **Kabul:** Bölüm 6'daki dört başarım kalıcı ve idempotent. Baskı, süre rekoru veya satın alma teşviki yok.
 
 ### G10 — Yönetim, roller, kuruculuk ve hesap silme
