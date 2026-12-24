@@ -87,7 +87,7 @@ function groupsJoinForm(){
 }
 function groupsDiscoverView(){
  const data=groupState.discover||{groups:[],page:1,hasMore:false}
- return (data.groups.length?'<div class="group-list">'+data.groups.map(g=>'<article class="card group-card">'+groupIcon(g.iconKey)+'<div><b>'+esc(g.name)+'</b><small>'+esc(String(g.memberCount))+' üye · '+esc(groupAccessLabel(g))+'</small>'+(g.description?'<small class="group-desc">'+esc(g.description)+'</small>':'')+'</div>'+(g.visibility==='private'?btn('groups-view:join','Davetle gir'):btn('groups-join-open:'+g.id,g.joinMode==='approval'?'Başvur':'Katıl'))+'</article>').join('')+'</div>':'<section class="card"><p>Henüz grup yok.</p></section>')+
+ return (data.groups.length?'<div class="group-list">'+data.groups.map(g=>'<article class="card group-card">'+groupIcon(g.iconKey)+'<div class="grow"><b>'+esc(g.name)+'</b><small>'+esc(String(g.memberCount))+' üye · '+esc(groupAccessLabel(g))+'</small>'+(g.description?'<small class="group-desc">'+esc(g.description)+'</small>':'')+'</div>'+(g.joined?btn('groups-open:'+g.id,'Aç'):g.visibility==='private'?btn('groups-view:join','Davetle gir'):btn('groups-join-open:'+g.id,g.joinMode==='approval'?'Başvur':'Katıl'))+'</article>').join('')+'</div>':'<section class="card"><p>Henüz grup yok.</p></section>')+
   '<div class="group-actions">'+(data.page>1?btn('groups-page:'+(data.page-1),'Önceki'):'')+(data.hasMore?btn('groups-page:'+(data.page+1),'Sonraki'):'')+'</div>'
 }
 function groupsDetailView(){
@@ -96,9 +96,9 @@ function groupsDetailView(){
  const group=detail.group
  const members=detail.members||[]
  const room=members.length?members.map(m=>m.blocked?'<article class="card group-member"><b>Engelli üye</b></article>':'<article class="card group-member'+(m.status==='studying'?' studying':'')+'">'+renderAvatar(m.avatarKey)+'<div><b>'+esc(m.nickname||'Üye')+'</b><small>'+esc(groupRole(m.role))+' · '+groupMemberStatus(m)+'</small><small class="group-today" data-today="'+esc(String(m.todayMs||0))+'" data-start="'+(m.status==='studying'&&m.live?.start?esc(String(m.live.start)):'')+'">Bugün '+duration(groupTodayMs(m))+'</small></div>'+(detail.me?.memberId!==m.memberId?btn('groups-report-member:'+m.memberId,'Bildir')+btn('groups-block:'+m.memberId,'Engelle'):'')+'</article>').join(''):'<p>Üye listesi yok.</p>'
- return '<section class="card group-hero">'+groupIcon(group.iconKey)+'<div><h2>'+esc(group.name)+'</h2><p>'+esc(String(group.memberCount))+' üye · '+esc(groupAccessLabel(group))+'</p></div></section>'+
+ return '<div class="group-list"><section class="card group-hero">'+groupIcon(group.iconKey)+'<div><h2>'+esc(group.name)+'</h2><p>'+esc(String(group.memberCount))+' üye · '+esc(groupAccessLabel(group))+'</p></div></section>'+
   (group.description?'<section class="card"><p class="group-desc">'+esc(group.description)+'</p></section>':'')+
-  '<div class="group-list">'+room+'</div>'+
+  room+'</div>'+
   groupsManageCard()+
   '<div class="group-actions">'+btn('groups-settings',groupState.settings?'Ayarları kapat':'Ayarlar')+btn('groups-report-group','Grubu bildir')+(detail.me?.role!=='founder'?btn('groups-leave','Ayrıl'):'')+btn('groups-view:home','Gruplarım')+'</div>'
 }
@@ -125,7 +125,7 @@ function groupsManageCard(){
  }
  if(staff)html+='<section class="card"><b>Başvurular</b>'+(requests||'<p>Bekleyen başvuru yok.</p>')+'</section><section class="card"><b>Üyeler</b>'+(roster||'<p>Başka üye yok.</p>')+'</section>'
  html+=groupsAnnounceCard()+groupsGoalCard()
- return html
+ return '<div class="group-list">'+html+'</div>'
 }
 function groupsAnnounceCard(){
  const data=groupState.announcements

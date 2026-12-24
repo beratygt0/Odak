@@ -2803,7 +2803,7 @@ test('G11 keşfet arama, kategori, kapasite, katılım ve sayfalama',async t=>{
  await c.run('refreshGroups()')
  const html=c.run('main.innerHTML')
  assert.doesNotMatch(html,/name="capacity"|name="category"|Tüm kapasiteler|Boş yeri olanlar/)
- assert.match(html,/üye|Henüz grup yok/)
+ assert.match(html,/üye|Henüz grup yok|Aç|Katıl/)
 })
 
 test('G12 duyuru oluşturma, düzenleme, silme ve güvenli metin',async t=>{

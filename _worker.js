@@ -1201,7 +1201,8 @@ async function groupsApi(r,env,deps){
   if(q){where.push("name LIKE ? ESCAPE '\\'");binds.push('%'+likeSafe(q)+'%')}
   const offset=(page-1)*pageSize
   const listed=await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE '+where.join(' AND ')+' ORDER BY member_count DESC, id DESC LIMIT ? OFFSET ?',[...binds,pageSize+1,offset])
-  return json({groups:listed.slice(0,pageSize).map(publicGroupMeta),page,pageSize,hasMore:listed.length>pageSize,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const mine=new Set((await groupRows(db,'SELECT group_id FROM group_members WHERE account_id=?',[accountId])).map(row=>row.group_id))
+  return json({groups:listed.slice(0,pageSize).map(row=>({...publicGroupMeta(row),joined:mine.has(row.id)})),page,pageSize,hasMore:listed.length>pageSize,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='invite'){
   if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
