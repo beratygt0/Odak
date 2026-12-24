@@ -1,225 +1,276 @@
-# Odak — çalışma grupları planı
+# Odak — çalışma grupları geliştirme planı
 
-**Durum: 24 Aralık 2026 · yalnız plan.** Uygulama kodu, D1 şeması ve yayın bu belgede değişmez. Kodlama Berat’ın bu planı onaylamasından sonra başlar.
+**Revizyon: 24 Aralık 2026 · G0 ürün kararları onaylandı.** Bu belge geliştirme referansıdır; uygulama kodu, D1 şeması, Cloudflare aboneliği ve üretim yayını bu revizyonla değişmemiştir. G1'den itibaren aşamalı ilerle. Üretim için ayrıca Berat'ın açık onayı gereklidir.
 
-Bu dosya gruplar işinin devam referansıdır. Sonraki sohbet güncel `main`’i, [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md) ve bu planı okuyarak kaldığı aşamadan sürer. Aşama bitince yalnız o aşamanın **Durum** satırı güncellenir.
+Kaynak: Berat'ın grup sistemi brief'i, Grok'un ilk planı ve 24 Aralık'ta onaylanan mimari/ürün kararları. Çelişki halinde en güncel açık kullanıcı talimatı geçerlidir.
 
-Kaynak brief: ürün sahibinin gruplar talimatı. Çelişirse Berat’ın güncel açık talimatı geçerlidir.
-
-## Mevcut zemin (8.8.9)
+## Mevcut zemin (8.8.9, ilk planın incelemesine göre)
 
 - `#gruplar` menüsü vardır; `groupsPage()` yalnız “Gruplar” başlığını çizer.
 - Kimlik: Firebase Google/e-posta. Hesap satırı `study.id = SHA-256("firebase:" + uid)`.
-- Çalışma verisi hesap başına tek şifreli `study` satırındadır. Grup görünümü bu blob’u başka üyeye açamaz; grup için ayrı, en az veri gerekir.
-- Kronometre `db.timer` içindedir; süre `tick()` ile cihazda hesaplanır. Saniyelik sunucu çağrısı yoktur.
-- İstatistik `sessions` + canlı `capture()` üzerinden yerel hesaplanır. Grup sıralaması bu kişisel kaydı kopyalamadan, üyenin paylaştığı özet süreyle kurulmalıdır.
-- Görünen ad `db.name` (en fazla 24 karakter). Varsayılan avatar şu an adın ilk harfidir.
-- Kişisel eşitleme olay tabanlıdır; periyodik API yoklaması yoktur. Grup ekranı için brief, yalnız o ekran açıkken yoklamaya izin verir.
-- D1’de `study`, `odak_storage_meta`, `odak_key_check` vardır. Yeni tablolar eklenir; mevcut satırlar silinmez.
-- Üretim: `main` → GitHub Actions → https://odak-yks.pages.dev. Yalnız Markdown + `[skip ci]` yayın tetiklemez. `main` dışı push önizleme Pages üretir; üretim D1 bağlanmaz.
-- Yol haritasında Gruplar hâlâ “en son, menü boş”tur. Bu plan o sırayı kodlamadan belgeler.
+- Çalışma verisi hesap başına tek şifreli `study` satırındadır (packed-v2 / AES-GCM). Grup görünümü bu blob'u çözerek başka üyeye açamaz.
+- Kronometre `db.timer` içindedir; süre `tick()` ile cihazda hesaplanır. İstatistikler `sessions` + canlı `capture()` üzerinden yerel hesaplanır.
+- Görünen ad `db.name` (en fazla 24 karakter); mevcut varsayılan avatar adın ilk harfidir.
+- Kişisel eşitleme olay tabanlıdır; periyodik API yoklaması yoktur.
+- D1 tabloları: `study`, `odak_storage_meta`, `odak_key_check`. Mevcut tablo ve veriler korunur.
+- Üretim: `main` → GitHub Actions → https://odak-yks.pages.dev. İlk plana göre Markdown + `[skip ci]` yayın tetiklemez; main dışı önizleme üretim D1'e bağlanmaz.
+- Uygulamadan önce Grok güncel repo, AGENTS.md, PRODUCT.md, ARCHITECTURE.md, DATABASE.md, DESIGN.md, ROADMAP.md ve dağıtım yapılandırmasından bunları doğrulamalıdır. Bu belgenin revizyonunda kaynak kod veya dağıtım bağımsız olarak incelenmemiştir.
 
-## v1 kapsamı
+## 1. Onaylanan kapsam ve değişmez kararlar
 
-Dahil: en fazla 3 grup, kapasite, herkese açık keşif/arama, özel davet, Gruplar ana ekranı, oluşturma, detay (çalışma odası + sıralama), profil ve varsayılan avatar, mevcut kronometre, sıralamalar, ortak hedefler, başarımlar, roller, keşfet, duyurular, gizlilik, bildirme ve engelleme.
+| Konu | Karar |
+| --- | --- |
+| Grup üyeliği | Kullanıcı başına toplam en fazla **3** aktif grup; kendi kurduğu gruplar da dahil |
+| Grup kapasitesi | Kurucu dahil **8, 16, 24, 32, 48, 64**; kurucu mevcut doluluğun altına inmeden değiştirebilir |
+| Grup gizliliği | Herkese açık veya özel |
+| Açık grup katılımı | Kurucu doğrudan katılım veya yönetici onayı seçer |
+| Özel grup | Sadece geçerli davet kodu/bağlantısı; arama ve keşfette görünmez |
+| Kuruculuk | Kurucu gönüllü ayrılmadan önce devretmeli veya grubu silmeli; otomatik devir yok |
+| Canlı altyapı | D1 + SQLite-backed Durable Objects + hibernatable WebSocket |
+| Cloudflare aboneliği | Ücretsiz planla başla; yükseltme yalnız Berat onayıyla |
+| Sıralama | Günlük, haftalık, aylık; sadece doğrulanabilir tamamlanmış kronometre oturumları |
+| Çevrimdışı süre | Kişisel çalışma kesintisiz sürer; doğrulanabilen oturumlar grup istatistiklerine dahil olur |
+| Ortak grup hedefi | Yalnız haftalık toplam süre |
+| Profil | Varsayılan özgün baş-omuz avatarı; izinli detaylı çalışma istatistikleri |
+| Başarılar | İlk sürümde grup başarıları |
+| Mesajlaşma | Sonraki sürüm; v1'de özel mesaj, sohbet ve sesli iletişim yok |
+| Karakter/mağaza | Sonraki sürüm; v1'de sadece genişletilebilir avatar altyapısı |
 
-Dışarıda: sohbet, karakter mağazası, ödeme, reklam, native mağaza, yönetici paneli, ücretli servis.
+Bekleyen başvurular üç grup sınırına dahil edilmez; kabul sırasında tekrar atomik denetim yapılır. Grup kurma ve üye katılma işlemleri limitleri aşamaz.
 
-Korunacaklar: mevcut hesaplar, `study` kayıtları, packed-v2 / AES-GCM, olay tabanlı kişisel eşitleme, çevrimdışı kişisel çalışma, PWA güncellemesi, ücretsiz mimari.
+Kapsam dışı: ödeme altyapısı, sanal para, karakter satışı, reklam, native mağazalar, özel mesaj, tam ölçekli moderasyon paneli. Ancak bildirimlerin gerçekten incelenmesi için asgari yetkili inceleme akışı v1'de zorunludur.
 
-## Değişmez kurallar
+Korunacaklar: mevcut hesaplar ve kişisel kayıtlar, tek kronometre, kişisel şifreleme, çevrimdışı kişisel çalışma, olay tabanlı eşitleme, tema, PWA, bağımsızlık ve Cloudflare altyapısı.
 
-1. Kullanıcı en fazla **3** gruba üye olabilir; kurduğu gruplar bu sayıya dahildir. Bekleyen katılma istekleri sayıya girmez. Onay anında sunucu sayıyı yeniden denetler.
-2. Kapasite yalnız **8, 16, 24, 32, 48, 64**. Kurucu dahildir. Kurucu kapasiteyi yükseltebilir veya düşürebilir; yeni kapasite mevcut üye sayısının altına inemez. Denetim sunucuda ve eşzamanlı yazmaya dayanıklıdır.
-3. Herkese açık grup keşfedilir ve aranır. Özel grup yalnız davet kodu veya bağlantısıyla bulunur. Kurucu kodu yenileyebilir; eski kod ve bağlantı geçersiz olur.
-4. İkinci kronometre yoktur. Grup odası mevcut `db.timer` durumunu kullanır.
-5. Saniyelik sunucu güncellemesi yoktur. Grup yoklaması yalnız grup ekranı açıkken çalışır; ekran kapanınca, sekme gizlenince veya çıkışta durur.
-6. D1 göçü mevcut veriyi silmez. `DELETE FROM study`, tablo düşürme, packed-v2 sıfırlama tekrarı yasaktır. Yalnız `CREATE TABLE IF NOT EXISTS` / ek indeks.
-7. İlk gruplar sürümü üretim `main` yayını değildir. Berat önizleme veya test derlemesinde inceler; onay olmadan üretime alınmaz.
-8. Grup API’leri doğrulanmış Firebase hesabı ister. SQL `.bind()` kullanır. Kullanıcı metni `esc()` veya güvenli DOM ile yazılır.
-9. Kişisel `study` blob’u grup için çözülüp başka üyeye verilmez. Paylaşılan alanlar bu plandaki en az listedir; genişletme Berat kararıdır.
+## 2. Arayüz ve kullanıcı deneyimi
 
-## Önerilen en az veri
+### Gruplarım
 
-Sunucunun grup için tutması önerilenler (uygulama öncesi Berat onaylar):
+Mevcut alt menüdeki Gruplar sekmesini kullan; yeni ana navigasyon oluşturma. Üye olunan gruplar, 0–3 üyelik göstergesi, grup oluşturma, davetle katılma ve keşfet seçeneklerini sun. Kartlarda grup simgesi, adı, üye/kapasite, aktif paylaşım yapan üye sayısı, gerekiyorsa rol/gizlilik ve haftalık hedef ilerlemesi bulunur. Ortak gruplardaki aynı aktif üye ana ekran toplamında bir kez sayılır. Bu veri gizlilik tercihlerine tabidir. Boş, dolu, çevrimdışı ve hata durumları anlaşılır olmalıdır.
 
-| Alan | Kim görür | Not |
-| --- | --- | --- |
-| Grup adı, açıklama, görünürlük, kapasite, üye sayısı | Açık grup: herkes; özel: üyeler ve geçerli davet | Arama için ad |
-| Üye hesap özeti, rol, katılma zamanı | Grup üyeleri | Ham Firebase UID yazılmaz; mevcut `study.id` özeti kullanılır |
-| Görünen ad, varsayılan avatar | Grup üyeleri; açık grup kartında ad | `db.name` kopyası; e-posta yok |
-| Çalışıyor / durakladı / boşta + başlangıç zamanı | Grup üyeleri, oda açıkken | Süre istemcide hesaplanır |
-| Günlük / haftalık paylaşılan çalışma süresi | Grup üyeleri | Kaynak, görev, deneme, not paylaşılmaz |
-| Ortak hedef ilerlemesi, başarım işaretleri | Grup üyeleri | |
-| Duyuru metni | Grup üyeleri | |
-| Davet kodu özeti | Yalnız kurucu/yetkili | Düz kod yanıtta bir kez gösterilir |
-| Bildirim ve engel kayıtları | Bildiren / engelleyen ve sunucu | |
+### Grup oluşturma ve keşfet
 
-Gizlilik varsayılanı önerisi: kişisel istatistik, kaynak ve deneme grupta görünmez. Üye, grupta görünen adı kendi hesap adından ayrı tutabilir.
+Ad, kısa açıklama, özgün yerleşik grup simgesi, kategori, kapasite, gizlilik ve açık gruplar için katılma yöntemini seçtir. Kategoriler: Genel YKS, TYT, AYT, Sayısal, Eşit Ağırlık, Sözel, Dil, Arkadaş Grubu, Diğer. Özel gruplar yalnız geçerli davetle açılır; davet yenileme eski kod ve bağlantıyı geçersiz kılar. Açık grup listesinde yalnız grup düzeyinde metadata ve izinli toplu bilgiler göster; üyelerin takma adı, avatarı ve bireysel istatistiği grup dışından görünmez. Keşfette arama, kategori filtresi, boş kapasite filtresi, yeni gruplar ve sayfalama bulunur.
 
-## Önerilen D1 tabloları
+### Grup detayı
 
-Uygulama aşamasında kesinleşir. Hepsi eklemelidir.
+Üst bölüm: grup simgesi/adı, üye/kapasite, aktif çalışanların izinli sayısı, bugünkü paylaşılan toplam çalışma süresi, davet/ayarlar, duyuru ve haftalık hedef kartı.
 
-- `groups` — kimlik, ad, açıklama, görünürlük, kapasite, üye sayısı, kurucu, davet özeti, oluşturma/güncelleme
-- `group_members` — grup + hesap özeti, rol, durum (`active`)
-- `group_join_requests` — bekleyen istek; 3 grup sınırına dahil değil
-- `group_presence` — çalışma durumu ve `started_at`; saniyelik yazılmaz
-- `group_daily` — üye + gün + paylaşılan süre özeti
-- `group_goals`, `group_achievements`, `group_announcements`
-- `group_profiles` — görünen ad ve avatar anahtarı
-- `group_blocks`, `group_reports`
+İki görünüm:
+- **Çalışma odası (varsayılan):** Mobil uyumlu kompakt kart/grid. Avatar, takma ad, paylaşım iznine bağlı durum ve ders, bugünkü tamamlanmış süre, varsa ayrı canlı oturum sayacı. Çalışıyor, mola, aktif oturum yok, durum paylaşmıyor, veri güncel değil durumlarını ayırt et. Çalışmayanı utandırma; bir kullanıcının durum paylaşmamasını çevrimdışı olarak yorumlama.
+- **Sıralama:** Günlük, haftalık, aylık sekmeler; yalnız sıralamaya izin veren üyelerin doğrulanmış tamamlanmış süreleri; aktifler filtresi, kendi sırana erişim. Eşit süreler için tutarlı yöntem. Canlı süre kalıcı sıralamaya eklenmez.
 
-Kapasite ve 3 grup sınırı: üye ekleme, `INSERT` ile birlikte koşullu `UPDATE ... WHERE member_count < capacity` ve kullanıcının aktif üyelik sayısı `< 3` olacak şekilde tek D1 batch / koşullu yazma ile yapılır. Önce oku-sonra-yaz yarışı kabul edilmez.
+Üye kartına dokunulduğunda profil açılır. 64 üyeli grupta toplu yükleme, küçük yanıt, mobil performans ve erişilebilirlik korunur.
 
-Hesap silme: mevcut `study` silme akışına grup üyelikleri, kurucuysa grubun kapatılması veya kuruculuğun devri eklenir. Devir kuralı G4 öncesi Berat’a sorulur; varsayılan öneri: kurucu ayrılırsa en eski yönetici, yoksa en eski üye kurucu olur; tek üyeyse grup kapanır.
+### Sosyal profil ve avatar
 
-## Kota notu (64 kişilik grup)
+Takma ad kişisel hesap adından ayrı düzenlenebilir. Google fotoğrafı, gerçek ad ve e-posta otomatik aktarılmaz. Varsayılan avatar özgün, sade baş-omuz simgesidir; açık/koyu tema ile çalışır. Fotoğraf yükleme yoktur.
 
-**Doğrulanan Cloudflare ücretsiz sınırlar** (resmî belgeler, 24 Aralık 2026):
+Ortak grup üyeleri, kişinin izin verdiği ölçüde şunları görebilir: takma ad, avatar, bugünkü/haftalık/aylık tamamlanmış süre, son 7 günün günlük grafiği, genel ders dağılımı ve grup başarıları. Ders dağılımı ve profil istatistikleri için ayrı izin kullan. Saat saat çalışma geçmişi, kaynaklar, görevler, denemeler, özel notlar ve kişisel hesap bilgileri gösterilmez. Grup üyeliği yoksa veya engel varsa profil erişilemez.
 
-- D1: günde 5 milyon satır okuma, günde 100 bin satır yazma; hesap toplam 5 GB; veritabanı başına 500 MB; ücretsiz hesapta en fazla 10 D1; günlük kota 00:00 UTC’de sıfırlanır. Kaynak: [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), [D1 limits](https://developers.cloudflare.com/d1/platform/limits/).
-- Workers Free istek kotası bu bakışta ayrıca doğrulanmadı. Aşağıdaki API sayıları D1 kotasıyla birlikte okunmalıdır.
+Gelecekte özgün animasyonlu karakterlere geçiş için tek bir avatar render bileşeni ve kararlı avatar anahtarı kullan; varsayılan simge her durumda geri dönüş seçeneği. Gelecekte karakterler çalışırken, molada ve kişisel hedef tamamlandığında farklı animasyonlara sahip olabilir. YPT Studicon işlevi ilhamdır; görsel ve arayüz kopyalanmaz. Mağaza ve ödeme bu sürümde yoktur; gelecekte ücretsiz ve kesin fiyatlı ücretli kozmetikler rekabet avantajı sağlamaz. Rastgele ücretli ödül kutuları veya satın alma baskısı yok.
 
-**Varsayımlar**
+## 3. Teknik mimari ve ücretsiz çalışma stratejisi
 
-- Tek grup, 64 üye, hepsi aynı anda grup ekranını açık tutuyor.
-- Yoklama aralığı **20 saniye** (uygulamada 15–30 sn önerilir; kesin değer G7’de seçilir).
-- Her yoklama tek API isteği; grup satırı + 64 üye + 64 presence + günlük özet okunur. İndeksli sorguda yaklaşık **200 satır okuma / yoklama**. Tam tablo taraması yok.
-- Süre yazması saniyelik değil: kronometre başlat/duraklat/bitir olayında presence + günlük özet, yaklaşık 4 satır yazma / olay.
-- Kişisel `study` eşitlemesi bu hesaba dahil değildir; o kota ayrıca durur.
-- Sıralama, hedef ve duyuru aynı yoklama yanıtına katılır; ayrı saniyelik uç yoktur.
+### D1 — kalıcı ve yetkili veri
 
-**Tahmin, 64 kişi × 1 saat açık oda**
+Gruplar, üyelikler, roller, davetler, profiller, gizlilik, sınırlı çalışma oturum kayıtları/özetleri, haftalık hedefler, başarılar, duyurular, engeller ve raporlar burada tutulur. Kişisel `study` blob'u değişmeden kalır; sosyal veri için minimum gerekli ayrı model kullanılır. Mevcut kişisel oturumun grup başına kopyasını oluşturma.
 
-| Kalem | Hesap | Sonuç |
-| --- | --- | --- |
-| Yoklama / kişi | 3600 / 20 | 180 istek |
-| API isteği | 64 × 180 | **11.520** |
-| D1 satır okuma | 11.520 × 200 | **≈ 2,3 milyon** |
-| D1 satır yazma (ör. kişi başı 6 olay) | 64 × 6 × 4 | **≈ 1.500** |
+### Durable Objects + WebSocket — canlı çalışma odası
 
-Aynı gün 64 kişilik iki grup, her biri bir saat dolu açık kalırsa okuma ücretsiz günlük 5 milyon sınıra yaklaşır. Bu yüzden: yoklama yalnız grup ekranında; yanıt küçük tutulur; indeks zorunlu; 20 sn altına inilmez; presence yazması olay bazlıdır. Gerçek `rows_read` önizlemede ölçülmeden üretim kotası yeterli sayılmaz.
+- SQLite depolamalı Durable Object ile grup başına bir mantıksal oda. Kalıcı üyelik ve izinler için D1 yetkili kaynaktır; canlı oda state'i ve bağlantılar DO'nun sorumluluğundadır.
+- Mevcut Pages Functions ile uyumlu ayrı Worker/DO binding ve dağıtım/migration yolunu G1 öncesi test et; Firebase doğrulama ve mevcut CI/PWA akışını bozma. Yeni bağımlılık veya ücretli plan gerekiyorsa önce Berat'a bildir.
+- Kullanıcı grup ekranını açınca doğrulanmış WebSocket bağlantısı kurar, kendisine izinli başlangıç snapshot'ı alır. Sonra sadece değişiklik olayları gönderilir; istemci sayaçları zaman damgasından hesaplar.
+- Mevcut kronometrenin başlat/duraklat/devam/bitir olayları, kullanıcının izin verdiği ve gerçekten üyesi olduğu en fazla üç odaya dağıtılır. Çalışma odasına bakmıyor olmak kişisel kronometreyi durdurmaz.
+- Hibernation WebSocket API kullan. Hibernation/yeniden başlatma, yeniden bağlanma, sıralı olaylar, olay kimliği, eski snapshot ve üyelik değişiminden sonra doğru durum kurulmalıdır.
+- Her bağlantının yetkisi sunucuda doğrulanır. Farklı paylaşım/engel tercihleri olan üyeler için veri filtreleme bağlantı bazındadır; ham profili herkese yayınlayıp istemcide gizleme yasaktır.
+- Üyelikten ayrılma/çıkarılma, engelleme, izin kapatma veya oturum iptali anında bağlantı ve veri erişimini iptal eder; eski cache veya tekrar bağlanma erişim açığı oluşturmaz.
+- Heartbeat, son doğrulanmış çalışma durumu için ölçülü geçerlilik süresi sağlar. Oda izleyicilerinin WebSocket bağlantı kontrolü ile çalışanın kronometre durumu ayrı kavramlardır. Kaybolan bağlantı kesin olarak mola/çevrimdışı anlamına gelmez; süre aşımında “güncel değil” göster.
+- Grup ekranı kapanınca/gizlenince oda izleyici bağlantısı kapatılır; aktif kronometre için gerekli sınırlı olay/heartbeat akışı korunabilir. PWA arka plan zamanlayıcılarına güvenme.
+- Bağlantı kesilirse artan gecikmeli yeniden bağlanma, görünür ekran için en az 60 saniyelik sınırlı HTTP fallback ve kolay elle yenileme. Normal durumda periyodik D1 yoklaması yoktur; fallback'te de ortak güvenli cache, süre sınırı ve geri çekilme kullan.
+- Oda üyelerinin her biri için her saniye D1/Worker isteği, sıralama sorgusu veya yazma yapma. Kalıcı özetler yalnız oturum tamamlandığında veya ilgili değişiklikte oluşturulur.
 
-## Aşamalar
+### Kota ve maliyet doğrulaması
 
-Tüm aşamaların durumu: **başlanmadı**. Kodlama G0 onayı olmadan başlamaz.
+Grok'un ilk planındaki 64 kişi × bir saat × 20 sn yoklama, yaklaşık 11.520 API isteği ve sorgu başına tahmini 200 satırdan 2.304.000 D1 satır okuması üretiyordu. Bu model **varsayılan olarak terk edilmiştir**. 60 sn fallback aynı koşulda 3.840 istek/768.000 satır varsayar; bu bir üst düzey tahmindir, ölçüm değildir.
 
-### G0 — Plan onayı
+24 Aralık 2026 itibarıyla incelenen resmi Cloudflare belgeleri:
+- [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/): Free 100.000 istek/gün; Paid taban 5 USD/ay, 10 milyon istek/ay dahil. Bu belge ücretli geçiş yetkisi vermez.
+- [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) ve [D1 limits](https://developers.cloudflare.com/d1/platform/limits/): önceki planın Free değerleri 5 milyon satır okuma/gün, 100.000 satır yazma/gün, toplam 5 GB; uygulama öncesi tekrar doğrula.
+- [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/): SQLite-backed DO Free'de desteklenir; Free 100.000 hesaplanan DO isteği/gün ve 13.000 GB-s/gün. Giden WebSocket mesajları istek olarak ücretlendirilmez; gelen mesajlar istek hesaplamasında 20:1 oranında değerlendirilir. Hibernation uygunken süre ücreti oluşmaz. Depolama ve alarm limitleri ayrıca kontrol edilir.
+- [WebSockets ve Hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/).
 
-- **Bağımlılık:** yok
-- **Durum:** başlanmadı
-- **Kabul:** Berat bu dosyayı onaylar veya maddeleri düzeltir. Onaysız G1 başlamaz. Açık ürün soruları kapanır: kurucu ayrılınca grup, ortak hedef birimi, başarım listesi, yoklama aralığı.
+Bu sayılar toplam kullanılabilir kullanıcı sayısına doğrudan çevrilemez. G1 prototipinde ve G15 testinde ölç: Worker API çağrısı, D1 rows_read/rows_written, DO istek ve GB-s, SQLite depolama, alarm/heartbeat, yeniden bağlanma, CPU, cache hit, gecikme ve mevcut kişisel tüketim. 8/32/64 üyeli odalar ve 100/500/1.000 günlük aktif kullanıcı, farklı grup ekranı süreleri, yoğun yeniden bağlantı, üç grup üyeliği ve düşük trafikli senaryoları ayrı raporla. Sayılar sentetikse açıkça yaz. Üretim için ücretsiz kota içinde yeterli güvenlik payı, kota aşımında sade durum ve kişisel çalışma bağımsızlığı zorunludur. Aşım riski varsa optimizasyon veya Berat'ın ayrı ücretli plan onayı; otomatik yükseltme yok.
 
-### G1 — Eklemeli D1 şeması ve grup API iskeleti
+## 4. Minimum veri modeli ve API
 
-- **Bağımlılık:** G0
-- **Durum:** başlanmadı
-- **Kabul:** Yeni tablolar `IF NOT EXISTS` ile oluşur. `study` satır sayısı ve içerik biçimi değişmez. Sağlık kontrolü mevcut sözleşmeyi bozmaz. Kimliksiz istek reddedilir. Sentetik SQLite testi göçün ikinci çalıştırmada veri silmediğini gösterir. Üretim D1’e bu aşamada yazılmaz.
+Mevcut mimariyi inceleyerek kesin SQL şemasını belirle. Önerilen ek tablolar:
 
-### G2 — Grup oluşturma, 3 grup sınırı, kapasite
+- `groups`: kimlik, ad, açıklama, simge, kategori, görünürlük, katılma yöntemi, kapasite, üye sayısı, kurucu, oluşturma/güncelleme.
+- `group_members`: grup + hesap kimliği, rol, katılma zamanı; birleşik benzersizlik.
+- `group_join_requests`, `group_invites`: başvurular, davet token özeti, yenileme/iptal, geçerlilik. Güçlü rastgele kod, deneme sınırı; düz kodu loglama.
+- `group_profiles`: takma ad, avatar anahtarı ve ayrıştırılmış paylaşım izinleri.
+- `group_presence` veya DO state: oturum kimliği, durum, sunucu zaman damgaları ve son geçerli yenileme; minimum saklama.
+- `social_timer_sessions` ve gerekli olay/tekilleştirme kayıtları: kişisel blob'dan bağımsız, doğrulanabilir sosyal kronometre oturumu; sadece gerek duyulan alanlar.
+- `group_daily` veya eşdeğer kullanıcı-gün özetleri: doğrulanmış tamamlanmış süre, izinli ders toplamı; tek kişisel oturumun gruplar için kopyalanmasını önle. Üyelik ve grup hedefi katkılarını dönem/üyelik sınırıyla ilişkilendir.
+- `group_goals`, `group_achievements`, `group_announcements`.
+- `group_blocks`, `group_reports`: erişim ve inceleme kayıtları; normal üyeler diğer kişilerin raporlarını okuyamaz.
 
-- **Bağımlılık:** G1
-- **Durum:** başlanmadı
-- **Kabul:** Oluşturma kurucuyu üye yapar ve 3’lük sayıya girer. Dördüncü üyelik sunucuda reddedilir. Bekleyen istek sayıya girmez; onayda sayı yeniden bakılır. Kapasite yalnız izinli değerlerdir; kurucu dahil doluluk aşılmaz. Kapasite mevcut üyenin altına inmez. Eşzamanlı iki katılma kapasiteyi aşamaz. Testler sentetik hesaplarla yarış durumunu kapsar.
+`study.id` veya Firebase UID içeride hesapla ilişkilendirilebilir; sosyal yanıtlarda ham UID, iç hesap hash'i ve kişisel blob kimliği yerine ayrı opak profil/üye kimliği kullan. Yalnız gerekli alanları döndür.
 
-### G3 — Açık keşif/arama, özel davet, kod yenileme
+API yolu ayrı `/api/groups` ve gerekirse ayrı canlı Worker endpoint'i; `/api/cloud` packed-v2 sözleşmesi değişmez. Firebase kimliğini sunucuda doğrula; SQL bind, doğrulanmış enum/uzunluk, güvenli DOM/kaçış, CSRF/origin/token ve hatalarda hassas veri sızıntısı kontrolleri uygula. Yetki istemciye güvenmez.
 
-- **Bağımlılık:** G2
-- **Durum:** başlanmadı
-- **Kabul:** Açık grup listelenir ve ada göre aranır. Özel grup listede ve aramada yoktur; yalnız geçerli kod veya bağlantı ile görünür. Yenilenen kod eski kodu ve bağlantıyı keser. LIKE kalıbı D1’in 50 bayt sınırına uyar. Özel grup kimliği tahminle içerik vermez.
+Grup oluşturma, üyelik kabulü ve sayacın artışı atomik olmalıdır. D1 batch/transaction içinde koşullar ve benzersiz kısıtlar kullan; koşullu yazmanın sıfır satır etkilemesi halinde diğer etkilerin kalmamasını gerçek D1 ortamında doğrula. Önce oku-sonra-yaz yarışı kabul edilmez. Kapasite, kullanıcı başına 3 üyelik, kurucu üyeliği ve tek kurucu değişmezlerini eş zamanlı test et. Sayaçları tutarlılık kontrolüyle doğrula.
 
-### G4 — Gruplar ana ekranı, oluşturma akışı, detay iskeleti
+Migration yalnız eklemeli, sürümlü, tekrar güvenli ve ayrı test D1 üzerinde doğrulanmış olmalıdır. Mevcut `study` tablosunun silinmesi, yeniden şifrelenmesi veya sıfırlanması yasaktır. Önizleme üretim D1, DO namespace veya gerçek kullanıcı verilerine bağlanmaz.
 
-- **Bağımlılık:** G2, G3
-- **Durum:** başlanmadı
-- **Kabul:** Boş menü yerine üye olunan gruplar, oluştur ve katıl durur. Oluşturma: ad, açık/özel, kapasite. Detayda çalışma odası ve sıralama yer tutucuları vardır. Mobil öncelikli, mevcut tema ve alt menü korunur. Çevrimdışıyken kişisel çalışma sürer; grup işlemi ağ ister ve bunu kısa söyler.
+## 5. Kronometre doğrulaması ve sıralama
 
-### G5 — Grup profili ve varsayılan avatar
+Odak'ın mevcut kronometresi tek kronometre olarak kalır. Grup için çalışma başında yeni zorunlu ders seçimi getirme. Ders bilinmiyorsa “Çalışıyor”; biliniyor ve izin varsa ders adını göster.
 
-- **Bağımlılık:** G4
-- **Durum:** başlanmadı
-- **Kabul:** Üye grupta görünen ad ve varsayılan avatarla durur. Avatar yükleme, karakter veya mağaza yoktur. Ad `esc()` ile yazılır. E-posta ve Firebase UID grup yanıtında yoktur.
+Kişisel çalışma verisinin şifreli olması nedeniyle istemciden gelen günlük toplamı doğrudan güvenilir grup puanı olarak kabul etme. Grup paylaşımına izinli oturum için:
 
-### G6 — Çalışma odası ve mevcut kronometre
+1. Sunucu, doğrulanmış kullanıcıya benzersiz sosyal oturum kimliği ve başlangıç zamanını verir.
+2. Başlat/duraklat/devam/bitir olaylarını kimlik ve sıra numarasıyla ilişkilendir; geçerli durum geçişlerini denetle. Aynı kullanıcıda aynı anda çakışan sosyal süreler sayılmasın.
+3. Geçerli süreyi sunucu zamanları, olaylar, doğrulanmış sınırlı bağlantı kesintisi ve güvenlik sınırlarıyla hesapla. İstemci duvar saati değişiklikleri toplamı doğrudan belirlemez.
+4. Tamamlanmış oturumu idempotent işle; yeniden gönderim/çoklu cihaz/yarış iki kez sayılmasın. Canlı süre yalnız görsel bilgidir.
+5. Çevrimdışı oturumun kişisel kaydı korunur. Daha önce sunucuda doğrulanmış oturum ve güvenilir olay aralığı yeniden bağlanınca doğrulanabilirse grup puanı alır; kanıtlanamayan veya tamamen çevrimdışı başlayan oturum sadece kişisel istatistikte kalır. Kullanıcıya kısa açıklama göster; kişisel veri kaybetme veya tüm oturumu zorla silme.
+6. Elle eklenen ve sonradan değiştirilmiş ispatlanamayan süre grup sıralamasına/ortak hedefe girmez.
 
-- **Bağımlılık:** G4, G5
-- **Durum:** başlanmadı
-- **Kabul:** Odada kimlerin çalıştığı görünür. Başlat/duraklat/bitir mevcut Bugün kronometresidir; ikinci sayaç yoktur. Süre istemcide `started_at` ile akar. Sunucuya saniyelik yazılmaz. Grup yoklaması yalnız grup ekranı açık ve görünürken çalışır; çıkınca durur. Kişisel olay tabanlı eşitleme değişmez.
+Bu yöntem yazılım kayıtlarını ve belirli süre manipülasyonlarını kontrol eder; öğrencinin gerçekten ders çalıştığını ispatladığını iddia etme.
 
-### G7 — Sıralamalar
+Günlük, haftalık, aylık dönemler Odak'ın mevcut zaman dilimi/takvim davranışıyla tutarlı olsun. Haftalık pazartesi-pazar, aylık ayın ilk-son günü; gece yarısı ve hafta/ay sınırında oturumu ilgili dönemlere böl. Üyelikten önceki veya paylaşım izni olmayan süre ortak grup hedefine geçmişe dönük eklenmez; grup sıralaması ilgili grup üyeliği sırasında doğrulanmış ve izinli kayıtları kullanır. Bir oturum aynı dönemde üç gruba izinli katkı verebilir; kişisel süre yalnız bir kez sayılır. Üyenin ayrılması bireysel sıralama/profil erişimini kaldırır, tamamlanmış hedeflerin kişiye bağlanamayan toplu geçmişi korunabilir.
 
-- **Bağımlılık:** G6
-- **Durum:** başlanmadı
-- **Kabul:** Günlük ve haftalık (pazartesi başlangıç, mevcut istatistikle aynı) paylaşılan süre sıralanır. Çift sayım ve sahte saat yoktur. Kaynak/görev dökümü sıralamada yoktur. Kota notundaki okuma varsayımı önizlemede ölçülür; sapma bu dosyaya yazılır.
+## 6. Ortak hedefler ve grup başarıları
 
-### G8 — Ortak hedefler
+Yalnız **haftalık** toplam çalışma süresi hedefi. Kurucu/yönetici oluşturabilir; dönem pazartesi-pazar. Kartta hedef ve gerçekleşen saat/dakika, ilerleme yüzdesi, kalan süre ve dönem. Geçerli, tamamlanmış ve katkı izni olan kronometre süreleri sayılır; manuel süre ve başlangıçtan önceki kayıtlar sayılmaz. İlk hedef dönem içinde etkinleştirilirse başlangıç zamanı açıkça göster. Hedef değiştirme ve silme geçmişi yanlışlıkla değiştirmesin; tamamlanmış hedefler arşivlenir. Katılım isteğe bağlıdır; hedef başarısızlığı ceza/utandırma üretmez. Tamamlayınca sade, hareket azaltma tercihlerine uygun animasyon.
 
-- **Bağımlılık:** G7
-- **Durum:** başlanmadı
-- **Kabul:** Yetkili üye grup hedefi koyar. İlerleme paylaşılan sürelerden hesaplanır. Hedef zorunlu çalışma dayatmaz; uyarı utandırıcı değildir. Hedef yokken ekran sade kalır.
+v1 kalıcı grup başarıları:
+- İlk Adım: İlk haftalık ortak hedef tamamlandı.
+- Birlikte Başardık: İkinci farklı haftanın hedefi tamamlandı.
+- Düzenli Takım: Üç farklı haftalık hedef tamamlandı.
+- Takım Ruhu: Bir haftalık hedefe birden fazla izinli üye katkıda bulunarak hedefi tamamladı.
 
-### G9 — Başarımlar
+Başarı koşullarını server-side idempotent uygula. Başarımı çalışmayan üyeyi baskılamak, uykusuz kalmak veya süre rekorunu sürekli yükseltmek için kullanma. Ücret/sanal para yoktur.
 
-- **Bağımlılık:** G7
-- **Durum:** başlanmadı
-- **Kabul:** v1 listesi küçüktür ve G0’da kilitlenir. Başarım kişisel rekor yarışı veya uyku karşıtı teşvik üretmez. Kilitli/açık durum grup detayında görünür. Mağaza veya ücret yoktur.
+## 7. Roller, hesap silme, moderasyon ve gizlilik
 
-### G10 — Roller
+Kurucu: grup düzenleme, kapasite, gizlilik, katılım yöntemi, davet, başvuru, normal/yönetici üyelerin yönetimi, rol atama, hedef, duyuru, kuruculuk devri ve silme. Kuruculuk devri geçerli üyenin açık kabulüyle atomik yapılır. Gönüllü ayrılma ancak devir kabul edildikten sonra veya grup silinince mümkündür.
 
-- **Bağımlılık:** G2, G4
-- **Durum:** başlanmadı
-- **Kabul:** En az kurucu, yönetici, üye. Kurucu kapasite, davet, görünürlük, rol atama yapabilir. Yönetici duyuru ve istek onayı yapabilir; grubu silemez. Yetkisiz işlem sunucuda reddedilir. Kurucu tek kişiyse ayrılamaz veya G0’daki kapatma kuralı işler.
+Yönetici: davet, başvuru, normal üye çıkarma/engelleme, duyuru, haftalık hedef; kurucuya veya diğer yöneticilere karşı yetkisi yok; grup silme/devir/rol atama yok.
 
-### G11 — Keşfet ekranı
+Üye: izinli grup odası/profil/sıralama, isteğe bağlı hedef katkısı, kurucu izin verdiyse davet paylaşma, bildirme, engelleme, ayrılma.
 
-- **Bağımlılık:** G3, G4
-- **Durum:** başlanmadı
-- **Kabul:** Gruplar içinde Keşfet, açık grupları arar ve katılma isteği veya doğrudan katılma sunar (açık grup kuralı G0’da kilitlenir; öneri: açık grup doğrudan katılır, doluysa reddeder). Özel grup keşfette çıkmaz. 3 grup ve kapasite yine sunucuda denetlenir.
+Hesap silme, grup sahipliği nedeniyle engellenemez: kurucunun aktif seçimi varsa devir yap; yoksa kurucu hesabı silinirken sahipsiz grup güvenli biçimde kapatılır (otomatik kurucu atama yok). Grup kapanışı/silme için anlaşılır uyarı, onay ve ilgili üyelerin erişimini iptal et. Üyelerin kişisel verileri korunur; silinen hesabın sosyal profil/presence/üyelik/kişisel katkı ve gerekli olmayan verilerini kaldır veya anonimleştir. Güvenlik raporlarının saklama süresi ve erişimi gerekçeli, sınırlı ve belgelenmiş olsun. Çıkış sonrası tekrar bağlantı izinleri geçersizleşsin.
+
+### Gizlilik ilk günden
+
+Ayarlar ayrı ayrı ve varsayılan kapalı: canlı çalışma durumu, canlı ders, profil özetleri, ders dağılımı, sıralamaya katılım, haftalık hedef katkısı. Takma ad ve avatar yalnız üyelik bağlamında gösterilir. Kişi paylaşımın kimlere açıldığını ve nasıl kapatılacağını bilir. İzin geri çekildiğinde mevcut ve sonraki yanıtlar/bağlantılar derhal güncellenir. İzin yoksa “Durum paylaşmıyor”; sayı veya durumdan dolaylı sızıntıyı önle.
+
+Gerçek isim, e-posta, telefon, konum, okul, Google bilgileri, görev, kaynak, deneme, özel not, saatlik geçmiş, token ve hesap hash'i sosyal API'den sızmamalı. Açık grup herkese açık bireysel profil anlamına gelmez. Ortak üyelik ve engel denetimi REST, WebSocket, cache ve profil endpoint'lerinin tamamında sunucu tarafında olmalı.
+
+Bildirme ve engelleme v1'in zorunlu parçasıdır. Grup, üye, takma ad, ilan/duyuru bildirilebilir. Engellenen kullanıcıya karşı bireysel profil, avatar, takma ad ve durum erişimi iki yönlü engellenir; aggregate bilgiler doğrudan kişiyi ifşa etmemelidir. Grup yönetimi için gerekli minimum güvenli kimlik kullanımı ayrı yetkiyle sınırlandırılır. Raporlar yetkili inceleme akışında ele alınabilir, durum takibi ve kötüye kullanım sınırları bulunur; normal kullanıcılar rapor kayıtlarını okuyamaz. Serbest sohbet ve DM yoktur. Hazır destek tepkileri, yalnız temel v1 tamamlandıktan sonra isteğe bağlı ve spam sınırlı olarak ayrı onayla değerlendirilebilir.
+
+## 8. Uygulama aşamaları (G0–G16)
+
+Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebilir olmalıdır. Güvenlik, gizlilik ve rol denetimi ilgili ilk endpoint ile uygulanır; G10/G13/G14 tamamlanma ve UI aşamalarıdır, güvenliğin ertelenmesi değildir.
+
+### G0 — Ürün planı onayı
+- **Bağımlılık:** yok.
+- **Durum:** onaylandı — 24 Aralık 2026.
+- **Kabul:** Bölüm 1 kararları kilitli; Grok güncel repo ile uyuşmayı kontrol eder. Önemli kapsam/maliyet sapması varsa Berat'a danışır.
+
+### G1 — Hibrit teknik prototip, eklemeli D1 şeması, kimlik ve minimum grup API
+- **Bağımlılık:** G0.
+- **Durum:** kısmi — 25 Aralık 2026. Dal `cursor/groups-g1-prototype-8216`. Yerel Node 24 `npm test` 121/121 geçti. Eklemeli şema, `/api/groups` kimliği, izin varsayılanları, WebSocket üyelik denetimi ve SQLite `GroupRoom` hibernation kodu hazır. Üretim D1/DO bağlanmadı; paket sürümü 8.8.9 kaldı; `main` ve odak-yks.pages.dev güncellenmedi.
+- **Blocker:** Cloudflare MCP test ortamı doğrulaması kimlik istediği için Pages + ayrı Worker/DO binding, uzak D1 göç tekrarı ve canlı kota ölçümü tamamlanamadı. Resmî belgeler SQLite Durable Objects’un Free planda desteklendiğini gösteriyor; hesap planı ve preview binding bu turda okunamadı. G2’ye geçilmedi.
+- **Kabul:** Pages + ayrı Worker/DO binding ve SQLite/hybrid dağıtım yolu, Hibernation ve Free desteği test ortamında doğrulanır; üretim D1/DO bağlanmaz. API ve WebSocket kimlik doğrulaması, izin bazlı veri modeli, göç tekrar testi, D1 sayaçları ve temel kota ölçümü çalışır. Prototip Free ile mümkün değilse ilerlemeden Berat'a alternatif sun.
+
+### G2 — Oluşturma, üç grup ve kapasite sınırı
+- **Bağımlılık:** G1.
+- **Durum:** başlanmadı.
+- **Kabul:** Kurucu üyedir; dördüncü grup reddedilir; altı kapasite seçeneği; doluluk/üye sınırı onayda tekrar denetlenir. Eşzamanlı katılma ve kurma, başarısız koşullu yazma ve idempotency testleri.
+
+### G3 — Açık/özel gruplar, katılım yöntemi, davet ve arama
+- **Bağımlılık:** G2.
+- **Durum:** başlanmadı.
+- **Kabul:** Açık grup doğrudan/onay seçenekli; özel grup keşfette yok; kod/bağlantı yenilenince eskisi kapanır; davet deneme limiti, güvenli arama, sayfalama ve dışarıya yalnız grup metadata.
+
+### G4 — Gruplarım, oluşturma akışı ve detay iskeleti
+- **Bağımlılık:** G2, G3.
+- **Durum:** başlanmadı.
+- **Kabul:** Üyelik kartları, 3 hak göstergesi, dedup aktif üye sayısı, simge/kategori/açıklama/kapasite/gizlilik/katılım alanları, oda ve sıralama sekmeleri, responsive tema ve navigasyon. Offline kişisel çalışma sürer.
+
+### G5 — Sosyal profil ve esnek avatar
+- **Bağımlılık:** G4.
+- **Durum:** başlanmadı.
+- **Kabul:** Ayrı takma ad, özgün varsayılan avatar, ileride karakter desteği; ortak grup bazlı erişim ve ayrı opt-in izinler; istatistik veri bileşenleri G7 ile doldurulur. E-posta/ham Firebase ID ve özel bilgiler yok.
+
+### G6 — Canlı çalışma odası ve doğrulanabilir kronometre entegrasyonu
+- **Bağımlılık:** G4, G5.
+- **Durum:** başlanmadı.
+- **Kabul:** Tek kronometre, DO/WebSocket snapshot + olaylar, istemci sayaçları, mola ve izinli ders bilgisi; kullanıcıya özel veri filtreleri, token/üyelik iptali, hibernation, reconnect, geçerlilik süresi, sınırlı fallback. Tek oturum, sunucu zamanları, çakışma ve çevrimdışı doğrulama testleri. Saniyelik D1 çağrısı yok.
+
+### G7 — Sıralamalar ve profil istatistikleri
+- **Bağımlılık:** G6.
+- **Durum:** başlanmadı.
+- **Kabul:** Günlük/haftalık/aylık, izinli detaylı profil (son 7 gün, ders dağılımı), doğrulanmış tamamlanmış süre; elle kayıt yok; dönem sınırları, üç grupta tek kişisel kayıt, offline ve multi-device dedup. Gerçek okuma/yazma ölçümü.
+
+### G8 — Haftalık ortak grup hedefi
+- **Bağımlılık:** G7.
+- **Durum:** başlanmadı.
+- **Kabul:** Sadece haftalık dönem, yetkili oluşturma/değişiklik, doğru ilerleme ve izinli katkı, geçmiş hedef arşivi, sade kutlama. Ayrılma ve gizlilik değişimi doğru ele alınır; zorunluluk yok.
+
+### G9 — Grup başarıları
+- **Bağımlılık:** G8.
+- **Durum:** başlanmadı.
+- **Kabul:** Bölüm 6'daki dört başarım kalıcı ve idempotent. Baskı, süre rekoru veya satın alma teşviki yok.
+
+### G10 — Yönetim, roller, kuruculuk ve hesap silme
+- **Bağımlılık:** G2, G4.
+- **Durum:** başlanmadı.
+- **Kabul:** Yetki matrisi, davet/üyelik yönetimi, kapasite ve katılım yöntemi; kabul edilmiş devir veya açık silme olmadan gönüllü ayrılma yok. Hesap silme sahipsiz grup bırakmaz ve diğer kişisel verileri bozmaz. Yetki/yarış testleri.
+
+### G11 — Keşfet arayüzü
+- **Bağımlılık:** G3, G4.
+- **Durum:** başlanmadı.
+- **Kabul:** Açık grup arama, kategori ve kapasite filtreleri, katılım tercihi, sayfalama; özel grup ve bireysel üye verileri yok.
 
 ### G12 — Duyurular
+- **Bağımlılık:** G10.
+- **Durum:** başlanmadı.
+- **Kabul:** Kurucu/yönetici kısa duyuru oluşturur, düzenler ve siler; güvenli metin ve raporlanabilir içerik. Sohbet, yanıt zinciri ve DM yok.
 
-- **Bağımlılık:** G10
-- **Durum:** başlanmadı
-- **Kabul:** Kurucu ve yönetici kısa duyuru yazar, düzenler, siler. Üyeler okur. Sohbet, yanıt zinciri veya tepki yoktur. Metin kaçışlanır.
+### G13 — Gizlilik ayarları ve uçtan uca erişim kontrolü
+- **Bağımlılık:** G5, G6, G7.
+- **Durum:** başlanmadı.
+- **Kabul:** Ayrı güvenli varsayılanlar, paylaşım kapatma ve bağlantı iptali, REST/DO/cache engel ve üyelik denetimi, kullanıcı profili düzenleme. Önceki aşamalardan itibaren güvenli olan API'lerin UI ve uçtan uca doğrulaması.
 
-### G13 — Gizlilik
+### G14 — Bildirme, engelleme, asgari yetkili inceleme
+- **Bağımlılık:** G5, G10, G12.
+- **Durum:** başlanmadı.
+- **Kabul:** Kişi/grup/duyuru raporu, erişim engeli, bildirim kötüye kullanım kontrolleri, yetkili inceleme ve kayıt durumu, saklama/silme kuralları. Moderasyon olmadığı halde yayınlama yok.
 
-- **Bağımlılık:** G5, G6, G7
-- **Durum:** başlanmadı
-- **Kabul:** Paylaşım en az listededir. Üye grupta görünür adını değiştirebilir. Çalışma durumu paylaşımı kapatılabilir; kapatınca odada süre görünmez, kişisel kronometre etkilenmez. Grup verisi kişisel `study` eşitlemesine yazılmaz.
+### G15 — Önizleme, performans ve kabul testi
+- **Bağımlılık:** G1–G14.
+- **Durum:** başlanmadı.
+- **Kabul:** Main dışı veya eşdeğer izole test ortamı; üretim D1/DO yok. Mobil/masaüstü, açık/koyu tema, PWA ve kişisel çalışma regresyon testi. 3 grup, kapasite yarışı, açık/özel, başvuru, rol/devir, zaman ve offline, izin, engel, rapor, hedef ve DO/kota ölçümü. Başarısız kritik testler giderilir. Berat çalışan önizlemeyi inceler.
 
-### G14 — Bildirme ve engelleme
+### G16 — Üretim (ayrı açık onayla)
+- **Bağımlılık:** G15 ve Berat'ın açık üretim onayı.
+- **Durum:** başlanmadı.
+- **Kabul:** Yedek/rollback planı, eklemeli migration, Worker/DO yapılandırma ve kontrollü yayın. Mevcut `study` korunur. PRODUCT.md, ROADMAP.md, DATABASE.md, ARCHITECTURE.md, DESIGN.md, CHANGELOG.md ve gerekiyorsa AGENTS.md/DEPLOYMENT.md güncellenir. Canlı sağlık kontrolü ve gerçek kullanım testi ayrı raporlanır; ücretli plana geçiş yapılmaz.
 
-- **Bağımlılık:** G5, G10
-- **Durum:** başlanmadı
-- **Kabul:** Üye kişiyi veya duyuruyu bildirir; kişiyi engeller. Engel, engellenenin adını/avatarını/presence’ını gizler. Bildirim kaydı sunucuda durur. v1’de ayrı yönetici paneli yoktur; kayıtlar önizlemede Berat’ın incelemesine yetecek kadar tutulur. Kötüye kullanım metni kısa ve Türkçedir.
+## 9. Ajan çalışma ve devir talimatı
 
-### G15 — Önizleme / test yayını
+1. Güncel main ve ilgili geliştirme dalını kontrol et, belgeleri ve bu dosyayı oku. İlk başlanmadı aşamadan devam et; G0 ürün kararı onaylandı.
+2. G1 öncesi mimari doğrulama ve küçük prototip yap; uyum, güvenlik veya ücrette önemli değişiklik çıkarsa Berat'a danış. Bu planın teknik önerileri gerçek repoda doğrulanmadan başarılı kabul edilmez.
+3. Yalnız mevcut aşama ve zorunlu bağımlılıklarını geliştir; kapsam dışına çıkma. Ajan/sohbet değişse bile plan ve belgelerden sürdürülebilmelidir.
+4. Gereksiz uzun analiz, tekrar test ve araç döngülerinden kaçın; kritik erişim, veri bütünlüğü, sınır yarışları, offline dedup ve kota kontrollerini atlama.
+5. Her aşamada Durum satırını, tamamlanma tarihini, ilgili commit/test sonuçlarını ve varsa blocker'ı kısa biçimde güncelle. Gerektiğinde ilgili mimari/veritabanı dokümanını aynı değişiklikte güncelle.
+6. Mevcut sürüm numarasını bu plan düzenlemesi nedeniyle yükseltme. Production deploy, ücretli servis aktivasyonu, gerçek veri migration'ı ve ödeme sistemi G16/onay dışında yasaktır.
+7. Yeni kullanıcılar için sosyal özelliklerin kapatılabildiği ve kişisel çalışmanın her zaman bağımsız devam ettiği bir ürün teslim et.
 
-- **Bağımlılık:** G1–G14
-- **Durum:** başlanmadı
-- **Kabul:** İlk gruplar derlemesi `main` üretimine alınmaz. `main` dışı dal önizlemesi veya eşdeğer test yayını kullanılır; üretim D1 bağlanmaz. Otomatik testler geçer. Berat önizlemede oluşturma, 3 grup, kapasite, açık/özel, oda, sıralama, gizlilik, bildirme/engeli dener. Sürüm numarası bu onaydan önce üretim için yükseltilmez.
+## 10. Revizyon notları
 
-### G16 — Üretim (yalnız Berat onayıyla)
-
-- **Bağımlılık:** G15 ve Berat’ın açık üretim onayı
-- **Durum:** başlanmadı
-- **Kabul:** Onay sonrası `main` yayını. `PRODUCT.md`, `ROADMAP.md`, `DATABASE.md`, `ARCHITECTURE.md`, `DESIGN.md`, `CHANGELOG.md` güncellenir. Mevcut `study` verisi durur. Canlı sağlık kontrolü ve Berat’ın gerçek kullanım testi ayrı kaydedilir.
-
-## Sonraki sohbetin başlangıcı
-
-1. Güncel `main`’i al. Bu dosyada ilk **başlanmadı** aşamayı bul.
-2. G0 onaylı değilse kod yazma; Berat’a açık soruları sor.
-3. Onaylıysa yalnız o aşamanın dosyalarına dokun. Şema değişince `DATABASE.md` ve sentetik test ekle.
-4. Üretim dağıtımı G16’ya kadar yok. Önizleme G15’tedir.
-5. Aşama bitince bu dosyada durumu güncelle; uygulama sürümünü gruplar üretimi dışında bu plan için yükseltme.
-
-## Açık sorular (G0)
-
-- Açık gruba katılma doğrudan mı, istek-onay mı?
-- Kurucu ayrılınca devir / kapatma kuralı
-- Ortak hedef: günlük mü, haftalık mı, ikisi de mi?
-- v1 başarım listesi
-- Yoklama aralığı (öneri 20 sn)
-- Grup API yolu: mevcut `/api/cloud` genişlemesi mi, ayrı `/api/groups` mi? Öneri: ayrı yol; packed-v2 çalışma sözleşmesi değişmez.
+Berat'ın onayladığı sekiz karar (hybrid, free, choice, manual, weekly, verified, detailed, yes) uygulanmıştır. İlk Grok planındaki 20 saniyelik sürekli yoklama yerine olay tabanlı hibrit model; eksik aylık sıralama, ders paylaşımı, kategori, detaylı profil, karakter genişletilebilirliği, güvenlik ve gerçek moderasyon kabul kriterleri eklenmiştir. Tasarım gereği sıralama üyelik/izin döneminden başlar; hesap silen kurucu otomatik devredilmez; doğrulanamayan offline kayıt kişiselde kalır; haftalık başarı listesi iş birliği merkezlidir. Bunlar teknik/ürün ayrıntısı olarak eklenmiştir, farklı tercih gelirse güncellenir.

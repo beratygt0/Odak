@@ -47,6 +47,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `icon.svg`, `mars.svg`, `neptune.svg`, `favicon.svg`, `night.svg` | Yerel marka ve sahne varlıkları |
 | `_worker.js`, `_headers`, `_routes.json` | Sağlık, bulut ve WebSocket API'leri, Firebase giriş yardımcıları, HTTP başlıkları ve Worker yönlendirme kapsamı |
 | `realtime/worker.mjs`, `realtime/wrangler.jsonc` | Özel revizyon bildirimi Worker'ı, SyncRoom Durable Object ve bağımsız Wrangler yapılandırması |
+| `groups/worker.mjs`, `groups/wrangler.jsonc`, `groups/schema.sql` | G1 test Worker'ı `odak-groups-preview`, SQLite `GroupRoom` ve eklemeli grup şeması; üretim binding'i yok |
 | `odak.test.mjs`, `package.json` | Node 24 testleri, geçici SQLite, sentetik JWT, istemci/pwa maketleri |
 | `.github/workflows/deploy.yml` | Test ve mevcut Pages projesine dağıtım |
 | `.github/workflows/realtime.yml` | Özel realtime Worker'ın ayrı, manuel dağıtımı |
@@ -94,6 +95,7 @@ Statik dosya değişikliklerinde `node prepare-pwa.mjs` çalıştır; index ve s
 - `GET /api/health` D1 tablo erişimini kontrol eder; tüm hesapların sağlıklı olduğunu kanıtlamaz.
 - `POST /api/cloud` read/save/remove. Remove, Firebase kimliğinin silinmesini doğrulayıp D1 satırını temizler. Eski key/transfer/recovery işlemleri 410 döndürür.
 - `GET /api/live` doğrulanmış WebSocket bağlantısı ile yalnız revizyon bildirir; özel Durable Object'a `REALTIME` binding'i üzerinden ulaşılır. `/__/auth/*` kapsamındaki izinli Firebase giriş yardımcıları D1 kullanmaz. Statik dosyalar Pages üzerinden sunulur; Worker statik geri dönüşü `env.ASSETS`, D1 binding'i `DB` kullanır. Tanımsız API yolları 404 döndürür.
+- G1 prototipi `POST /api/groups` ve `GET /api/groups/live` ekler. Canlı oda ayrı `GROUPS` Durable Object bekler; üretim `REALTIME` / `odak-yks-db` bağlanmaz. Gruplar menüsü boş kalır.
 - D1 ve Firebase iki ayrı altyapı bileşenidir. İkili paket ve revizyon sözleşmesi [DATABASE.md](DATABASE.md).
 - Güncel workflow dist'e yalnız uygulama varlıklarını alır; Markdown, test, sır ve yedek dağıtılmaz. Yayın ayrıntısı [DEPLOYMENT.md](DEPLOYMENT.md).
 

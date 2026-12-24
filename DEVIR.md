@@ -27,6 +27,7 @@
 | Profil ve görünüm | profile.js, theme.js, app.css, study.css |
 | Hesap ve çevrimdışı | auth.js, offline.js, sync.js, _worker.js |
 | Eşitleme | sync.js, _worker.js, realtime/worker.mjs |
+| Grup prototipi | GROUPS_PLAN.md, _worker.js, groups/worker.mjs, groups/schema.sql |
 | PWA | index.html, pwa.js, service-worker.js, prepare-pwa.mjs |
 | Test ve yayın | odak.test.mjs, package.json, .github/workflows/deploy.yml |
 
@@ -34,7 +35,7 @@ Bu liste başlangıç noktasıdır; çağrı ve veri bağımlılıklarını kodd
 
 ## Şimdi yapılacak iş
 
-8.8.9 ile tekrarlar Çalışma’dan Planlayıcı’ya taşındı. Planlayıcıda ekleme sırası Rutin ekle, Tekrar ekle, Görev ekle’dir; rutin ve görev kutularının altında Tekrarlar kutusu vardır. Günlük hedef düzenlemesi görev süresindeki saat-dakika seçicisini kullanır. 8.8.8 ile mobil kaydırma çubuğu gizlenir. Alan, bölüm ve sıralama Ayarlar’dadır. 8.8.7 ile Planlayıcı kalemi görev içeriğini açar. 8.8.6 ile sürükle-bırak silme ve satırdaki kalem eklendi. Tamamlanmamış normal görev başka güne sürüklenebilir. Son kullanıcı talebi buydu. Rutinler günlük bağımsız ilerler ve takvimdeki görev sayısını değiştirmez. Kaynak test işaretleriyle görev işaretleri arasındaki mevcut bağlantıyı ve güvenli geri almayı koru. Görev ayrıntısındaki Tamam yalnızca kapatır; Görev Tamamlandı ayrı eylemdir. Önce ürün sahibinin son geri bildirimini al; açık yol haritası maddelerini kendiliğinden tamamlanmış sayma. Gruplar en son, şimdilik boş.
+8.8.9 ile tekrarlar Çalışma’dan Planlayıcı’ya taşındı. Planlayıcıda ekleme sırası Rutin ekle, Tekrar ekle, Görev ekle’dir; rutin ve görev kutularının altında Tekrarlar kutusu vardır. Günlük hedef düzenlemesi görev süresindeki saat-dakika seçicisini kullanır. 8.8.8 ile mobil kaydırma çubuğu gizlenir. Alan, bölüm ve sıralama Ayarlar’dadır. 8.8.7 ile Planlayıcı kalemi görev içeriğini açar. 8.8.6 ile sürükle-bırak silme ve satırdaki kalem eklendi. Tamamlanmamış normal görev başka güne sürüklenebilir. Son kullanıcı talebi buydu. Rutinler günlük bağımsız ilerler ve takvimdeki görev sayısını değiştirmez. Kaynak test işaretleriyle görev işaretleri arasındaki mevcut bağlantıyı ve güvenli geri almayı koru. Görev ayrıntısındaki Tamam yalnızca kapatır; Görev Tamamlandı ayrı eylemdir. Önce ürün sahibinin son geri bildirimini al; açık yol haritası maddelerini kendiliğinden tamamlanmış sayma. Gruplar menüsü boş. G1 prototipi `cursor/groups-g1-prototype-8216` dalında; üretim yayını yok. Canlı test ortamı Cloudflare kimliği bekliyor.
 
 ## Korunacak altyapı
 

@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — G1 grup prototipi (yayın yok)
+
+- Gruplar için eklemeli D1 şeması, Firebase kimlikli `/api/groups` ve ayrı SQLite Durable Object oda prototipi eklendi.
+- Üretim sürümü 8.8.9, `main` ve odak-yks.pages.dev değişmedi. Gruplar menüsü boş.
+- Yerel test 121/121. Canlı test ortamı Cloudflare kimliği nedeniyle doğrulanamadı.
+
 ## 24 Aralık 2026 — 8.8.9 Planlayıcı tekrarları ve günlük hedef
 
 - Tekrarlar Çalışma sekmesinden Planlayıcı’ya taşındı. Eski tekrar adresleri Planlayıcı’yı açar.

@@ -6,6 +6,7 @@
 | --- | --- |
 | Firebase Authentication | Google/e-posta kimliği, UID, doğrulama ve oturum |
 | Cloudflare D1 (`odak-yks-db`, binding `DB`) | Hesabın sıkıştırılmış ve AES-GCM ile şifrelenmiş çalışma durumu, revizyonu |
+| Grup prototipi (G1, üretimde yok) | Ayrı sosyal tablolar: `group_profiles`, `groups`, `group_members`, `group_blocks`, `groups_schema_meta`. `study` satırına dokunulmaz |
 | Tarayıcı/PWA IndexedDB | Güvenilen cihazda son onaylı sıkıştırılmış kayıt ve revizyon |
 | localStorage | Cihaz erişim işareti, sıkıştırılmış bekleyen taslaklar, yerel tercihler |
 | Cache Storage | Yalnız sürümlü statik uygulama kabuğu |
@@ -43,6 +44,8 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 | --- | --- |
 | GET /api/health | ready, version 8.8.9, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
 | GET /api/live | Doğrulanmış aynı kökenli WebSocket, ready/change revizyon bildirimi; kullanıcı verisi taşımaz |
+| POST /api/groups | G1 prototipi: Firebase Bearer, opak profil/üye kimliği, varsayılan kapalı paylaşım izinleri. Üretim yayını yok |
+| GET /api/groups/live | G1 prototipi: doğrulanmış üye WebSocket; ayrı `GROUPS` Durable Object. Binding yoksa 503 |
 | POST /api/cloud · read | Accept: application/octet-stream ile ikili içerik ve X-Odak-Revision; satır yoksa 404 |
 | POST /api/cloud · save, revision 0 | INSERT OR IGNORE; başarılıysa revision 1 |
 | POST /api/cloud · save, güncel revision | UPDATE id + revision şartı, yeni revision |

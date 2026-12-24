@@ -12,7 +12,18 @@ function localDB(filename){
  return {
   close:()=>db.close(),
   prepare(sql){
-   const statement=(args=[])=>({bind:(...values)=>statement(values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v)),first:()=>db.prepare(sql).get(...args),run:()=>({meta:db.prepare(sql).run(...args)})})
+   const statement=(args=[])=>({
+    bind:(...values)=>statement(values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v)),
+    first:()=>db.prepare(sql).get(...args),
+    all:()=>{
+     const results=db.prepare(sql).all(...args)
+     return {results,meta:{rows_read:results.length,rows_written:0}}
+    },
+    run:()=>{
+     const meta=db.prepare(sql).run(...args)
+     return {meta:{...meta,rows_read:0,rows_written:meta.changes||0}}
+    }
+   })
    return statement()
   },
   batch(statements){
@@ -2259,4 +2270,88 @@ test('Gece yarısına taşan oturumda seçilen ders her iki güne de yazılır',
  assert.equal(c.run('db.sessions.length'),2)
  assert.equal(c.run('db.sessions.every(x=>x.s===0)'),true)
  assert.equal(c.run('sum(db.sessions.map(x=>x.ms))'),180000)
+})
+
+test('G1 grup göçü tekrar güvenli, kimlik ve izinler sızdırmaz',async t=>{
+ const DB=localDB(':memory:')
+ t.after(()=>DB.close())
+ const studyBefore=DB.prepare('SELECT COUNT(*) AS n FROM study').first()
+ const schema=readFileSync(new URL('./groups/schema.sql',import.meta.url),'utf8')
+ const raw=new DatabaseSync(':memory:')
+ raw.exec('CREATE TABLE study (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, content TEXT NOT NULL, changed INTEGER NOT NULL) WITHOUT ROWID;')
+ raw.exec(schema);raw.exec(schema)
+ assert.equal(raw.prepare("SELECT name FROM sqlite_master WHERE name='study'").get().name,'study')
+ raw.close()
+ const env={DB,FIREBASE_PROJECT_ID:'odak-test-proj',ODAK_DATA_KEY_1:'ab'.repeat(32)}
+ await apiHandler(new Request(host+'/api/health'),env)
+ const {jwks,sign}=await signerPromise
+ const tokenA=await sign(baseClaims('uid-student-a'))
+ const tokenB=await sign(baseClaims('uid-student-b'))
+ const groups=(payload,token=tokenA,headers={})=>apiHandler(new Request(host+'/api/groups',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json',...headers},body:JSON.stringify(payload)}),env,{jwks})
+ assert.equal((await apiHandler(new Request(host+'/api/groups',{method:'POST',headers:{'content-type':'application/json'},body:'{"action":"profile"}'}),env,{jwks})).status,403)
+ assert.equal((await groups({action:'profile'},'bad-token')).status,401)
+ const profile=await (await groups({action:'profile'})).json()
+ assert.equal(profile.profile.share.live,false)
+ assert.equal(profile.profile.share.rank,false)
+ assert.equal(typeof profile.meter.rowsRead,'number')
+ const leaked=JSON.stringify(profile)
+ assert.doesNotMatch(leaked,/uid-student-a|firebase:|@example\.test/)
+ assert.equal(DB.prepare('SELECT COUNT(*) AS n FROM study').first().n,studyBefore.n)
+ const created=await (await groups({action:'create',name:'Deneme',visibility:'public',joinMode:'open',capacity:8})).json()
+ assert.equal(created.role,'founder')
+ const listed=await (await groups({action:'list'})).json()
+ assert.equal(listed.groups.length,1)
+ const own=await (await groups({action:'get',groupId:created.groupId})).json()
+ assert.equal(own.members[0].status,'hidden')
+ assert.equal(own.members[0].live,null)
+ assert.doesNotMatch(JSON.stringify(own),/uid-student-a|account_id|founder_account_id/)
+ assert.equal((await groups({action:'get',groupId:created.groupId},tokenB)).status,403)
+ const again=await (await groups({action:'profile'})).json()
+ assert.equal(again.profile.profileId,profile.profile.profileId)
+ const shared=await (await groups({action:'share',live:true,lesson:false,profile:false,subjects:false,rank:false,goal:false})).json()
+ assert.equal(shared.profile.share.live,true)
+ const visible=await (await groups({action:'get',groupId:created.groupId})).json()
+ assert.equal(visible.members[0].status,'idle')
+ assert.ok(visible.meter.rowsRead>=1)
+})
+
+test('G1 grup WebSocket kimlik ve üyelik ister; oda hibernation kullanır',async t=>{
+ const {env,jwks,tokenA,tokenB}=await fixture(t)
+ const events=[]
+ env.GROUPS={idFromName:id=>id,get:id=>({async fetch(url,init){
+  const path=new URL(url).pathname
+  if(path==='/subscribe'){
+   events.push({id,path,member:init.headers['X-Odak-Member']})
+   return {status:101}
+  }
+  events.push({id,path,payload:JSON.parse(init.body)})
+  return new Response(null,{status:204})
+ }})}
+ const groups=(payload,token=tokenA)=>apiHandler(new Request(host+'/api/groups',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(payload)}),env,{jwks})
+ const created=await (await groups({action:'create',name:'Oda',visibility:'private',joinMode:'approval',capacity:16})).json()
+ const socket=(token,group=created.groupId,origin=host)=>apiHandler(new Request(host+'/api/groups/live?group='+group,{headers:{Upgrade:'websocket',Origin:origin,'Sec-WebSocket-Protocol':'odak-groups-v1, '+token}}),env,{jwks})
+ assert.equal((await socket(tokenA,created.groupId,'https://elsewhere.test')).status,403)
+ assert.equal((await socket('bad-token')).status,401)
+ assert.equal((await socket(tokenB)).status,403)
+ assert.equal((await socket(tokenA)).status,101)
+ assert.equal(events.at(-2).path,'/subscribe')
+ assert.equal(events.at(-1).path,'/snapshot')
+ assert.equal(events.at(-1).payload.payload.members[0].status,'hidden')
+ const roomSource=readFileSync(new URL('./groups/worker.mjs',import.meta.url),'utf8').replace("import { DurableObject } from 'cloudflare:workers'","class DurableObject {constructor(){}}")
+ const {GroupRoom,default:worker}=await import('data:text/javascript;base64,'+Buffer.from(roomSource).toString('base64'))
+ assert.equal((await worker.fetch(new Request(host+'/'))).status,404)
+ const member='00000000-0000-4000-8000-000000000001',messages=[],closed=[]
+ const socketMock={deserializeAttachment:()=>({member,expires:Math.floor(Date.now()/1000)+60}),send:s=>messages.push(s),close:code=>closed.push(code)}
+ const room=new GroupRoom({getWebSockets:tag=>tag===member||!tag?[socketMock]:[],acceptWebSocket(){}},{})
+ assert.equal((await room.fetch(new Request(host+'/health'))).status,200)
+ assert.equal(await (await room.fetch(new Request(host+'/health'))).text(),'odak-groups-v1')
+ const denied=await room.fetch(new Request(host+'/subscribe',{headers:{Upgrade:'websocket'}}))
+ assert.equal(denied.status,403)
+ await room.webSocketMessage(socketMock,'ping')
+ assert.equal(messages.at(-1),'pong')
+ await room.webSocketMessage(socketMock,'nope')
+ assert.equal(closed.at(-1),1008)
+ assert.match(readFileSync(new URL('./groups/worker.mjs',import.meta.url),'utf8'),/acceptWebSocket/)
+ assert.match(readFileSync(new URL('./groups/wrangler.jsonc',import.meta.url),'utf8'),/new_sqlite_classes/)
+ assert.doesNotMatch(readFileSync(new URL('./groups/wrangler.jsonc',import.meta.url),'utf8'),/odak-yks-db|odak-realtime/)
 })

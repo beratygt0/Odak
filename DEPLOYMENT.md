@@ -79,6 +79,10 @@ Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınl
 
 Kurulum/güncelleme için `Odak Realtime` manuel workflow (`.github/workflows/realtime.yml`) kullanılır. Worker yayınlamak için Pages tokenından ayrı Workers Scripts düzenleme yetkili kısa süreli `ODAK_REALTIME_API_TOKEN` Secret gerekebilir. Rutin Pages yayınları bu tokenı kullanmaz. Cloudflare Pages Settings → Bindings → Production altında `REALTIME` Durable Object namespace'i olarak `odak-realtime` / `SyncRoom` eklenir. Mevcut DB binding ve Secret'lar değiştirilmez. Preview'a üretim bağlantısı eklenmez. Main Pages yayını ancak bu Worker hazır ve binding eklenmişse yapılır; sağlık kontrolü gerçek DO'dan yanıt bekler. Sonrasında geçici Worker dağıtım tokenı kaldırılır.
 
+## G1 grup prototipi (üretim dışı)
+
+`groups/wrangler.jsonc` yalnız test Worker `odak-groups-preview` içindir. SQLite `GroupRoom` kullanır; `odak-yks-db`, üretim `SyncRoom` ve Pages production binding eklenmez. G1, Pages preview + ayrı Worker/DO yolunu test ortamında doğrulamayı ister. Bu turda Cloudflare kimliği koptuğu için uzak dağıtım ve preview binding kontrolü yapılmadı.
+
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 
 Mevcut Firebase projesinin Authentication sağlayıcıları Google ve E-posta/Şifre. Web istemcisinin `apiKey`, authDomain, projectId, appId bilgileri firebase-config.js'dedir; bunlar hesap şifresi veya sunucu sırrı değildir. Authorized domains listesinde canlı adres bulunmalıdır. Test alanları yalnız ihtiyaç halinde ve doğru projede yönetilir. Firestore etkinleştirmek gerekmez.

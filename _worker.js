@@ -358,9 +358,183 @@ async function socketConnect(r,env,deps){
  }
  return response
 }
+const groupsProtocol='odak-groups-v1'
+const groupCapacities=new Set([8,16,24,32,48,64])
+const groupCategories=new Set(['genel','tyt','ayt','sayisal','esit','sozel','dil','arkadas','diger'])
+const groupsSchemaCache=new WeakMap()
+const groupMeter={reads:0,writes:0}
+function noteGroupMeta(result){
+ const meta=result?.meta||{}
+ groupMeter.reads+=Number(meta.rows_read||0)
+ groupMeter.writes+=Number(meta.rows_written||meta.changes||0)
+ return result
+}
+async function groupsSchema(db){
+ let promise=groupsSchemaCache.get(db)
+ if(!promise){
+  promise=(async()=>{
+   let row
+   try{row=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v1'").first()}catch{}
+   if(row)return
+   await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS groups_schema_meta (epoch TEXT PRIMARY KEY, applied_at INTEGER NOT NULL) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS group_profiles (account_id TEXT PRIMARY KEY, profile_id TEXT NOT NULL UNIQUE, nickname TEXT NOT NULL DEFAULT \'\', avatar_key TEXT NOT NULL DEFAULT \'default\', share_live INTEGER NOT NULL DEFAULT 0, share_lesson INTEGER NOT NULL DEFAULT 0, share_profile INTEGER NOT NULL DEFAULT 0, share_subjects INTEGER NOT NULL DEFAULT 0, share_rank INTEGER NOT NULL DEFAULT 0, share_goal INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, updated INTEGER NOT NULL) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT \'\', icon_key TEXT NOT NULL DEFAULT \'default\', category TEXT NOT NULL DEFAULT \'genel\', visibility TEXT NOT NULL, join_mode TEXT NOT NULL, capacity INTEGER NOT NULL, member_count INTEGER NOT NULL, founder_account_id TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS group_members (group_id TEXT NOT NULL, account_id TEXT NOT NULL, member_id TEXT NOT NULL UNIQUE, role TEXT NOT NULL, joined INTEGER NOT NULL, PRIMARY KEY (group_id, account_id)) WITHOUT ROWID'),
+    db.prepare('CREATE INDEX IF NOT EXISTS group_members_account ON group_members(account_id)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS group_blocks (blocker_account_id TEXT NOT NULL, blocked_account_id TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (blocker_account_id, blocked_account_id)) WITHOUT ROWID'),
+    db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v1',unixepoch())")
+   ])
+  })()
+  groupsSchemaCache.set(db,promise)
+  promise.catch(()=>{if(groupsSchemaCache.get(db)===promise)groupsSchemaCache.delete(db)})
+ }
+ return promise
+}
+function publicProfile(row){
+ return {profileId:row.profile_id,nickname:row.nickname,avatarKey:row.avatar_key,share:{live:!!row.share_live,lesson:!!row.share_lesson,profile:!!row.share_profile,subjects:!!row.share_subjects,rank:!!row.share_rank,goal:!!row.share_goal}}
+}
+function publicMember(row,blocked){
+ if(blocked)return {memberId:row.member_id,blocked:true}
+ const shareLive=!!row.share_live
+ return {memberId:row.member_id,profileId:row.profile_id,nickname:row.nickname,avatarKey:row.avatar_key,role:row.role,status:shareLive?'idle':'hidden',live:shareLive?{sharing:true}:null}
+}
+async function groupRows(db,sql,binds){
+ const result=await db.prepare(sql).bind(...binds).all()
+ noteGroupMeta(result)
+ return result.results||[]
+}
+async function ensureProfile(db,accountId){
+ let row=(await groupRows(db,'SELECT account_id,profile_id,nickname,avatar_key,share_live,share_lesson,share_profile,share_subjects,share_rank,share_goal FROM group_profiles WHERE account_id=?',[accountId]))[0]
+ if(row?.profile_id)return row
+ const now=Math.floor(Date.now()/1000),profileId=crypto.randomUUID()
+ noteGroupMeta(await db.prepare('INSERT OR IGNORE INTO group_profiles(account_id,profile_id,created,updated) VALUES(?,?,?,?)').bind(accountId,profileId,now,now).run())
+ return (await groupRows(db,'SELECT account_id,profile_id,nickname,avatar_key,share_live,share_lesson,share_profile,share_subjects,share_rank,share_goal FROM group_profiles WHERE account_id=?',[accountId]))[0]
+}
+async function groupsAuth(r,env,deps){
+ const u=new URL(r.url),origin=r.headers.get('origin')
+ if((origin&&origin!==u.origin)||(r.headers.has('sec-fetch-site')&&r.headers.get('sec-fetch-site')!=='same-origin'))return {error:json({},403)}
+ const authHeader=r.headers.get('authorization')||''
+ if(!authHeader.startsWith('Bearer '))return {error:json({},403)}
+ if(!env.FIREBASE_PROJECT_ID)return {error:json({error:'firebase_not_configured'},503)}
+ let claims
+ try{claims=await verifyFirebaseToken(authHeader.slice(7).trim(),env.FIREBASE_PROJECT_ID,deps)}
+ catch{return {error:json({error:'auth_unavailable'},503)}}
+ if(!claims)return {error:json({error:'invalid_token'},401)}
+ if(claims.email_verified!==true)return {error:json({error:'email_not_verified'},403)}
+ const now=Math.floor((deps.now?deps.now():Date.now())/1000)
+ if(claims.exp<=now)return {error:json({error:'invalid_token'},401)}
+ const accountId=await sha256('firebase:'+claims.sub)
+ if(claims.auth_time<await storageEpoch(env.DB))return {error:json({error:'reauth_required'},401)}
+ try{await vaultReady(env)}catch{return {error:json({error:'storage_unavailable'},503)}}
+ await groupsSchema(env.DB)
+ return {claims,accountId}
+}
+async function groupSnapshot(db,accountId,groupId){
+ const membership=(await groupRows(db,'SELECT member_id,role FROM group_members WHERE group_id=? AND account_id=?',[groupId,accountId]))[0]
+ if(!membership)return null
+ const group=(await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE id=?',[groupId]))[0]
+ if(!group)return null
+ const rows=await groupRows(db,'SELECT m.member_id,m.role,m.account_id,p.profile_id,p.nickname,p.avatar_key,p.share_live FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
+ const blocks=await groupRows(db,'SELECT blocker_account_id,blocked_account_id FROM group_blocks WHERE blocker_account_id=? OR blocked_account_id=?',[accountId,accountId])
+ const blocked=new Set()
+ for(const row of blocks){
+  if(row.blocker_account_id===accountId)blocked.add(row.blocked_account_id)
+  if(row.blocked_account_id===accountId)blocked.add(row.blocker_account_id)
+ }
+ return {group:{id:group.id,name:group.name,description:group.description,iconKey:group.icon_key,category:group.category,visibility:group.visibility,joinMode:group.join_mode,capacity:group.capacity,memberCount:group.member_count},me:{memberId:membership.member_id,role:membership.role},members:rows.map(row=>publicMember(row,blocked.has(row.account_id)&&row.account_id!==accountId))}
+}
+async function groupsApi(r,env,deps){
+ if(r.method!=='POST')return json({},405)
+ const mime=r.headers.get('content-type')
+ if(mime!=='application/json')return json({},403)
+ const auth=await groupsAuth(r,env,deps)
+ if(auth.error)return auth.error
+ let body
+ try{body=await readLimited(r)}catch(e){return json({},e instanceof RangeError?413:400)}
+ if(!body||typeof body.action!=='string')return json({},400)
+ const db=env.DB,accountId=auth.accountId
+ groupMeter.reads=0;groupMeter.writes=0
+ const profile=await ensureProfile(db,accountId)
+ if(body.action==='profile')return json({profile:publicProfile(profile),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ if(body.action==='share'){
+  const flag=v=>v===true?1:v===false?0:null
+  const next={live:flag(body.live),lesson:flag(body.lesson),profile:flag(body.profile),subjects:flag(body.subjects),rank:flag(body.rank),goal:flag(body.goal)}
+  if(Object.values(next).some(v=>v===null))return json({},400)
+  noteGroupMeta(await db.prepare('UPDATE group_profiles SET share_live=?,share_lesson=?,share_profile=?,share_subjects=?,share_rank=?,share_goal=?,updated=? WHERE account_id=?').bind(next.live,next.lesson,next.profile,next.subjects,next.rank,next.goal,Math.floor(Date.now()/1000),accountId).run())
+  return json({profile:publicProfile(await ensureProfile(db,accountId)),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='create'){
+  const name=typeof body.name==='string'?body.name.trim():''
+  const description=typeof body.description==='string'?body.description.trim():''
+  const iconKey=typeof body.iconKey==='string'&&/^[a-z0-9-]{1,24}$/.test(body.iconKey)?body.iconKey:'default'
+  const category=groupCategories.has(body.category)?body.category:'genel'
+  const visibility=body.visibility==='private'?'private':body.visibility==='public'?'public':null
+  const joinMode=body.joinMode==='approval'?'approval':body.joinMode==='open'?'open':null
+  const capacity=Number(body.capacity)
+  if(!name||name.length>40||description.length>160||!visibility||!joinMode||!groupCapacities.has(capacity))return json({},400)
+  const owned=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_members WHERE account_id=?',[accountId]))[0]
+  if((owned?.n||0)>=3)return json({error:'group_limit'},409)
+  const now=Math.floor(Date.now()/1000),groupId=crypto.randomUUID(),memberId=crypto.randomUUID()
+  await db.batch([
+   db.prepare('INSERT INTO groups(id,name,description,icon_key,category,visibility,join_mode,capacity,member_count,founder_account_id,created,updated) VALUES(?,?,?,?,?,?,?,?,1,?,?,?)').bind(groupId,name,description,iconKey,category,visibility,joinMode,capacity,accountId,now,now),
+   db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined) VALUES(?,?,?,?,?)').bind(groupId,accountId,memberId,'founder',now)
+  ])
+  return json({groupId,memberId,role:'founder',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='list'){
+  const listed=await groupRows(db,'SELECT g.id,g.name,g.member_count,g.capacity,g.visibility,m.role,m.member_id FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.account_id=?',[accountId])
+  return json({groups:listed.map(row=>({id:row.id,name:row.name,memberCount:row.member_count,capacity:row.capacity,visibility:row.visibility,role:row.role,memberId:row.member_id})),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='get'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const snapshot=await groupSnapshot(db,accountId,body.groupId)
+  if(!snapshot)return json({},403)
+  return json({...snapshot,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ return json({},400)
+}
+function groupRoomFor(env,id){return env.GROUPS.get(env.GROUPS.idFromName(id))}
+async function groupsSocket(r,env,deps){
+ const u=new URL(r.url)
+ if(r.method!=='GET'||r.headers.get('upgrade')?.toLowerCase()!=='websocket')return json({},426)
+ if(r.headers.get('origin')!==u.origin)return json({},403)
+ const groupId=u.searchParams.get('group')
+ if(!groupId||!/^[0-9a-f-]{36}$/.test(groupId)||[...u.searchParams.keys()].some(key=>key!=='group'))return json({},400)
+ const protocols=(r.headers.get('sec-websocket-protocol')||'').split(',').map(x=>x.trim())
+ if(protocols.length!==2||protocols[0]!==groupsProtocol||!protocols[1]||protocols[1].length>8192)return json({},403)
+ if(!env.GROUPS||!env.FIREBASE_PROJECT_ID)return json({},503)
+ let claims
+ try{claims=await verifyFirebaseToken(protocols[1],env.FIREBASE_PROJECT_ID,deps)}catch{return json({},503)}
+ const now=Math.floor((deps.now?deps.now():Date.now())/1000)
+ if(!claims||claims.exp<=now)return json({},401)
+ if(claims.email_verified!==true)return json({},403)
+ const accountId=await sha256('firebase:'+claims.sub)
+ if(claims.auth_time<await storageEpoch(env.DB))return json({},401)
+ try{await vaultReady(env)}catch{return json({},503)}
+ await groupsSchema(env.DB)
+ await ensureProfile(env.DB,accountId)
+ const snapshot=await groupSnapshot(env.DB,accountId,groupId)
+ if(!snapshot)return json({},403)
+ const room=groupRoomFor(env,groupId)
+ const response=await room.fetch('https://odak.internal/subscribe',{headers:{
+  Upgrade:'websocket','Sec-WebSocket-Protocol':groupsProtocol,
+  'X-Odak-Member':snapshot.me.memberId,'X-Odak-Expires':String(claims.exp)
+ }})
+ if(response.status!==101)return json({},response.status===429?429:503)
+ try{
+  await room.fetch('https://odak.internal/snapshot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:snapshot.me.memberId,payload:snapshot})})
+ }catch{
+  try{response.webSocket?.close(1011,'snapshot failed')}catch{}
+  return json({},503)
+ }
+ return response
+}
 async function apiHandler(r,env,deps={}){
  const u=new URL(r.url)
  if(u.pathname==='/api/live')return socketConnect(r,env,deps)
+ if(u.pathname==='/api/groups/live')return groupsSocket(r,env,deps)
+ if(u.pathname==='/api/groups')return groupsApi(r,env,deps)
  if(u.pathname==='/api/health'&&r.method==='GET'){
   const resetAt=await storageEpoch(env.DB)
   try{await vaultReady(env)}catch{return json({ready:false,error:'storage_unavailable'},503)}
