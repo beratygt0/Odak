@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — G4 Gruplarım ve detay iskeleti (yayın yok)
+
+- Gruplar sekmesi üyelik kartları, 3 hak göstergesi, oluşturma, davet ve keşfet sunar.
+- Grup detayında çalışma odası ve sıralama sekmeleri vardır. Çevrimdışıyken kişisel çalışma sürer.
+- Üretim yayını yok. G5 başlanmadı.
+
 ## 25 Aralık 2026 — G3 açık/özel grup, davet ve arama (yayın yok)
 
 - Açık grup doğrudan veya yönetici onayıyla katılır. Özel grup keşif ve aramada görünmez; geçerli davet kodu gerekir.

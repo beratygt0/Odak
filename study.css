@@ -607,3 +607,10 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 @media(min-width:330px) and (max-width:370px){
  .card:has([data-act="task"])>.title .pill{display:inline-block;padding:2px 5px;font-size:.71rem}
 }
+.group-tabs{margin:0 0 12px}
+.group-card{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left}
+.group-card small,.group-member small,.muted{display:block;color:var(--muted);margin-top:4px}
+.group-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--soft);color:var(--lav);flex:none}
+.group-room{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+#group-create,#group-join,#group-search{display:grid;gap:10px}
+#group-create label,#group-join label,#group-search label{display:grid;gap:6px}

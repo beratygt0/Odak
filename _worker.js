@@ -656,8 +656,9 @@ async function groupsApi(r,env,deps){
   return json({...approved,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='list'){
-  const listed=await groupRows(db,'SELECT g.id,g.name,g.member_count,g.capacity,g.visibility,m.role,m.member_id FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.account_id=?',[accountId])
-  return json({groups:listed.map(row=>({id:row.id,name:row.name,memberCount:row.member_count,capacity:row.capacity,visibility:row.visibility,role:row.role,memberId:row.member_id})),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const listed=await groupRows(db,'SELECT g.id,g.name,g.description,g.icon_key,g.category,g.member_count,g.capacity,g.visibility,g.join_mode,m.role,m.member_id,(SELECT COUNT(*) FROM group_members sm JOIN group_profiles sp ON sp.account_id=sm.account_id WHERE sm.group_id=g.id AND sp.share_live=1) AS sharing_count FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.account_id=?',[accountId])
+  const unique=(await groupRows(db,'SELECT COUNT(DISTINCT m.account_id) AS n FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE p.share_live=1 AND m.group_id IN (SELECT group_id FROM group_members WHERE account_id=?)',[accountId]))[0]
+  return json({groups:listed.map(row=>({id:row.id,name:row.name,description:row.description,iconKey:row.icon_key,category:row.category,memberCount:row.member_count,capacity:row.capacity,visibility:row.visibility,joinMode:row.join_mode,role:row.role,memberId:row.member_id,sharingCount:row.sharing_count||0})),slots:{used:listed.length,max:3},sharingUnique:unique?.n||0,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='get'){
   if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)

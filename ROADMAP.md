@@ -42,7 +42,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |
 | 14 | Gezegen temaları | Deneyim | Üç tema mevcut; geliştirme sırada |
 | 15 | Geri bildirim sistemi | Deneyim | Henüz yok |
-| 16 | Çalışma grupları | Gruplar | Menü boş; G3 davet ve arama dalda, üretim yayını yok |
+| 16 | Çalışma grupları | Gruplar | G4 iskeleti dalda; üretim yayını yok |
 
 Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sistemin kapsamı korunmuştur.
 
@@ -52,7 +52,7 @@ Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sist
 
 - Google/e-posta, otomatik oturum geri yükleme, sade giriş ve mobil kurulum.
 - Çevrimdışı çalışma ek izin gerektirmez; kalıcı oturumda otomatik hazırlanır. Tek bulut kaydı, otomatik eşitleme ve sessiz güvenli güncelleme.
-- Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar ayrı menüler. Gruplar boş.
+- Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar ayrı menüler. Gruplar dalda Gruplarım iskeletini gösterir; üretimde henüz açılmamıştır.
 - Kalan kabul testleri: uzun süre kapalı iOS PWA, Android kurulum, ağ kesilip geri gelmesi, Safari–standalone ve iki ayrı cihazda hesap/çalışma eşitlemesi; giriş ekranı veya güncelleme uyarısının gereksiz görünmemesi.
 - Hata çıkarsa mevcut aşamayı gereksiz durdurmadan hedefli düzelt.
 
@@ -90,7 +90,7 @@ Profil, tema, ayarlar, navigasyon ayrıntıları, boş durumlar, erişilebilirli
 
 ### 7 — Gruplar
 
-Menü boş kalır. G0 planı onaylandı. G1 teknik prototip üretim dışı dalda; preview D1 göçü, kota sayaçları ve ayrı SQLite Worker doğrulandı. Üretim yayını G16 ve ayrı onay ister.
+G0 planı onaylandı. G1–G4 üretim dışı dalda; Gruplarım, oluşturma ve detay iskeleti vardır. Preview D1 ve ayrı SQLite Worker kullanıldı. Üretim yayını G16 ve ayrı onay ister.
 
 ### 8 — Erken erişime hazırlık
 

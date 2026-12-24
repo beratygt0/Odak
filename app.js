@@ -75,7 +75,7 @@ function planner(){
   otherWork('görevler',tasksBySubject(other),task)+otherWork('tekrarlar',reviews(false),review)+'</div></div>'+
   '<div class="planner-trash" hidden aria-label="Görevi sil">'+ic('trash')+'<span>Sil</span></div>'
 }
-function groupsPage(){return '<div class="heading"><h1>Gruplar</h1></div>'}
+function groupsPage(){return typeof renderGroupsPage==='function'?renderGroupsPage():'<div class="heading"><h1>Gruplar</h1></div>'}
 const options=(list,s)=>list.map((x,i)=>`<option value="${i}" ${i===s?'selected':''}>${esc(x)}</option>`).join('')
 const duration=ms=>{let n=Math.floor(ms/60000);return n>=60?Math.floor(n/60)+' sa'+(n%60?' '+n%60+' dk':''):ms>0&&n===0?Math.max(1,Math.floor(ms/1000))+' sn':n+' dk'}
 const digital=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(pad).join(':')
@@ -188,6 +188,8 @@ function render(){if(!db)return
  const opened=page==='kaynaklar'&&previous===page?openParts():new Map()
  main.innerHTML=(top==='calisma'?studyTabs(page):'')+({bugun:home,kaynaklar:resources,denemeler:tests,istatistik:stats,planlayici:planner,gruplar:groupsPage})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null; state(syncStatus());tick()
  if(page==='planlayici')bindPlannerDrag()
+ if(page==='gruplar'&&typeof bindGroupForms==='function')bindGroupForms()
+ if(page==='gruplar'&&previous!==page&&typeof refreshGroups==='function')refreshGroups()
 }
 const field=(l,k,v='',t='text',extra='required')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" maxlength="100" ${extra}></label>`,num=(l,k,v,min,max)=>field(l,k,v,'number',`required min="${min}" max="${max}" step="1" inputmode="numeric"`),when=(v,max=true)=>field('Tarih','d',v||now(),'date','required min="2020-01-01" max="'+(max?now():'2099-12-31')+'"'),subject=(v=db.timer.s)=>`<label>Ders<select name="s">${courseOptions(v)}</select></label>`,duo=(a,b)=>'<div class="two">'+a+b+'</div>'
 function modal(h,html,submit,remove='',label='Kaydet'){
@@ -377,6 +379,7 @@ function bindPlannerDrag(){
 function act(a,k,j,index){
  const t=db.timer
  if(a==='streak')return showStreak()
+ if(a.startsWith('groups-')&&typeof groupsAct==='function')return groupsAct(a,k)
  if(a==='task-test')return toggleTaskTest(k,+j,+index)
  if(a==='cloud')return cloud();if(a==='account')return account();if(a==='close')return dlg.close()
  if(a==='pwa-guide')return openInstallGuide()

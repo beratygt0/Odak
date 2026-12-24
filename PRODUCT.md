@@ -18,7 +18,7 @@ Tüm YKS puan türleri desteklenir: SAY, EA, SÖZ, DİL, TYT. Yeni hesap kişise
 
 ## Gezinme
 
-Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gruplar**. Çalışma içinde Kaynaklar ve Denemeler alt sekmeleri. Gruplar yalnız başlık gösterir. Eski kaynak ve deneme adresleri ilgili Çalışma sekmesine, eski tekrar adresleri Planlayıcı’ya yönlenir. Planlayıcı aylık takvim, seçili günün rutinleri, görevleri ve tekrarları, geciken görevler ve seçilen tarihe rutin, tekrar veya görev eklemeyi destekler.
+Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gruplar**. Çalışma içinde Kaynaklar ve Denemeler alt sekmeleri. Gruplar sekmesi Gruplarım, oluşturma, davet ve keşfet iskeletini gösterir; üretim yayını ayrı onay ister. Eski kaynak ve deneme adresleri ilgili Çalışma sekmesine, eski tekrar adresleri Planlayıcı’ya yönlenir. Planlayıcı aylık takvim, seçili günün rutinleri, görevleri ve tekrarları, geciken görevler ve seçilen tarihe rutin, tekrar veya görev eklemeyi destekler.
 
 ## Akademik takip
 
@@ -83,4 +83,4 @@ Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptü
 
 ## Kapsam
 
-Gruplar ve geri bildirim henüz işlevsel değildir. Native mağaza uygulaması, reklam, zorunlu AI, abonelik ve yönetici paneli mevcut ürün kapsamı değildir. Ürün adı şimdilik Odak; ad değişikliği kesinleşmemiştir.
+Gruplar üretimde henüz açılmamıştır; geri bildirim işlevsel değildir. Native mağaza uygulaması, reklam, zorunlu AI, abonelik ve yönetici paneli mevcut ürün kapsamı değildir. Ürün adı şimdilik Odak; ad değişikliği kesinleşmemiştir.

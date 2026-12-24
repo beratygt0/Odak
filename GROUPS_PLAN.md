@@ -197,7 +197,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G4 — Gruplarım, oluşturma akışı ve detay iskeleti
 - **Bağımlılık:** G2, G3.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Gruplarım kartları, 0–3 hak, tekil paylaşım sayısı, oluşturma alanları, keşfet/davet, oda ve sıralama sekmeleri eklendi. Alt menü ve tema korundu. Çevrimdışı kişisel çalışma sürer. Yerel Node 24 `npm test` 124/124. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G5 başlanmadı.
 - **Kabul:** Üyelik kartları, 3 hak göstergesi, dedup aktif üye sayısı, simge/kategori/açıklama/kapasite/gizlilik/katılım alanları, oda ve sıralama sekmeleri, responsive tema ve navigasyon. Offline kişisel çalışma sürer.
 
 ### G5 — Sosyal profil ve esnek avatar
