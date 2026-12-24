@@ -95,7 +95,7 @@ Statik dosya değişikliklerinde `node prepare-pwa.mjs` çalıştır; index ve s
 - `GET /api/health` D1 tablo erişimini kontrol eder; tüm hesapların sağlıklı olduğunu kanıtlamaz.
 - `POST /api/cloud` read/save/remove. Remove, Firebase kimliğinin silinmesini doğrulayıp D1 satırını temizler. Eski key/transfer/recovery işlemleri 410 döndürür.
 - `GET /api/live` doğrulanmış WebSocket bağlantısı ile yalnız revizyon bildirir; özel Durable Object'a `REALTIME` binding'i üzerinden ulaşılır. `/__/auth/*` kapsamındaki izinli Firebase giriş yardımcıları D1 kullanmaz. Statik dosyalar Pages üzerinden sunulur; Worker statik geri dönüşü `env.ASSETS`, D1 binding'i `DB` kullanır. Tanımsız API yolları 404 döndürür.
-- G1–G15 prototipi `POST /api/groups` ve `GET /api/groups/live` ekler. Canlı oda ayrı `GROUPS` Durable Object bekler; üretim `REALTIME` / `odak-yks-db` bağlanmaz. Gruplar sekmesi dalda sıralama, haftalık hedef, başarılar, yönetim, keşfet, duyurular, gizlilik, bildirme ve engeli de çizer; üretim yayını yoktur.
+- G1–G15 prototipi `POST /api/groups` ve `GET /api/groups/live` ekler. Canlı oda ayrı `GROUPS` Durable Object bekler; üretim `REALTIME` / `odak-yks-db` bağlanmaz. Gruplar sekmesi dalda Gruplarım, keşfet, davet, grup odası ve Ayarlar’ı çizer. Keşfet tüm grupları üye sayısına göre listeler. Üretim yayını yoktur.
 - D1 ve Firebase iki ayrı altyapı bileşenidir. İkili paket ve revizyon sözleşmesi [DATABASE.md](DATABASE.md).
 - Güncel workflow dist'e yalnız uygulama varlıklarını alır; Markdown, test, sır ve yedek dağıtılmaz. Yayın ayrıntısı [DEPLOYMENT.md](DEPLOYMENT.md).
 

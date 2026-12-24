@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — Gruplar arayüz düzeltmesi (yayın yok)
+
+- Gruplar ekranı sadeleştirildi: Profil sekmesi, keşfet filtreleri, kapasite ve 3 grup sınırı kalktı.
+- Keşfet tüm grupları üye sayısına göre listeler. Özel grup davet ister. Takma ad grup bazlıdır.
+- Çalışan üye çerçevesi değişir; süre cihazda akar. Ayarlar ayrı düğmededir. Üretim yayını yok.
+
 ## 25 Aralık 2026 — Önizleme çalışma alanı kaydı (yayın yok)
 
 - İlk kayıt Firebase hesap sorgusu `redirect: "error"` kullandığı için Pages uyumluluk tarihinde istek atılmadan düşüyordu.

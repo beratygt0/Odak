@@ -270,6 +270,22 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 6. Mevcut sürüm numarasını bu plan düzenlemesi nedeniyle yükseltme. Production deploy, ücretli servis aktivasyonu, gerçek veri migration'ı ve ödeme sistemi G16/onay dışında yasaktır.
 7. Yeni kullanıcılar için sosyal özelliklerin kapatılabildiği ve kişisel çalışmanın her zaman bağımsız devam ettiği bir ürün teslim et.
 
+## 25 Aralık 2026 — Berat Gruplar arayüz düzeltmesi
+
+Bu bölüm G0 tablosundaki eski sınırları geçersiz kılar. Üretim yayını hâlâ G16 ve ayrı onay ister.
+
+- Gruplar arayüzü mevcut kart, boşluk, renk ve tipografiye uyar. Ham form ve tarayıcı onay kutusu kullanılmaz.
+- Gruplar içinde Profil sekmesi ve ayrı sosyal profil ekranı yoktur. Grup içi istatistikler üyelere açıktır; paylaşım izni istenmez.
+- Her grupta o gruba özel takma ad vardır. Oluştururken ve katılırken takma ad seçilir.
+- Keşfet filtre ekranı değildir. Kategori yoktur. Tüm gruplar katılımcı sayısına göre yüksekten düşüğe listelenir. Özel gruplar da görünür; özel gruba yalnız davetle girilir.
+- Oluştururken simgeler görünür; book/star yazısı yoktur.
+- Açıklama kısa olmak zorunda değildir; arayüz uzun metni düzgün gösterir.
+- Kapasite ve kişi başı 3 grup sınırı yoktur.
+- Gizlilik tek seçimdir: herkese açık, onaydan sonra giriş, özel.
+- Grup ekranı üyeleri ve o günkü çalışma süresini gösterir. Çalışan üyenin çerçevesi değişir.
+- Süre cihazda saniye saniye akar; sürekli API isteği yoktur. Başlatınca varlık gider, durdurunca veya bitirince kayıt gruba yansır.
+- Grup ayarları Ayarlar düğmesinden açılır.
+
 ## 10. Revizyon notları
 
 Berat'ın onayladığı sekiz karar (hybrid, free, choice, manual, weekly, verified, detailed, yes) uygulanmıştır. İlk Grok planındaki 20 saniyelik sürekli yoklama yerine olay tabanlı hibrit model; eksik aylık sıralama, ders paylaşımı, kategori, detaylı profil, karakter genişletilebilirliği, güvenlik ve gerçek moderasyon kabul kriterleri eklenmiştir. Tasarım gereği sıralama üyelik/izin döneminden başlar; hesap silen kurucu otomatik devredilmez; doğrulanamayan offline kayıt kişiselde kalır; haftalık başarı listesi iş birliği merkezlidir. Bunlar teknik/ürün ayrıntısı olarak eklenmiştir, farklı tercih gelirse güncellenir.

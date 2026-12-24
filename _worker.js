@@ -448,6 +448,19 @@ async function groupsSchema(db){
     db.prepare('CREATE TABLE IF NOT EXISTS group_report_attempts (account_id TEXT PRIMARY KEY, window_start INTEGER NOT NULL, attempts INTEGER NOT NULL) WITHOUT ROWID'),
     db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v9',unixepoch())")
    ])
+   let v10
+   try{v10=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v10'").first()}catch{}
+   if(!v10)await db.batch([
+    db.prepare('DROP TRIGGER IF EXISTS groups_capacity_allowed'),
+    db.prepare('DROP TRIGGER IF EXISTS groups_capacity_update'),
+    db.prepare('DROP TRIGGER IF EXISTS group_members_account_limit'),
+    db.prepare('DROP TRIGGER IF EXISTS group_members_capacity'),
+    db.prepare("ALTER TABLE group_members ADD COLUMN nickname TEXT NOT NULL DEFAULT ''"),
+    db.prepare("ALTER TABLE group_join_requests ADD COLUMN nickname TEXT NOT NULL DEFAULT ''"),
+    db.prepare("UPDATE group_members SET nickname=COALESCE((SELECT nickname FROM group_profiles WHERE group_profiles.account_id=group_members.account_id),'') WHERE nickname=''"),
+    db.prepare('CREATE INDEX IF NOT EXISTS groups_member_count ON groups(member_count, id)'),
+    db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v10',unixepoch())")
+   ])
   })()
   groupsSchemaCache.set(db,promise)
   promise.catch(()=>{if(groupsSchemaCache.get(db)===promise)groupsSchemaCache.delete(db)})
@@ -575,9 +588,8 @@ function publicProfile(row){
 }
 function publicMember(row,blocked,viewerAccountId){
  if(blocked)return {memberId:row.member_id,blocked:true}
- const shareLive=!!row.share_live
- const shareProfile=row.account_id===viewerAccountId||!!row.share_profile
- return {memberId:row.member_id,profileId:shareProfile?row.profile_id:undefined,nickname:shareProfile?row.nickname:'',avatarKey:shareProfile?row.avatar_key:'default',profileShared:!!row.share_profile,role:row.role,status:shareLive?'idle':'hidden',live:shareLive?{sharing:true}:null}
+ const nickname=row.member_nickname||row.nickname||''
+ return {memberId:row.member_id,profileId:row.profile_id,nickname,avatarKey:row.avatar_key||'default',profileShared:true,role:row.role,status:'idle',live:{sharing:true},todayMs:row.today_ms||0}
 }
 const groupLiveTtlMs=90000
 function applyLivePresence(snapshot,rows,presence,viewerAccountId,now=Date.now()){
@@ -587,21 +599,18 @@ function applyLivePresence(snapshot,rows,presence,viewerAccountId,now=Date.now()
   if(member.blocked)return member
   const row=byMember.get(member.memberId)
   const self=row?.account_id===viewerAccountId
-  const shareLive=self||!!row?.share_live
   const liveRow=presence?.[member.memberId]
-  let status='hidden',live=null
-  if(shareLive){
-   if(!liveRow||liveRow.status==='idle')status='idle'
-   else if(now-liveRow.updatedAt>groupLiveTtlMs)status='stale'
-   else status=liveRow.status==='break'?'break':'studying'
-   if(liveRow&&status!=='idle')live={start:liveRow.start||0,updatedAt:liveRow.updatedAt,lesson:(self||row?.share_lesson)?liveRow.lesson:null}
-  }
+  let status='idle',live=null
+  if(!liveRow||liveRow.status==='idle')status='idle'
+  else if(now-liveRow.updatedAt>groupLiveTtlMs)status='stale'
+  else status=liveRow.status==='break'?'break':'studying'
+  if(liveRow&&status!=='idle')live={start:liveRow.start||0,updatedAt:liveRow.updatedAt,lesson:liveRow.lesson??null}
   return {...member,status,live}
  })
  return snapshot
 }
 async function groupLiveRows(db,groupId){
- return groupRows(db,'SELECT m.member_id,m.account_id,p.share_live,p.share_lesson FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
+ return groupRows(db,'SELECT m.member_id,m.account_id,m.nickname AS member_nickname FROM group_members m WHERE m.group_id=?',[groupId])
 }
 async function readRoomPresence(env,groupId){
  if(!env.GROUPS)return {}
@@ -624,7 +633,7 @@ async function publishPresence(env,accountId,body){
  for(const row of groups){
   if(!env.GROUPS)continue
   const room=groupRoomFor(env,row.group_id)
-  await room.fetch('https://odak.internal/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:row.member_id,status:profile.share_live?status:'idle',start:profile.share_live?start:0,lesson:profile.share_live&&profile.share_lesson?lesson:null,updatedAt,eventId})})
+  await room.fetch('https://odak.internal/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:row.member_id,status,start,lesson,updatedAt,eventId})})
   const members=await groupRows(env.DB,'SELECT account_id,member_id FROM group_members WHERE group_id=?',[row.group_id])
   const presence=await readRoomPresence(env,row.group_id)
   for(const viewer of members){
@@ -644,9 +653,6 @@ async function refreshSharedPresence(env,accountId){
  for(const row of groups){
   if(!env.GROUPS)continue
   const room=groupRoomFor(env,row.group_id)
-  if(!profile.share_live){
-   await room.fetch('https://odak.internal/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:row.member_id,status:'idle',start:0,lesson:null,updatedAt,eventId:'revoke-'+updatedAt})})
-  }
   const members=await groupRows(env.DB,'SELECT account_id,member_id FROM group_members WHERE group_id=?',[row.group_id])
   const presence=await readRoomPresence(env,row.group_id)
   for(const viewer of members){
@@ -671,12 +677,10 @@ function cleanAvatarKey(value){
 }
 function sharedProfileView(row,self){
  const share={live:!!row.share_live,lesson:!!row.share_lesson,profile:!!row.share_profile,subjects:!!row.share_subjects,rank:!!row.share_rank,goal:!!row.share_goal}
- const visible=self||share.profile
- const out={nickname:visible?row.nickname:'',avatarKey:visible?row.avatar_key:'default',profileShared:share.profile}
- if(visible)out.profileId=row.profile_id
- if(self)out.share=share
- if(self||share.profile)out.stats={today:null,week:null,month:null,last7:null}
- if(self||share.subjects)out.subjects=null
+ const out={nickname:row.member_nickname||row.nickname||'',avatarKey:row.avatar_key||'default',profileShared:true,profileId:row.profile_id}
+ if(self)out.share={live:true,lesson:true,profile:true,subjects:true,rank:true,goal:true}
+ out.stats={today:null,week:null,month:null,last7:null}
+ out.subjects=null
  return out
 }
 const istanbulDay=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms))
@@ -746,11 +750,10 @@ function weekBounds(now=Date.now()){
 }
 async function goalProgress(db,groupId,goal){
  const week=weekBounds()
- const members=await groupRows(db,'SELECT m.account_id,m.joined,p.share_goal FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
+  const members=await groupRows(db,'SELECT m.account_id,m.joined FROM group_members m WHERE m.group_id=?',[groupId])
  let ms=0,contributors=0
  const startDay=istanbulDay(goal.started_at)
  for(const member of members){
-  if(!member.share_goal)continue
   const from=[week.start,istanbulDay(member.joined*1000),startDay].sort().at(-1)
   const totals=sumDays(await readDaily(db,member.account_id),from,week.end)
   if(totals.ms){ms+=totals.ms;contributors++}
@@ -846,7 +849,12 @@ async function groupSnapshot(db,accountId,groupId){
  if(!membership)return null
  const group=(await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE id=?',[groupId]))[0]
  if(!group)return null
- const rows=await groupRows(db,'SELECT m.member_id,m.role,m.account_id,p.profile_id,p.nickname,p.avatar_key,p.share_live,p.share_lesson,p.share_profile FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
+ const rows=await groupRows(db,'SELECT m.member_id,m.role,m.account_id,m.nickname AS member_nickname,p.profile_id,p.nickname,p.avatar_key FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
+ const today=istanbulDay(Date.now())
+ for(const row of rows){
+  const daily=(await groupRows(db,'SELECT ms FROM social_daily WHERE account_id=? AND day=?',[row.account_id,today]))[0]
+  row.today_ms=daily?.ms||0
+ }
  const blocks=await groupRows(db,'SELECT blocker_account_id,blocked_account_id FROM group_blocks WHERE blocker_account_id=? OR blocked_account_id=?',[accountId,accountId])
  const blocked=new Set()
  for(const row of blocks){
@@ -882,7 +890,7 @@ async function groupsApi(r,env,deps){
   if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId)||typeof body.memberId!=='string'||!/^[0-9a-f-]{36}$/.test(body.memberId))return json({},400)
   const viewer=(await groupRows(db,'SELECT member_id FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
   if(!viewer)return json({},403)
-  const target=(await groupRows(db,'SELECT m.member_id,m.account_id,p.profile_id,p.nickname,p.avatar_key,p.share_live,p.share_lesson,p.share_profile,p.share_subjects,p.share_rank,p.share_goal FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=? AND m.member_id=?',[body.groupId,body.memberId]))[0]
+  const target=(await groupRows(db,'SELECT m.member_id,m.account_id,m.nickname AS member_nickname,p.profile_id,p.nickname,p.avatar_key,p.share_live,p.share_lesson,p.share_profile,p.share_subjects,p.share_rank,p.share_goal FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=? AND m.member_id=?',[body.groupId,body.memberId]))[0]
   if(!target)return json({},403)
   const blocked=(await groupRows(db,'SELECT 1 AS n FROM group_blocks WHERE (blocker_account_id=? AND blocked_account_id=?) OR (blocker_account_id=? AND blocked_account_id=?)',[accountId,target.account_id,target.account_id,accountId]))[0]
   if(blocked&&target.account_id!==accountId)return json({},403)
@@ -938,7 +946,7 @@ async function groupsApi(r,env,deps){
   const membership=(await groupRows(db,'SELECT member_id FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
   if(!membership)return json({},403)
   const range=periodRange(period)
-  const members=await groupRows(db,'SELECT m.member_id,m.account_id,m.joined,p.nickname,p.avatar_key,p.share_rank,p.share_profile FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[body.groupId])
+  const members=await groupRows(db,'SELECT m.member_id,m.account_id,m.joined,m.nickname AS member_nickname,p.nickname,p.avatar_key FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[body.groupId])
   const blocks=await groupRows(db,'SELECT blocker_account_id,blocked_account_id FROM group_blocks WHERE blocker_account_id=? OR blocked_account_id=?',[accountId,accountId])
   const blocked=new Set()
   for(const row of blocks){
@@ -950,14 +958,13 @@ async function groupsApi(r,env,deps){
   for(const member of members){
    const self=member.account_id===accountId
    if(!self&&blocked.has(member.account_id))continue
-   if(!self&&!member.share_rank)continue
    if(body.activeOnly){
     const live=presence[member.member_id]
     if(!live||live.status!=='studying'||Date.now()-live.updatedAt>groupLiveTtlMs)continue
    }
    const daily=await readDaily(db,member.account_id)
    const totals=sumDays(daily,range.start,range.end,istanbulDay(member.joined*1000))
-   rows.push({memberId:member.member_id,nickname:self||member.share_profile?member.nickname:'',avatarKey:self||member.share_profile?member.avatar_key:'default',ms:totals.ms,self})
+   rows.push({memberId:member.member_id,nickname:member.member_nickname||member.nickname||'',avatarKey:member.avatar_key||'default',ms:totals.ms,self})
   }
   rows.sort((a,b)=>b.ms-a.ms||a.memberId.localeCompare(b.memberId))
   const ranked=rows.map((row,i)=>({rank:i+1,...row}))
@@ -1032,10 +1039,9 @@ async function groupsApi(r,env,deps){
   const category=groupCategories.has(body.category)?body.category:'genel'
   const visibility=body.visibility==='private'?'private':body.visibility==='public'?'public':null
   const joinMode=body.joinMode==='approval'?'approval':body.joinMode==='open'?'open':null
-  const capacity=Number(body.capacity)
-  if(!name||name.length>40||description.length>160||!visibility||!joinMode||!groupCapacities.has(capacity))return json({},400)
-  const owned=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_members WHERE account_id=?',[accountId]))[0]
-  if((owned?.n||0)>=3)return json({error:'group_limit'},409)
+  const capacity=0
+  const nickname=cleanNickname(body.nickname==null||body.nickname===''?(profile.nickname||'Üye'):body.nickname)
+  if(!name||name.length>40||description.length>8000||!visibility||!joinMode||nickname===null||!nickname)return json({},400)
   const idem=typeof body.idempotencyKey==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(body.idempotencyKey)?body.idempotencyKey:null
   if(body.idempotencyKey!=null&&!idem)return json({},400)
   if(idem){
@@ -1053,7 +1059,7 @@ async function groupsApi(r,env,deps){
   try{
    const statements=[
     db.prepare('INSERT INTO groups(id,name,description,icon_key,category,visibility,join_mode,capacity,member_count,founder_account_id,created,updated) VALUES(?,?,?,?,?,?,?,?,1,?,?,?)').bind(groupId,name,description,iconKey,category,visibility,joinMode,capacity,accountId,now,now),
-    db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined) VALUES(?,?,?,?,?)').bind(groupId,accountId,memberId,'founder',now)
+    db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined,nickname) VALUES(?,?,?,?,?,?)').bind(groupId,accountId,memberId,'founder',now,nickname)
    ]
    if(inviteHash)statements.push(db.prepare('INSERT INTO group_invites(group_id,token_hash,created) VALUES(?,?,?)').bind(groupId,inviteHash,now))
    if(idem)statements.push(db.prepare('INSERT INTO group_idempotency(account_id,idem_key,action,response,created) VALUES(?,?,?,?,?)').bind(accountId,idem,'create',JSON.stringify(created),now))
@@ -1063,9 +1069,6 @@ async function groupsApi(r,env,deps){
     const prior=(await groupRows(db,'SELECT response FROM group_idempotency WHERE account_id=? AND idem_key=?',[accountId,idem]))[0]
     if(prior?.response)return json({...JSON.parse(prior.response),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
    }
-   const message=String(e?.message||e)
-   if(message.includes('group_limit'))return json({error:'group_limit'},409)
-   if(message.includes('bad_capacity'))return json({},400)
    throw e
   }
   return json({...created,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
@@ -1097,13 +1100,13 @@ async function groupsApi(r,env,deps){
     return json({error:'invite_invalid'},403)
    }
   }
-  const owned=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_members WHERE account_id=?',[accountId]))[0]
-  if((owned?.n||0)>=3)return json({error:'group_limit'},409)
+  const nickname=cleanNickname(body.nickname==null||body.nickname===''?(profile.nickname||'Üye'):body.nickname)
+  if(nickname===null||!nickname)return json({},400)
   const now=Math.floor(Date.now()/1000)
   if(group.join_mode==='approval'){
    const requestId=crypto.randomUUID()
    try{
-    await db.prepare('INSERT INTO group_join_requests(id,group_id,account_id,status,created) VALUES(?,?,?,?,?)').bind(requestId,body.groupId,accountId,'pending',now).run()
+    await db.prepare('INSERT INTO group_join_requests(id,group_id,account_id,status,created,nickname) VALUES(?,?,?,?,?,?)').bind(requestId,body.groupId,accountId,'pending',now,nickname).run()
    }catch{
     const pending=(await groupRows(db,'SELECT id,status FROM group_join_requests WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
     if(pending)return json({groupId:body.groupId,requestId:pending.id,status:pending.status,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
@@ -1113,11 +1116,10 @@ async function groupsApi(r,env,deps){
    if(idem)await db.prepare('INSERT OR IGNORE INTO group_idempotency(account_id,idem_key,action,response,created) VALUES(?,?,?,?,?)').bind(accountId,idem,'join',JSON.stringify(pending),now).run()
    return json({...pending,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
   }
-  if(group.member_count>=group.capacity)return json({error:'group_full'},409)
   const memberId=crypto.randomUUID()
   const joined={groupId:body.groupId,memberId,role:'member',status:'member'}
   try{
-   const statements=[db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined) VALUES(?,?,?,?,?)').bind(body.groupId,accountId,memberId,'member',now)]
+   const statements=[db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined,nickname) VALUES(?,?,?,?,?,?)').bind(body.groupId,accountId,memberId,'member',now,nickname)]
    if(idem)statements.push(db.prepare('INSERT INTO group_idempotency(account_id,idem_key,action,response,created) VALUES(?,?,?,?,?)').bind(accountId,idem,'join',JSON.stringify(joined),now))
    await db.batch(statements)
   }catch(e){
@@ -1127,9 +1129,6 @@ async function groupsApi(r,env,deps){
    }
    const again=(await groupRows(db,'SELECT member_id,role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
    if(again)return json({groupId:body.groupId,memberId:again.member_id,role:again.role,status:'member',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
-   const message=String(e?.message||e)
-   if(message.includes('group_limit'))return json({error:'group_limit'},409)
-   if(message.includes('group_full'))return json({error:'group_full'},409)
    throw e
   }
   return json({...joined,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
@@ -1151,15 +1150,13 @@ async function groupsApi(r,env,deps){
    await db.prepare("UPDATE group_join_requests SET status='accepted' WHERE id=?").bind(request.id).run()
    return json({groupId:body.groupId,memberId:already.member_id,role:already.role,status:'member',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
   }
-  const owned=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_members WHERE account_id=?',[request.account_id]))[0]
-  if((owned?.n||0)>=3)return json({error:'group_limit'},409)
-  const group=(await groupRows(db,'SELECT capacity,member_count FROM groups WHERE id=?',[body.groupId]))[0]
-  if(!group||group.member_count>=group.capacity)return json({error:'group_full'},409)
+  const requestNick=(await groupRows(db,'SELECT nickname FROM group_join_requests WHERE id=?',[request.id]))[0]
+  const nickname=cleanNickname(requestNick?.nickname||'Üye')||'Üye'
   const now=Math.floor(Date.now()/1000),memberId=crypto.randomUUID()
   const approved={groupId:body.groupId,memberId,role:'member',status:'member'}
   try{
    const statements=[
-    db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined) VALUES(?,?,?,?,?)').bind(body.groupId,request.account_id,memberId,'member',now),
+    db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined,nickname) VALUES(?,?,?,?,?,?)').bind(body.groupId,request.account_id,memberId,'member',now,nickname),
     db.prepare("UPDATE group_join_requests SET status='accepted' WHERE id=? AND status='pending'").bind(request.id)
    ]
    if(idem)statements.push(db.prepare('INSERT INTO group_idempotency(account_id,idem_key,action,response,created) VALUES(?,?,?,?,?)').bind(accountId,idem,'approve',JSON.stringify(approved),now))
@@ -1169,17 +1166,13 @@ async function groupsApi(r,env,deps){
     const prior=(await groupRows(db,'SELECT response FROM group_idempotency WHERE account_id=? AND idem_key=?',[accountId,idem]))[0]
     if(prior?.response)return json({...JSON.parse(prior.response),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
    }
-   const message=String(e?.message||e)
-   if(message.includes('group_limit'))return json({error:'group_limit'},409)
-   if(message.includes('group_full'))return json({error:'group_full'},409)
    throw e
   }
   return json({...approved,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='list'){
-  const listed=await groupRows(db,'SELECT g.id,g.name,g.description,g.icon_key,g.category,g.member_count,g.capacity,g.visibility,g.join_mode,m.role,m.member_id,(SELECT COUNT(*) FROM group_members sm JOIN group_profiles sp ON sp.account_id=sm.account_id WHERE sm.group_id=g.id AND sp.share_live=1) AS sharing_count FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.account_id=?',[accountId])
-  const unique=(await groupRows(db,'SELECT COUNT(DISTINCT m.account_id) AS n FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE p.share_live=1 AND m.group_id IN (SELECT group_id FROM group_members WHERE account_id=?)',[accountId]))[0]
-  return json({groups:listed.map(row=>({id:row.id,name:row.name,description:row.description,iconKey:row.icon_key,category:row.category,memberCount:row.member_count,capacity:row.capacity,visibility:row.visibility,joinMode:row.join_mode,role:row.role,memberId:row.member_id,sharingCount:row.sharing_count||0})),slots:{used:listed.length,max:3},sharingUnique:unique?.n||0,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const listed=await groupRows(db,'SELECT g.id,g.name,g.description,g.icon_key,g.category,g.member_count,g.capacity,g.visibility,g.join_mode,m.role,m.member_id,m.nickname FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.account_id=?',[accountId])
+  return json({groups:listed.map(row=>({id:row.id,name:row.name,description:row.description,iconKey:row.icon_key,category:row.category,memberCount:row.member_count,capacity:row.capacity,visibility:row.visibility,joinMode:row.join_mode,role:row.role,memberId:row.member_id,nickname:row.nickname||''})),slots:{used:listed.length,max:0},sharingUnique:0,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='get'){
   if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
@@ -1204,14 +1197,10 @@ async function groupsApi(r,env,deps){
   if(capacity!=null&&!groupCapacities.has(capacity))return json({},400)
   const joinMode=body.joinMode==null||body.joinMode===''?null:(body.joinMode==='open'||body.joinMode==='approval'?body.joinMode:null)
   if(body.joinMode!=null&&body.joinMode!==''&&!joinMode)return json({},400)
-  const where=['visibility=?'],binds=['public']
+  const where=['1=1'],binds=[]
   if(q){where.push("name LIKE ? ESCAPE '\\'");binds.push('%'+likeSafe(q)+'%')}
-  if(category){where.push('category=?');binds.push(category)}
-  if(capacity){where.push('capacity=?');binds.push(capacity)}
-  if(joinMode){where.push('join_mode=?');binds.push(joinMode)}
-  if(hasSpace)where.push('member_count<capacity')
   const offset=(page-1)*pageSize
-  const listed=await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE '+where.join(' AND ')+' ORDER BY created DESC, id DESC LIMIT ? OFFSET ?',[...binds,pageSize+1,offset])
+  const listed=await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE '+where.join(' AND ')+' ORDER BY member_count DESC, id DESC LIMIT ? OFFSET ?',[...binds,pageSize+1,offset])
   return json({groups:listed.slice(0,pageSize).map(publicGroupMeta),page,pageSize,hasMore:listed.length>pageSize,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='invite'){
@@ -1254,16 +1243,10 @@ async function groupsApi(r,env,deps){
   const category=body.category==null?current.category:(groupCategories.has(body.category)?body.category:null)
   const visibility=body.visibility==null?current.visibility:(body.visibility==='private'||body.visibility==='public'?body.visibility:null)
   const joinMode=body.joinMode==null?current.join_mode:(body.joinMode==='approval'||body.joinMode==='open'?body.joinMode:null)
-  const capacity=body.capacity==null?current.capacity:Number(body.capacity)
-  if(!name||name.length>40||description.length>160||!iconKey||!category||!visibility||!joinMode||!groupCapacities.has(capacity))return json({},400)
-  if(capacity<current.member_count)return json({error:'capacity_below_members'},409)
+  const capacity=current.capacity
+  if(!name||name.length>40||description.length>8000||!iconKey||!category||!visibility||!joinMode)return json({},400)
   const now=Math.floor(Date.now()/1000)
-  try{
-   noteGroupMeta(await db.prepare('UPDATE groups SET name=?,description=?,icon_key=?,category=?,visibility=?,join_mode=?,capacity=?,updated=? WHERE id=?').bind(name,description,iconKey,category,visibility,joinMode,capacity,now,body.groupId).run())
-  }catch(e){
-   if(String(e?.message||e).includes('bad_capacity'))return json({error:'capacity_below_members'},409)
-   throw e
-  }
+  noteGroupMeta(await db.prepare('UPDATE groups SET name=?,description=?,icon_key=?,category=?,visibility=?,join_mode=?,capacity=?,updated=? WHERE id=?').bind(name,description,iconKey,category,visibility,joinMode,capacity,now,body.groupId).run())
   let inviteCode=null
   if(visibility==='private'){
    const existing=(await groupRows(db,'SELECT group_id FROM group_invites WHERE group_id=?',[body.groupId]))[0]
@@ -1278,8 +1261,8 @@ async function groupsApi(r,env,deps){
   if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
   const actor=(await groupRows(db,'SELECT role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
   if(!staffRole(actor?.role))return json({},403)
-  const rows=await groupRows(db,"SELECT r.id,r.created,p.nickname FROM group_join_requests r LEFT JOIN group_profiles p ON p.account_id=r.account_id WHERE r.group_id=? AND r.status='pending' ORDER BY r.created",[body.groupId])
-  return json({requests:rows.map(row=>({requestId:row.id,nickname:row.nickname||'Üye',created:row.created})),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const rows=await groupRows(db,"SELECT r.id,r.created,r.nickname,p.nickname AS profile_nickname FROM group_join_requests r LEFT JOIN group_profiles p ON p.account_id=r.account_id WHERE r.group_id=? AND r.status='pending' ORDER BY r.created",[body.groupId])
+  return json({requests:rows.map(row=>({requestId:row.id,nickname:row.nickname||row.profile_nickname||'Üye',created:row.created})),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='reject'){
   if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId)||typeof body.requestId!=='string'||!/^[0-9a-f-]{36}$/.test(body.requestId))return json({},400)

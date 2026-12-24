@@ -607,13 +607,26 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 @media(min-width:330px) and (max-width:370px){
  .card:has([data-act="task"])>.title .pill{display:inline-block;padding:2px 5px;font-size:.71rem}
 }
-.group-tabs{margin:0 0 12px}
-.group-card{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left}
+.group-tabs{margin:0 0 16px}
+.group-list{display:grid;gap:12px;margin:0 0 16px}
+.group-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.group-card{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left}
 .group-card small,.group-member small,.muted{display:block;color:var(--muted);margin-top:4px}
-.group-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--soft);color:var(--lav);flex:none}
+.group-desc{white-space:pre-wrap;overflow-wrap:anywhere}
+.group-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--soft);color:var(--lav);flex:none;font-size:1.15rem}
+.group-hero{display:flex;gap:14px;align-items:center}
+.group-icons,.group-access{border:0;padding:0;margin:0}
+.group-icons>div,.group-access>div{display:flex;flex-wrap:wrap;gap:8px}
+.group-icon-pick,.group-choice{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:12px;background:var(--inset);cursor:pointer}
+.group-icon-pick input,.group-choice input{position:absolute;opacity:0;pointer-events:none}
+.group-icon-pick.chosen,.group-choice.chosen,.group-icon-pick:has(input:checked),.group-choice:has(input:checked){border-color:var(--lav);background:color-mix(in srgb,var(--lav) 16%,var(--card))}
+.group-member{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.group-member.studying{border-color:var(--lav);box-shadow:0 0 0 1px color-mix(in srgb,var(--lav) 55%,transparent)}
 .group-room{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 #group-create,#group-join,#group-search,#group-profile{display:grid;gap:10px}
-#group-create label,#group-join label,#group-search label,#group-profile label{display:grid;gap:6px}
+#group-create,#group-join,#group-settings,#group-announce,#group-goal{display:grid;gap:14px}
+#group-create label,#group-join label,#group-settings label,#group-announce label,#group-goal label{display:grid;gap:6px}
+#group-create textarea,#group-settings textarea,#group-announce textarea{min-height:96px;resize:vertical}
 .social-avatar{width:48px;height:48px;color:var(--lav);flex:none}
 .group-profile{display:grid;gap:10px;justify-items:start}
 .group-member{display:grid;gap:6px;justify-items:start;text-align:left}

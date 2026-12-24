@@ -206,3 +206,9 @@ CREATE TABLE IF NOT EXISTS group_report_attempts (
   window_start INTEGER NOT NULL,
   attempts INTEGER NOT NULL
 ) WITHOUT ROWID;
+
+-- groups-v10: kapasite ve 3 grup sınırı kalkar; üyelik takma adı grup bazlıdır.
+DROP TRIGGER IF EXISTS groups_capacity_allowed;
+DROP TRIGGER IF EXISTS groups_capacity_update;
+DROP TRIGGER IF EXISTS group_members_account_limit;
+DROP TRIGGER IF EXISTS group_members_capacity;
