@@ -80,6 +80,112 @@ function readGoals(f){
  if(f.program==='custom'&&!program)throw Error('Bölümünü yaz veya “Henüz karar vermedim” seçeneğini seç.')
  return {lang:f.track==='DİL'&&langs.includes(+f.lang)?+f.lang:null,track:f.track||'',program,university:f.university?.trim()||'',rank,goal:goal||null}
 }
+function goalClock(min){
+ const n=Math.max(0,Math.min(1440,Number(min)||0))
+ return {h:Math.floor(n/60),m:n%60}
+}
+function paintGoalOrb(h,m){
+ const hour=$('#goalHour'),minute=$('#goalMin'),orb=$('#goalOrb')
+ if(hour)hour.textContent=pad(h)
+ if(minute)minute.textContent=pad(m)
+ if(orb)orb.setAttribute('aria-label','Günlük hedef '+h+' saat '+m+' dakika. Değiştirmek için dokun.')
+}
+function bindDailyGoal(form){
+ const wheels=[...form.querySelectorAll('[role=spinbutton]')]
+ if(wheels.length<2)return
+ const hours=form.elements.h,minutes=form.elements.m,orb=form.querySelector('#goalOrb'),picker=form.querySelector('#goalPicker')
+ const values=[Math.max(0,Math.min(24,+hours.value||0)),Math.max(0,Math.min(59,+minutes.value||0))]
+ function sync(){
+  if(values[0]===24)values[1]=0
+  hours.value=values[0];minutes.value=values[1]
+  paintGoalOrb(values[0],values[1])
+  for(const [i,wheel] of wheels.entries()){
+   wheel.setAttribute('aria-valuenow',values[i])
+   wheel.setAttribute('aria-valuetext',values[i]+(i?' dakika':' saat'))
+   wheel.querySelector('.current')?.classList.remove('current')
+   wheel.children[values[i]]?.classList.add('current')
+  }
+ }
+ function select(i,n){
+  values[i]=Math.max(0,Math.min(n,wheels[i].children.length-1))
+  if(values[0]===24&&values[1]){
+   values[1-i]=i?23:0
+   align(1-i)
+  }
+  sync()
+ }
+ function align(i){
+  const wheel=wheels[i]
+  if(!wheel.firstElementChild)return
+  wheel.scrollTop=values[i]*wheel.firstElementChild.offsetHeight
+ }
+ function read(i){
+  const w=wheels[i]
+  if(!w.offsetHeight||!w.firstElementChild)return
+  const n=Math.round(w.scrollTop/w.firstElementChild.offsetHeight)
+  if(values[i]!==n)select(i,n)
+ }
+ wheels.forEach((wheel,i)=>{
+  const max=i?59:24
+  wheel.innerHTML=Array.from({length:max+1},(_,n)=>'<span aria-hidden="true">'+pad(n)+'</span>').join('')
+  wheel.onscroll=()=>read(i)
+  wheel.onclick=e=>{
+   if(e.target===wheel)return
+   select(i,Number(e.target.textContent));align(i)
+  }
+  wheel.onkeydown=e=>{
+   const n=values[i],keys={ArrowUp:n+1,ArrowDown:n-1,PageUp:n+5,PageDown:n-5,Home:0,End:max}
+   if(!Object.hasOwn(keys,e.key))return
+   e.preventDefault();select(i,keys[e.key]);align(i)
+  }
+ })
+ function openPicker(){
+  picker.hidden=false
+  form.querySelector('#goalEditor').classList.add('picking')
+  orb.setAttribute('aria-expanded','true')
+  requestAnimationFrame(()=>{align(0);align(1);sync()})
+ }
+ orb.onclick=()=>{
+  if(picker.hidden)return openPicker()
+  picker.hidden=true
+  form.querySelector('#goalEditor').classList.remove('picking')
+  orb.setAttribute('aria-expanded','false')
+ }
+ form.querySelector('#goalClear').onclick=()=>{
+  values[0]=0;values[1]=0;sync();align(0);align(1)
+ }
+ sync()
+}
+function openDailyGoal(){
+ const {h,m}=goalClock(db.goal)
+ modal('Günlük hedef',`<div class="goal-editor" id="goalEditor">
+  <button type="button" class="goal-orb" id="goalOrb" aria-expanded="false" aria-controls="goalPicker" aria-label="Günlük hedef ${h} saat ${m} dakika. Değiştirmek için dokun.">
+   <span class="goal-orb-face">
+    <span class="goal-orb-unit"><b id="goalHour">${pad(h)}</b><small>saat</small></span>
+    <span class="goal-orb-colon" aria-hidden="true">:</span>
+    <span class="goal-orb-unit"><b id="goalMin">${pad(m)}</b><small>dk</small></span>
+   </span>
+  </button>
+  <p class="sub goal-orb-hint">Süreyi değiştirmek için daireye dokun.</p>
+  <div id="goalPicker" class="goal-picker" hidden>
+   <div class="rollers">
+    <div><div role="spinbutton" aria-label="Saat" tabindex="0" aria-valuemin="0" aria-valuemax="24"></div><b>saat</b></div>
+    <div><div role="spinbutton" aria-label="Dakika" tabindex="0" aria-valuemin="0" aria-valuemax="59"></div><b>dk</b></div>
+   </div>
+   <button type="button" class="text" id="goalClear">Hedefi kaldır</button>
+  </div>
+  <input type="hidden" name="h" value="${h}">
+  <input type="hidden" name="m" value="${m}">
+ </div>`,f=>{
+  const hours=Number(f.h||0),mins=Number(f.m||0),goal=hours*60+mins
+  if(!Number.isInteger(hours)||!Number.isInteger(mins)||mins<0||mins>59||hours<0||hours>24||goal>1440)return error('Günlük hedefin en fazla 24 saat olabilir.')
+  const prior=db.goal
+  db.goal=goal||null
+  rememberGoal(prior)
+  return goal?'Günlük hedef kaydedildi':'Günlük hedef kaldırıldı'
+ })
+ bindDailyGoal(dlg.querySelector('form'))
+}
 function openGoals(settings=false){
  const personal=settings?`<label>Adın veya takma adın<input name="name" value="${esc(db.name)}" required maxlength="24"></label>${themePicker()}`:''
  const settingsExtras=settings?`<section class="details"><h3>Uygulama</h3><p class="sub">Odak’ı ana ekrana ekleyerek uygulama görünümünde açabilirsin.</p>${installGuideButton()}</section>`:''

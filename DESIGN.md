@@ -26,6 +26,7 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 - Masaüstünde dengeli iki sütun, küçük telefonda tek sütun. Kart köşeleri, boşluk, başlık ve form hiyerarşisi tutarlı; 800/600/370px ve ilgili ek breakpoint'lerde taşma kontrolü.
 - Üstte marka, profil, ayarlar ve eşitleme durumu uygun biçimde erişilebilir olmalı. iOS standalone'da koyu, şeffaf olmayan durum çubuğu (`black`) kullanılır. `viewport-fit=cover` ile bildirilen `safe-area-inset-top` başlığa ve `safe-area-inset-bottom` alt menüye uygulanır. WebKit [313800](https://bugs.webkit.org/show_bug.cgi?id=313800) nedeniyle eski `black-translucent` kurulumları ekranın altında erişilemeyen bir şerit bırakabilir; kurulum meta ayarı iOS'ta simge eklenirken alınır. Eski simgeyi kaldırıp tekrar eklemeden önce yerel değişikliklerin buluta kaydedildiği doğrulanmalıdır. İçerik sabit menü altında kalmasın; yukarı/aşağı kaydırmada kontroller kaybolmasın.
 - Bugün ilk bakışta çalışma süresi, günlük plan ve hedefi gösterir. Kronometre kutusunun sol üstünde ders seçilir. Büyük okunur kronometre, ayrışan başlat/duraklat/bitir eylemleri. Bitirme ek soru açmaz.
+- Mobil tarayıcı ve PWA’da içerik kayar; sağdaki kaydırma çubuğu görünmez. Günlük hedef düzenlemesinde daire mevcut süreyi saat ve dakika olarak gösterir; dokununca kaydırmalı seçici açılır. Hareket azaltma tercihinde bu geçiş sade kalır.
 
 ## Kaynak, tekrar ve grafik
 

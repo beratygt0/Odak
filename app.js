@@ -384,7 +384,7 @@ function act(a,k,j,index){
  if(a==='plan-routine')return edit('task',null,{d:planDate||now(),routine:true,repeat:'day'})
  if(a==='manage-routines')return manageRoutines()
  if(a==='day'){selectedDay=k==='clear'||k===selectedDay?'':k;render();if(selectedDay)$('#detail')?.scrollIntoView({block:'nearest'});return}
- if(a==='goals')return openGoals()
+ if(a==='goals')return openDailyGoal()
  if(a==='open-task')return openTask(k)
  if(a==='complete-task')return completeTask(k)
  if(a==='task-toggle')return toggleTaskCompletion(k)

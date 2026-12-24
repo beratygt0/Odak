@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 24 Aralık 2026 — 8.8.8 Günlük hedef ve mobil kaydırma
+
+- Mobil tarayıcı ve PWA’da yukarı-aşağı kaydırırken sağdaki çubuk gizlenir; kaydırma durmaz.
+- Bugün’deki günlük hedef düzenlemesi alan ve sıralama formunu açmaz. Daire mevcut hedefi saat ve dakika olarak gösterir; dokununca iPhone alarmına benzer kaydırmalı seçici açılır. Alan, bölüm ve sıralama Ayarlar’da durur.
+
 ## 24 Aralık 2026 — 8.8.7 Planlayıcı görev içeriği
 
 - Planlayıcıdaki kalem simgesi görev ayrıntılarını açar.

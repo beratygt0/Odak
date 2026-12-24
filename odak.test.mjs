@@ -2232,6 +2232,19 @@ test('Ayrı cihazlarda işaretlenen görev testleri birleşir ve tek yineleme ol
  assert.equal(c.run('taskProgress(db.tasks[1]).count'),0)
 })
 
+test('Günlük hedef düzenlemesi daire ve saat-dakika seçicisini açar',async t=>{
+ const c=await client(t)
+ c.run('db=seed();db.goal=150')
+ assert.match(c.run('home()'),/data-act="goals"/)
+ c.run('openDailyGoal()')
+ const html=c.run('dlg.innerHTML')
+ assert.match(html,/id="goalOrb"/)
+ assert.match(html,/id="goalHour">02</)
+ assert.match(html,/id="goalMin">30</)
+ assert.match(html,/role="spinbutton"/)
+ assert.doesNotMatch(html,/Alanım|Hedef sıralama|Hedef bölüm/)
+})
+
 test('Gece yarısına taşan oturumda seçilen ders her iki güne de yazılır',async t=>{
  const c=await client(t)
  c.run(`db=seed();const midnight=date(now()).setHours(0,0,0,0);db.timer.parts=[[midnight-60000,midnight+120000,19]]
