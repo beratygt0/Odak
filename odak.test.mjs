@@ -1137,13 +1137,13 @@ test('Eski kalıcı Firebase oturumu ek ayar olmadan çevrimdışı hazırlanır
 test('Beş ana menü, Çalışma alt sekmeleri, eski bağlantılar ve boş Gruplar ekranı',async t=>{
  const c=await client(t)
  assert.deepEqual(Array.from(c.run('Object.keys(nav)')),['bugun','calisma','istatistik','planlayici','gruplar'])
- for(const [hash,section] of [['#calisma','kaynaklar'],['#calisma/kaynaklar','kaynaklar'],['#calisma/tekrarlar','tekrarlar'],['#calisma/denemeler','denemeler'],['#denemeler','denemeler'],['#tekrarlar','tekrarlar'],['#kaynaklar','kaynaklar'],['#planlayici','planlayici'],['#gruplar','gruplar'],['#bilinmeyen','bugun']]){
+ for(const [hash,section] of [['#calisma','kaynaklar'],['#calisma/kaynaklar','kaynaklar'],['#calisma/tekrarlar','planlayici'],['#calisma/denemeler','denemeler'],['#denemeler','denemeler'],['#tekrarlar','planlayici'],['#kaynaklar','kaynaklar'],['#planlayici','planlayici'],['#gruplar','gruplar'],['#bilinmeyen','bugun']]){
   assert.equal(c.run('routePage('+JSON.stringify(hash)+')'),section)
-  if(['kaynaklar','tekrarlar','denemeler'].includes(section))assert.equal(c.run('activeNav('+JSON.stringify(section)+')'),'calisma')
+  if(['kaynaklar','denemeler'].includes(section))assert.equal(c.run('activeNav('+JSON.stringify(section)+')'),'calisma')
  }
- const tabs=c.run('studyTabs("tekrarlar")')
- assert.match(tabs,/href="#calisma\/kaynaklar"/)
- assert.match(tabs,/href="#calisma\/tekrarlar" class="selected" aria-current="page"/)
+ const tabs=c.run('studyTabs("kaynaklar")')
+ assert.match(tabs,/href="#calisma\/kaynaklar" class="selected" aria-current="page"/)
+ assert.doesNotMatch(tabs,/tekrarlar/)
  assert.match(tabs,/href="#calisma\/denemeler"/)
  assert.equal(c.run('groupsPage()'),'<div class="heading"><h1>Gruplar</h1></div>')
 })
@@ -1170,16 +1170,23 @@ test('Kaynaklı hesap doğrudan Çalışma sayfasında açılır ve menü geçi�
 })
 test('Planlayıcı mevcut görevleri tarihe göre gösterir ve yeni görev seçili günü kullanır',async t=>{
  const c=await client(t)
- c.run('db=seed(); db.track="EA"; planDate="2026-12-20"; db.tasks=[{id:"task-a",name:"Seçili görev",d:planDate,s:19,min:30,done:false},{id:"task-b",name:"Gelecek görev",d:"2099-01-01",s:19,min:15,done:false}]')
+ c.run('db=seed(); db.track="EA"; planDate="2026-12-20"; db.tasks=[{id:"task-a",name:"Seçili görev",d:planDate,s:19,min:30,done:false},{id:"task-b",name:"Gelecek görev",d:"2099-01-01",s:19,min:15,done:false}]; db.topics=[{id:"topic-a",s:0,name:"Seçili tekrar",reviewDates:[planDate],checks:[false]},{id:"topic-b",s:0,name:"Gelecek tekrar",reviewDates:["2099-01-01"],checks:[false]}]')
  const before=c.run('JSON.stringify(db)')
  const html=c.run('planner()')
  assert.match(html,/Seçili görev/)
+ assert.match(html,/Seçili tekrar/)
  assert.doesNotMatch(html,/Gelecek görev/)
+ assert.doesNotMatch(html,/Gelecek tekrar/)
  assert.match(html,/data-act="plan-day:2026-12-20" aria-pressed="true"/)
  assert.match(html,/data-act="plan-task"/)
+ assert.match(html,/data-act="plan-review"/)
+ assert.match(html,/Tekrarlar/)
+ assert.ok(html.indexOf('Rutin ekle')<html.indexOf('Tekrar ekle')&&html.indexOf('Tekrar ekle')<html.indexOf('Görev ekle'))
  assert.equal(c.run('JSON.stringify(db)'),before)
  c.run('edit=(a,k,preset)=>window.chosen=preset.d; act("plan-task")')
  assert.equal(c.run('window.chosen'),'2026-12-20')
+ c.run('edit=(a,k,preset)=>window.reviewDay=preset.d; act("plan-review")')
+ assert.equal(c.run('window.reviewDay'),'2026-12-20')
  c.run('render=()=>{};act("plan-shift","1")')
  assert.equal(c.run('planDate'),'2027-01-01')
 })
@@ -1978,6 +1985,7 @@ test('Rutinler tamamlanmadan gelecekteki günlerde görünür, görev sayısın�
  assert.match(html,/Rutinler/)
  assert.doesNotMatch(html,/class="planner-count/)
  assert.ok(html.indexOf('Rutinler')<html.indexOf('Bu gün için görev yok.'))
+ assert.ok(html.indexOf('Bu gün için görev yok.')<html.indexOf('Tekrarlar'))
  assert.doesNotMatch(c.run('home()'),/plan-routine/)
  assert.match(c.run('home()'),/TYT Matematik/)
  c.run(`const keyForDay=routineDays(now())[0].id
@@ -2232,17 +2240,16 @@ test('Ayrı cihazlarda işaretlenen görev testleri birleşir ve tek yineleme ol
  assert.equal(c.run('taskProgress(db.tasks[1]).count'),0)
 })
 
-test('Günlük hedef düzenlemesi daire ve saat-dakika seçicisini açar',async t=>{
+test('Günlük hedef düzenlemesi saat-dakika seçicisini açar',async t=>{
  const c=await client(t)
  c.run('db=seed();db.goal=150')
  assert.match(c.run('home()'),/data-act="goals"/)
  c.run('openDailyGoal()')
  const html=c.run('dlg.innerHTML')
- assert.match(html,/id="goalOrb"/)
- assert.match(html,/id="goalHour">02</)
- assert.match(html,/id="goalMin">30</)
  assert.match(html,/role="spinbutton"/)
- assert.doesNotMatch(html,/Alanım|Hedef sıralama|Hedef bölüm/)
+ assert.match(html,/name="h" value="2"/)
+ assert.match(html,/name="m" value="30"/)
+ assert.doesNotMatch(html,/goalOrb|goal-orb|Alanım|Hedef sıralama|Hedef bölüm/)
 })
 
 test('Gece yarısına taşan oturumda seçilen ders her iki güne de yazılır',async t=>{

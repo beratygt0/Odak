@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 24 Aralık 2026 — 8.8.9 Planlayıcı tekrarları ve günlük hedef
+
+- Tekrarlar Çalışma sekmesinden Planlayıcı’ya taşındı. Eski tekrar adresleri Planlayıcı’yı açar.
+- Planlayıcıda ekleme sırası Rutin ekle, Tekrar ekle, Görev ekle. Seçilen günün tekrarları rutin ve görev kutularının altında ayrı kutuda görünür.
+- Günlük hedef düzenlemesi görev süresindeki saat ve dakika seçicisini kullanır.
+
 ## 24 Aralık 2026 — 8.8.8 Günlük hedef ve mobil kaydırma
 
 - Mobil tarayıcı ve PWA’da yukarı-aşağı kaydırırken sağdaki çubuk gizlenir; kaydırma durmaz.

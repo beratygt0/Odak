@@ -27,9 +27,10 @@ const seed=()=>({v:3,theme:'saturn',goalLog:[],lang:null,name:'Öğrenci',track:
 let db,page,period=0,kind='TYT',lastDay=now(),messageTimer
 const toast=t=>{clearTimeout(messageTimer);$('#msg').textContent=t;messageTimer=setTimeout(()=>$('#msg').textContent='',3100)}
 const nav={bugun:'Bugün',calisma:'Çalışma',istatistik:'İstatistik',planlayici:'Planlayıcı',gruplar:'Gruplar'}
-const studySections={kaynaklar:'Kaynaklar',tekrarlar:'Tekrarlar',denemeler:'Denemeler'}
+const studySections={kaynaklar:'Kaynaklar',denemeler:'Denemeler'}
 function routePage(hash){
  const path=hash.replace(/^#/,'')
+ if(path==='tekrarlar'||path==='calisma/tekrarlar')return 'planlayici'
  if(path==='calisma')return 'kaynaklar'
  if(path.startsWith('calisma/')){
   const section=path.slice('calisma/'.length)
@@ -60,16 +61,18 @@ function planner(){
   return `<button type="button" class="planner-day ${d===now()?'today':''} ${d===focus?'selected':''}" data-act="plan-day:${d}" aria-pressed="${d===focus}" aria-label="${esc(fmt(d,{day:'numeric',month:'long',year:'numeric'})+' · '+items.length+' görev, '+pending+' bekleyen')}"><span>${date(d).getDate()}</span>${items.length?'<span class="planner-count '+(pending?'':'complete')+'">'+items.length+'</span>':''}</button>`
  }).join('')
  const routines=tasksBySubject(routineDays(focus))
- return heading('Planlayıcı','Görevlerini güne göre planla.','<div class="planner-add">'+plus('plan-routine','Rutin ekle','soft')+plus('plan-task','Görev ekle')+'</div>')+
+ const dayReviews=tasksBySubject(reviews().filter(t=>t.d===focus||focus===now()&&!t.done&&t.d<focus))
+ return heading('Planlayıcı','Görevlerini ve tekrarlarını güne göre planla.','<div class="planner-add">'+plus('plan-routine','Rutin ekle','soft')+plus('plan-review','Tekrar ekle','soft')+plus('plan-task','Görev ekle')+'</div>')+
   '<div class="grid planner-grid"><section class="card planner-calendar">'+
   '<div class="calendar-nav"><button type="button" class="soft" data-act="plan-shift:-1" aria-label="Önceki ay">‹</button><b>'+esc(month.label)+'</b><button type="button" class="soft" data-act="plan-shift:1" aria-label="Sonraki ay">›</button></div>'+
   '<div class="planner-days">'+daysHead+blanks+cells+'</div>'+
   '<div class="row"><small>Taşımak için görevi bir güne sürükle. Silmek için alttaki çöpe bırak.</small>'+btn('plan-day:'+now(),'Bugün','text')+'</div></section>'+
   '<div class="stack"><section class="card routine-card">'+title('Rutinler',db.tasks.some(t=>t.routine)?btn('manage-routines','Düzenle','text'):'')+
   (routines.map(task).join('')||empty('Bu gün için rutin yok.'))+'</section><section class="card">'+title(fmt(focus,{weekday:'long',day:'numeric',month:'long'}),plus('plan-task','Ekle','text'),current.length?current.filter(t=>t.done).length+' / '+current.length:'')+
-  (current.map(task).join('')||empty('Bu gün için görev yok.'))+'</section>'+
+  (current.map(task).join('')||empty('Bu gün için görev yok.'))+'</section><section class="card">'+title('Tekrarlar',plus('plan-review','Ekle','text'),dayReviews.length?dayReviews.filter(t=>t.done).length+' / '+dayReviews.length:'')+
+  (dayReviews.map(review).join('')||empty('Bu gün için tekrar yok.'))+'</section>'+
   (overdue.length?'<section class="card">'+title('Geciken görevler','',overdue.length)+overdue.map(task).join('')+'</section>':'')+
-  otherWork('görevler',tasksBySubject(other),task)+'</div></div>'+
+  otherWork('görevler',tasksBySubject(other),task)+otherWork('tekrarlar',reviews(false),review)+'</div></div>'+
   '<div class="planner-trash" hidden aria-label="Görevi sil">'+ic('trash')+'<span>Sil</span></div>'
 }
 function groupsPage(){return '<div class="heading"><h1>Gruplar</h1></div>'}
@@ -174,7 +177,6 @@ function home(){
  ${db.goal?`<div class="target"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="#323140" stroke-width="10" fill="none"/><g id="arcs"></g></svg><b id="pct"></b></div><div><div class="sub">Çalışılan süre</div><div id="studied" class="amount"></div><div class="sub" style="margin-top:12px">Hedef</div><div class="amount">${duration(db.goal*60000)}</div></div></div>
  <div id="ring-list"></div><div class="foot row"><span class="left">${ic('clock')}Kalan süre</span><b id="remain"></b></div>`:`<div class="daily-empty"><span class="tile">${ic('clock')}</span><div class="grow"><span id="studied" class="amount"></span><small>Çalışılan süre</small></div>${btn('goals','Süre hedefi belirle','text')}</div>`}</section></div></div>`
 }
-function repeats(){let all=reviews(),list=(h,a,t)=>'<section class="card">'+title(h,'',a.length)+(a.map(review).join('')||empty(t))+'</section>';return heading('Tekrarlar','Kendi tekrar takvimini oluştur.',plus('topic','Tekrar ekle'))+'<div class="stack">'+list('Bugün ve gecikenler',all.filter(t=>!t.done&&t.d<=now()),'Bekleyen tekrarın yok.')+list('Yaklaşanlar',all.filter(t=>!t.done&&t.d>now()),'Yeni bir tekrar tarihi seç.')+list('Tamamlananlar',all.filter(t=>t.done).reverse(),'Henüz tekrar tamamlamadın.')+otherWork('tekrarlar',reviews(false),review)+'</div>'}
 const net=([a,b])=>a-b/4,score=t=>sum(t.rows.map(net)),tr=n=>n.toLocaleString('tr-TR'),tabs=(a,list,v)=>'<div class="left tabs">'+list.map((name,i)=>btn(a+':'+i,name,i===v?'chosen':'')).join('')+'</div>'
 function chart(data){let high=Math.max(1,...data.map(x=>Math.abs(x[1])));return '<div class="plot">'+data.map(([d,n,label])=>`<div class="column"><span>${esc(label)}</span><div style="height:${Math.abs(n)*73/high}%;${n<0?'background:#ec8895':''}"></div>${esc(d)}</div>`).join('')+'</div>'}
 function render(){if(!db)return
@@ -184,7 +186,7 @@ function render(){if(!db)return
  $('#primary-nav').innerHTML=Object.entries(nav).map(([k,l])=>`<a href="#${k}" ${k===top?'class="active" aria-current="page"':''}>${ic(k)}<span>${l}</span></a>`).join('')
  $('#prefs').innerHTML='<button id="cloud" data-act="cloud">'+syncStatus()+'</button>'+icon('settings','settings','Ayarlar')+btn('account',esc(db.name[0].toLocaleUpperCase('tr')),'avatar','Hesabım')
  const opened=page==='kaynaklar'&&previous===page?openParts():new Map()
- main.innerHTML=(top==='calisma'?studyTabs(page):'')+({bugun:home,kaynaklar:resources,tekrarlar:repeats,denemeler:tests,istatistik:stats,planlayici:planner,gruplar:groupsPage})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null; state(syncStatus());tick()
+ main.innerHTML=(top==='calisma'?studyTabs(page):'')+({bugun:home,kaynaklar:resources,denemeler:tests,istatistik:stats,planlayici:planner,gruplar:groupsPage})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null; state(syncStatus());tick()
  if(page==='planlayici')bindPlannerDrag()
 }
 const field=(l,k,v='',t='text',extra='required')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" maxlength="100" ${extra}></label>`,num=(l,k,v,min,max)=>field(l,k,v,'number',`required min="${min}" max="${max}" step="1" inputmode="numeric"`),when=(v,max=true)=>field('Tarih','d',v||now(),'date','required min="2020-01-01" max="'+(max?now():'2099-12-31')+'"'),subject=(v=db.timer.s)=>`<label>Ders<select name="s">${courseOptions(v)}</select></label>`,duo=(a,b)=>'<div class="two">'+a+b+'</div>'
@@ -382,6 +384,7 @@ function act(a,k,j,index){
  if(a==='plan-shift'){planDate=periodStart(1,planDate||now(),+k);render();return}
  if(a==='plan-task')return edit('task',null,{d:planDate||now()})
  if(a==='plan-routine')return edit('task',null,{d:planDate||now(),routine:true,repeat:'day'})
+ if(a==='plan-review')return edit('topic',null,{d:planDate||now()})
  if(a==='manage-routines')return manageRoutines()
  if(a==='day'){selectedDay=k==='clear'||k===selectedDay?'':k;render();if(selectedDay)$('#detail')?.scrollIntoView({block:'nearest'});return}
  if(a==='goals')return openDailyGoal()

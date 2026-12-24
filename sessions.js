@@ -573,6 +573,7 @@ function reviewCalendarHTML(month,chosen,original,today){
 function planReview(o,put,remove='',flow=null){
  const oldBook=oneBook(o.bookId),oldLine=oldBook?.outline?.find(x=>x.id===o.lineId&&!x.flat)
  const original=reviewMap(o),chosen=new Map(original)
+ if(!chosen.size){const start=o.d&&o.d>=now()?o.d:now();chosen.set(start,false)}
  let month=periodStart(1,[...chosen.keys()].find(d=>d>=now())||now())
  let s=o.s??19,lineId=oldLine?.id||'',lineNameValue=oldLine?.name||'',oldLineMissing=!!o.lineId&&!oldLine
  modal(remove?'Tekrarı düzenle':'Yeni tekrar',

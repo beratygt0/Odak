@@ -84,21 +84,14 @@ function goalClock(min){
  const n=Math.max(0,Math.min(1440,Number(min)||0))
  return {h:Math.floor(n/60),m:n%60}
 }
-function paintGoalOrb(h,m){
- const hour=$('#goalHour'),minute=$('#goalMin'),orb=$('#goalOrb')
- if(hour)hour.textContent=pad(h)
- if(minute)minute.textContent=pad(m)
- if(orb)orb.setAttribute('aria-label','Günlük hedef '+h+' saat '+m+' dakika. Değiştirmek için dokun.')
-}
 function bindDailyGoal(form){
  const wheels=[...form.querySelectorAll('[role=spinbutton]')]
  if(wheels.length<2)return
- const hours=form.elements.h,minutes=form.elements.m,orb=form.querySelector('#goalOrb'),picker=form.querySelector('#goalPicker')
+ const hours=form.elements.h,minutes=form.elements.m
  const values=[Math.max(0,Math.min(24,+hours.value||0)),Math.max(0,Math.min(59,+minutes.value||0))]
  function sync(){
   if(values[0]===24)values[1]=0
   hours.value=values[0];minutes.value=values[1]
-  paintGoalOrb(values[0],values[1])
   for(const [i,wheel] of wheels.entries()){
    wheel.setAttribute('aria-valuenow',values[i])
    wheel.setAttribute('aria-valuetext',values[i]+(i?' dakika':' saat'))
@@ -139,41 +132,20 @@ function bindDailyGoal(form){
    e.preventDefault();select(i,keys[e.key]);align(i)
   }
  })
- function openPicker(){
-  picker.hidden=false
-  form.querySelector('#goalEditor').classList.add('picking')
-  orb.setAttribute('aria-expanded','true')
-  requestAnimationFrame(()=>{align(0);align(1);sync()})
- }
- orb.onclick=()=>{
-  if(picker.hidden)return openPicker()
-  picker.hidden=true
-  form.querySelector('#goalEditor').classList.remove('picking')
-  orb.setAttribute('aria-expanded','false')
- }
  form.querySelector('#goalClear').onclick=()=>{
   values[0]=0;values[1]=0;sync();align(0);align(1)
  }
  sync()
+ requestAnimationFrame(()=>{align(0);align(1)})
 }
 function openDailyGoal(){
  const {h,m}=goalClock(db.goal)
  modal('Günlük hedef',`<div class="goal-editor" id="goalEditor">
-  <button type="button" class="goal-orb" id="goalOrb" aria-expanded="false" aria-controls="goalPicker" aria-label="Günlük hedef ${h} saat ${m} dakika. Değiştirmek için dokun.">
-   <span class="goal-orb-face">
-    <span class="goal-orb-unit"><b id="goalHour">${pad(h)}</b><small>saat</small></span>
-    <span class="goal-orb-colon" aria-hidden="true">:</span>
-    <span class="goal-orb-unit"><b id="goalMin">${pad(m)}</b><small>dk</small></span>
-   </span>
-  </button>
-  <p class="sub goal-orb-hint">Süreyi değiştirmek için daireye dokun.</p>
-  <div id="goalPicker" class="goal-picker" hidden>
-   <div class="rollers">
-    <div><div role="spinbutton" aria-label="Saat" tabindex="0" aria-valuemin="0" aria-valuemax="24"></div><b>saat</b></div>
-    <div><div role="spinbutton" aria-label="Dakika" tabindex="0" aria-valuemin="0" aria-valuemax="59"></div><b>dk</b></div>
-   </div>
-   <button type="button" class="text" id="goalClear">Hedefi kaldır</button>
+  <div class="rollers">
+   <div><div role="spinbutton" aria-label="Saat" tabindex="0" aria-valuemin="0" aria-valuemax="24"></div><b>saat</b></div>
+   <div><div role="spinbutton" aria-label="Dakika" tabindex="0" aria-valuemin="0" aria-valuemax="59"></div><b>dk</b></div>
   </div>
+  <button type="button" class="text" id="goalClear">Hedefi kaldır</button>
   <input type="hidden" name="h" value="${h}">
   <input type="hidden" name="m" value="${m}">
  </div>`,f=>{
