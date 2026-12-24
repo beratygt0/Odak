@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — G2 grup oluşturma ve sınırlar (yayın yok)
+
+- Grup oluşturma kurucuyu üye yapar. Kullanıcı en fazla 3 grupta olabilir; kapasite 8/16/24/32/48/64.
+- Katılma ve onay sunucuda doluluk ile 3 grup sınırını yeniden denetler. Eşzamanlı yazmalar trigger ile korunur.
+- Üretim yayını yok. G3 başlanmadı.
+
 ## 25 Aralık 2026 — G1 grup prototipi (yayın yok)
 
 - Gruplar için eklemeli D1 şeması, Firebase kimlikli `/api/groups` ve ayrı SQLite Durable Object oda prototipi eklendi.

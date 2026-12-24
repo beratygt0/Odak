@@ -373,10 +373,9 @@ async function groupsSchema(db){
  let promise=groupsSchemaCache.get(db)
  if(!promise){
   promise=(async()=>{
-   let row
-   try{row=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v1'").first()}catch{}
-   if(row)return
-   await db.batch([
+   let v1,v2
+   try{v1=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v1'").first()}catch{}
+   if(!v1)await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS groups_schema_meta (epoch TEXT PRIMARY KEY, applied_at INTEGER NOT NULL) WITHOUT ROWID'),
     db.prepare('CREATE TABLE IF NOT EXISTS group_profiles (account_id TEXT PRIMARY KEY, profile_id TEXT NOT NULL UNIQUE, nickname TEXT NOT NULL DEFAULT \'\', avatar_key TEXT NOT NULL DEFAULT \'default\', share_live INTEGER NOT NULL DEFAULT 0, share_lesson INTEGER NOT NULL DEFAULT 0, share_profile INTEGER NOT NULL DEFAULT 0, share_subjects INTEGER NOT NULL DEFAULT 0, share_rank INTEGER NOT NULL DEFAULT 0, share_goal INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, updated INTEGER NOT NULL) WITHOUT ROWID'),
     db.prepare('CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT \'\', icon_key TEXT NOT NULL DEFAULT \'default\', category TEXT NOT NULL DEFAULT \'genel\', visibility TEXT NOT NULL, join_mode TEXT NOT NULL, capacity INTEGER NOT NULL, member_count INTEGER NOT NULL, founder_account_id TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL) WITHOUT ROWID'),
@@ -384,6 +383,16 @@ async function groupsSchema(db){
     db.prepare('CREATE INDEX IF NOT EXISTS group_members_account ON group_members(account_id)'),
     db.prepare('CREATE TABLE IF NOT EXISTS group_blocks (blocker_account_id TEXT NOT NULL, blocked_account_id TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (blocker_account_id, blocked_account_id)) WITHOUT ROWID'),
     db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v1',unixepoch())")
+   ])
+   try{v2=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v2'").first()}catch{}
+   if(!v2)await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS group_join_requests (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, account_id TEXT NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL, UNIQUE (group_id, account_id)) WITHOUT ROWID'),
+    db.prepare('CREATE TABLE IF NOT EXISTS group_idempotency (account_id TEXT NOT NULL, idem_key TEXT NOT NULL, action TEXT NOT NULL, response TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (account_id, idem_key)) WITHOUT ROWID'),
+    db.prepare("CREATE TRIGGER IF NOT EXISTS groups_capacity_allowed BEFORE INSERT ON groups WHEN NEW.capacity NOT IN (8,16,24,32,48,64) BEGIN SELECT RAISE(ABORT,'bad_capacity'); END"),
+    db.prepare("CREATE TRIGGER IF NOT EXISTS group_members_account_limit BEFORE INSERT ON group_members WHEN (SELECT COUNT(*) FROM group_members WHERE account_id=NEW.account_id) >= 3 BEGIN SELECT RAISE(ABORT,'group_limit'); END"),
+    db.prepare("CREATE TRIGGER IF NOT EXISTS group_members_capacity BEFORE INSERT ON group_members WHEN (SELECT member_count FROM groups WHERE id=NEW.group_id) >= (SELECT capacity FROM groups WHERE id=NEW.group_id) BEGIN SELECT RAISE(ABORT,'group_full'); END"),
+    db.prepare("CREATE TRIGGER IF NOT EXISTS group_members_count_insert AFTER INSERT ON group_members BEGIN UPDATE groups SET member_count=(SELECT COUNT(*) FROM group_members WHERE group_id=NEW.group_id), updated=NEW.joined WHERE id=NEW.group_id; END"),
+    db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v2',unixepoch())")
    ])
   })()
   groupsSchemaCache.set(db,promise)
@@ -475,12 +484,123 @@ async function groupsApi(r,env,deps){
   if(!name||name.length>40||description.length>160||!visibility||!joinMode||!groupCapacities.has(capacity))return json({},400)
   const owned=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_members WHERE account_id=?',[accountId]))[0]
   if((owned?.n||0)>=3)return json({error:'group_limit'},409)
+  const idem=typeof body.idempotencyKey==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(body.idempotencyKey)?body.idempotencyKey:null
+  if(body.idempotencyKey!=null&&!idem)return json({},400)
+  if(idem){
+   const prior=(await groupRows(db,'SELECT response FROM group_idempotency WHERE account_id=? AND idem_key=?',[accountId,idem]))[0]
+   if(prior?.response)return json({...JSON.parse(prior.response),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  }
   const now=Math.floor(Date.now()/1000),groupId=crypto.randomUUID(),memberId=crypto.randomUUID()
-  await db.batch([
-   db.prepare('INSERT INTO groups(id,name,description,icon_key,category,visibility,join_mode,capacity,member_count,founder_account_id,created,updated) VALUES(?,?,?,?,?,?,?,?,1,?,?,?)').bind(groupId,name,description,iconKey,category,visibility,joinMode,capacity,accountId,now,now),
-   db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined) VALUES(?,?,?,?,?)').bind(groupId,accountId,memberId,'founder',now)
-  ])
-  return json({groupId,memberId,role:'founder',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const created={groupId,memberId,role:'founder'}
+  try{
+   const statements=[
+    db.prepare('INSERT INTO groups(id,name,description,icon_key,category,visibility,join_mode,capacity,member_count,founder_account_id,created,updated) VALUES(?,?,?,?,?,?,?,?,1,?,?,?)').bind(groupId,name,description,iconKey,category,visibility,joinMode,capacity,accountId,now,now),
+    db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined) VALUES(?,?,?,?,?)').bind(groupId,accountId,memberId,'founder',now)
+   ]
+   if(idem)statements.push(db.prepare('INSERT INTO group_idempotency(account_id,idem_key,action,response,created) VALUES(?,?,?,?,?)').bind(accountId,idem,'create',JSON.stringify(created),now))
+   await db.batch(statements)
+  }catch(e){
+   if(idem){
+    const prior=(await groupRows(db,'SELECT response FROM group_idempotency WHERE account_id=? AND idem_key=?',[accountId,idem]))[0]
+    if(prior?.response)return json({...JSON.parse(prior.response),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+   }
+   const message=String(e?.message||e)
+   if(message.includes('group_limit'))return json({error:'group_limit'},409)
+   if(message.includes('bad_capacity'))return json({},400)
+   throw e
+  }
+  return json({...created,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='join'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const idem=typeof body.idempotencyKey==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(body.idempotencyKey)?body.idempotencyKey:null
+  if(body.idempotencyKey!=null&&!idem)return json({},400)
+  if(idem){
+   const prior=(await groupRows(db,'SELECT response FROM group_idempotency WHERE account_id=? AND idem_key=?',[accountId,idem]))[0]
+   if(prior?.response)return json({...JSON.parse(prior.response),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  }
+  const existing=(await groupRows(db,'SELECT member_id,role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(existing)return json({groupId:body.groupId,memberId:existing.member_id,role:existing.role,status:'member',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const group=(await groupRows(db,'SELECT id,join_mode,capacity,member_count FROM groups WHERE id=?',[body.groupId]))[0]
+  if(!group)return json({},404)
+  const owned=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_members WHERE account_id=?',[accountId]))[0]
+  if((owned?.n||0)>=3)return json({error:'group_limit'},409)
+  const now=Math.floor(Date.now()/1000)
+  if(group.join_mode==='approval'){
+   const requestId=crypto.randomUUID()
+   try{
+    await db.prepare('INSERT INTO group_join_requests(id,group_id,account_id,status,created) VALUES(?,?,?,?,?)').bind(requestId,body.groupId,accountId,'pending',now).run()
+   }catch{
+    const pending=(await groupRows(db,'SELECT id,status FROM group_join_requests WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+    if(pending)return json({groupId:body.groupId,requestId:pending.id,status:pending.status,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+    throw Error('join_request_failed')
+   }
+   const pending={groupId:body.groupId,requestId,status:'pending'}
+   if(idem)await db.prepare('INSERT OR IGNORE INTO group_idempotency(account_id,idem_key,action,response,created) VALUES(?,?,?,?,?)').bind(accountId,idem,'join',JSON.stringify(pending),now).run()
+   return json({...pending,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  }
+  if(group.member_count>=group.capacity)return json({error:'group_full'},409)
+  const memberId=crypto.randomUUID()
+  const joined={groupId:body.groupId,memberId,role:'member',status:'member'}
+  try{
+   const statements=[db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined) VALUES(?,?,?,?,?)').bind(body.groupId,accountId,memberId,'member',now)]
+   if(idem)statements.push(db.prepare('INSERT INTO group_idempotency(account_id,idem_key,action,response,created) VALUES(?,?,?,?,?)').bind(accountId,idem,'join',JSON.stringify(joined),now))
+   await db.batch(statements)
+  }catch(e){
+   if(idem){
+    const prior=(await groupRows(db,'SELECT response FROM group_idempotency WHERE account_id=? AND idem_key=?',[accountId,idem]))[0]
+    if(prior?.response)return json({...JSON.parse(prior.response),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+   }
+   const again=(await groupRows(db,'SELECT member_id,role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+   if(again)return json({groupId:body.groupId,memberId:again.member_id,role:again.role,status:'member',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+   const message=String(e?.message||e)
+   if(message.includes('group_limit'))return json({error:'group_limit'},409)
+   if(message.includes('group_full'))return json({error:'group_full'},409)
+   throw e
+  }
+  return json({...joined,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='approve'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId)||typeof body.requestId!=='string'||!/^[0-9a-f-]{36}$/.test(body.requestId))return json({},400)
+  const idem=typeof body.idempotencyKey==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(body.idempotencyKey)?body.idempotencyKey:null
+  if(body.idempotencyKey!=null&&!idem)return json({},400)
+  if(idem){
+   const prior=(await groupRows(db,'SELECT response FROM group_idempotency WHERE account_id=? AND idem_key=?',[accountId,idem]))[0]
+   if(prior?.response)return json({...JSON.parse(prior.response),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  }
+  const actor=(await groupRows(db,'SELECT role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(actor?.role!=='founder')return json({},403)
+  const request=(await groupRows(db,'SELECT id,account_id,status FROM group_join_requests WHERE id=? AND group_id=?',[body.requestId,body.groupId]))[0]
+  if(!request||request.status!=='pending')return json({},404)
+  const already=(await groupRows(db,'SELECT member_id,role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,request.account_id]))[0]
+  if(already){
+   await db.prepare("UPDATE group_join_requests SET status='accepted' WHERE id=?").bind(request.id).run()
+   return json({groupId:body.groupId,memberId:already.member_id,role:already.role,status:'member',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  }
+  const owned=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_members WHERE account_id=?',[request.account_id]))[0]
+  if((owned?.n||0)>=3)return json({error:'group_limit'},409)
+  const group=(await groupRows(db,'SELECT capacity,member_count FROM groups WHERE id=?',[body.groupId]))[0]
+  if(!group||group.member_count>=group.capacity)return json({error:'group_full'},409)
+  const now=Math.floor(Date.now()/1000),memberId=crypto.randomUUID()
+  const approved={groupId:body.groupId,memberId,role:'member',status:'member'}
+  try{
+   const statements=[
+    db.prepare('INSERT INTO group_members(group_id,account_id,member_id,role,joined) VALUES(?,?,?,?,?)').bind(body.groupId,request.account_id,memberId,'member',now),
+    db.prepare("UPDATE group_join_requests SET status='accepted' WHERE id=? AND status='pending'").bind(request.id)
+   ]
+   if(idem)statements.push(db.prepare('INSERT INTO group_idempotency(account_id,idem_key,action,response,created) VALUES(?,?,?,?,?)').bind(accountId,idem,'approve',JSON.stringify(approved),now))
+   await db.batch(statements)
+  }catch(e){
+   if(idem){
+    const prior=(await groupRows(db,'SELECT response FROM group_idempotency WHERE account_id=? AND idem_key=?',[accountId,idem]))[0]
+    if(prior?.response)return json({...JSON.parse(prior.response),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+   }
+   const message=String(e?.message||e)
+   if(message.includes('group_limit'))return json({error:'group_limit'},409)
+   if(message.includes('group_full'))return json({error:'group_full'},409)
+   throw e
+  }
+  return json({...approved,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='list'){
   const listed=await groupRows(db,'SELECT g.id,g.name,g.member_count,g.capacity,g.visibility,m.role,m.member_id FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.account_id=?',[accountId])

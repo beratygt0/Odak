@@ -51,3 +51,48 @@ CREATE TABLE IF NOT EXISTS group_blocks (
   created INTEGER NOT NULL,
   PRIMARY KEY (blocker_account_id, blocked_account_id)
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS group_join_requests (
+  id TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  UNIQUE (group_id, account_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS group_idempotency (
+  account_id TEXT NOT NULL,
+  idem_key TEXT NOT NULL,
+  action TEXT NOT NULL,
+  response TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (account_id, idem_key)
+) WITHOUT ROWID;
+
+CREATE TRIGGER IF NOT EXISTS groups_capacity_allowed
+BEFORE INSERT ON groups
+WHEN NEW.capacity NOT IN (8,16,24,32,48,64)
+BEGIN
+  SELECT RAISE(ABORT,'bad_capacity');
+END;
+
+CREATE TRIGGER IF NOT EXISTS group_members_account_limit
+BEFORE INSERT ON group_members
+WHEN (SELECT COUNT(*) FROM group_members WHERE account_id=NEW.account_id) >= 3
+BEGIN
+  SELECT RAISE(ABORT,'group_limit');
+END;
+
+CREATE TRIGGER IF NOT EXISTS group_members_capacity
+BEFORE INSERT ON group_members
+WHEN (SELECT member_count FROM groups WHERE id=NEW.group_id) >= (SELECT capacity FROM groups WHERE id=NEW.group_id)
+BEGIN
+  SELECT RAISE(ABORT,'group_full');
+END;
+
+CREATE TRIGGER IF NOT EXISTS group_members_count_insert
+AFTER INSERT ON group_members
+BEGIN
+  UPDATE groups SET member_count=(SELECT COUNT(*) FROM group_members WHERE group_id=NEW.group_id), updated=NEW.joined WHERE id=NEW.group_id;
+END;

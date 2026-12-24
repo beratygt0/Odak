@@ -187,7 +187,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G2 — Oluşturma, üç grup ve kapasite sınırı
 - **Bağımlılık:** G1.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Kurucu üye sayılır; dördüncü grup 409; kapasite yalnız 8/16/24/32/48/64. Onayda 3 grup ve doluluk yeniden denetlenir. Trigger + batch ile koşullu yazma; idempotency anahtarı tekrarında aynı yanıt. Yerel Node 24 `npm test` 122/122. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G3 başlanmadı.
 - **Kabul:** Kurucu üyedir; dördüncü grup reddedilir; altı kapasite seçeneği; doluluk/üye sınırı onayda tekrar denetlenir. Eşzamanlı katılma ve kurma, başarısız koşullu yazma ve idempotency testleri.
 
 ### G3 — Açık/özel gruplar, katılım yöntemi, davet ve arama
