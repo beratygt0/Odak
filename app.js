@@ -145,7 +145,7 @@ function taskPill(t,fields,open,toggle,movable=false){
   <button type="button" class="task-open" data-act="${esc(open)}">
    <span class="grow"><b class="task-subject">${esc(heading)}</b>${fields.filter(Boolean).map((field,i)=>'<span class="task-part">'+esc(' · '+field)+'</span>').join('')}</span>
   </button>
-  ${movable?btn('task:'+t.id,ic('edit'),'icon task-edit','Görevi düzenle · '+heading):''}
+  ${movable?btn('open-task:'+t.id,ic('edit'),'icon task-edit','Görev içeriği · '+heading):''}
  </div>`
 }
 function task(t){

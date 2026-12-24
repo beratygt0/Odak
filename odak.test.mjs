@@ -2038,7 +2038,7 @@ test('Planlayıcı yalnız açık görevleri geçerli başka bir güne taşır',
  assert.equal(c.run("moveTaskTo(entry.id,'2027-02-29',false)"),false)
  assert.equal(c.run("moveTaskTo(entry.id,'2027-02-14',false)"),false)
  assert.match(c.run("task(entry)"),/task-edit/)
- assert.match(c.run("task(entry)"),/data-act="task:/)
+ assert.match(c.run("task(entry)"),/data-act="open-task:/)
  assert.doesNotMatch(c.run("task(entry)"),/task-grip/)
  assert.match(c.run('planner()'),/planner-trash/)
  assert.equal(c.run("moveTaskTo(entry.id,'2027-03-21',false)"),true)

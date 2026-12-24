@@ -1,6 +1,6 @@
 # Odak — geliştirme yol haritası
 
-**Durum: 24 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.8.6) farklı kavramlardır.
+**Durum: 24 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.8.7) farklı kavramlardır.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
@@ -9,7 +9,8 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Altyapı, Firebase hesap akışı, otomatik bulut eşitlemesi, cihazda çevrimdışı açılış ve beş ana menü canlıda.
 - Kaynaklar, konu listesi ve tekrarlar için ilk geliştirme uygulandı; **bu sistemler henüz bitmiş değil**.
 - **Aktif durum: Görev/rutin düzenlemeleri tamamlandı; ürün sahibinin günlük kullanım geri bildirimi bekleniyor.** Kaynak ve tekrar akışlarının olgunlaştırılması, diğer açık işler ve yeni öncelikler ürün sahibiyle belirlenir. Kronometre ve Planlayıcı zaten çalışır durumdadır; eski geliştirme sırası mevcut işlevleri geri alma talimatı değildir.
-- 8.8.6 ile Planlayıcıda görev sürüklenince altta silme hedefi çıkar; sağdaki kalem görevi düzenler. Güne sürükleyerek taşıma korunur.
+- 8.8.7 ile Planlayıcı kalemi görev içeriğini açar.
+- 8.8.6 ile Planlayıcıda görev sürüklenince altta silme hedefi çıkar; sağdaki kalem eklendi. Güne sürükleyerek taşıma korunur.
 - 8.8.5 ile Bugün ve Planlayıcı listeleri ders bazlı sıralanır; görev, rutin ve tekrarlar Bugün ekranında aynı ders altında art arda görünür.
 - 8.8.4 ile ortak görev görünümü ve takvim sayısından bağımsız rutinler eklendi. Ayrıntıyı kapatma ile tamamlama ayrıldı.
 - 8.8.3 ile görev ayrıntıları ve planlayıcı kartları iyileştirildi, taşıma ekranı dar ekranlara uyarlandı.
