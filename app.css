@@ -36,6 +36,10 @@
 .code{margin-top:21px;text-align:center;font:500 clamp(.8rem,3.45vw,1rem) monospace;padding:12px 4px;color:var(--lav)}.full{width:100%;margin-top:10px}#cloud{color:#bbb3d4;font-size:.84rem;font-weight:400;padding:0;min-height:30px}
 @media(max-width:1080px){#cloud{display:none}.heading+#cloud{display:flex}}
 @media(max-width:760px){.welcomeBody{padding:23px}.scenery{height:135px}.welcomeBody h1{font-size:1.6rem}}
+#cloud.connecting{display:none}
+#cloud.connecting~.avatar{position:relative;overflow:visible}
+#cloud.connecting~.avatar:after{content:"";position:absolute;right:0;bottom:0;width:7px;height:7px;border-radius:50%;background:var(--muted);border:2px solid var(--card)}
+#accountSync{color:var(--muted);font-size:.8rem;font-weight:400}
 #cloud.retry{display:block!important;color:#ffc393;position:fixed;top:80px;right:12px;z-index:10;background:#33283d;padding:10px;border:1px solid #9f799f}
 #gate .welcome{max-width:calc(100vw - 30px)}
 

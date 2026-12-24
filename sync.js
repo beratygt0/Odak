@@ -212,6 +212,12 @@ function mergeOutline(b,l,r){
  const marks=o=>new Set(o.marks||Array.from({length:o.n||0},(_,i)=>i+1))
  const bm=marks(b),lm=marks(l),rm=marks(r)
  row.marks=[...new Set([...bm,...lm,...rm])].filter(n=>Number.isSafeInteger(n)&&n>0&&n<=row.total&&mergeValue(bm.has(n),lm.has(n),rm.has(n))).sort((a,b)=>a-b)
+ const [bt,lt,rt]=[b,l,r].map(x=>new Set(x.taskMarks))
+ setTaskMarks(row,row.marks.filter(n=>{
+  // A simultaneous manual check takes precedence over task attribution.
+  if(!bm.has(n)&&((lm.has(n)&&!lt.has(n))||(rm.has(n)&&!rt.has(n))))return false
+  return mergeValue(bt.has(n),lt.has(n),rt.has(n))
+ }))
  row.n=row.marks.length
  return row
 }
@@ -258,6 +264,24 @@ function uniqueLinked(rows,key,combine){
  }
  return result
 }
+// Two devices can undo the same source mark from different tasks, or
+// transfer it between tasks. Reconcile only changed checks, never the plan.
+function mergeTaskMarks(before,result){
+ const original=new Map(before.map(t=>[t.id,t]))
+ for(const task of result.tasks){
+  if(!task.bookId||!task.picks?.length)continue
+  const old=original.get(task.id)
+  if(sameState(old?.picks,task.picks)&&old?.bookId===task.bookId)continue
+  for(const pick of task.picks){
+   const prev=old?.bookId===task.bookId&&old.picks?.find(p=>p.lineId===pick.lineId)
+   const previous=new Set(prev?.checked),current=new Set(pick.checked)
+   const added=[...current].filter(n=>!previous.has(n))
+   const removed=pick.marks.filter(n=>previous.has(n)&&!current.has(n))
+   if(added.length)applyTaskMarks(result,task,pick,added,true)
+   if(removed.length)applyTaskMarks(result,task,pick,removed,false)
+  }
+ }
+}
 function mergeSnapshots(base,local,remote){
  if(!base||!local||!remote)throw Error('Bulut eşitlemesi için temel kayıt eksik.')
  const result=mergeObject(base,local,remote,['track','lang','program','university','rank'])
@@ -275,6 +299,7 @@ function mergeSnapshots(base,local,remote){
   s=>s.timerRun?s.timerRun+':'+s.d:'',(cloud)=>cloud)
  result.tests=mergeRows(base.tests,local.tests,remote.tests,mergeTest)
  result.books=mergeRows(base.books,local.books,remote.books,mergeBook)
+ mergeTaskMarks(base.tasks,result)
  result.goalLog=mergeRows(base.goalLog||[],local.goalLog||[],remote.goalLog||[],mergeValue,g=>g.d).sort((a,b)=>a.d.localeCompare(b.d))
  if(result.goalLog.length){
   const latest=result.goalLog.at(-1)
@@ -285,15 +310,23 @@ function mergeSnapshots(base,local,remote){
  result.timer=mergeTimer(base.timer,local.timer,remote.timer,result.sessions)
  return result
 }
+const livePending='Canlı eşitlemeye bağlanılıyor…'
 function syncStatus(){
  if(writing)return 'Kaydediliyor…'
- if(!dirty)return offlineNow()?'Çevrimdışı':typeof WebSocket!=='undefined'&&db&&!liveReady?'Canlı eşitleme bekliyor':'Eşitlendi'
+ if(!dirty)return offlineNow()?'Çevrimdışı':typeof WebSocket!=='undefined'&&db&&!liveReady?livePending:'Eşitlendi'
  if(syncProblem)return syncProblem
  if(durableVersion!==draftVersion)return 'Kaydedilemedi · Tekrar dene'
  if(offlineNow())return 'Çevrimdışı · Cihaza kaydedildi'
  return conflict?'Eşitleme bekliyor':'Bağlantı bekleniyor'
 }
-function state(t){const n=$('#cloud');if(n){n.textContent=t;n.classList.toggle('retry',/bekliyor|kaydedilemedi|Kaydedilemedi|bulunamadı|sınırına|Eşitleme hatası/.test(t))}}
+function state(t){
+ const n=$('#cloud'),status=$('#accountSync')
+ if(status)status.textContent=t
+ if(!n)return
+ n.textContent=t
+ n.classList.toggle('connecting',t===livePending)
+ n.classList.toggle('retry',/kaydedilemedi|bulunamadı|sınırına|eşitleme hatası/i.test(t))
+}
 function clearRetry(){if(retryTimer!==null){clearTimeout(retryTimer);retryTimer=null}}
 function scheduleRetry(delay=5000){
  if(retryTimer!==null)return
@@ -879,7 +912,8 @@ function account(){
  const provider=user?.providerData?.some(p=>p.providerId==='google.com')?'Google hesabı':'E-posta hesabı'
  dlg.innerHTML=title('Hesabım',icon('close','close','Kapat'))+
   `<div class="account-meta"><b>${esc(user?.displayName||db.name)}</b><small>${esc(user?.email||'')}</small>
-  <div class="left"><span class="pill">${provider}</span>${user?.emailVerified?'<span class="pill ok-pill">Doğrulandı</span>':''}</div></div>
+  <div class="left"><span class="pill">${provider}</span>${user?.emailVerified?'<span class="pill ok-pill">Doğrulandı</span>':''}</div>
+  <small id="accountSync" role="status">${esc(syncStatus())}</small></div>
   <button class="primary full" id="continue">Çalışmaya dön</button>
   ${accessEnabled?`<small class="install-note">${offlineCacheReady?'Bu cihazda çevrimdışı erişim hazır.':'Çevrimdışı cihaz kaydı henüz hazır değil.'}</small>`:''}
   <button class="text full" id="exit">Çıkış yap</button>
@@ -932,8 +966,10 @@ function stopRealtime(reset=false){
  if(reset){remoteRevision=0;remoteCheck=false;liveDraining=false;liveFailures=0}
 }
 function scheduleLiveRetry(){
- if(!liveEligible()||liveRetry!==null||liveFailures>=5)return
- const sid=sessionId,delay=[2000,5000,15000,30000,60000][liveFailures++]
+ if(!liveEligible()||liveRetry!==null)return
+ const delays=[2000,5000,15000,30000,60000,120000]
+ const sid=sessionId,delay=delays[liveFailures]
+ liveFailures=Math.min(liveFailures+1,delays.length-1)
  liveRetry=setTimeout(()=>{
   liveRetry=null
   if(sid===sessionId)void connectRealtime()
@@ -947,11 +983,14 @@ function restartRealtime(){
  scheduleLiveRetry()
 }
 async function connectRealtime(){
- if(!liveEligible()||liveStarting||liveSocket||liveRetry!==null||liveFailures>=5)return
+ if(!liveEligible()||liveStarting||liveSocket||liveRetry!==null)return
  if(Date.now()<apiRetryUntil){scheduleLiveRetry();return}
  liveStarting=true
  const generation=++liveGeneration,sid=sessionId,uid=workspaceUid
  const current=()=>generation===liveGeneration&&sessionCurrent(sid,uid)&&liveEligible()
+ state(syncStatus())
+ // Include the token request in the deadline. A stale response cannot open another socket.
+ liveDeadline=setTimeout(()=>{if(generation===liveGeneration&&!liveReady)restartRealtime()},15000)
  try{
   const headers=await buildHeaders(false,uid,sid)
   if(!current())return
@@ -959,7 +998,6 @@ async function connectRealtime(){
   endpoint.protocol=endpoint.protocol==='https:'?'wss:':'ws:'
   const socket=new WebSocket(endpoint.href,[liveProtocol,headers.Authorization.slice(7)])
   liveSocket=socket
-  liveDeadline=setTimeout(()=>{if(current()&&!liveReady)restartRealtime()},15000)
   socket.onmessage=event=>{
    if(!current()||liveSocket!==socket)return
    let message
@@ -1016,7 +1054,6 @@ async function syncWake(){
   startAuthObserver();return
  }
  if(!db){startAuthObserver();return}
- if(!liveSocket&&liveRetry===null&&liveFailures>=5)liveFailures=0
  void connectRealtime()
  if(dirty){if(writeFailures>=5)writeFailures=0;return push()}
  return drainRealtime()

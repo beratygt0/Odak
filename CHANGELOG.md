@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 24 Aralık 2026 — 8.8.1 Görev ve kaynak ilerlemesi
+
+- Görevde tamamlanan testler kaynağa da işlenir. 8.8.0 sürümünde tek tek işaretlenen testler aktarılır. Geri alırken elle veya başka bir görevde işaretlenmiş testler korunur.
+- Görev satırında tek sayaç ve çalışma başladığında ince ilerleme çizgisi bulunur. Ayrıntıda toplam ve kalan sayılar gösterilir.
+- Geçici bağlantı durumu Hesabım içine taşındı. Uzun kesintilerde açık sekme artan aralıklarla yeniden bağlanır. Gerçek kayıt hataları görünür kalır.
+
 ## 24 Aralık 2026 — 8.8.0 Bugünün planı
 
 - Günlük görevler ve tekrarlar tek listede. Seri kuralları bilgi düğmesinde.

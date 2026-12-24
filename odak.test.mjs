@@ -457,7 +457,7 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
  let fetchRequest,fetchCount=0,intervals=[],fetchImpl,authObserved,authFailed
  fetchImpl=(path,init)=>apiHandler(new Request(host+path,init),env,{jwks})
  const fetch=(path,init)=>{fetchRequest={path,init};fetchCount++;return fetchImpl(path,init)}
- const node={innerHTML:'<section id="startup">Odak açılıyor…</section>',classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},removeAttribute(){},addEventListener(){},close(){},showModal(){},select(){},scrollIntoView(){},querySelector(selector){return selector==='#startup'&&!node.innerHTML.includes('id="startup"')?null:node},querySelectorAll(){return []}}
+ const node={innerHTML:'<section id="startup">Odak açılıyor…</section>',classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},removeAttribute(){},addEventListener(){},close(){},showModal(){},focus(){},select(){},scrollIntoView(){},querySelector(selector){return selector==='#startup'&&!node.innerHTML.includes('id="startup"')?null:node},querySelectorAll(){return []}}
  const events={}
  const listen=target=>({...node,addEventListener:(name,fn)=>{(events[target+':'+name]||=[]).push(fn)}})
  const documentNode=listen('document'),windowNode=listen('window')
@@ -662,6 +662,37 @@ test('Bozuk sıkıştırılmış kayıt açılamaz ve yeni kayıt oluşturmaz',a
  await assert.rejects(c.run('unpackState("'+ 'A'.repeat(64)+'")'))
  await assert.rejects(c.run('api("read")'),{status:404})
 })
+test('Canlı bağlantı uzun kesintiden sonra yenilemeden döner, bekleme hata görünümü almaz',async t=>{
+ const sockets=[]
+ class Socket {constructor(){sockets.push(this)} close(){}}
+ const c=await client(t,{socketClass:Socket})
+ c.run(`db=seed();workspaceUid=currentFirebaseUser().uid
+ const flags={}
+ $('#cloud').classList.toggle=(key,value)=>flags[key]=value
+ setTimeout=(fn,ms)=>({fn,ms});clearTimeout=()=>{}`)
+ await c.run('connectRealtime()')
+ for(const delay of [2000,5000,15000,30000,60000,120000,120000]){
+  sockets.at(-1).onclose()
+  assert.equal(c.run('liveRetry.ms'),delay)
+  assert.equal(c.run('flags.retry'),false)
+  assert.equal(c.run('flags.connecting'),true)
+  c.run('liveRetry.fn()')
+  await new Promise(resolve=>setImmediate(resolve))
+ }
+ assert.equal(sockets.length,8)
+ await sockets.at(-1).onmessage({data:JSON.stringify({type:'ready',revision:0})})
+ assert.equal(c.run('liveDeadline===null&&liveRetry===null&&liveReady'),true)
+ assert.equal(c.run('syncStatus()'),'Eşitlendi')
+ assert.equal(c.run('flags.connecting'),false)
+ c.run("state('Kaydedilemedi · Tekrar dene')")
+ assert.equal(c.run('flags.retry'),true)
+ assert.equal(c.fetchCount(),0)
+ sockets.at(-1).onclose()
+ c.document.hidden=true
+ c.events['document:visibilitychange'][0]()
+ assert.equal(c.run('liveRetry'),null)
+})
+
 test('Kronometre olay bazlı iki cihazda eşitlenir; boşta yoklama ve kendi revizyonunu tekrar okuma yoktur',async t=>{
  const server=await fixture(t),a=await client(t,{server})
  let createdResolve
@@ -1558,7 +1589,7 @@ test('Firebase RS256 token doğrulama ve kullanıcı izolasyonu',async t=>{
  assert.equal('FIREBASE_PROJECT_ID' in health,false)
 
  assert.equal(health.storage,'packed-v2')
- assert.equal(health.version,'8.8.0');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
+ assert.equal(health.version,'8.8.1');assert.equal(health.encryption,'aes-gcm-v1');assert.equal(health.recovery,false);assert.equal(health.rateLimit,false);assert.equal(health.accountDelete,'server-v1')
  assert.equal((await call({action:'key'},{},tokenA)).status,410)
  const ct=packRaw('{"name":"Öğrenci"}')
  assert.equal((await call({action:'save',revision:0,content:ct},{},tokenA)).status,200)
@@ -1810,7 +1841,7 @@ test('Eski görev başlığı, tarih ve süre korunur, kaynak olmadan da okunur'
  assert.equal(c.run('valid(db)'),true)
 })
 
-test('Görevdeki testler kaynağı işaretlemez, kaynak silinse bile bölüm ve testler okunur',async t=>{
+test('Görevi planlamak kaynağı işaretlemez, kaynak silinse bile bölüm ve testler okunur',async t=>{
  const c=await client(t)
  c.run(`db=seed()
  const bookForTask={name:'Orijinal',id:id(),unit:'test',s:0,outline:[{id:'a',chapter:'Sayılar',name:'Temel',total:12,n:1,marks:[4]},{id:'b',name:'Kümeler',total:6,n:0}]}
@@ -1904,22 +1935,27 @@ test('Bugünün planı görevlerle yalnız bugünkü tekrarları birlikte sayar'
  home()`)
  assert.match(html,/Bugünün planı/)
  assert.match(html,/1 \/ 2/)
- assert.match(html,/TYT Matematik<\/b><small>Denklem çöz/)
+ assert.match(html,/TYT Matematik<\/b><\/span><small>Denklem çöz/)
  assert.equal((html.match(/<small>Paragraf<\/small>/g)||[]).length,1)
  assert.match(html,/data-act="streak"/)
  assert.doesNotMatch(html,/id="weekly"|Sıradaki tekrar|Bekleyen tekrarlar|Yarın çalış/)
 })
 
-test('Görev testleri tek tek ilerler, kaynak etkilenmez ve yineleme boş başlar',async t=>{
+test('Görev testleri kaynakta tek tek ilerler ve yineleme boş başlar',async t=>{
  const c=await client(t)
  c.run(`db=seed()
  const testTask={id:id(),name:'Soru',s:0,d:now(),min:0,done:false,bookId:'b',src:'Kitap',repeat:'day',picks:[{lineId:'l',marks:[2,7]},{lineId:'k',marks:[1]}]}
- db.tasks=[testTask];db.books=[{id:'b',name:'Kitap',outline:[{id:'l',marks:[4]}]}]
- const originalBook=cloneState(db.books)`)
+ db.tasks=[testTask];db.books=[{id:'b',name:'Kitap',unit:'test',outline:[{id:'l',marks:[4],total:8,n:1},{id:'k',total:1,n:0}]}]
+ recalc(db.books[0])`)
+ assert.match(c.run('task(testTask)'),/3 test</)
  assert.equal(c.run('setTaskTest(testTask,0,9)'),false)
  c.run('setTaskTest(testTask,0,7);setTaskTest(testTask,1,1)')
  assert.equal(c.run('taskProgress(testTask).count'),2)
  assert.equal(c.run('testTask.done'),false)
+ assert.equal(c.run('db.books[0].n'),3)
+ assert.match(c.run('task(testTask)'),/1 test kaldı/)
+ assert.match(c.run('taskChecklist(testTask,db.books[0])'),/3 test<.*1 kaldı/)
+ assert.doesNotMatch(c.run('task(testTask)'),/test-ring|2 \/ 3/)
  assert.doesNotMatch(c.run('task(testTask)'),/data-act="toggle:/)
  c.run('setTaskTest(testTask,0,2)')
  assert.equal(c.run('testTask.done'),true)
@@ -1928,8 +1964,51 @@ test('Görev testleri tek tek ilerler, kaynak etkilenmez ve yineleme boş başla
  c.run('setTaskTest(testTask,0,7)')
  assert.equal(c.run('db.tasks.length'),1)
  assert.equal(c.run('taskProgress(testTask).count'),2)
- assert.equal(c.run('sameState(db.books,originalBook)'),true)
+ assert.equal(c.run('db.books[0].outline[0].marks.join()'),'2,4')
+ assert.equal(c.run('db.books[0].n'),3)
  assert.equal(c.run("taskSelection(db.books[0],new Map([['l',new Set([2,3])]]),testTask)[0].checked.join()"),'2')
+})
+
+test('Geri alma elle veya başka görevle işaretli testi silmez, kaynak düzeltmesi kalıcıdır',async t=>{
+ const c=await client(t)
+ c.run(`db=seed()
+ const sourceLine={id:id(),name:'Sayılar',chapter:'',n:1,total:4}
+ const sourceBook={id:id(),s:0,name:'Orijinal',unit:'test',n:1,total:4,outline:[sourceLine]}
+ db.books=[sourceBook]
+ db.tasks=[1,2].map(()=>({id:id(),s:0,src:'Orijinal',bookId:sourceBook.id,name:'Orijinal',min:0,d:now(),done:false,picks:[{lineId:sourceLine.id,marks:[1,2,4,5]}]}))
+ const [a,b]=db.tasks
+ setTaskTest(a,0,1);setTaskTest(a,0,1);setTaskTest(a,0,5)
+ setTaskTest(a,0,2);setTaskTest(b,0,2);setTaskTest(a,0,2)`)
+ assert.equal(c.run('sourceLine.marks.join()'),'1,2')
+ c.run('setTaskTest(b,0,2)')
+ assert.equal(c.run('sourceLine.marks.join()'),'1')
+ c.run(`setTaskTest(a,0,4);save=()=>{};render=()=>{}
+ const flipMark=()=>resourceAction('testMark',sourceBook.id,sourceLine.id,4)
+ flipMark();flipMark();setTaskTest(a,0,4)`)
+ assert.equal(c.run('sourceLine.marks.join()'),'1,4')
+ assert.equal(c.run('valid(db)'),true)
+ c.run('a.picks[0].checked=[2,5];delete a.sourceApplied')
+ await c.run('upgrade(db)')
+ assert.equal(c.run('sourceLine.marks.join()'),'1,2,4')
+ c.run("resourceAction('testMark',sourceBook.id,sourceLine.id,2)")
+ await c.run('upgrade(db)')
+ assert.equal(c.run('sourceLine.marks.join()'),'1,4')
+ assert.equal(c.run('valid(db)'),true)
+})
+
+test('İki cihaz aynı kaynak testini farklı görevlerden geri alınca son işaret de kalkar',async t=>{
+ const c=await client(t)
+ c.run(`db=seed()
+ const bookKey=id(),lineKey=id()
+ db.books=[{id:bookKey,name:'Kitap',unit:'test',s:0,n:0,total:2,outline:[{id:lineKey,name:'Konu',chapter:'',n:0,total:2}]}]
+ db.tasks=[1,2].map(()=>({id:id(),s:0,src:'Kitap',bookId:bookKey,name:'Kitap',min:0,d:now(),done:false,picks:[{lineId:lineKey,marks:[1,2]}]}))
+ for(const row of db.tasks)setTaskTest(row,0,1)
+ const sharedBase=db,leftSide=cloneState(db),rightSide=cloneState(db)
+ db=leftSide;setTaskTest(db.tasks[0],0,1)
+ db=rightSide;setTaskTest(db.tasks[1],0,1)
+ db=mergeSnapshots(sharedBase,leftSide,rightSide)`)
+ assert.equal(c.run('db.books[0].n'),0)
+ assert.equal(c.run('valid(db)'),true)
 })
 
 test('Eski tamamlanmış görevde bir işareti kaldırmak kalan testleri korur',async t=>{
@@ -1945,6 +2024,10 @@ test('Ayrı cihazlarda işaretlenen görev testleri birleşir ve tek yineleme ol
  const c=await client(t)
  c.run(`const beforeChecks=seed()
  beforeChecks.tasks=[{id:id(),s:0,name:'Orijinal',d:now(),src:'Orijinal',bookId:'b',done:false,min:0,repeat:'week',picks:[{lineId:'x',marks:[1,4]}]}]
+ const linkedBook=id(),linkedLine=id()
+ beforeChecks.books=[{id:linkedBook,name:'Orijinal',unit:'test',s:0,n:0,total:5,outline:[{id:linkedLine,name:'Sayılar',chapter:'',n:0,total:5}]}]
+ beforeChecks.tasks[0].bookId=linkedBook
+ beforeChecks.tasks[0].picks[0].lineId=linkedLine
  const firstCheck=cloneState(beforeChecks),secondCheck=cloneState(beforeChecks)
  db=firstCheck;setTaskTest(db.tasks[0],0,1)
  db=secondCheck;setTaskTest(db.tasks[0],0,4)
@@ -1953,6 +2036,8 @@ test('Ayrı cihazlarda işaretlenen görev testleri birleşir ve tek yineleme ol
  assert.equal(c.run('db.tasks.length'),2)
  assert.equal(c.run('db.tasks[0].done'),true)
  assert.equal(c.run('db.tasks[0].picks[0].checked.join()'),'1,4')
+ assert.equal(c.run('db.books[0].outline[0].taskMarks.join()'),'1,4')
+ assert.equal(c.run('db.books[0].n'),2)
  assert.equal(c.run('taskProgress(db.tasks[1]).count'),0)
 })
 

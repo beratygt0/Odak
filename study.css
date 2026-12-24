@@ -492,17 +492,22 @@ dialog:has(.task-editor,.task-sheet)>.title{margin-bottom:17px}
 .streak-help{border-top:1px solid var(--border);margin-top:15px;font-size:.91rem;color:var(--muted)}
 .streak-help p{margin:12px 0 0}
 .streak-help b{color:var(--white)}
-.repeat-tag,.test-count,.test-score,.finish-time{display:inline-flex;align-items:center;color:var(--lav);gap:4px;font-size:.78rem;font-weight:600}
+.repeat-tag,.finish-time{display:inline-flex;align-items:center;color:var(--lav);gap:4px;font-size:.78rem;font-weight:600}
 .repeat-tag{margin-left:10px;vertical-align:middle}
 .repeat-tag .ic{width:14px;height:14px}
-.task-info .test-count{display:block;color:var(--lav);font-weight:600}
-.test-ring{display:grid;place-items:center;flex:none;width:24px;min-height:24px;height:24px;border-radius:50%;padding:0;background:conic-gradient(var(--lav) var(--progress),var(--edge) 0);color:var(--bg)}
-.test-ring span{width:18px;height:18px;border-radius:inherit;background:var(--card)}
-.test-ring .ic{width:16px;stroke-width:3}
+.task-book{display:grid;place-items:center;flex:none;width:23px;color:var(--muted)}
+.done .task-book{color:var(--lav)}
+.task-heading,.test-summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.task-heading b{min-width:0}
+.task-remaining{flex:none;padding:3px 8px;background:var(--soft);border-radius:20px;color:var(--lav);font-size:.76rem;font-weight:500;font-variant-numeric:tabular-nums}
+.task-track,.task-track>span{display:block;height:3px;border-radius:6px}
+.task-track{margin-top:10px;background:var(--soft)}
+.task-track>span{background:var(--lav)}
 .task-desc{overflow-wrap:anywhere;font-size:.94rem}
 .test-work{border-top:1px solid var(--border);padding-top:14px}
 .test-work b{overflow-wrap:anywhere;font-size:.92rem}
-.test-score{flex:none;font-size:.9rem;font-variant-numeric:tabular-nums}
+.test-summary{margin-top:12px;color:var(--muted);font-size:.84rem;font-variant-numeric:tabular-nums}
+.test-summary strong{font-weight:500;color:var(--lav)}
 .test-work progress{display:block;width:100%;height:5px;margin-top:10px;border:0;appearance:none;overflow:hidden;background:var(--soft);border-radius:6px;accent-color:var(--lav)}
 .test-work progress::-webkit-progress-bar{background:var(--soft)}
 .test-work progress::-webkit-progress-value{background:var(--lav)}

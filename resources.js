@@ -4,8 +4,14 @@ const topicCount=(b,key)=>sum((b.outline||[]).map(x=>x[key]))
 const percentOf=b=>b.total?100*b.n/b.total:0
 function outlineValid(b){
  if(b.outline==null)return true
+ if(!Array.isArray(b.outline))return false
+ for(const x of b.outline)if(x?.taskMarks!=null){
+  if(!Array.isArray(x.marks)||!Array.isArray(x.taskMarks))return false
+  const marks=new Set(x.marks)
+  if(!x.taskMarks.every(n=>marks.has(n)))return false
+ }
  const positive=n=>Number.isInteger(n)&&n>=0&&n<=99999
- return Array.isArray(b.outline)&&b.outline.every(x=>x&&typeof x.id==='string'&&/^[\da-f-]{36}$/.test(x.id)&&typeof x.chapter==='string'&&x.chapter.length<=100&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=100&&positive(x.total)&&x.total>0&&positive(x.n)&&x.n<=x.total&&(!x.marks||(Array.isArray(x.marks)&&new Set(x.marks).size===x.n&&x.marks.length===x.n&&x.marks.every(n=>positive(n)&&n>0&&n<=x.total))))&&new Set(b.outline.map(x=>x.id)).size===b.outline.length&&topicCount(b,'n')<=b.n&&topicCount(b,'total')<=b.total
+ return b.outline.every(x=>x&&typeof x.id==='string'&&/^[\da-f-]{36}$/.test(x.id)&&typeof x.chapter==='string'&&x.chapter.length<=100&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=100&&positive(x.total)&&x.total>0&&positive(x.n)&&x.n<=x.total&&(!x.marks||(Array.isArray(x.marks)&&new Set(x.marks).size===x.n&&x.marks.length===x.n&&x.marks.every(n=>positive(n)&&n>0&&n<=x.total))))&&new Set(b.outline.map(x=>x.id)).size===b.outline.length&&topicCount(b,'n')<=b.n&&topicCount(b,'total')<=b.total
 }
 let pendingBook=null
 function normalizeBook(b){
@@ -63,7 +69,7 @@ function editBook(o,put,remove,after,addLine=false){
     const same=old&&!!old.alone===!!flags.alone
     const n=same?old.n:0,marks=same?old.marks:undefined
     if(n>total||marks?.some(i=>i>total))throw Error(name+' için yüksek numaralı işaretleri önce kaynaktan kaldır.')
-    outline.push({id:same?old.id:id(),chapter,name,total,n,marks,single:!count,...flags})
+    outline.push({id:same?old.id:id(),chapter,name,total,n,marks,single:!count,...flags,...(same&&old.taskMarks?{taskMarks:old.taskMarks}:{})})
    }
    try{
     for(const row of direct.children){
@@ -213,6 +219,32 @@ function lineTests(b,x,pages=testPages){
   return `<button class="${active?'marked':''}" aria-pressed="${active}" title="${unit} ${n}" aria-label="${esc(x.name)} · ${unit} ${n}" data-act="testMark:${b.id}:${x.id}:${n}">${active?ic('check'):''}${n}</button>`
  }).join('')}</div>`
 }
+// Only task-created marks may be removed by undoing a task.
+function setTaskMarks(line,marks){
+ if(marks.length)line.taskMarks=marks
+ else delete line.taskMarks
+}
+function applyTaskMarks(data,task,pick,numbers,checked){
+ const book=data.books.find(b=>b.id===task.bookId)
+ const line=book?.outline?.find(x=>x.id===pick.lineId)
+ if(!line)return
+ const marks=new Set(marksFor(line)),owned=new Set(line.taskMarks)
+ const before=marks.size
+ for(const n of numbers){
+  if(!Number.isSafeInteger(n)||n<1||n>line.total)continue
+  if(checked){
+   if(!marks.has(n)){marks.add(n);owned.add(n)}
+  }else if(owned.has(n)){
+   const shared=data.tasks.some(t=>t.bookId===book.id&&t.picks?.some(p=>p.lineId===line.id&&p.checked?.includes(n)))
+   if(!shared){marks.delete(n);owned.delete(n)}
+  }
+ }
+ if(marks.size===before)return
+ line.marks=[...marks].sort((a,b)=>a-b)
+ line.n=marks.size
+ setTaskMarks(line,[...owned].sort((a,b)=>a-b))
+ recalc(book)
+}
 function marksFor(x){return x.marks||Array.from({length:x.n},(_,i)=>i+1)}
 function openParts(){
  return new Map(Array.from(main.querySelectorAll('details[data-part][open]'),el=>[el.dataset.part,el.querySelector(':scope > .test-pills')?.scrollTop||0]))
@@ -240,6 +272,7 @@ function resourceAction(a,k,j,index){
  const marks=new Set(marksFor(x)),delta=marks.has(n)?-1:1
  highlight(book,delta)
  if(delta>0)marks.add(n);else marks.delete(n)
+ if(x.taskMarks)setTaskMarks(x,x.taskMarks.filter(i=>i!==n))
  x.marks=[...marks];x.n=marks.size
  recalc(book);save();render()
  main.querySelector('[data-act="testMark:'+k+':'+j+':'+n+'"]')?.focus({preventScroll:true})

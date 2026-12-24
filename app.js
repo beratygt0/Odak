@@ -126,18 +126,22 @@ function taskTime(min){
 }
 function task(t){
  const title=taskTitle(t),time=taskTime(t.min),book=oneBook(t.bookId)
- const detail=t.picks?.length>1?[book?.name||t.src,t.picks.map(p=>{
-  const line=book?.outline?.find(x=>x.id===p.lineId)
-  return line?.name||p.label
- }).filter(Boolean).join(', '),taskDescription(t)].filter(Boolean).join(' · ')||taskDetail(t):taskDetail(t)
  const {count,total}=taskProgress(t)
+ const topics=(t.picks||[]).map(p=>{
+  const line=book?.outline?.find(x=>x.id===p.lineId)
+  return line?.flat?'':line?.name||p.label||t.lineLabel
+ }).filter(Boolean)
+ const detail=total?[book?.name||t.src,...new Set(topics),taskDescription(t)].filter(Boolean).join(' · '):taskDetail(t)
+ const progress=total&&!t.done?'<span class="task-remaining">'+esc(taskRemaining(t,book,count,total))+'</span>':''
  const movable=page==='planlayici'&&!t.done
- const meta=[total&&'<b class="test-count">'+count+' / '+total+' '+esc(t.picks[0].unit||book?.unit||'test')+'</b>',time&&ic('clock')+time,t.repeat&&ic('tekrarlar')+esc(repeatLabel(t.repeat)),t.d!==now()&&(page!=='planlayici'||t.d!==planDate)&&fmt(t.d)].filter(Boolean)
+ const meta=[time&&ic('clock')+time,t.repeat&&ic('tekrarlar')+esc(repeatLabel(t.repeat)),t.d!==now()&&(page!=='planlayici'||t.d!==planDate)&&fmt(t.d)].filter(Boolean)
  return `<div class="item row task ${t.done?'done':''}" data-task="${esc(t.id)}" ${movable?'draggable="true"':''}>
-  ${total?`<button type="button" class="test-ring" data-act="open-task:${esc(t.id)}" style="--progress:${100*count/total}%" aria-label="${esc(title)} · ${count} / ${total} tamamlandı">${t.done?ic('check'):'<span></span>'}</button>`:check('toggle:'+t.id,t)}
+  ${total?'':check('toggle:'+t.id,t)}
   <button type="button" class="task-open" data-act="open-task:${esc(t.id)}">
-   <span class="grow"><b>${dot(t.s)}${esc(title)}</b>${detail?'<small>'+esc(detail)+'</small>':''}
-   ${meta.length?'<span class="task-info">'+meta.map(m=>'<span>'+m+'</span>').join('')+'</span>':''}</span>
+   ${total?'<span class="task-book">'+ic(t.done?'check':'book')+'</span>':''}
+   <span class="grow"><span class="task-heading"><b>${dot(t.s)}${esc(title)}</b>${progress}</span>${detail?'<small>'+esc(detail)+'</small>':''}
+   ${meta.length?'<span class="task-info">'+meta.map(m=>'<span>'+m+'</span>').join('')+'</span>':''}
+   ${count&&!t.done?'<span class="task-track" aria-hidden="true"><span style="width:'+100*count/total+'%"></span></span>':''}</span>
   </button>
   ${movable?btn('move-task:'+t.id,'<span aria-hidden="true"></span>','task-grip','Başka güne taşı · '+title):''}
  </div>`

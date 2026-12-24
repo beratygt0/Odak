@@ -308,6 +308,8 @@ function setTaskTest(task,i,n){
  // Old completed records have no explicit per-test state.
  if(wasDone)for(const p of task.picks)p.checked??=[...p.marks]
  pick.checked=[...checks].sort((a,b)=>a-b)
+ task.sourceApplied=true
+ applyTaskMarks(db,task,pick,[n],checks.has(n))
  updateTaskProgress(task)
  if(!wasDone&&task.done)spawnRepeat(task)
  if(wasDone&&!task.done)dropRepeat(task)
@@ -327,10 +329,15 @@ function toggleTaskTest(key,i,n){
  dlg.scrollTop=scroll
  dlg.querySelector('[data-act="task-test:'+CSS.escape(key)+':'+i+':'+n+'"]')?.focus({preventScroll:true})
 }
+function taskRemaining(t,book,count,total){
+ const unit=book?.unit||t.picks[0]?.unit||'test'
+ return (total-count)+' '+unit+(count?' kaldı':'')
+}
 function taskChecklist(t,book){
  const {count,total}=taskProgress(t)
  return `<div class="test-work">
-  <div class="row"><b>${esc(book?.name||t.src||'Testler')}</b><span class="test-score" aria-live="polite">${t.done?ic('check'):''}${count} / ${total}</span></div>
+  <b>${esc(book?.name||t.src||'Testler')}</b>
+  <div class="test-summary" role="status"><span>${total} ${esc(book?.unit||t.picks[0]?.unit||'test')}</span><strong>${t.done?'Tümü tamamlandı':count?(total-count)+' kaldı':'Başlanmadı'}</strong></div>
   <progress value="${count}" max="${total}" aria-label="Görev ilerlemesi"></progress>
   ${t.picks.map((p,i)=>{
    const line=book?.outline?.find(x=>x.id===p.lineId),unit=book?.unit||p.unit||'test'
@@ -522,6 +529,7 @@ function recordWork(book,picks){
   const selection=picks.get(x.id)
   if(!selection?.size)continue
   x.marks=[...new Set([...marksFor(x),...selection])].sort((a,b)=>a-b)
+  if(x.taskMarks)setTaskMarks(x,x.taskMarks.filter(i=>!selection.has(i)))
   x.n=x.marks.length
   const what=x.single?'Tamamlandı':book.unit[0].toLocaleUpperCase('tr')+book.unit.slice(1)+' '+selectedRanges(selection)
   worked.push([x.flat?'':lineName(x),what].filter(Boolean).join(' · '))
