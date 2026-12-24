@@ -211,18 +211,18 @@ async function firebaseAccountRequest(env,action,token,deps){
  const send=deps.firebaseFetch||fetch
  return send('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(key),{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token}),
-  redirect:'error',signal:AbortSignal.timeout(8000)
+  redirect:'manual',signal:AbortSignal.timeout(8000)
  })
 }
 async function firebaseAccountStatus(env,token,claims,deps){
  try{
   const response=await firebaseAccountRequest(env,'lookup',token,deps)
+  if(response.status>=300&&response.status<400)return 'unknown'
   const body=await response.json()
   if(response.ok&&body.users?.some(user=>user.localId===claims.sub&&!user.disabled))return 'active'
   if(response.status===400&&body.error?.message==='USER_NOT_FOUND')return 'missing'
   if(response.status===400&&['INVALID_ID_TOKEN','TOKEN_EXPIRED','USER_DISABLED'].includes(body.error?.message))return 'denied'
-  firebaseAccountStatus.last={http:response.status,msg:body.error?.message||null,users:Array.isArray(body.users)?body.users.length:0,subMatch:Boolean(body.users?.some(user=>user.localId===claims.sub)),disabled:Boolean(body.users?.some(user=>user.disabled))}
- }catch(e){firebaseAccountStatus.last={throw:String(e?.message||e)}}
+ }catch{}
  return 'unknown'
 }
 async function removeAccount(env,id,origin,token,claims,deps){
@@ -1551,13 +1551,7 @@ async function apiHandler(r,env,deps={}){
  if(b.revision===0){
   // A previously issued token must not create a new row for a deleted account.
   const status=await firebaseAccountStatus(env,token,firebaseClaims,deps)
-  if(status!=='active'){
-   if(status==='unknown'){
-    const preview=u.hostname.endsWith('.odak-yks.pages.dev')&&u.hostname!=='odak-yks.pages.dev'
-    return json({error:'auth_unavailable',...(preview&&firebaseAccountStatus.last?{previewLookup:firebaseAccountStatus.last}:{})},503)
-   }
-   return json({error:'invalid_token'},401)
-  }
+  if(status!=='active')return status==='unknown'?json({error:'auth_unavailable'},503):json({error:'invalid_token'},401)
  }
  try{
   const result=await saveVault(env,id,b.revision,content)

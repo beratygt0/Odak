@@ -45,8 +45,9 @@ function fakeFirebase(db){
   const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString())
   const uid=claims.sub
   if(deleted.has(uid))return Response.json({error:{message:'USER_NOT_FOUND'}},{status:400})
-  if(url.includes('accounts:delete')){deleted.add(uid);return Response.json({})}
+  if(url.includes('accounts:delete')){deleted.add(uid);assert.equal(init.redirect,'manual');return Response.json({})}
   assert.ok(url.includes('accounts:lookup'))
+  assert.equal(init.redirect,'manual')
   return Response.json({users:[{localId:uid}]})
  }
 }
@@ -3042,4 +3043,23 @@ test('G15 kabul: tema, mobil, PWA, 3 grup, yarış, gizlilik, hedef ve ölçüm'
  clientSide.run('location.hash="#gruplar";render()')
  await clientSide.run('refreshGroups()')
  assert.match(clientSide.run('main.innerHTML'),/Kişisel çalışman devam eder/)
+})
+
+test('İlk kayıt Firebase lookup yönlendirmesini izlemez ve manual kullanır',async t=>{
+ const worker=readFileSync(new URL('./_worker.js',import.meta.url),'utf8')
+ assert.match(worker,/accounts:'\+action[\s\S]*redirect:'manual'/)
+ assert.doesNotMatch(worker,/redirect:'error'/)
+ const DB=localDB(':memory:')
+ t.after(()=>DB.close())
+ const env={DB,FIREBASE_PROJECT_ID:'odak-test-proj',FIREBASE_WEB_API_KEY:'test-key',ODAK_DATA_KEY_1:'ab'.repeat(32)}
+ await rawApiHandler(new Request(host+'/api/health'),env)
+ const {jwks,sign}=await signerPromise
+ const token=await sign(baseClaims('uid-redirect'))
+ const save=await rawApiHandler(cloudRequest({format:'packed-v2',action:'save',revision:0,content:packRaw()},{},token),env,{jwks,firebaseFetch:async(url,init)=>{
+  assert.equal(init.redirect,'manual')
+  return new Response(null,{status:302,headers:{location:'https://example.test/redirect'}})
+ }})
+ assert.equal(save.status,503)
+ assert.equal((await save.json()).error,'auth_unavailable')
+ assert.equal(DB.prepare('SELECT COUNT(*) AS n FROM study').first().n,0)
 })

@@ -81,7 +81,7 @@ Kurulum/güncelleme için `Odak Realtime` manuel workflow (`.github/workflows/re
 
 ## G1 grup prototipi (üretim dışı)
 
-`groups/wrangler.jsonc` yalnız test Worker `odak-groups-preview` içindir. SQLite `GroupRoom` kullanır. 25 Aralık 2026 test ortamı: Worker `odak-groups-preview` yayında, `/health` `odak-groups-v1`. Pages `odak-yks` preview `DB`=`odak-yks-preview-db`, preview `GROUPS`=`odak-groups-preview_GroupRoom`. Production `DB`=`odak-yks-db`, `REALTIME`=`odak-realtime_SyncRoom` kaldı. Preview D1 göçü tekrarlandı; üretim D1’e grup tablosu yazılmadı. Preview ortamına üretim anahtarından ayrı `ODAK_DATA_KEY_1` Secret eklendi; değer belgelenmez. Secret sonraki preview dağıtımında geçerli olur.
+`groups/wrangler.jsonc` yalnız test Worker `odak-groups-preview` içindir. SQLite `GroupRoom` kullanır. 25 Aralık 2026 test ortamı: Worker `odak-groups-preview` yayında, `/health` `odak-groups-v1`. Pages `odak-yks` preview `DB`=`odak-yks-preview-db`, preview `GROUPS`=`odak-groups-preview_GroupRoom`. Production `DB`=`odak-yks-db`, `REALTIME`=`odak-realtime_SyncRoom` kaldı. Preview D1 göçü tekrarlandı; üretim D1’e grup tablosu yazılmadı. Preview ortamına üretim anahtarından ayrı `ODAK_DATA_KEY_1` Secret eklendi; değer belgelenmez. Secret sonraki preview dağıtımında geçerli olur. Pages uyumluluk tarihi `2026-12-17` olduğu için Firebase hesap sorgusu `redirect: "error"` kullanmaz; `manual` ile yönlendirmeyi izlemez.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 

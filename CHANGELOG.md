@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — Önizleme çalışma alanı kaydı (yayın yok)
+
+- İlk kayıt Firebase hesap sorgusu `redirect: "error"` kullandığı için Pages uyumluluk tarihinde istek atılmadan düşüyordu.
+- Sorgu `redirect: "manual"` ile yapılır; yönlendirme kayıt oluşturmaz. Üretim yayını yok.
+
 ## 25 Aralık 2026 — Önizleme giriş düzeltmesi (yayın yok)
 
 - Önizleme girişindeki `storage_unavailable` hatası, preview ortamında eksik `ODAK_DATA_KEY_1` yüzündendi.
