@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — G11 keşfet arayüzü (yayın yok)
+
+- Keşfet açık grupları arar; kategori, kapasite, katılım tercihi ve boş yer ile süzülür.
+- Özel gruplar ve bireysel üye verileri keşif listesinde yoktur. Üretim yayını yok. G12 başlanmadı.
+
 ## 25 Aralık 2026 — G10 yönetim, roller ve hesap silme (yayın yok)
 
 - Kurucu, yönetici ve üye yetkileri ayrıldı. Davet, başvuru, kapasite ve katılım yöntemi yönetilir.

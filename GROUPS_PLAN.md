@@ -232,7 +232,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G11 — Keşfet arayüzü
 - **Bağımlılık:** G3, G4.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Keşfet açık grupları ada göre arar; kategori, kapasite, katılım tercihi ve boş yer filtreleri vardır. Sayfalama korunur. Özel grup ve bireysel üye verileri listede yoktur. Yerel Node 24 `npm test` 131/131. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G12 başlanmadı.
 - **Kabul:** Açık grup arama, kategori ve kapasite filtreleri, katılım tercihi, sayfalama; özel grup ve bireysel üye verileri yok.
 
 ### G12 — Duyurular

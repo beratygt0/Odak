@@ -1,6 +1,6 @@
 const groupCategoriesUi={genel:'Genel YKS',tyt:'TYT',ayt:'AYT',sayisal:'Sayısal',esit:'Eşit Ağırlık',sozel:'Sözel',dil:'Dil',arkadas:'Arkadaş Grubu',diger:'Diğer'}
 const groupIcons={default:'◎',book:'▤',star:'✶',users:'◉',flag:'⚑'}
-const groupState={view:'home',tab:'room',page:1,q:'',category:'',hasSpace:false,loading:false,error:'',offline:false,home:null,discover:null,detail:null,inviteCode:'',profile:null,memberProfile:null,memberId:'',requests:null}
+const groupState={view:'home',tab:'room',page:1,q:'',category:'',capacity:'',joinMode:'',hasSpace:false,loading:false,error:'',offline:false,home:null,discover:null,detail:null,inviteCode:'',profile:null,memberProfile:null,memberId:'',requests:null}
 const socialAvatarFallback='<svg class="social-avatar" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="23" r="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14 54c3.2-12.4 12-18 18-18s14.8 5.6 18 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
 function renderAvatar(key){
  const known={default:socialAvatarFallback}
@@ -65,11 +65,14 @@ function groupsJoinForm(){
 function groupsDiscoverView(){
  const data=groupState.discover||{groups:[],page:1,hasMore:false}
  const cats='<option value="">Tüm kategoriler</option>'+Object.entries(groupCategoriesUi).map(([k,v])=>'<option value="'+k+'" '+(groupState.category===k?'selected':'')+'>'+v+'</option>').join('')
+ const caps='<option value="">Tüm kapasiteler</option>'+[8,16,24,32,48,64].map(n=>'<option value="'+n+'" '+(String(groupState.capacity)===String(n)?'selected':'')+'>'+n+'</option>').join('')
  return '<section class="card"><form id="group-search"><label>Ara<input name="q" maxlength="40" value="'+esc(groupState.q)+'"></label>'+
   '<label>Kategori<select name="category">'+cats+'</select></label>'+
+  '<label>Kapasite<select name="capacity">'+caps+'</select></label>'+
+  '<label>Katılma<select name="joinMode"><option value="">Tümü</option><option value="open"'+(groupState.joinMode==='open'?' selected':'')+'>Doğrudan</option><option value="approval"'+(groupState.joinMode==='approval'?' selected':'')+'>Onaylı</option></select></label>'+
   '<label class="row"><input type="checkbox" name="hasSpace" '+(groupState.hasSpace?'checked':'')+'> Boş yeri olanlar</label>'+
   '<button class="primary">Ara</button></form></section>'+
-  (data.groups.length?data.groups.map(g=>'<article class="card group-card">'+groupIcon(g.iconKey)+'<div><b>'+esc(g.name)+'</b><small>'+esc(g.memberCount+' / '+g.capacity)+' · '+esc(groupCategoriesUi[g.category]||g.category)+'</small><small>'+esc(g.description||'')+'</small></div>'+btn('groups-join-open:'+g.id,g.joinMode==='approval'?'Başvur':'Katıl')+'</article>').join(''):'<section class="card"><p>Açık grup bulunamadı.</p></section>')+
+  (data.groups.length?data.groups.map(g=>'<article class="card group-card">'+groupIcon(g.iconKey)+'<div><b>'+esc(g.name)+'</b><small>'+esc(g.memberCount+' / '+g.capacity)+' · '+esc(groupCategoriesUi[g.category]||g.category)+' · '+(g.joinMode==='approval'?'Onaylı':'Doğrudan')+'</small><small>'+esc(g.description||'')+'</small></div>'+btn('groups-join-open:'+g.id,g.joinMode==='approval'?'Başvur':'Katıl')+'</article>').join(''):'<section class="card"><p>Açık grup bulunamadı.</p></section>')+
   '<div class="row">'+(data.page>1?btn('groups-page:'+(data.page-1),'Önceki'):'')+(data.hasMore?btn('groups-page:'+(data.page+1),'Sonraki'):'')+'</div>'
 }
 function groupsRankView(){
@@ -158,7 +161,7 @@ async function refreshGroups(){
  groupState.loading=true;groupState.error='';groupState.offline=!navigator.onLine
  if(groupState.offline){groupState.loading=false;render();return}
  try{
-  if(groupState.view==='discover')groupState.discover=await groupsApi({action:'discover',q:groupState.q,category:groupState.category,hasSpace:groupState.hasSpace,page:groupState.page,pageSize:10})
+  if(groupState.view==='discover')groupState.discover=await groupsApi({action:'discover',q:groupState.q,category:groupState.category,capacity:groupState.capacity?Number(groupState.capacity):'',joinMode:groupState.joinMode,hasSpace:groupState.hasSpace,page:groupState.page,pageSize:10})
   else if(groupState.view==='detail'&&groupState.detailId){
    groupState.detail=await groupsApi({action:'get',groupId:groupState.detailId})
    if(groupState.tab==='rank')groupState.rank=await groupsApi({action:'rank',groupId:groupState.detailId,period:groupState.rankPeriod||'day',activeOnly:!!groupState.rankActive})
@@ -201,7 +204,7 @@ function bindGroupForms(){
  if(search)search.onsubmit=async e=>{
   e.preventDefault()
   const f=Object.fromEntries(new FormData(search))
-  groupState.q=f.q||'';groupState.category=f.category||'';groupState.hasSpace=!!search.hasSpace.checked;  groupState.page=1
+  groupState.q=f.q||'';groupState.category=f.category||'';groupState.capacity=f.capacity||'';groupState.joinMode=f.joinMode||'';groupState.hasSpace=!!search.hasSpace.checked;groupState.page=1
   await refreshGroups()
  }
  if(profileForm)profileForm.onsubmit=async e=>{

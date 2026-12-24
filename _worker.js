@@ -1121,9 +1121,15 @@ async function groupsApi(r,env,deps){
   const page=Number.isSafeInteger(body.page)&&body.page>0?body.page:1
   const pageSize=Number.isSafeInteger(body.pageSize)&&body.pageSize>0?Math.min(body.pageSize,20):10
   const hasSpace=body.hasSpace===true
+  const capacity=body.capacity==null||body.capacity===''?null:Number(body.capacity)
+  if(capacity!=null&&!groupCapacities.has(capacity))return json({},400)
+  const joinMode=body.joinMode==null||body.joinMode===''?null:(body.joinMode==='open'||body.joinMode==='approval'?body.joinMode:null)
+  if(body.joinMode!=null&&body.joinMode!==''&&!joinMode)return json({},400)
   const where=['visibility=?'],binds=['public']
   if(q){where.push("name LIKE ? ESCAPE '\\'");binds.push('%'+likeSafe(q)+'%')}
   if(category){where.push('category=?');binds.push(category)}
+  if(capacity){where.push('capacity=?');binds.push(capacity)}
+  if(joinMode){where.push('join_mode=?');binds.push(joinMode)}
   if(hasSpace)where.push('member_count<capacity')
   const offset=(page-1)*pageSize
   const listed=await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE '+where.join(' AND ')+' ORDER BY created DESC, id DESC LIMIT ? OFFSET ?',[...binds,pageSize+1,offset])
