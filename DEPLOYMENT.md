@@ -81,7 +81,7 @@ Kurulum/güncelleme için `Odak Realtime` manuel workflow (`.github/workflows/re
 
 ## G1 grup prototipi (üretim dışı)
 
-`groups/wrangler.jsonc` yalnız test Worker `odak-groups-preview` içindir. SQLite `GroupRoom` kullanır; `odak-yks-db`, üretim `SyncRoom` ve Pages production binding eklenmez. G1, Pages preview + ayrı Worker/DO yolunu test ortamında doğrulamayı ister. Bu turda Cloudflare kimliği koptuğu için uzak dağıtım ve preview binding kontrolü yapılmadı.
+`groups/wrangler.jsonc` yalnız test Worker `odak-groups-preview` içindir. SQLite `GroupRoom` kullanır; `odak-yks-db`, üretim `SyncRoom` ve Pages production binding eklenmez. G1, Pages preview + ayrı Worker/DO yolunu test ortamında doğrulamayı ister. 25 Aralık devam turunda Cloudflare kimliği yeniden koptuğu için uzak dağıtım, preview binding, D1 göç tekrarı ve kota ölçümü yapılmadı.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 
