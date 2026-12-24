@@ -87,10 +87,20 @@ function groupsDetailView(){
  const members=detail.members||[]
  const room=members.length?members.map(m=>m.blocked?'<article class="card group-member"><b>Engelli üye</b></article>':'<button type="button" class="card group-member" data-act="groups-member:'+esc(m.memberId)+'">'+renderAvatar(m.avatarKey)+'<b>'+esc(m.nickname||'Üye')+'</b><small>'+groupMemberStatus(m)+'</small>'+(m.live?.start&&m.status==='studying'?'<small class="group-live" data-start="'+esc(String(m.live.start))+'">'+digital(Math.max(0,Date.now()-m.live.start))+'</small>':'')+(m.live&&m.live.lesson!=null?'<small>Ders paylaşılıyor</small>':'')+'</button>').join(''):'<p>Üye listesi yok.</p>'
  const rank=groupsRankView()
- return '<section class="card">'+groupIcon(group.iconKey)+'<h2>'+esc(group.name)+'</h2><p>'+esc(group.memberCount+' / '+group.capacity)+' üye · Paylaşım açık: '+members.filter(m=>m.status!=='hidden').length+'</p><p>'+esc(group.description||'')+'</p><p>Bugünkü paylaşılan süre: —</p><p>Haftalık hedef yok</p></section>'+
+ return '<section class="card">'+groupIcon(group.iconKey)+'<h2>'+esc(group.name)+'</h2><p>'+esc(group.memberCount+' / '+group.capacity)+' üye · Paylaşım açık: '+members.filter(m=>m.status!=='hidden').length+'</p><p>'+esc(group.description||'')+'</p><p>Bugünkü paylaşılan süre: —</p>'+groupsGoalCard()+'</section>'+
   '<div class="left tabs">'+btn('groups-tab:room','Çalışma odası',groupState.tab==='room'?'chosen':'')+btn('groups-tab:rank','Sıralama',groupState.tab==='rank'?'chosen':'')+'</div>'+
   (groupState.tab==='rank'?rank:'<div class="group-room">'+room+'</div>')+
-  btn('groups-reload','Yenile')+btn('groups-view:home','Gruplarım')
+  btn('groups-reload','Yenile')+(detail.me?.role!=='founder'?btn('groups-leave','Ayrıl'):'')+btn('groups-view:home','Gruplarım')
+}
+function groupsGoalCard(){
+ const data=groupState.goal
+ if(!data)return '<p>Haftalık hedef yok</p>'
+ const goal=data.goal
+ const archive=(data.archive||[]).map(row=>'<small>'+esc(row.weekStart)+' · '+duration(row.progressMs||0)+' / '+duration(row.targetMs||0)+' · '+(row.status==='done'?'Tamamlandı':'Arşiv')+'</small>').join('')
+ if(!goal)return '<p>Haftalık hedef yok</p>'+(data.canEdit?'<form id="group-goal"><label>Haftalık hedef (saat)<input name="hours" type="number" min="1" max="200" required></label><button class="primary">Hedefi kaydet</button></form>':'')+(archive?'<div>'+archive+'</div>':'')
+ const pct=Math.min(100,Math.round((goal.progressMs||0)*100/Math.max(1,goal.targetMs)))
+ const remain=Math.max(0,(goal.targetMs||0)-(goal.progressMs||0))
+ return '<div class="group-goal'+(goal.celebrate?' celebrate':'')+'"><b>Haftalık hedef</b><p>'+duration(goal.progressMs||0)+' / '+duration(goal.targetMs||0)+' · %'+pct+' · Kalan '+duration(remain)+'</p><small>'+esc(goal.weekStart)+' – '+esc(goal.weekEnd||'')+' · Başlangıç '+esc(new Date(goal.startedAt).toLocaleString('tr-TR'))+'</small>'+(goal.celebrate?'<p>Bu haftanın hedefi tamamlandı.</p>':'')+(goal.status==='done'?'<p>Hedef tamamlandı.</p>':'')+'</div>'+(data.canEdit?'<form id="group-goal"><label>Haftalık hedef (saat)<input name="hours" type="number" min="1" max="200" value="'+Math.max(1,Math.round(goal.targetMs/3600000))+'" required></label><button class="primary">Hedefi güncelle</button></form>'+btn('groups-goal-clear','Hedefi arşivle'):'')+(archive?'<div>'+archive+'</div>':'')
 }
 function shareToggle(name,label,on){
  return '<label class="row"><input type="checkbox" name="'+name+'" '+(on?'checked':'')+'> '+label+'</label>'
@@ -125,6 +135,7 @@ async function refreshGroups(){
   else if(groupState.view==='detail'&&groupState.detailId){
    groupState.detail=await groupsApi({action:'get',groupId:groupState.detailId})
    if(groupState.tab==='rank')groupState.rank=await groupsApi({action:'rank',groupId:groupState.detailId,period:groupState.rankPeriod||'day',activeOnly:!!groupState.rankActive})
+   groupState.goal=await groupsApi({action:'goalGet',groupId:groupState.detailId})
   }
   else if(groupState.view==='profile')groupState.profile=(await groupsApi({action:'profile'})).profile
   else if(groupState.view==='member'&&groupState.detailId&&groupState.memberId)groupState.memberProfile=await groupsApi({action:'memberProfile',groupId:groupState.detailId,memberId:groupState.memberId})
@@ -137,7 +148,7 @@ async function refreshGroups(){
  if(page==='gruplar')render()
 }
 function bindGroupForms(){
- const create=$('#group-create'),join=$('#group-join'),search=$('#group-search'),profileForm=$('#group-profile')
+ const create=$('#group-create'),join=$('#group-join'),search=$('#group-search'),profileForm=$('#group-profile'),goalForm=$('#group-goal')
  if(create)create.onsubmit=async e=>{
   e.preventDefault()
   const f=Object.fromEntries(new FormData(create))
@@ -174,6 +185,15 @@ function bindGroupForms(){
    await refreshGroups()
    if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
   }catch{toast('Profil kaydedilemedi.')}
+ }
+ if(goalForm)goalForm.onsubmit=async e=>{
+  e.preventDefault()
+  const hours=Number(new FormData(goalForm).get('hours'))
+  try{
+   await groupsApi({action:'goalSet',groupId:groupState.detailId,targetMs:Math.round(hours*3600000)})
+   toast('Haftalık hedef kaydedildi.')
+   await refreshGroups()
+  }catch{toast('Hedef kaydedilemedi.')}
  }
 }
 function groupMemberStatus(member){
@@ -288,6 +308,8 @@ async function groupsAct(a,k){
  if(a==='groups-tab'){groupState.tab=k;if(k==='rank')await refreshGroups();else render();return}
  if(a==='groups-rank'){groupState.rankPeriod=k;await refreshGroups();return}
  if(a==='groups-rank-active'){groupState.rankActive=!groupState.rankActive;await refreshGroups();return}
+ if(a==='groups-goal-clear'){try{await groupsApi({action:'goalClear',groupId:groupState.detailId});await refreshGroups()}catch{toast('Hedef arşivlenemedi.')}return}
+ if(a==='groups-leave'){try{await groupsApi({action:'leave',groupId:groupState.detailId});groupState.view='home';groupState.detailId='';await refreshGroups()}catch(err){toast(err.data?.error==='founder_must_transfer'?'Kurucu ayrılmadan önce kuruculuğu devretmeli.':'Ayrılamadın.')}return}
  if(a==='groups-page'){groupState.page=+k;await refreshGroups();return}
  if(a==='groups-join-open'){
   try{

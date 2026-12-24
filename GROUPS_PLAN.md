@@ -217,7 +217,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G8 — Haftalık ortak grup hedefi
 - **Bağımlılık:** G7.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Yalnız haftalık hedef; kurucu/yönetici oluşturur ve değiştirir. İlerleme `share_goal` açık üyelerin doğrulanmış süresinden hesaplanır. Arşiv geçmişi korunur. Tamamlanınca sade kutlama vardır. Ayrılma katkıyı düşürür; hedef zorunlu değildir. Yerel Node 24 `npm test` 128/128. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G9 başlanmadı.
 - **Kabul:** Sadece haftalık dönem, yetkili oluşturma/değişiklik, doğru ilerleme ve izinli katkı, geçmiş hedef arşivi, sade kutlama. Ayrılma ve gizlilik değişimi doğru ele alınır; zorunluluk yok.
 
 ### G9 — Grup başarıları

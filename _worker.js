@@ -409,6 +409,13 @@ async function groupsSchema(db){
     db.prepare('CREATE TABLE IF NOT EXISTS social_daily (account_id TEXT NOT NULL, day TEXT NOT NULL, ms INTEGER NOT NULL, subjects TEXT NOT NULL DEFAULT \'{}\', PRIMARY KEY (account_id, day)) WITHOUT ROWID'),
     db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v4',unixepoch())")
    ])
+   let v5
+   try{v5=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v5'").first()}catch{}
+   if(!v5)await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS group_goals (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, week_start TEXT NOT NULL, target_ms INTEGER NOT NULL, started_at INTEGER NOT NULL, progress_ms INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, created_by TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL) WITHOUT ROWID'),
+    db.prepare('CREATE INDEX IF NOT EXISTS group_goals_group_week ON group_goals(group_id, week_start, status)'),
+    db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v5',unixepoch())")
+   ])
   })()
   groupsSchemaCache.set(db,promise)
   promise.catch(()=>{if(groupsSchemaCache.get(db)===promise)groupsSchemaCache.delete(db)})
@@ -586,6 +593,43 @@ async function addVerifiedDaily(db,accountId,start,end,lesson){
   t=sliceEnd
  }
 }
+function weekBounds(now=Date.now()){
+ const start=periodRange('week',now).start
+ const sunday=istanbulDay(Date.parse(start+'T12:00:00+03:00')+6*86400000)
+ return {start,end:sunday}
+}
+async function goalProgress(db,groupId,goal){
+ const week=weekBounds()
+ const members=await groupRows(db,'SELECT m.account_id,m.joined,p.share_goal FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
+ let ms=0,contributors=0
+ const startDay=istanbulDay(goal.started_at)
+ for(const member of members){
+  if(!member.share_goal)continue
+  const from=[week.start,istanbulDay(member.joined*1000),startDay].sort().at(-1)
+  const totals=sumDays(await readDaily(db,member.account_id),from,week.end)
+  if(totals.ms){ms+=totals.ms;contributors++}
+ }
+ return {ms,contributors}
+}
+async function currentGoal(db,groupId){
+ const week=weekBounds()
+ const active=(await groupRows(db,"SELECT id,group_id,week_start,target_ms,started_at,progress_ms,status FROM group_goals WHERE group_id=? AND status='active' ORDER BY started_at DESC",[groupId]))[0]
+ if(active&&active.week_start!==week.start){
+  const frozen=await goalProgress(db,groupId,active)
+  noteGroupMeta(await db.prepare("UPDATE group_goals SET status=?,progress_ms=?,updated=? WHERE id=?").bind(frozen.ms>=active.target_ms?'done':'archived',frozen.ms,Math.floor(Date.now()/1000),active.id).run())
+  return null
+ }
+ if(!active){
+  const done=(await groupRows(db,"SELECT id,group_id,week_start,target_ms,started_at,progress_ms,status FROM group_goals WHERE group_id=? AND week_start=? AND status='done' ORDER BY updated DESC",[groupId,week.start]))[0]
+  return done?{...done,progressMs:done.progress_ms,contributors:0,celebrate:true}:null
+ }
+ const live=await goalProgress(db,groupId,active)
+ if(live.ms>=active.target_ms&&active.status==='active'){
+  noteGroupMeta(await db.prepare("UPDATE group_goals SET status='done',progress_ms=?,updated=? WHERE id=?").bind(live.ms,Math.floor(Date.now()/1000),active.id).run())
+  return {...active,status:'done',progressMs:live.ms,contributors:live.contributors,celebrate:true}
+ }
+ return {...active,progressMs:live.ms,contributors:live.contributors,celebrate:false}
+}
 async function profileStats(db,accountId,joined){
  const rows=await readDaily(db,accountId)
  const joinedDay=joined?istanbulDay(joined*1000):null
@@ -737,6 +781,51 @@ async function groupsApi(r,env,deps){
   rows.sort((a,b)=>b.ms-a.ms||a.memberId.localeCompare(b.memberId))
   const ranked=rows.map((row,i)=>({rank:i+1,...row}))
   return json({period,range,rows:ranked,me:ranked.find(r=>r.self)||null,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='goalGet'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const membership=(await groupRows(db,'SELECT role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!membership)return json({},403)
+  const goal=await currentGoal(db,body.groupId)
+  const archive=await groupRows(db,"SELECT id,week_start,target_ms,started_at,progress_ms,status FROM group_goals WHERE group_id=? AND status IN ('done','archived') ORDER BY week_start DESC LIMIT 12",[body.groupId])
+  const week=weekBounds()
+  return json({goal:goal?{id:goal.id,weekStart:goal.week_start,weekEnd:week.end,targetMs:goal.target_ms,startedAt:goal.started_at,progressMs:goal.progressMs,status:goal.status,celebrate:!!goal.celebrate,contributors:goal.contributors||0}:null,archive:archive.map(row=>({id:row.id,weekStart:row.week_start,targetMs:row.target_ms,progressMs:row.progress_ms,status:row.status,startedAt:row.started_at})),canEdit:membership.role==='founder'||membership.role==='admin',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='goalSet'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const membership=(await groupRows(db,'SELECT role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!membership||!['founder','admin'].includes(membership.role))return json({},403)
+  const targetMs=Number(body.targetMs)
+  if(!Number.isSafeInteger(targetMs)||targetMs<60000||targetMs>200*3600000)return json({},400)
+  await currentGoal(db,body.groupId)
+  const week=weekBounds()
+  const active=(await groupRows(db,"SELECT id FROM group_goals WHERE group_id=? AND status='active'",[body.groupId]))[0]
+  const now=Date.now()
+  if(active)noteGroupMeta(await db.prepare('UPDATE group_goals SET target_ms=?,updated=? WHERE id=?').bind(targetMs,Math.floor(now/1000),active.id).run())
+  else noteGroupMeta(await db.prepare('INSERT INTO group_goals(id,group_id,week_start,target_ms,started_at,progress_ms,status,created_by,created,updated) VALUES(?,?,?,?,?,0,\'active\',?,?,?)').bind(crypto.randomUUID(),body.groupId,week.start,targetMs,now,accountId,Math.floor(now/1000),Math.floor(now/1000)).run())
+  const goal=await currentGoal(db,body.groupId)
+  return json({goal:goal?{id:goal.id,weekStart:goal.week_start,targetMs:goal.target_ms,startedAt:goal.started_at,progressMs:goal.progressMs,status:goal.status,celebrate:!!goal.celebrate}:null,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='goalClear'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const membership=(await groupRows(db,'SELECT role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!membership||!['founder','admin'].includes(membership.role))return json({},403)
+  const active=(await groupRows(db,"SELECT id,target_ms,started_at FROM group_goals WHERE group_id=? AND status='active'",[body.groupId]))[0]
+  if(active){
+   const live=await goalProgress(db,body.groupId,active)
+   noteGroupMeta(await db.prepare("UPDATE group_goals SET status='archived',progress_ms=?,updated=? WHERE id=?").bind(live.ms,Math.floor(Date.now()/1000),active.id).run())
+  }
+  return json({ok:true,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='leave'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
+  const membership=(await groupRows(db,'SELECT role,member_id FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!membership)return json({},403)
+  if(membership.role==='founder')return json({error:'founder_must_transfer'},409)
+  noteGroupMeta(await db.prepare('DELETE FROM group_members WHERE group_id=? AND account_id=?').bind(body.groupId,accountId).run())
+  noteGroupMeta(await db.prepare('UPDATE groups SET member_count=(SELECT COUNT(*) FROM group_members WHERE group_id=?),updated=? WHERE id=?').bind(body.groupId,Math.floor(Date.now()/1000),body.groupId).run())
+  if(env.GROUPS)try{await groupRoomFor(env,body.groupId).fetch('https://odak.internal/kick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:membership.member_id})})}catch{}
+  return json({ok:true,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='share'){
   const flag=v=>v===true?1:v===false?0:null

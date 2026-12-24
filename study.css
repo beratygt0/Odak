@@ -617,3 +617,8 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 .social-avatar{width:48px;height:48px;color:var(--lav);flex:none}
 .group-profile{display:grid;gap:10px;justify-items:start}
 .group-member{display:grid;gap:6px;justify-items:start;text-align:left}
+.group-goal{display:grid;gap:6px}
+.group-goal.celebrate{animation:goal-pop .6s ease}
+@media (prefers-reduced-motion:reduce){.group-goal.celebrate{animation:none}}
+@keyframes goal-pop{from{transform:scale(.98);opacity:.7}to{transform:none;opacity:1}}
+#group-goal{display:grid;gap:8px;margin-top:8px}

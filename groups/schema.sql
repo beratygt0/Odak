@@ -133,3 +133,18 @@ CREATE TABLE IF NOT EXISTS social_daily (
   subjects TEXT NOT NULL DEFAULT '{}',
   PRIMARY KEY (account_id, day)
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS group_goals (
+  id TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL,
+  week_start TEXT NOT NULL,
+  target_ms INTEGER NOT NULL,
+  started_at INTEGER NOT NULL,
+  progress_ms INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS group_goals_group_week ON group_goals(group_id, week_start, status);

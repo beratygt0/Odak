@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — G8 haftalık ortak hedef (yayın yok)
+
+- Kurucu veya yönetici haftalık grup hedefi koyabilir. Katkı isteğe bağlıdır ve `share_goal` iznine bağlıdır.
+- İlerleme yalnız doğrulanmış süreyi kullanır. Arşiv geçmişi değişmez. Tamamlanınca sade kutlama gösterilir.
+- Üretim yayını yok. G9 başlanmadı.
+
 ## 25 Aralık 2026 — G7 sıralama ve profil istatistikleri (yayın yok)
 
 - Günlük, haftalık ve aylık sıralama yalnız doğrulanmış tamamlanmış kronometre süresini kullanır.
