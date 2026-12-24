@@ -81,7 +81,7 @@ Kurulum/güncelleme için `Odak Realtime` manuel workflow (`.github/workflows/re
 
 ## G1 grup prototipi (üretim dışı)
 
-`groups/wrangler.jsonc` yalnız test Worker `odak-groups-preview` içindir. SQLite `GroupRoom` kullanır; `odak-yks-db`, üretim `SyncRoom` ve Pages production binding eklenmez. G1, Pages preview + ayrı Worker/DO yolunu test ortamında doğrulamayı ister. 25 Aralık üçüncü devam turunda Cloudflare API yine `Unauthorized` döndü; bir kez yeniden denemede kimlik koptu. Uzak dağıtım, preview binding, D1 göç tekrarı ve kota ölçümü yapılmadı.
+`groups/wrangler.jsonc` yalnız test Worker `odak-groups-preview` içindir. SQLite `GroupRoom` kullanır; `odak-yks-db`, üretim `SyncRoom` ve Pages production binding eklenmez. G1, Pages preview + ayrı Worker/DO yolunu test ortamında doğrulamayı ister. 25 Aralık dördüncü devam turunda D1 listeleme çalıştı; sonraki Pages/Worker/D1 sorgu çağrılarında kimlik koptu. Üretim `odak-yks-db` yazılmadı. Uzak dağıtım, preview binding, D1 göç tekrarı ve kota ölçümü yapılmadı.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 
