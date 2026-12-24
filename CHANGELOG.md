@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — G15 önizleme ve kabul testi (yayın yok)
+
+- İzole önizleme dalda yayınlandı. Üretim D1/DO ve odak-yks.pages.dev değişmedi.
+- Kabul testi 3 grup, yarış, açık/özel, başvuru, rol/devir, izin, engel, rapor, hedef ve ölçümü kapsar. G16 başlanmadı.
+
 ## 25 Aralık 2026 — G14 bildirme, engelleme ve inceleme (yayın yok)
 
 - Kişi, grup ve duyuru bildirilebilir. Engel profil ve durum erişimini keser.

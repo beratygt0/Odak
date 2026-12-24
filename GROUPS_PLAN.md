@@ -252,7 +252,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G15 — Önizleme, performans ve kabul testi
 - **Bağımlılık:** G1–G14.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Önizleme `https://cursor-groups-g1-prototype-8.odak-yks.pages.dev`. Üretim D1/DO kullanılmadı. Yerel Node 24 `npm test` 135/135. Kabul testi 3 grup, kapasite yarışı, açık/özel, başvuru, rol/devir, izin, engel, rapor, hedef ve rowsRead ölçümünü doğrular. Mobil kırılım, gezegen temaları, PWA viewport ve çevrimdışı kişisel çalışma metni kontrol edildi. Preview `/api/health` `ODAK_DATA_KEY_1` olmadığı için `storage_unavailable`; kimliksiz `/api/groups` 403. Üretim health 8.8.9, `/api/groups` 404. Gerçek cihaz ve Berat önizleme incelemesi kaldı. G16 başlanmadı.
 - **Kabul:** Main dışı veya eşdeğer izole test ortamı; üretim D1/DO yok. Mobil/masaüstü, açık/koyu tema, PWA ve kişisel çalışma regresyon testi. 3 grup, kapasite yarışı, açık/özel, başvuru, rol/devir, zaman ve offline, izin, engel, rapor, hedef ve DO/kota ölçümü. Başarısız kritik testler giderilir. Berat çalışan önizlemeyi inceler.
 
 ### G16 — Üretim (ayrı açık onayla)
