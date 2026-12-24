@@ -612,5 +612,8 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 .group-card small,.group-member small,.muted{display:block;color:var(--muted);margin-top:4px}
 .group-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--soft);color:var(--lav);flex:none}
 .group-room{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
-#group-create,#group-join,#group-search{display:grid;gap:10px}
-#group-create label,#group-join label,#group-search label{display:grid;gap:6px}
+#group-create,#group-join,#group-search,#group-profile{display:grid;gap:10px}
+#group-create label,#group-join label,#group-search label,#group-profile label{display:grid;gap:6px}
+.social-avatar{width:48px;height:48px;color:var(--lav);flex:none}
+.group-profile{display:grid;gap:10px;justify-items:start}
+.group-member{display:grid;gap:6px;justify-items:start;text-align:left}

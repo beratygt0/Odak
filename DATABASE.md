@@ -6,7 +6,7 @@
 | --- | --- |
 | Firebase Authentication | Google/e-posta kimliği, UID, doğrulama ve oturum |
 | Cloudflare D1 (`odak-yks-db`, binding `DB`) | Hesabın sıkıştırılmış ve AES-GCM ile şifrelenmiş çalışma durumu, revizyonu |
-| Grup prototipi (G1–G4, üretimde yok) | Ayrı sosyal tablolar: `group_profiles`, `groups`, `group_members`, `group_blocks`, `group_join_requests`, `group_idempotency`, `group_invites`, `group_invite_attempts`, `groups_schema_meta`. Davet kodu yalnız hash olarak saklanır. `study` satırına dokunulmaz |
+| Grup prototipi (G1–G5, üretimde yok) | Ayrı sosyal tablolar: `group_profiles`, `groups`, `group_members`, `group_blocks`, `group_join_requests`, `group_idempotency`, `group_invites`, `group_invite_attempts`, `groups_schema_meta`. Davet kodu yalnız hash olarak saklanır. `study` satırına dokunulmaz |
 | Tarayıcı/PWA IndexedDB | Güvenilen cihazda son onaylı sıkıştırılmış kayıt ve revizyon |
 | localStorage | Cihaz erişim işareti, sıkıştırılmış bekleyen taslaklar, yerel tercihler |
 | Cache Storage | Yalnız sürümlü statik uygulama kabuğu |
@@ -44,7 +44,7 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 | --- | --- |
 | GET /api/health | ready, version 8.8.9, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
 | GET /api/live | Doğrulanmış aynı kökenli WebSocket, ready/change revizyon bildirimi; kullanıcı verisi taşımaz |
-| POST /api/groups | G1–G4: Firebase Bearer, açık/özel grup, davet, keşif/arama, sayfalama, üyelik listesi ve tekil paylaşım sayısı. Üretim yayını yok |
+| POST /api/groups | G1–G5: Firebase Bearer, açık/özel grup, davet, keşif/arama, sayfalama, üyelik listesi, sosyal profil ve opt-in izinler. Üretim yayını yok |
 | GET /api/groups/live | G1 prototipi: doğrulanmış üye WebSocket; ayrı `GROUPS` Durable Object. Binding yoksa 503 |
 | POST /api/cloud · read | Accept: application/octet-stream ile ikili içerik ve X-Odak-Revision; satır yoksa 404 |
 | POST /api/cloud · save, revision 0 | INSERT OR IGNORE; başarılıysa revision 1 |

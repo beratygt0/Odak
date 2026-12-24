@@ -434,10 +434,32 @@ async function inviteLimited(db,accountId,now){
 function publicProfile(row){
  return {profileId:row.profile_id,nickname:row.nickname,avatarKey:row.avatar_key,share:{live:!!row.share_live,lesson:!!row.share_lesson,profile:!!row.share_profile,subjects:!!row.share_subjects,rank:!!row.share_rank,goal:!!row.share_goal}}
 }
-function publicMember(row,blocked){
+function publicMember(row,blocked,viewerAccountId){
  if(blocked)return {memberId:row.member_id,blocked:true}
  const shareLive=!!row.share_live
- return {memberId:row.member_id,profileId:row.profile_id,nickname:row.nickname,avatarKey:row.avatar_key,role:row.role,status:shareLive?'idle':'hidden',live:shareLive?{sharing:true}:null}
+ const shareProfile=row.account_id===viewerAccountId||!!row.share_profile
+ return {memberId:row.member_id,profileId:shareProfile?row.profile_id:undefined,nickname:shareProfile?row.nickname:'',avatarKey:shareProfile?row.avatar_key:'default',profileShared:!!row.share_profile,role:row.role,status:shareLive?'idle':'hidden',live:shareLive?{sharing:true}:null}
+}
+function cleanNickname(value){
+ if(value==null||value==='')return ''
+ if(typeof value!=='string')return null
+ const nickname=value.trim()
+ if(nickname.length>24||/@/.test(nickname)||/firebase:/i.test(nickname))return null
+ return nickname
+}
+function cleanAvatarKey(value){
+ if(value==null||value==='')return 'default'
+ return typeof value==='string'&&/^[a-z0-9-]{1,24}$/.test(value)?value:null
+}
+function sharedProfileView(row,self){
+ const share={live:!!row.share_live,lesson:!!row.share_lesson,profile:!!row.share_profile,subjects:!!row.share_subjects,rank:!!row.share_rank,goal:!!row.share_goal}
+ const visible=self||share.profile
+ const out={nickname:visible?row.nickname:'',avatarKey:visible?row.avatar_key:'default',profileShared:share.profile}
+ if(visible)out.profileId=row.profile_id
+ if(self)out.share=share
+ if(self||share.profile)out.stats={today:null,week:null,month:null,last7:null}
+ if(self||share.subjects)out.subjects=null
+ return out
 }
 async function groupRows(db,sql,binds){
  const result=await db.prepare(sql).bind(...binds).all()
@@ -475,14 +497,14 @@ async function groupSnapshot(db,accountId,groupId){
  if(!membership)return null
  const group=(await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE id=?',[groupId]))[0]
  if(!group)return null
- const rows=await groupRows(db,'SELECT m.member_id,m.role,m.account_id,p.profile_id,p.nickname,p.avatar_key,p.share_live FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
+ const rows=await groupRows(db,'SELECT m.member_id,m.role,m.account_id,p.profile_id,p.nickname,p.avatar_key,p.share_live,p.share_profile FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
  const blocks=await groupRows(db,'SELECT blocker_account_id,blocked_account_id FROM group_blocks WHERE blocker_account_id=? OR blocked_account_id=?',[accountId,accountId])
  const blocked=new Set()
  for(const row of blocks){
   if(row.blocker_account_id===accountId)blocked.add(row.blocked_account_id)
   if(row.blocked_account_id===accountId)blocked.add(row.blocker_account_id)
  }
- return {group:{id:group.id,name:group.name,description:group.description,iconKey:group.icon_key,category:group.category,visibility:group.visibility,joinMode:group.join_mode,capacity:group.capacity,memberCount:group.member_count},me:{memberId:membership.member_id,role:membership.role},members:rows.map(row=>publicMember(row,blocked.has(row.account_id)&&row.account_id!==accountId))}
+ return {group:{id:group.id,name:group.name,description:group.description,iconKey:group.icon_key,category:group.category,visibility:group.visibility,joinMode:group.join_mode,capacity:group.capacity,memberCount:group.member_count},me:{memberId:membership.member_id,role:membership.role},members:rows.map(row=>publicMember(row,blocked.has(row.account_id)&&row.account_id!==accountId,accountId))}
 }
 async function groupsApi(r,env,deps){
  if(r.method!=='POST')return json({},405)
@@ -497,6 +519,23 @@ async function groupsApi(r,env,deps){
  groupMeter.reads=0;groupMeter.writes=0
  const profile=await ensureProfile(db,accountId)
  if(body.action==='profile')return json({profile:publicProfile(profile),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ if(body.action==='updateProfile'){
+  const nickname=cleanNickname(body.nickname)
+  const avatarKey=cleanAvatarKey(body.avatarKey)
+  if(nickname===null||avatarKey===null)return json({},400)
+  noteGroupMeta(await db.prepare('UPDATE group_profiles SET nickname=?,avatar_key=?,updated=? WHERE account_id=?').bind(nickname,avatarKey,Math.floor(Date.now()/1000),accountId).run())
+  return json({profile:publicProfile(await ensureProfile(db,accountId)),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='memberProfile'){
+  if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId)||typeof body.memberId!=='string'||!/^[0-9a-f-]{36}$/.test(body.memberId))return json({},400)
+  const viewer=(await groupRows(db,'SELECT member_id FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
+  if(!viewer)return json({},403)
+  const target=(await groupRows(db,'SELECT m.member_id,m.account_id,p.profile_id,p.nickname,p.avatar_key,p.share_live,p.share_lesson,p.share_profile,p.share_subjects,p.share_rank,p.share_goal FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=? AND m.member_id=?',[body.groupId,body.memberId]))[0]
+  if(!target)return json({},403)
+  const blocked=(await groupRows(db,'SELECT 1 AS n FROM group_blocks WHERE (blocker_account_id=? AND blocked_account_id=?) OR (blocker_account_id=? AND blocked_account_id=?)',[accountId,target.account_id,target.account_id,accountId]))[0]
+  if(blocked&&target.account_id!==accountId)return json({},403)
+  return json({memberId:target.member_id,profile:sharedProfileView(target,target.account_id===accountId),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
  if(body.action==='share'){
   const flag=v=>v===true?1:v===false?0:null
   const next={live:flag(body.live),lesson:flag(body.lesson),profile:flag(body.profile),subjects:flag(body.subjects),rank:flag(body.rank),goal:flag(body.goal)}

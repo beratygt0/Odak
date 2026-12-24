@@ -202,7 +202,7 @@ Mevcut aşama numaraları korunur. Aşamalar bağımsız teslim ve test edilebil
 
 ### G5 — Sosyal profil ve esnek avatar
 - **Bağımlılık:** G4.
-- **Durum:** başlanmadı.
+- **Durum:** tamamlandı — 25 Aralık 2026. Aynı dal `cursor/groups-g1-prototype-8216`, PR [#5](https://github.com/beratygt0/Odak/pull/5). Ayrı takma ad, özgün baş-omuz varsayılan avatar, kararlı avatar anahtarı ve bilinmeyen anahtarda varsayılana dönüş. Ortak grup üyeliği ve engel profil erişimini belirler. Profil, ders dağılımı ve diğer paylaşımlar ayrı opt-in. İstatistik alanları G7 için boş bırakıldı. E-posta, ham Firebase ID ve özel bilgiler yok. Yerel Node 24 `npm test` 125/125. Üretim D1/DO, `main` ve odak-yks.pages.dev dokunulmadı. G6 başlanmadı.
 - **Kabul:** Ayrı takma ad, özgün varsayılan avatar, ileride karakter desteği; ortak grup bazlı erişim ve ayrı opt-in izinler; istatistik veri bileşenleri G7 ile doldurulur. E-posta/ham Firebase ID ve özel bilgiler yok.
 
 ### G6 — Canlı çalışma odası ve doğrulanabilir kronometre entegrasyonu
