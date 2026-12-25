@@ -2,6 +2,20 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — 9.0.0 Çalışma grupları
+
+- Düzeltilen hatalar: Kronometre sayfa yenilenince sıfırlanıyor, ekran açık kaldıkça sunucuya sürekli istek gidiyor, aynı süre birden çok kez veya uydurma olarak eklenebiliyordu. Çalışan üyenin saati ilerlemiyor, çıkarılan üye bir daha katılamıyor, engel kaldırılamıyor, davet kodu bir kez görünüp kayboluyor, davet bağlantısı yeni hesap açanda işe yaramıyordu.
+- Gruplar sekmesi saate göre renklenen bir manzaranın önünde baştan tasarlandı, üst çubuk bu sekmede gizlendi. Üyeler yan yana, o günkü süreleriyle ve yoldaşlarıyla görünür. Şimdilik tek yoldaş aydır; güne küçük başlar, her çalışma saatinde gelişir ve 8 saatte tamamlanır; o an çalışmayanınki ikiye ayrılmış görünür. Aşamaları yeni Yoldaş sekmesindedir.
+- Grup ekranında yalnız o gün görünür. Üyeye dokununca kişisel İstatistik ekranının aynısı onun kayıtlarıyla açılır: hafta, ay, ders dağılımı ve çalışma saatleri.
+- Grupta birinin açıp başlattığı ortak tur, çalışan üyeye dakikada bir gönderilebilen “Kolay gelsin” ve “Biraz mola ver” sözleri eklendi.
+- Çalışma günü bütün uygulamada 06.00’da başlar ve 05.59’da biter. Eski kayıtların günü değişmez.
+- Bugün’de oturum başlayınca veya devam edince son bakılan grup kendiliğinden açılır; oda aynı isteğin yanıtıyla gelir. Kronometre grup ekranından da kullanılır.
+- Keşfet son 7 günün toplamına göre sıralanır, kapaklarda haftalık süre görünür. Herkese açık ve onaylı grupların içi üye olmadan da görülür. Haftalık hedef ve başarımlar kaldırıldı.
+- Başvuru izlenir ve geri çekilir, takma ad sonradan değişir, davet kodu yeniden açılır. Geçmişten silinen oturum sıralamadan da düşer. Geri tuşu gruptan listeye döner.
+- Kurucusu hesabını silen grup kapanmaz, başka bir üyeye geçer. Çıkarılan veya reddedilen kişi yalnız onayla döner. 12 saatten uzun oturum sıralamaya girmez.
+- Sunucu, istek başına okuma üye sayısıyla artmayacak biçimde yeniden yazıldı; ölçümler [GROUPS_PLAN.md](GROUPS_PLAN.md) içinde. Grup testleri gerçek sunucu ve oda koduyla baştan yazıldı.
+- Kişisel kayıt biçimi, şifreleme ve hesaplar değişmedi.
+
 ## 25 Aralık 2026 — 8.9.0 Yeni Denemeler
 
 - Net geçmişi derslere ayrılan sıradağ grafiğiyle gösterilir. Hedef net, ders ayrıntısı, denemeler arasında çalışılan süre ve önceki denemeye göre fark eklendi. Ortalama, en iyi net ve doğru/yanlış/boş ayrıntıları korunur.
@@ -12,6 +26,11 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 - Eski denemeler aynen okunur. `tests` kayıtlarına isteğe bağlı `part`, `own` ve `miss`, hesaba `examGoals` ve `examKits` eklendi; API, şifreleme ve sunucu şeması değişmedi. Yeni sunucu isteği yoktur.
 - Çalışma sekmelerinin sağında kalan boş sütun kaldırıldı.
 - iPhone ve iPad’de Google girişi Safari sekmesinde de Odak’ın kendi adresi üzerinden yapılır. Firebase alan adındaki geçici kaydın kaybolmasıyla çıkan “missing initial state” hatasını giderir; Berat’ın iPhone’unda önizlemede doğrulandı.
+
+## 25 Aralık 2026 — Grupların ilk prototipleri (yayımlanmadı)
+
+- Grup şeması, `/api/groups` ve ayrı oda Worker’ı aşama aşama denendi (G1–G15). Kategori, kapasite, bağımsız profil, paylaşım izinleri ve simge seçimi bu dönemde kaldırıldı.
+- Önizlemede ilk kaydın açılması için Firebase hesap sorgusu `redirect: "manual"` kullanır ve preview ortamına üretimden ayrı `ODAK_DATA_KEY_1` eklendi.
 
 ## 24 Aralık 2026 — 8.8.9 Planlayıcı tekrarları ve günlük hedef
 

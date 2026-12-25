@@ -18,7 +18,7 @@ Tüm YKS puan türleri desteklenir: SAY, EA, SÖZ, DİL, TYT. Yeni hesap kişise
 
 ## Gezinme
 
-Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gruplar**. Çalışma içinde Kaynaklar ve Denemeler alt sekmeleri. Gruplar yalnız başlık gösterir. Eski kaynak ve deneme adresleri ilgili Çalışma sekmesine, eski tekrar adresleri Planlayıcı’ya yönlenir. Planlayıcı aylık takvim, seçili günün rutinleri, görevleri ve tekrarları, geciken görevler ve seçilen tarihe rutin, tekrar veya görev eklemeyi destekler.
+Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gruplar**. Çalışma içinde Kaynaklar ve Denemeler alt sekmeleri. Profil sekmesi yoktur. Eski kaynak ve deneme adresleri ilgili Çalışma sekmesine, eski tekrar adresleri Planlayıcı’ya yönlenir. Planlayıcı aylık takvim, seçili günün rutinleri, görevleri ve tekrarları, geciken görevler ve seçilen tarihe rutin, tekrar veya görev eklemeyi destekler.
 
 ## Akademik takip
 
@@ -78,6 +78,17 @@ Hafta pazartesi–pazar, ay seçili takvim ayının başından sonuna kadar. Gra
 
 Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptün temaları korunur; detay [DESIGN.md](DESIGN.md). Yerleşik kullanıcı JSON dışa/içe aktarma veya eski arşiv kurtarma arayüzü yoktur. Hesaba özel sunucu yedeği veya geri yükleme menüsü yoktur. Bozuk bulut kaydı hata olarak bildirilir; yerel taslaklar ve normal eşitleme korunur.
 
+## Gruplar
+
+9.0.0 ile yayındadır. Kararlar, süre kuralları ve teknik sözleşme [GROUPS_PLAN.md](GROUPS_PLAN.md) içindedir.
+
+- Gruplarım, üye olunan grupları ve yanıt bekleyen başvuruları; Keşfet, bütün grupları son 7 gündeki toplam çalışma süresine göre gösterir. Kapaklarda haftalık süre, günler ve o an çalışanlar vardır.
+- Bugün’de oturum başlayınca veya devam edince son bakılan grup açılır. Herkes yan yana, yoldaşıyla ve o günkü süresiyle görünür; yoldaş (şimdilik yalnız ay) güne küçük ve soluk başlar, her çalışma saatinde gelişir ve 8 saatte tamamlanır; aşamaları Yoldaş sekmesindedir. O an çalışmayanın yoldaşı ikiye ayrılmış görünür. Üyeye dokununca kişisel İstatistik ekranının aynısı onun kayıtlarıyla açılır. Üyeler ortak tura katılır, çalışan üyeye dakikada bir “Kolay gelsin” veya “Biraz mola ver” gönderir. Kronometre buradan da başlatılır, duraklatılır ve bitirilir.
+- Herkese açık ve onaylı grupların içini üye olmayan da görür; kronometrenin yerinde katılma düğmesi bulunur.
+- Grup ekranında yalnız o gün görünür, üyeler o günün süresine göre dizilir ve süreler saat, dakika, saniyedir. Uygulamanın her yerinde gün 06.00’da başlar ve 05.59’da biter; önceki kayıtların günü değiştirilmez. Çalışan üyenin süresi saniye saniye ilerler, sırası canlı değişir.
+- Davet kod veya bağlantıyla yapılır. Bağlantı, yeni hesap açan kişide de girişten sonra grubu açar.
+- Başvuru, davet, duyuru, takma ad, ad ve gizlilik, bildirme, ayrılma ve silme Ayarlar’dadır. Rol, kuruculuk devri, çıkarma ve engelleme üyenin sayfasındaki menüdedir.
+
 ## PWA ve eşitleme deneyimi
 
 - Mobilde ilk uygun açılışta kurulum rehberi yalnız bir kez; sonra giriş/kayıt ekranında “Odak'ı yükle” ve oturum açıldıktan sonra Ayarlar'da erişilebilir. Android/iOS seçimi yalnız ilgili kısa yönergeyi verir; desteklenen Android'de doğrudan kurulum. Standalone'da rehber kendiliğinden görünmez.
@@ -91,4 +102,4 @@ Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptü
 
 ## Kapsam
 
-Gruplar ve geri bildirim henüz işlevsel değildir. Native mağaza uygulaması, reklam, zorunlu AI, abonelik ve yönetici paneli mevcut ürün kapsamı değildir. Ürün adı şimdilik Odak; ad değişikliği kesinleşmemiştir.
+Geri bildirim işlevsel değildir. Native mağaza uygulaması, reklam, zorunlu AI, abonelik ve yönetici paneli mevcut ürün kapsamı değildir. Ürün adı şimdilik Odak; ad değişikliği kesinleşmemiştir.

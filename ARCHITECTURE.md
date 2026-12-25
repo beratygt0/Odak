@@ -39,6 +39,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `offline.js` | Cihaz erişim işareti, IndexedDB sıkıştırılmış kopya, iptal ve okuma süresi sınırı |
 | `sync.js` | Oturum ekranları, yerel-öncelikli açılış, API, GZIP/ham paket, revizyon, taslak, 409 birleştirme |
 | `app.css`, `study.css` | Tema, form, responsive düzen, kaynak/çalışma ekranları, navigasyon ve safe-area |
+| `groups.css` | Gruplar sekmesinin bütün görünümü |
 | `pwa.js` | Kurulum, standalone algılama, worker kaydı ve güvenli otomatik sürüm geçişi |
 | `service-worker.js` | Statik kabuk allowlist, bütünlük ve cache; API bypass |
 | `build.mjs`, `build.test.mjs` | Tarayıcı paketi, izin verilen yayın dosyaları ve üretim önbelleği kontrolleri |
@@ -47,6 +48,9 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `icon.svg`, `mars.svg`, `neptune.svg`, `favicon.svg`, `night.svg` | Yerel marka ve sahne varlıkları |
 | `_worker.js`, `_headers`, `_routes.json` | Sağlık, bulut ve WebSocket API'leri, Firebase giriş yardımcıları, HTTP başlıkları ve Worker yönlendirme kapsamı |
 | `realtime/worker.mjs`, `realtime/wrangler.jsonc` | Özel revizyon bildirimi Worker'ı, SyncRoom Durable Object ve bağımsız Wrangler yapılandırması |
+| `galaxy.js` | Gruplar’ın manzarası ve üyeleri temsil eden yoldaşlar (düz SVG) |
+| `groups.js` | Gruplar ekranları, kronometre olaylarının gruplara iletilmesi, canlı oda bağlantısı |
+| `groups/worker.mjs`, `groups/wrangler.jsonc` | Grup odası (`GroupRoom` Durable Object): canlı durum, hazır sıralama ve açık ekranlara bildirim. Üretim Worker’ı `odak-groups`, önizleme Worker’ı `odak-groups-preview` |
 | `odak.test.mjs`, `package.json` | Node 24 testleri, geçici SQLite, sentetik JWT, istemci/pwa maketleri |
 | `.github/workflows/deploy.yml` | Test ve mevcut Pages projesine dağıtım |
 | `.github/workflows/realtime.yml` | Özel realtime Worker'ın ayrı, manuel dağıtımı |
@@ -54,7 +58,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 
 ## İstemci akışı
 
-Geliştirmede klasik betikler ortak yardımcıları kullanır. Yayın öncesi esbuild bunları aynı sırayla tek bir kapalı fonksiyonda birleştirir. CSS tek dosyaya iner. Kaynak haritaları üretilmez. `prepare-pwa.mjs --dist` yayın dosyalarının parmak izlerini hesaplar. index.html yükleme sırası: startup → app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → firebase-config → offline → auth → sync. Betik sırası değişikliğinde bu bağımlılıkları denetle.
+Geliştirmede klasik betikler ortak yardımcıları kullanır. Yayın öncesi esbuild bunları aynı sırayla tek bir kapalı fonksiyonda birleştirir. CSS tek dosyaya iner. Kaynak haritaları üretilmez. `prepare-pwa.mjs --dist` yayın dosyalarının parmak izlerini hesaplar. index.html yükleme sırası: startup → app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → firebase-config → offline → auth → sync → galaxy → groups. Betik sırası değişikliğinde bu bağımlılıkları denetle.
 
 ### İlk açılış
 
@@ -68,7 +72,7 @@ Geliştirmede klasik betikler ortak yardımcıları kullanır. Yayın öncesi es
 
 ### Durum, rotalar ve kayıt
 
-Uygulamanın açılmış hesabı `db` içinde tek durumdur. URL hash'leri: #bugun, #calisma (kaynaklar/denemeler), #istatistik, #planlayici, #gruplar. Eski #kaynaklar ve #denemeler ilgili Çalışma alt sayfasına, eski #tekrarlar ve #calisma/tekrarlar Planlayıcı’ya taşınır. `render()` sayfayı çizer, `tick()` zaman değişimi öğelerini günceller; data-act → `act()` delegasyonu ve `modal()` ortak form akışı. Kullanıcı metni `esc()` ile kaçışlanır.
+Uygulamanın açılmış hesabı `db` içinde tek durumdur. URL hash'leri: #bugun, #calisma (kaynaklar/denemeler), #istatistik, #planlayici, #gruplar (davet bağlantısı #gruplar/KOD). Eski #kaynaklar ve #denemeler ilgili Çalışma alt sayfasına, eski #tekrarlar ve #calisma/tekrarlar Planlayıcı’ya taşınır. `render()` sayfayı çizer, `tick()` zaman değişimi öğelerini günceller; data-act → `act()` delegasyonu ve `modal()` ortak form akışı. Kullanıcı metni `esc()` ile kaçışlanır.
 
 `save()` → dirty → `scheduleDraft()` sıkıştırılmış yerel taslak → `push()` revizyonlu yazma. Sunucu onayı ilgili taslağı temizler; 409 durumunda `mergeSnapshots()` güncel bulut ve ortak temel üzerinden birleşir. `/api/live` üzerinden yalnız revizyon bildirimleri gelir; `pull()` yalnız daha yeni revizyon bildirildiğinde veya silme/geri dönüş doğrulaması gerektiğinde çalışır. Soket kapanırsa görünür, çevrimiçi ve doğrulanmış oturumda 2, 5, 15, 30, 60 saniye, ardından en az 120 saniye arayla yeniden bağlanılır. Gizlenen sekme bağlantıyı ve zamanlayıcıyı kapatır. Sunucu bağlantı kaydından sonra D1 güncel revizyonunu bildirir. Açık düzenleyici/geçerli yazma bitene dek bildirim birleştirilip bekletilir. Periyodik API yoklaması yoktur. Çevrimdışı veya doğrulanmamış durumdayken yazma yok; hesap değişiminde eski ağ sonucunu uygulama.
 
@@ -94,6 +98,7 @@ Statik dosya değişikliklerinde `node prepare-pwa.mjs` çalıştır; index ve s
 - `GET /api/health` D1 tablo erişimini kontrol eder; tüm hesapların sağlıklı olduğunu kanıtlamaz.
 - `POST /api/cloud` read/save/remove. Remove, Firebase kimliğinin silinmesini doğrulayıp D1 satırını temizler. Eski key/transfer/recovery işlemleri 410 döndürür.
 - `GET /api/live` doğrulanmış WebSocket bağlantısı ile yalnız revizyon bildirir; özel Durable Object'a `REALTIME` binding'i üzerinden ulaşılır. `/__/auth/*` kapsamındaki izinli Firebase giriş yardımcıları D1 kullanmaz. Statik dosyalar Pages üzerinden sunulur; Worker statik geri dönüşü `env.ASSETS`, D1 binding'i `DB` kullanır. Tanımsız API yolları 404 döndürür.
+- `POST /api/groups` grup işlemlerini, `GET /api/groups/live` canlı oda bağlantısını taşır. Kronometre olayında istemci tek istek gönderir; Worker bunu hesabın gruplarındaki `GROUPS` odalarına dağıtır. D1 esas kaynaktır, odadaki her şey yeniden kurulabilir. Sözleşme ve ölçümler [GROUPS_PLAN.md](GROUPS_PLAN.md) içindedir. Üretimde bağlı değildir.
 - D1 ve Firebase iki ayrı altyapı bileşenidir. İkili paket ve revizyon sözleşmesi [DATABASE.md](DATABASE.md).
 - Güncel workflow dist'e yalnız uygulama varlıklarını alır; Markdown, test, sır ve yedek dağıtılmaz. Yayın ayrıntısı [DEPLOYMENT.md](DEPLOYMENT.md).
 

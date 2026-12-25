@@ -2,13 +2,13 @@
 const planets={saturn:['Satürn','/icon.svg','#101016'],mars:['Mars','/mars.svg','#181315'],neptune:['Neptün','/neptune.svg','#0c151e']}
 const themeKey=t=>typeof t==='string'&&Object.hasOwn(planets,t)?t:'saturn'
 function applyTheme(t){
- const key=themeKey(t),root=document.documentElement
+ const key=themeKey(t),root=document.documentElement,[,src,bg]=planets[key]
+ // Groups open into space, whatever the theme is.
+ $('meta[name=theme-color]').content=page==='gruplar'?'#07060d':bg
  if(root.dataset.planet===key)return
  root.dataset.planet=key
- const [,src,bg]=planets[key]
  $('.brand img').src=src
  $('link[rel=icon]').href=src
- $('meta[name=theme-color]').content=bg
 }
 function themePicker(){
  const picked=themeKey(db.theme)

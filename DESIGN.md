@@ -22,10 +22,10 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 
 ## Ekran düzeni
 
-- Masaüstü ve mobil alt navigasyonu: Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar. Çalışma içeriğinde Kaynaklar/Denemeler ayrı alt sekmeler. Tekrarlar Planlayıcı’dadır. Gruplar şimdilik boş. Mobilde üst ve alt çubuklar ekranın güvenli alanlarında kalır; yalnız içerik kayar ve ana menü aynı yükseklikte korunur.
+- Masaüstü ve mobil alt navigasyonu: Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar. Çalışma içeriğinde Kaynaklar/Denemeler ayrı alt sekmeler. Tekrarlar Planlayıcı’dadır. Mobilde üst ve alt çubuklar ekranın güvenli alanlarında kalır; yalnız içerik kayar ve ana menü aynı yükseklikte korunur.
 - Masaüstünde dengeli iki sütun, küçük telefonda tek sütun. Kart köşeleri, boşluk, başlık ve form hiyerarşisi tutarlı; 800/600/370px ve ilgili ek breakpoint'lerde taşma kontrolü.
 - Üstte marka, profil, ayarlar ve eşitleme durumu uygun biçimde erişilebilir olmalı. iOS standalone'da koyu, şeffaf olmayan durum çubuğu (`black`) kullanılır. `viewport-fit=cover` ile bildirilen `safe-area-inset-top` başlığa ve `safe-area-inset-bottom` alt menüye uygulanır. WebKit [313800](https://bugs.webkit.org/show_bug.cgi?id=313800) nedeniyle eski `black-translucent` kurulumları ekranın altında erişilemeyen bir şerit bırakabilir; kurulum meta ayarı iOS'ta simge eklenirken alınır. Eski simgeyi kaldırıp tekrar eklemeden önce yerel değişikliklerin buluta kaydedildiği doğrulanmalıdır. İçerik sabit menü altında kalmasın; yukarı/aşağı kaydırmada kontroller kaybolmasın.
-- Bugün ilk bakışta çalışma süresi, günlük plan ve hedefi gösterir. Kronometre kutusunun sol üstünde ders seçilir. Büyük okunur kronometre, ayrışan başlat/duraklat/bitir eylemleri. Bitirme ek soru açmaz.
+- Bugün ilk bakışta çalışma süresi, günlük plan ve hedefi gösterir. Büyük okunur kronometre, ayrışan başlat/duraklat/bitir eylemleri. Bitirirken yalnız ders seçilir.
 - Mobil tarayıcı ve PWA’da içerik kayar; sağdaki kaydırma çubuğu görünmez. Günlük hedef düzenlemesi görev süresindeki saat ve dakika sütunlarını kullanır.
 
 ## Kaynak, tekrar ve grafik
@@ -42,6 +42,15 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 - Kurulum rehberinde Android/iOS seçimine göre kısa yol; desteklenen Android'de doğrudan yükle, iOS'ta paylaşım menüsü yönergesi. İlk uygun gösterim bir kez; sonra giriş ekranı/Ayarlar. Standalone'da otomatik gösterim yok.
 - Kayıtlı oturum açılırken giriş sayfası bir anlığına gösterilmemeli. Geçerli yerel kayıt varsa önce çalışma alanı; yoksa sakin başlangıç ekranı. Hata/yeniden dene yalnız gerçek bekleme veya bağlantı sorununda.
 - Çevrimdışı veya eşitleme bekliyor durumu doğru ve kısa; ayrı cihaz seçimi yok. Güncelleme güvenli anda sessiz; gerçek kronometre nedeniyle ertelendiğinde gerekli bilgi gösterilir. Başka durumlarda sürekli “yeni sürüm” uyarısı yok.
+
+## Gruplar
+
+- Üst çubuk gizlenir; arka plan saate göre renklenen düz bir gökyüzü ve yavaşça akan üç tepe katmanıdır (`paintSky`, renkler `groups.css` içindeki `data-sky`). Fotoğraf veya üretilmiş görsel yoktur. Kartlar yarı saydam koyudur, böylece dört renkte de okunur. Telefonda belge sabittir, yalnız içerik kayar; alt çubuk yerinden oynamaz.
+- Yoldaş (`companion()`) düz SVG’dir: iki boyutlu, az tonlu, birkaç basit şekil. Üç boyutlu gölge, doku ve fotoğraf kullanılmaz; ay güneş gibi ışın saçmaz. Aşamalar `drawMoon(step)`, çalışmayanın ikiye ayrılmış ayı `restMoon()` içindedir; yalnız çalışan üyede hareket eder. Aynı yoldaş kapakta, Keşfet’te, grupta ve üye sayfasında kullanılır.
+- Kronometre grubun altında sabit durur. Olaylar üstündeki küçük balonda, gelen söz yoldaşın altında kısa süre görünür. Grup ekranında ad ve süre dışında yazı yoktur.
+- Gruplarda iki vurgu vardır: sıcak sarı çalışanı, soğuk mavi ortak turu gösterir. Üyeye göre renk yoktur.
+- Ayrıntılar ve yönetim işlemleri aynı tür açılır pencerededir; ayrı yönetim ekranı yoktur.
+- Canlı değişiklik ekranı topluca yeniler; süren dokunuşu ve klavye odağını bozmaz.
 
 ## Erişilebilirlik ve metin
 

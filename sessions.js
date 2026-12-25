@@ -531,15 +531,19 @@ function finishTimer(){
  if(!active())return
  pause()
  const run=timerIdentity(db.timer),ms=sum(capture().map(x=>x.ms))
- if(!ms){db.timer=zero();render();save();return toast('Oturum bitirildi')}
+ if(!ms){db.timer=zero();render();save();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged();return toast('Oturum bitirildi')}
  // Save the paused timer before opening the chooser. Closing it never loses time.
  save();render()
  dlg.innerHTML=title('Ders seç',icon('close','close','Duraklatılmış oturuma dön'),digital(ms))+finishCourses()
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
+ // Closed without a choice, the session stays paused; the group hears of the break.
+ dlg.addEventListener('close',()=>{if(db&&active()&&!db.timer.start&&typeof groupsPresenceChanged==='function')groupsPresenceChanged()},{once:true})
  for(const button of dlg.querySelectorAll('[data-course]'))button.onclick=()=>{
+  const parts=db.timer.parts
   if(!recordTimer(run,+button.dataset.course))return dlg.close()
-  dlg.close();save();render();pwaTimerStateChanged()
+  if(typeof queueGroupCredit==='function')queueGroupCredit(run,parts,+button.dataset.course)
+  dlg.close();save();render();pwaTimerStateChanged();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
   toast('Oturum kaydedildi')
  }
 }

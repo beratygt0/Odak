@@ -9,6 +9,7 @@
 | Cloudflare Pages | odak-yks, Direct Upload |
 | D1 | odak-yks-db, binding DB |
 | Realtime | odak-realtime, private Durable Object SyncRoom, Pages üretim binding REALTIME |
+| Grup odaları | odak-groups, private Durable Object GroupRoom, Pages üretim binding GROUPS |
 | Kimlik | Mevcut Firebase Authentication projesi, Google ve e-posta |
 | CI | .github/workflows/deploy.yml (Odak Pages), Node 24, Wrangler 4.92.0 |
 
@@ -47,7 +48,7 @@ npm run build
 
 1. Güncel main'i esas al, yalnız ilgili kod ve belgeleri düzenle.
 2. Node 24 testleri, sözdizimi ve diff; statik değişiklikte PWA parmak izlerini üret. Sır veya kullanıcı verisi eklenmediğini kontrol et.
-3. Yetkili rutin değişikliği fast-forward main'e gönder. Önceki çalışan commit'i not et; kullanıcıya gereksiz dosya/terminal işi bırakma.
+3. Kod değişikliğini dalda ve önizlemede teslim et. main’e alınan kod üretimde kendiliğinden yayımlanır; bunu yalnız Berat açıkça onaylayınca yap. Önceki çalışan commit’i not et; kullanıcıya gereksiz dosya/terminal işi bırakma.
 4. Actions test ve dağıtım sonucunu takip et. Başarılı dağıtımın sağlık kontrolünü doğrula.
 5. Berat normal sitede gerçek kullanım testini yapar; geliştirici otomatik ve gerekli hedefli teknik testleri yürütür. Kullanıcıdan bir sürümü elle yüklemesi istenmez, güvenli otomatik PWA güncellemesi korunur.
 
@@ -71,13 +72,20 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 8.9.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.0.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Özel canlı bağlantı Workerı
 
 `realtime/worker.mjs` ve `realtime/wrangler.jsonc` ayrı `odak-realtime` Worker'ını tanımlar. Ücretsiz SQLite Durable Object migration'ı ile kurulur; uygulama kalıcı DO storage kullanmaz. Worker'ın public workers.dev/preview URL'leri kapalıdır; varsayılan dış HTTP yanıtı 404. DB/anahtar/Firebase sırrı binding'i yoktur. Pages doğrulanmış hesap + origin bazında kapalı namespace'e erişir.
 
 Kurulum/güncelleme için `Odak Realtime` manuel workflow (`.github/workflows/realtime.yml`) kullanılır. Worker yayınlamak için Pages tokenından ayrı Workers Scripts düzenleme yetkili kısa süreli `ODAK_REALTIME_API_TOKEN` Secret gerekebilir. Rutin Pages yayınları bu tokenı kullanmaz. Cloudflare Pages Settings → Bindings → Production altında `REALTIME` Durable Object namespace'i olarak `odak-realtime` / `SyncRoom` eklenir. Mevcut DB binding ve Secret'lar değiştirilmez. Preview'a üretim bağlantısı eklenmez. Main Pages yayını ancak bu Worker hazır ve binding eklenmişse yapılır; sağlık kontrolü gerçek DO'dan yanıt bekler. Sonrasında geçici Worker dağıtım tokenı kaldırılır.
+
+## Grup odası Worker’ı
+
+- Üretim: `odak-groups` / `GroupRoom`, dışarıya kapalı; Pages Production’a `GROUPS` adıyla bağlıdır. Önizleme: Pages preview `DB`=`odak-yks-preview-db`, `GROUPS`=`odak-groups-preview` / `GroupRoom` ve üretimden ayrı bir `ODAK_DATA_KEY_1` kullanır. Firebase Authentication üretimle ortaktır.
+- Oda Worker’ı Pages ile birlikte yayımlanmaz. `groups/worker.mjs` değişince ayrıca dağıtılır: önizleme için `npx --yes wrangler@4.92.0 deploy --config groups/wrangler.jsonc`, üretim için aynı komutun sonuna `--env production`. Üretimde önce oda, sonra site yayımlanır.
+- Grup tabloları ilk grup isteğinde mevcut D1’e eklenir. Bildirimleri inceleyecek hesaplar `ODAK_GROUP_REVIEWERS` değişkeniyle tanımlanır.
+- Pages uyumluluk tarihi `2026-12-17` olduğu için Firebase hesap sorgusu `redirect: "error"` kullanmaz; `manual` ile yönlendirmeyi izlemez.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 
@@ -103,7 +111,9 @@ Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmak
 
 8.8.4 (24 Aralık 2026): [70f9bf2](https://github.com/beratygt0/Odak/commit/70f9bf2a01e610ef88c30e39936be0de2d6e3c7d), [Actions 51648174807](https://github.com/beratygt0/Odak/actions/runs/51648174807). 117/117 test, üretim yayını ve canlı varlık doğrulaması başarılı; gerçek iPhone testi bekliyor. 8.8.5 için ürün sahibinin talebiyle yerel test çalıştırılmadı.
 
-Son doğrulanmış yayın, 24 Aralık 2026: [2009932](https://github.com/beratygt0/Odak/commit/2009932abb286e8d5d6d4588d467ba710a73f7f4), [Actions 51660880262](https://github.com/beratygt0/Odak/actions/runs/51660880262). 119/119 otomatik test, üretim Pages dağıtımı ve API 8.8.9 sağlık doğrulaması başarılı. Planlayıcı tekrarları ve günlük hedef seçici yerel dar tarayıcıda sentetik veriyle doğrulandı. Canlı sitede oturum açılamadığı için gerçek hesapla denenmedi.
+Son doğrulanmış yayın, 25 Aralık 2026: [a1db4ee](https://github.com/beratygt0/Odak/commit/a1db4ee534a759ec7303361deba3d2208c91125e), [Actions 51791597429](https://github.com/beratygt0/Odak/actions/runs/51791597429). 128/128 otomatik test, üretim Pages dağıtımı ve API 8.9.0 sağlık doğrulaması başarılı. iPhone’da Google girişini ve yeni Denemeler’i önizlemede Berat denedi.
+
+Önceki doğrulanmış yayın, 24 Aralık 2026: [2009932](https://github.com/beratygt0/Odak/commit/2009932abb286e8d5d6d4588d467ba710a73f7f4), [Actions 51660880262](https://github.com/beratygt0/Odak/actions/runs/51660880262). 119/119 otomatik test, üretim Pages dağıtımı ve API 8.8.9 sağlık doğrulaması başarılı. Planlayıcı tekrarları ve günlük hedef seçici yerel dar tarayıcıda sentetik veriyle doğrulandı. Canlı sitede oturum açılamadığı için gerçek hesapla denenmedi.
 
 Önceki doğrulanmış yayın, 24 Aralık 2026: [4f41620](https://github.com/beratygt0/Odak/commit/4f416209af4b314b95402ce7d52abf6e0d47ae14), [Actions 51657306263](https://github.com/beratygt0/Odak/actions/runs/51657306263). 119/119 otomatik test, üretim Pages dağıtımı ve API 8.8.8 sağlık doğrulaması başarılı. Mobil kaydırma çubuğu ve günlük hedef dairesi yerel tarayıcıda sentetik veriyle doğrulandı. Canlı sitede oturum açılamadığı için gerçek hesapla denenmedi.
 

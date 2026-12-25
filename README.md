@@ -7,7 +7,7 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışma süresini, kaynak
 - **Durum:** V2 geliştirmesi · erken erişim öncesi.
 - **Canlı:** https://odak-yks.pages.dev
 - **GitHub:** [beratygt0/Odak](https://github.com/beratygt0/Odak) · halka açık depo · üretim dalı `main`.
-- **Teknik sürüm:** paket 8.9.0, API 8.9.0, istemci veri şeması v3. V2 yol haritası ayrı ürün geliştirme adıdır.
+- **Teknik sürüm:** paket 9.0.0, API 9.0.0, istemci veri şeması v3. V2 yol haritası ayrı ürün geliştirme adıdır.
 - **Aktif geliştirme:** kaynaklar ve tekrarlar. Sıradaki aşamalar [ROADMAP.md](ROADMAP.md) içinde.
 
 ## Mevcut uygulama
@@ -18,7 +18,7 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışma süresini, kaynak
 | Çalışma | Kaynaklar, konu ve test ilerlemesi, TYT/AYT/YDT denemeleri |
 | İstatistik | Haftalık/aylık süre, ders dağılımı ve gün ayrıntıları |
 | Planlayıcı | Takvim, ders sıralı görevler, rutinler ve tekrarlar |
-| Gruplar | Henüz boş; son işlevsel geliştirme aşaması |
+| Gruplar | Birlikte çalışma odaları, canlı sıralama, üye istatistikleri, son 7 güne göre keşif |
 
 - Google veya e-posta ile giriş, şifre sıfırlama ve cihazlar arası olay tabanlı otomatik bulut eşitlemesi.
 - Kalıcı oturumda cihazdaki sıkıştırılmış son kayıtla hızlı açılış, internet olmadan çalışma ve bağlantı gelince otomatik eşitleme. İlk giriş veya cihaz hazırlığı internet gerektirir.

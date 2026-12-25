@@ -22,7 +22,7 @@ trash:'M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13'}
 const ic=k=>`<svg aria-hidden="true" class="ic" viewBox="0 0 24 24" fill="${['play','pause','stop'].includes(k)?'currentColor':'none'}" stroke="currentColor" stroke-width="${k=='more'?3.5:1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const btn=(a,v,c='soft',label='')=>`<button type="button" data-act="${esc(a)}" class="${c}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${v}</button>`,icon=(a,k,l)=>btn(a,ic(k),'icon',l),plus=(a,l,c='primary')=>btn(a,ic('plus')+l,c)
-const pad=n=>String(n).padStart(2,'0'),day=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),now=()=>day(new Date()),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let t=date(d);t.setDate(t.getDate()+n);return day(t)},fmt=(d,op={day:'numeric',month:'long'})=>date(d).toLocaleDateString('tr-TR',op),id=()=>crypto.randomUUID(),legacyReviewDays=[1,7,14,28],zero=()=>({s:19,start:0,parts:[]})
+const pad=n=>String(n).padStart(2,'0'),day=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),dayStartMs=6*3600000,now=()=>day(new Date(Date.now()-dayStartMs)),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let t=date(d);t.setDate(t.getDate()+n);return day(t)},fmt=(d,op={day:'numeric',month:'long'})=>date(d).toLocaleDateString('tr-TR',op),id=()=>crypto.randomUUID(),legacyReviewDays=[1,7,14,28],zero=()=>({s:19,start:0,parts:[]})
 const seed=()=>({v:3,theme:'saturn',goalLog:[],lang:null,name:'Öğrenci',track:'',program:'',university:'',goal:null,examDay:examDate,rank:null,timer:zero(),sessions:[],tests:[],topics:[],books:[],tasks:[]})
 let db,page,period=0,kind='TYT',lastDay=now(),messageTimer
 const toast=t=>{clearTimeout(messageTimer);$('#msg').textContent=t;messageTimer=setTimeout(()=>$('#msg').textContent='',3100)}
@@ -30,6 +30,7 @@ const nav={bugun:'Bugün',calisma:'Çalışma',istatistik:'İstatistik',planlayi
 const studySections={kaynaklar:'Kaynaklar',denemeler:'Denemeler'}
 function routePage(hash){
  const path=hash.replace(/^#/,'')
+ if(path.startsWith('gruplar/'))return 'gruplar'
  if(path==='tekrarlar'||path==='calisma/tekrarlar')return 'planlayici'
  if(path==='calisma')return 'kaynaklar'
  if(path.startsWith('calisma/')){
@@ -39,6 +40,8 @@ function routePage(hash){
  return Object.hasOwn(studySections,path)||Object.hasOwn(nav,path)?path:'bugun'
 }
 const activeNav=p=>Object.hasOwn(studySections,p)?'calisma':p
+// The code in an invite link, which also has to survive signing up.
+const groupInvite=()=>/^#gruplar\/(.+)/.exec(location.hash)?.[1]
 function studyTabs(p){
  return '<nav class="study-sections" aria-label="Çalışma bölümleri">'+Object.entries(studySections).map(([k,l])=>'<a href="#calisma/'+k+'" '+(p===k?'class="selected" aria-current="page"':'')+'>'+ic(k)+l+'</a>').join('')+'</nav>'
 }
@@ -75,7 +78,7 @@ function planner(){
   otherWork('görevler',tasksBySubject(other),task)+otherWork('tekrarlar',reviews(false),review)+'</div></div>'+
   '<div class="planner-trash" hidden aria-label="Görevi sil">'+ic('trash')+'<span>Sil</span></div>'
 }
-function groupsPage(){return '<div class="heading"><h1>Gruplar</h1></div>'}
+function groupsPage(){return typeof renderGroupsPage==='function'?renderGroupsPage():'<div class="heading"><h1>Gruplar</h1></div>'}
 const options=(list,s)=>list.map((x,i)=>`<option value="${i}" ${i===s?'selected':''}>${esc(x)}</option>`).join('')
 const duration=ms=>{let n=Math.floor(ms/60000);return n>=60?Math.floor(n/60)+' sa'+(n%60?' '+n%60+' dk':''):ms>0&&n===0?Math.max(1,Math.floor(ms/1000))+' sn':n+' dk'}
 const digital=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(pad).join(':')
@@ -86,13 +89,14 @@ function capture(t=db.timer){
  const ranges=[...t.parts.map(part=>[part[0],part[1],part[2]??t.s]),...(t.start?[[t.start,Date.now(),t.s]]:[])]
  for(let [a,b,s] of ranges){
   while(a<b){
-   const dt=new Date(a),d=day(dt),start=localClock(dt)
-   dt.setHours(24,0,0,0)
+   // A study day runs from 06.00 to 05.59. Spans keep the clock, so midnight splits them too.
+   const dt=new Date(a),d=day(new Date(a-dayStartMs)),start=localClock(dt)
+   dt.setHours(start<dayStartMs?6:24,0,0,0)
    const e=Math.min(b,+dt)
    if(e<=a)break
    if(!out.has(d))out.set(d,{d,ms:0,spans:[],subjects:new Map()})
    const row=out.get(d)
-   row.spans.push([start,e===+dt?86400000:localClock(new Date(e))])
+   row.spans.push([start,localClock(new Date(e))||86400000])
    row.ms+=e-a
    row.subjects.set(s,(row.subjects.get(s)||0)+(e-a))
    a=e
@@ -179,8 +183,9 @@ function home(){
 }
 const net=([a,b])=>a-b/4,score=t=>sum((t.own?.rows||t.rows).map(net)),tr=n=>n.toLocaleString('tr-TR'),tabs=(a,list,v)=>'<div class="left tabs">'+list.map((name,i)=>btn(a+':'+i,name,i===v?'chosen':'')).join('')+'</div>'
 function render(){if(!db)return
- applyTheme(db.theme)
  const previous=page;page=routePage(location.hash)
+ document.body.dataset.page=page
+ applyTheme(db.theme)
  const top=activeNav(page)
  $('#primary-nav').innerHTML=Object.entries(nav).map(([k,l])=>`<a href="#${k}" ${k===top?'class="active" aria-current="page"':''}>${ic(k)}<span>${l}</span></a>`).join('')
  $('#prefs').innerHTML='<button id="cloud" data-act="cloud">'+syncStatus()+'</button>'+icon('settings','settings','Ayarlar')+btn('account',esc(db.name[0].toLocaleUpperCase('tr')),'avatar','Hesabım')
@@ -188,6 +193,9 @@ function render(){if(!db)return
  main.innerHTML=(top==='calisma'?studyTabs(page):'')+({bugun:home,kaynaklar:resources,denemeler:tests,istatistik:stats,planlayici:planner,gruplar:groupsPage})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null; state(syncStatus());tick()
  if(page==='denemeler')bindExams()
  if(page==='planlayici')bindPlannerDrag()
+ if(page==='gruplar'&&typeof bindGroupForms==='function')bindGroupForms()
+ if(page==='gruplar'&&previous!==page&&typeof enterGroups==='function')enterGroups()
+ if(typeof syncGroupRoom==='function')syncGroupRoom()
 }
 const field=(l,k,v='',t='text',extra='required')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" maxlength="100" ${extra}></label>`,num=(l,k,v,min,max)=>field(l,k,v,'number',`required min="${min}" max="${max}" step="1" inputmode="numeric"`),when=(v,max=true)=>field('Tarih','d',v||now(),'date','required min="2020-01-01" max="'+(max?now():'2099-12-31')+'"'),subject=(v=db.timer.s)=>`<label>Ders<select name="s">${courseOptions(v)}</select></label>`,duo=(a,b)=>'<div class="two">'+a+b+'</div>'
 function modal(h,html,submit,remove='',label='Kaydet'){
@@ -378,6 +386,7 @@ function bindPlannerDrag(){
 function act(a,k,j,index){
  const t=db.timer
  if(a==='streak')return showStreak()
+ if(a.startsWith('groups-')&&typeof groupsAct==='function')return groupsAct(a,k,j)
  if(a==='task-test')return toggleTaskTest(k,+j,+index)
  if(a==='cloud')return cloud();if(a==='account')return account();if(a==='close')return dlg.close()
  if(a==='pwa-guide')return openInstallGuide()
@@ -395,8 +404,14 @@ function act(a,k,j,index){
  if(a==='move-task')return moveTask(k)
  if(['task','topic','book','manual','settings','test'].includes(a))return edit(a,k)
  if(a==='del'&&k==='task'&&db.tasks.some(t=>t.id===j&&t.routine))return modal('Rutini sil','<p>Rutin bundan sonra tekrarlanmayacak. Tamamlanan ve kısmen yapılan günler korunur.</p>',()=>{db.tasks=db.tasks.filter(t=>t.id!==j);return 'Rutin silindi'},'','Sil')
- if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')
- if(a==='start'){if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()}
+ if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{if(k==='session'&&typeof removeGroupCredit==='function')removeGroupCredit(db.sessions.find(x=>x.id===j));db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')
+ if(a==='start'){
+  if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}
+  const toGroup=t.start&&typeof openGroupForSession==='function'&&openGroupForSession()
+  if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
+  if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
+  if(toGroup){save();return glide(()=>{render();toTop()},true)}
+ }
  if(a==='finish')return finishTimer()
  if(a==='toggle'){
  const x=db.tasks.find(x=>x.id===k)

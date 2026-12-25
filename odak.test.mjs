@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import {DatabaseSync} from 'node:sqlite'
@@ -12,12 +12,23 @@ function localDB(filename){
  return {
   close:()=>db.close(),
   prepare(sql){
-   const statement=(args=[])=>({bind:(...values)=>statement(values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v)),first:()=>db.prepare(sql).get(...args),run:()=>({meta:db.prepare(sql).run(...args)})})
+   const statement=(args=[])=>({
+    bind:(...values)=>statement(values.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v)),
+    first:()=>db.prepare(sql).get(...args),
+    all:()=>{
+     const results=db.prepare(sql).all(...args),changes=/^\s*(SELECT|WITH)/i.test(sql)?0:db.prepare('SELECT changes() AS n').get().n
+     return {results,meta:{changes,rows_read:results.length,rows_written:changes}}
+    },
+    run:()=>{
+     const meta=db.prepare(sql).run(...args)
+     return {meta:{...meta,rows_read:0,rows_written:meta.changes||0}}
+    }
+   })
    return statement()
   },
   batch(statements){
    db.exec('BEGIN')
-   try{const results=statements.map(s=>s.run());db.exec('COMMIT');return results}
+   try{const results=statements.map(s=>s.all());db.exec('COMMIT');return results}
    catch(e){db.exec('ROLLBACK');throw e}
   }
  }
@@ -34,8 +45,9 @@ function fakeFirebase(db){
   const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString())
   const uid=claims.sub
   if(deleted.has(uid))return Response.json({error:{message:'USER_NOT_FOUND'}},{status:400})
-  if(url.includes('accounts:delete')){deleted.add(uid);return Response.json({})}
+  if(url.includes('accounts:delete')){deleted.add(uid);assert.equal(init.redirect,'manual');return Response.json({})}
   assert.ok(url.includes('accounts:lookup'))
+  assert.equal(init.redirect,'manual')
   return Response.json({users:[{localId:uid}]})
  }
 }
@@ -461,14 +473,14 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
  const events={}
  const listen=target=>({...node,addEventListener:(name,fn)=>{(events[target+':'+name]||=[]).push(fn)}})
  const documentNode=listen('document'),windowNode=listen('window')
- documentNode.hidden=false
+ documentNode.hidden=false;windowNode.scrollTo=()=>{}
  const insideNode={...node,hidden:true}
  const document={...documentNode,documentElement:node,body:node,readyState:'loading',querySelector:selector=>selector==='#inside'?insideNode:node,querySelectorAll:()=>[]}
  const navigator={userAgent:'Desktop',platform:'Linux',onLine:!offline}
  const context=vm.createContext({indexedDB:fakeIndexedDB(offlineRecords,authKeys),navigator,matchMedia:()=>({matches:false}),isSecureContext:false,crypto,TextEncoder,TextDecoder,atob,btoa,AbortSignal,Response,Blob,CompressionStream,DecompressionStream,fetch,console,
   document,sessionStorage:{get length(){return sessionRecords.size},key(i){return [...sessionRecords.keys()][i]??null},getItem(k){return sessionRecords.get(k)??null},removeItem(k){sessionRecords.delete(k)},setItem(k,v){sessionRecords.set(k,String(v))}},
   window:windowNode,localStorage:{get length(){return storage.size},key(i){return [...storage.keys()][i]??null},removeItem(k){storage.delete(k)},setItem(k,v){if(storageFails)throw Error('quota');storage.set(k,String(v))},getItem(k){return storage.get(k)??null}},confirm:()=>true,
-  setInterval(fn,ms){intervals.push({fn,ms})},setTimeout,clearTimeout,URL,WebSocket:socketClass,location:{hash:'',href:host+'/'}})
+  setInterval(fn,ms){intervals.push({fn,ms})},clearInterval(){},setTimeout,clearTimeout,URL,WebSocket:socketClass,performance,location:{hash:'',href:host+'/'},history:{state:null,pushState(state){this.state=state},replaceState(state){this.state=state}}})
  const asset=name=>readFileSync(new URL('./'+name,import.meta.url),'utf8')
  for(const [,name] of asset('index.html').matchAll(/<script src="\/([\w.-]+)\?/g)){
   if(name==='sync.js'){
@@ -1268,7 +1280,7 @@ test('Eski kalıcı Firebase oturumu ek ayar olmadan çevrimdışı hazırlanır
  assert.equal(migrated.run('offlineCacheReady'),true)
  assert.equal(migrated.run('offlineAccess().uid'),'uid-student-a')
 })
-test('Beş ana menü, Çalışma alt sekmeleri, eski bağlantılar ve boş Gruplar ekranı',async t=>{
+test('Beş ana menü, Çalışma alt sekmeleri, eski bağlantılar ve Gruplar ekranı',async t=>{
  const c=await client(t)
  assert.deepEqual(Array.from(c.run('Object.keys(nav)')),['bugun','calisma','istatistik','planlayici','gruplar'])
  for(const [hash,section] of [['#calisma','kaynaklar'],['#calisma/kaynaklar','kaynaklar'],['#calisma/tekrarlar','planlayici'],['#calisma/denemeler','denemeler'],['#denemeler','denemeler'],['#tekrarlar','planlayici'],['#kaynaklar','kaynaklar'],['#planlayici','planlayici'],['#gruplar','gruplar'],['#bilinmeyen','bugun']]){
@@ -1279,7 +1291,9 @@ test('Beş ana menü, Çalışma alt sekmeleri, eski bağlantılar ve boş Grupl
  assert.match(tabs,/href="#calisma\/kaynaklar" class="selected" aria-current="page"/)
  assert.doesNotMatch(tabs,/tekrarlar/)
  assert.match(tabs,/href="#calisma\/denemeler"/)
- assert.equal(c.run('groupsPage()'),'<div class="heading"><h1>Gruplar</h1></div>')
+ assert.match(c.run('groupsPage()'),/Gruplar/)
+ assert.doesNotMatch(c.run('groupsPage()'),/Profil/)
+ assert.match(c.run('groupsPage()'),/Gruplarım|Keşfet|Davet/)
 })
 test('Kaynaklı hesap doğrudan Çalışma sayfasında açılır ve menü geçişinde kaynak kartları çizilir',async t=>{
  const server=await fixture(t),a=await client(t,{server})
@@ -2400,11 +2414,990 @@ test('Günlük hedef düzenlemesi saat-dakika seçicisini açar',async t=>{
  assert.doesNotMatch(html,/goalOrb|goal-orb|Alanım|Hedef sıralama|Hedef bölüm/)
 })
 
-test('Gece yarısına taşan oturumda seçilen ders her iki güne de yazılır',async t=>{
+test('Saat 06.00’yı aşan oturumda seçilen ders her iki güne de yazılır',async t=>{
  const c=await client(t)
- c.run(`db=seed();const midnight=date(now()).setHours(0,0,0,0);db.timer.parts=[[midnight-60000,midnight+120000,19]]
+ c.run(`db=seed();const morning=date(now()).setHours(6,0,0,0);db.timer.parts=[[morning-60000,morning+120000,19]]
  recordTimer(timerIdentity(db.timer),0)`)
  assert.equal(c.run('db.sessions.length'),2)
  assert.equal(c.run('db.sessions.every(x=>x.s===0)'),true)
  assert.equal(c.run('sum(db.sessions.map(x=>x.ms))'),180000)
+})
+
+// Groups: the real server code and the real room object, each on an in-memory database.
+const roomSource=readFileSync(new URL('./groups/worker.mjs',import.meta.url),'utf8').replace("import { DurableObject } from 'cloudflare:workers'",'class DurableObject{}').replace('new Response(null,{status:101,','({status:101,')
+const {GroupRoom,default:roomWorker}=await import('data:text/javascript;base64,'+Buffer.from(roomSource).toString('base64'))
+class RoomSocket{
+ sent=[];open=true
+ send(text){if(!this.open)throw Error('closed');this.sent.push(JSON.parse(text))}
+ close(code){if(this.open)this.code=code;this.open=false}
+ serializeAttachment(value){this.attachment=structuredClone(value)}
+ deserializeAttachment(){return this.attachment}
+}
+globalThis.WebSocketPair=class{constructor(){this[0]=this[1]=new RoomSocket()}}
+function roomContext(){
+ const db=new DatabaseSync(':memory:'),sockets=[]
+ return {
+  acceptWebSocket:(socket,tags)=>sockets.push({socket,tags}),
+  getWebSockets:tag=>sockets.filter(row=>row.socket.open&&(!tag||row.tags.includes(tag))).map(row=>row.socket),
+  storage:{sql:{exec:(sql,...binds)=>db.prepare(sql).all(...binds)},async deleteAll(){db.exec('DELETE FROM live;DELETE FROM board')}}
+ }
+}
+const hour=3600000,noDays=[0,0,0,0,0,0,0],accountOf=uid=>createHash('sha256').update('firebase:'+uid).digest('hex')
+async function groupWorld(t){
+ const DB=localDB(':memory:'),log=[],rooms=new Map()
+ t.after(()=>DB.close())
+ // A storage epoch in the past lets a test choose its own date.
+ DB.prepare('CREATE TABLE odak_storage_meta (epoch TEXT PRIMARY KEY, reset_at INTEGER NOT NULL) WITHOUT ROWID').run()
+ DB.prepare("INSERT INTO odak_storage_meta VALUES('packed-v2',1)").run()
+ const {jwks,sign}=await signerPromise,token=uid=>sign(baseClaims(uid))
+ const roomOf=id=>{
+  if(!rooms.has(id)){const ctx=roomContext();rooms.set(id,{ctx,object:new GroupRoom(ctx,{}),calls:[]})}
+  return rooms.get(id)
+ }
+ const env={DB:{...DB,prepare(sql){log.push(sql);return DB.prepare(sql)}},FIREBASE_PROJECT_ID:'odak-test-proj',ODAK_DATA_KEY_1:'ab'.repeat(32),
+  GROUPS:{idFromName:id=>id,get:id=>({async fetch(url,init){const {object,calls}=roomOf(id);calls.push(new URL(url).pathname);return object.fetch(new Request(url,init))}})}}
+ const call=async(uid,action,payload={})=>{
+  const response=await apiHandler(new Request(host+'/api/groups',{method:'POST',headers:{Authorization:'Bearer '+await token(uid),'content-type':'application/json'},body:JSON.stringify({action,...payload})}),env,{jwks})
+  return {...await response.json(),http:response.status}
+ }
+ return {DB,env,jwks,log,token,call,roomOf,
+  async group(uid,fields={}){
+   const groupId=crypto.randomUUID()
+   assert.equal((await call(uid,'create',{groupId,name:'Grup',nickname:uid,access:'open',...fields})).http,200)
+   return groupId
+  },
+  async join(groupId,...uids){for(const uid of uids)assert.equal((await call(uid,'join',{groupId,nickname:uid})).status,'member')},
+  async member(groupId,nickname,viewer=nickname){return (await call(viewer,'get',{groupId,limit:500})).members.find(row=>row.nickname===nickname)},
+  credit:async(uid,parts,extra={})=>(await call(uid,'timer',{status:'idle',elapsed:0,now:Date.now(),credit:{lesson:4,parts},...extra})).credit,
+  async screen(uid,groupId,origin=host){
+   const response=await apiHandler(new Request(host+'/api/groups/live?group='+groupId,{headers:{Upgrade:'websocket',Origin:origin,'Sec-WebSocket-Protocol':'odak-groups-v1, '+(uid&&await token(uid)||'bad-token')}}),env,{jwks})
+   return {status:response.status,socket:response.webSocket}
+  }}
+}
+
+test('Grup sunucusu kimlik ister, hesap bilgisi sızdırmaz ve şemayı bir kez kurar',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('uid-ada',{nickname:'Ada'})
+ assert.equal((await w.call('uid-efe','join',{groupId,nickname:'Efe'})).status,'member')
+ const auth={Authorization:'Bearer '+await w.token('uid-ada')}
+ const post=(headers,body='{"action":"list"}',env=w.env)=>apiHandler(new Request(host+'/api/groups',{method:'POST',headers:{'content-type':'application/json',...headers},body}),env,{jwks:w.jwks})
+ assert.equal((await post({})).status,403)
+ assert.equal((await post({Authorization:'Bearer bad-token'})).status,401)
+ const {sign}=await signerPromise
+ assert.equal((await post({Authorization:'Bearer '+await sign(baseClaims('uid-ada',{email_verified:false}))})).status,403)
+ assert.equal((await post({...auth,origin:'https://elsewhere.test'})).status,403)
+ assert.equal((await post({...auth,'sec-fetch-site':'cross-site'})).status,403)
+ for(const body of ['{','{"action":"constructor"}','{"action":"chat"}'])assert.equal((await post(auth,body)).status,400)
+ assert.equal((await post(auth,JSON.stringify({action:'list',x:'x'.repeat(41000)}))).status,413)
+ const {memberId}=await w.member(groupId,'Efe','uid-ada')
+ for(const [action,payload] of Object.entries({invite:{},announceSet:{body:'x'},kick:{memberId},block:{memberId},setNickname:{nickname:'x'},leave:{},deleteGroup:{}}))
+  assert.equal((await w.call('uid-cem',action,{groupId,...payload})).http,403,action)
+ const answers=JSON.stringify([await w.call('uid-ada','get',{groupId}),await w.call('uid-ada','list'),await w.call('uid-cem','discover'),await w.call('uid-ada','memberProfile',{groupId,memberId,...lastDays()})])
+ assert.match(answers,/"nickname":"Ada"/);assert.match(answers,/"nickname":"Efe"/)
+ assert.doesNotMatch(answers,/uid-|firebase:|@|account|[0-9a-f]{64}/)
+ // A new server instance finds the schema in place and leaves personal data alone.
+ assert.equal((await apiHandler(cloudRequest({action:'save',revision:0,format:'packed-v2',content:packRaw()},{},await w.token('uid-ada')),w.env,{jwks:w.jwks})).status,200)
+ const personal=w.DB.prepare('SELECT * FROM study').first(),before=w.log.length
+ assert.equal((await post(auth,undefined,{...w.env,DB:{...w.env.DB}})).status,200)
+ assert.equal(w.log.slice(before).some(sql=>/CREATE TABLE IF NOT EXISTS group/.test(sql)),false)
+ assert.deepEqual(w.DB.prepare('SELECT epoch FROM groups_schema_meta ORDER BY epoch').all().results.map(row=>row.epoch),['groups-v12','groups-v13','rolled'])
+ assert.deepEqual(w.DB.prepare('SELECT * FROM study').first(),personal)
+})
+test('Grup üyeliği üç grupla sınırlıdır; tekrarlanan istek, başvuru ve onay tek kayıt bırakır',async t=>{
+ const w=await groupWorld(t),groupId=crypto.randomUUID()
+ const fields={groupId,name:'  Tıp\u202e   Yolu ',nickname:'Ada',access:'approval',description:'Bir\n\n\n\nİki'}
+ assert.equal((await w.call('ada','create',fields)).groupId,groupId)
+ assert.equal((await w.call('ada','create',fields)).groupId,groupId)
+ assert.equal((await w.call('efe','create',fields)).http,409)
+ const own=await w.call('ada','get',{groupId})
+ assert.deepEqual([own.group.name,own.group.description,own.group.access,own.group.memberCount,own.me.role],['Tıp Yolu','Bir\n\nİki','approval',1,'founder'])
+ for(const bad of [{name:''},{name:'x'.repeat(41)},{access:'gizli'},{groupId:'1'}])assert.equal((await w.call('cem','create',{...fields,groupId:crypto.randomUUID(),...bad})).http,400)
+ for(const nickname of ['',' ','x'.repeat(25),'ada@mail.test'])assert.equal((await w.call('cem','join',{groupId,nickname})).error,'nickname')
+ // Application, second application, withdrawal, approval.
+ assert.equal((await w.call('efe','join',{groupId,nickname:'Efe'})).status,'pending')
+ assert.equal((await w.call('efe','join',{groupId,nickname:'Efe Can'})).status,'pending')
+ assert.deepEqual((await w.call('efe','list')).pending,[{id:groupId,name:'Tıp Yolu',memberCount:1,days:noDays}])
+ assert.equal((await w.call('ada','list')).groups[0].requests,1)
+ assert.equal((await w.call('efe','withdraw',{groupId})).http,200)
+ assert.equal((await w.call('efe','list')).pending.length,0)
+ await w.call('efe','join',{groupId,nickname:'Efe'})
+ const {requests:[request]}=await w.call('ada','get',{groupId})
+ assert.equal(request.nickname,'Efe')
+ assert.equal((await w.call('efe','approve',{groupId,requestId:request.requestId})).http,403)
+ assert.equal((await w.call('ada','approve',{groupId,requestId:request.requestId})).http,200)
+ assert.equal((await w.call('ada','approve',{groupId,requestId:request.requestId})).http,404)
+ assert.equal((await w.call('efe','join',{groupId,nickname:'Efe'})).status,'member')
+ assert.equal((await w.call('efe','get',{groupId})).group.memberCount,2)
+ assert.equal((await w.call('efe','get',{groupId})).requests.length,0)
+ // Three groups at most, also when four requests arrive together.
+ const raced=await Promise.all([1,2,3,4].map(n=>w.call('bora','create',{groupId:crypto.randomUUID(),name:'Yarış '+n,nickname:'Bora',access:'open'})))
+ assert.deepEqual(raced.map(r=>r.http).sort(),[200,200,200,409])
+ assert.equal(raced.find(r=>r.http===409).error,'group_limit')
+ await w.call('bora','join',{groupId,nickname:'Bora'})
+ const {requests:[full]}=await w.call('ada','get',{groupId})
+ assert.equal((await w.call('ada','approve',{groupId,requestId:full.requestId})).error,'member_limit')
+ assert.equal((await w.call('ada','reject',{groupId,requestId:full.requestId})).http,200)
+ assert.equal((await w.call('ada','get',{groupId})).requests.length,0)
+ assert.equal(w.DB.prepare('SELECT member_count FROM groups WHERE id=?').bind(groupId).first().member_count,2)
+})
+test('Katılırken silinen grup kimseyi içeri almaz ve üç haktan birini harcamaz',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('ada'),{batch}=w.env.DB
+ let deleted=false
+ w.env.DB.batch=async list=>{
+  if(!deleted&&w.log.slice(-list.length).some(sql=>sql.startsWith('INSERT INTO group_members'))){deleted=true;await w.call('ada','deleteGroup',{groupId})}
+  return batch(list)
+ }
+ assert.equal((await w.call('efe','join',{groupId,nickname:'efe'})).http,404)
+ assert.equal(deleted,true)
+ assert.equal(w.DB.prepare('SELECT COUNT(*) AS n FROM group_members').first().n,0)
+})
+test('Çıkarılan veya reddedilen kişi yalnız yönetici onayıyla döner, kendi ayrılan serbestçe döner',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('ada')
+ await w.join(groupId,'efe')
+ assert.equal((await w.call('efe','leave',{groupId})).http,200)
+ await w.join(groupId,'efe')
+ const {memberId}=await w.member(groupId,'efe')
+ assert.equal((await w.call('ada','kick',{groupId,memberId})).http,200)
+ assert.equal((await w.call('efe','get',{groupId})).me.memberId,null)
+ assert.equal((await w.call('efe','list')).pending.length,0)
+ assert.equal((await w.call('efe','join',{groupId,nickname:'efe'})).status,'pending')
+ // Taking the application back does not reopen the door.
+ await w.call('efe','withdraw',{groupId})
+ assert.equal((await w.call('ada','get',{groupId})).requests.length,0)
+ assert.equal((await w.call('efe','join',{groupId,nickname:'efe'})).status,'pending')
+ const refuse=async()=>w.call('ada','reject',{groupId,requestId:(await w.call('ada','get',{groupId})).requests[0].requestId})
+ assert.equal((await refuse()).http,200)
+ assert.equal((await w.call('efe','join',{groupId,nickname:'efe'})).status,'pending')
+ assert.equal((await w.call('ada','approve',{groupId,requestId:(await w.call('ada','get',{groupId})).requests[0].requestId})).http,200)
+ assert.equal((await w.call('efe','leave',{groupId})).http,200)
+ await w.join(groupId,'efe')
+})
+test('Özel gruba davetle girilir; kod her cihazda açılır, yenilenince eskisi kapanır, deneme sınırlıdır',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('ada',{access:'private',description:'Gizli açıklama'}),other=await w.group('ada',{access:'private'})
+ assert.equal((await w.call('efe','join',{groupId,nickname:'efe'})).error,'invite_required')
+ const {code}=await w.call('ada','invite',{groupId})
+ assert.match(code,/^[2-9A-HJ-NP-Z]{8}$/)
+ assert.equal((await w.call('ada','invite',{groupId})).code,code)
+ assert.notEqual((await w.call('ada','invite',{groupId:other})).code,code)
+ assert.equal(JSON.stringify(w.DB.prepare('SELECT * FROM group_invites').all().results).includes(code),false)
+ // Typed by hand: lower case, a space or a dash make no difference.
+ const typed=code.slice(0,4).toLowerCase()+' -'+code.slice(4)
+ assert.deepEqual((await w.call('efe','resolveInvite',{inviteCode:typed})).group,{id:groupId,name:'Grup',description:'Gizli açıklama',access:'private',memberCount:1,days:noDays})
+ assert.equal((await w.call('efe','join',{groupId:other,nickname:'efe',inviteCode:code})).error,'invite_invalid')
+ assert.equal((await w.call('efe','join',{groupId,nickname:'efe',inviteCode:typed})).status,'member')
+ assert.equal((await w.call('efe','invite',{groupId})).http,403)
+ const renewed=(await w.call('ada','invite',{groupId,renew:true})).code
+ assert.notEqual(renewed,code)
+ assert.equal((await w.call('cem','resolveInvite',{inviteCode:code})).error,'invite_invalid')
+ for(let i=0;i<7;i++)assert.equal((await w.call('cem','resolveInvite',{inviteCode:'YANLIS'+i})).error,'invite_invalid')
+ assert.equal((await w.call('cem','join',{groupId,nickname:'cem',inviteCode:renewed})).error,'invite_limited')
+ w.DB.prepare('UPDATE group_invite_attempts SET window_start=window_start-901').run()
+ assert.equal((await w.call('cem','join',{groupId,nickname:'cem',inviteCode:renewed})).status,'member')
+})
+test('Grup yetkileri rol sırasına uyar, kuruculuk kabulle geçer',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('ada')
+ await w.join(groupId,'efe','cem','bora')
+ const id=async name=>(await w.member(groupId,name,'ada')).memberId
+ const [ada,efe,cem,bora]=[await id('ada'),await id('efe'),await id('cem'),await id('bora')]
+ const http=async(uid,action,payload={})=>(await w.call(uid,action,{groupId,...payload})).http
+ assert.equal(await http('efe','setRole',{memberId:efe,role:'admin'}),403)
+ assert.equal(await http('ada','setRole',{memberId:efe,role:'founder'}),400)
+ assert.equal(await http('ada','setRole',{memberId:efe,role:'admin'}),200)
+ assert.equal(await http('ada','setRole',{memberId:cem,role:'admin'}),200)
+ for(const [action,payload] of Object.entries({updateGroup:{name:'Y',access:'open'},setRole:{memberId:bora,role:'admin'},transferOffer:{memberId:efe},transferCancel:{},deleteGroup:{}}))assert.equal(await http('efe',action,payload),403,action)
+ assert.equal(await http('efe','kick',{memberId:ada}),403)
+ assert.equal(await http('efe','kick',{memberId:cem}),403)
+ assert.equal(await http('efe','kick',{memberId:efe}),403)
+ assert.equal(await http('bora','kick',{memberId:cem}),403)
+ assert.equal(await http('efe','kick',{memberId:bora}),200)
+ assert.equal((await w.call('ada','leave',{groupId})).error,'founder_must_transfer')
+ assert.equal(await http('ada','transferOffer',{memberId:cem}),200)
+ assert.deepEqual((await w.call('cem','get',{groupId})).transfer,{mine:true,offered:false})
+ assert.equal(await http('efe','transferAccept'),403)
+ assert.equal(await http('ada','transferCancel'),200)
+ assert.equal(await http('cem','transferAccept'),403)
+ await http('ada','transferOffer',{memberId:cem})
+ assert.equal(await http('cem','transferAccept'),200)
+ assert.deepEqual((await w.call('ada','get',{groupId})).members.map(row=>row.nickname+':'+row.role).sort(),['ada:member','cem:founder','efe:admin'])
+ assert.equal(await http('ada','leave'),200)
+ const update={name:'Yeni ad',description:'Yeni',access:'private'}
+ assert.equal(await http('cem','updateGroup',update),200)
+ assert.deepEqual((await w.call('efe','get',{groupId})).group,{id:groupId,...update,memberCount:2,days:noDays})
+ assert.equal(await http('efe','setNickname',{nickname:'Efe Can'}),200)
+ assert.equal((await w.member(groupId,'Efe Can','cem')).role,'admin')
+ const {socket}=await w.screen('efe',groupId)
+ assert.equal(await http('cem','deleteGroup'),200)
+ assert.deepEqual([socket.sent.at(-1).type,socket.code],['left',4003])
+ for(const table of ['groups','group_members','group_invites','group_announcements'])assert.equal(w.DB.prepare('SELECT COUNT(*) AS n FROM '+table).first().n,0,table)
+})
+test('Hesabı silinen kurucunun grubu yaşar; tek başınaysa kapanır ve kişisel kayıt kalmaz',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('ada'),alone=await w.group('ada')
+ await w.join(groupId,'cem','efe','bora')
+ const id=async name=>(await w.member(groupId,name,'efe')).memberId
+ const erase=async uid=>{
+  const cloud=async payload=>apiHandler(cloudRequest({format:'packed-v2',...payload},{},await w.token(uid)),w.env,{jwks:w.jwks})
+  assert.equal((await cloud({action:'save',revision:0,content:packRaw()})).status,200)
+  assert.deepEqual(await (await cloud({action:'remove',revision:1})).json(),{deleted:true})
+ }
+ const now=Date.now()
+ await w.credit('ada',[[now-hour,now]])
+ await w.call('ada','setRole',{groupId,memberId:await id('bora'),role:'admin'})
+ await w.call('ada','transferOffer',{groupId,memberId:await id('efe')})
+ await erase('ada')
+ const after=await w.call('efe','get',{groupId})
+ assert.deepEqual([after.me.role,after.group.memberCount,after.transfer],['founder',3,null])
+ assert.equal(w.DB.prepare('SELECT COUNT(*) AS n FROM groups WHERE id=?').bind(alone).first().n,0)
+ for(const table of ['group_members','social_daily','social_spans'])assert.equal(w.DB.prepare('SELECT COUNT(*) AS n FROM '+table+' WHERE account_id=?').bind(accountOf('ada')).first().n,0,table)
+ // Without an offer a manager follows, then the longest member.
+ await erase('efe')
+ assert.equal((await w.call('bora','get',{groupId})).me.role,'founder')
+ await erase('bora')
+ assert.equal((await w.call('cem','get',{groupId})).me.role,'founder')
+})
+test('Kronometre olayı odaya tek istekle ulaşır, çalışan süre veritabanına yazılmaz',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-23T09:00:00Z')})
+ const w=await groupWorld(t),groupId=await w.group('ada'),second=await w.group('ada')
+ await w.join(groupId,'efe')
+ const {socket}=await w.screen('efe',groupId),{memberId}=await w.member(groupId,'ada')
+ const event=(status,elapsed)=>w.call('ada','timer',{status,elapsed,lesson:3,now:Date.now()})
+ w.log.length=0;for(const id of [groupId,second])w.roomOf(id).calls.length=0
+ assert.deepEqual(await event('studying',5000),{groups:2,credit:null,http:200})
+ assert.equal(w.log.some(sql=>/^(INSERT|UPDATE|DELETE)/.test(sql)),false)
+ assert.deepEqual([w.roomOf(groupId).calls,w.roomOf(second).calls],[['/presence'],['/presence']])
+ assert.deepEqual(socket.sent.at(-1),{type:'presence',member:memberId,status:'studying',elapsed:5000,lesson:3,updatedAt:Date.now(),who:['ada','founder',0,0,0]})
+ t.mock.timers.tick(60000)
+ const seen=await w.member(groupId,'ada','efe')
+ assert.deepEqual([seen.status,seen.live,seen.totals],['studying',{elapsed:65000,lesson:3},[0,0,0]])
+ assert.equal((await w.call('efe','list')).groups[0].studyingCount,1)
+ const room=await w.call('efe','get',{groupId})
+ assert.deepEqual([room.studyingCount,room.members.filter(row=>row.live).map(row=>row.memberId)],[1,[memberId]])
+ const {groups:[card]}=await w.call('efe','list')
+ assert.deepEqual([card.studyingCount,card.studying,card.liveMs],[1,[[memberId,65000]],65000])
+ await event('break',65000);t.mock.timers.tick(60000)
+ assert.deepEqual((await w.member(groupId,'ada','efe')).live,{elapsed:65000,lesson:3})
+ assert.equal((await w.call('efe','list')).groups[0].studyingCount,0)
+ // An app that never came back is not shown as studying for ever.
+ await event('studying',65000);t.mock.timers.tick(4*hour+1)
+ assert.equal((await w.member(groupId,'ada','efe')).status,'idle')
+ assert.equal((await w.call('ada','timer',{status:'uçuyor'})).http,400)
+ // Starting a session opens the group screen with the same request.
+ const opened=await w.call('ada','timer',{status:'studying',elapsed:0,open:groupId})
+ assert.deepEqual([opened.groups,opened.room.group.id,opened.room.me.memberId,opened.room.members.find(row=>row.memberId===memberId).status],[2,groupId,memberId,'studying'])
+ // A device that does not know a group of its own yet gets the one joined last.
+ for(const open of ['any',crypto.randomUUID()])assert.equal((await w.call('efe','timer',{status:'studying',elapsed:0,open})).room.group.id,groupId)
+ assert.equal((await w.call('cem','timer',{status:'studying',elapsed:0,open:groupId})).room,undefined)
+})
+test('Biten süre hesap başına bir kez sayılır, ileri tarihli ve uydurma süre eklenmez',async t=>{
+ const now=Date.parse('2026-12-23T17:00:00Z')
+ t.mock.timers.enable({apis:['Date'],now})
+ const w=await groupWorld(t),groupId=await w.group('ada'),today=async()=>(await w.member(groupId,'ada')).totals[0]
+ assert.equal(await w.credit('ada',[[now-2*hour,now-hour]]),'credited')
+ assert.equal(await w.credit('ada',[[now-2*hour,now-hour]]),'duplicate')
+ assert.equal(await today(),hour)
+ // A second device overlapping the first: only the new minutes count.
+ assert.equal(await w.credit('ada',[[now-3*hour,now-hour/2]]),'credited')
+ assert.equal(await today(),2.5*hour)
+ const same=[[now-5*hour,now-4*hour]]
+ assert.deepEqual((await Promise.all([1,2,3].map(()=>w.credit('ada',same)))).sort(),['credited','duplicate','duplicate'])
+ assert.equal(await today(),3.5*hour)
+ for(const parts of [[],'x',[[now,now-1]],[[now-hour,now+3*60000]],[[now-13*hour,now]],[[now-8*24*hour,now-8*24*hour+hour]],[[now-hour,now],[now-3*hour,now-2*hour]],[['a',1]],Array(101).fill([now-hour,now])])
+  assert.equal(await w.credit('ada',parts),'rejected')
+ assert.equal(await w.credit('ada',null,{credit:{parts:[[now-hour,now]],lesson:'<b>'}}),'rejected')
+ // Three forged sessions of twelve hours cannot exceed the real day.
+ for(let i=0;i<3;i++)await w.credit('ada',[[now-12*hour,now]])
+ assert.equal(await today(),12*hour)
+ // A device clock that runs ten minutes fast is corrected.
+ t.mock.timers.setTime(now+24*hour)
+ const ahead=Date.now()+600000
+ assert.equal(await w.credit('ada',[[ahead-hour,ahead]],{now:ahead}),'credited')
+ assert.equal(await today(),hour)
+ assert.equal(w.DB.prepare('SELECT MAX(ended_at) AS last FROM social_spans').first().last,Date.now())
+ // The hours of a session are kept for 35 days, long enough for the month on a member's page.
+ t.mock.timers.setTime(now+37*24*hour)
+ await w.credit('ada',[[Date.now()-hour,Date.now()]])
+ assert.equal(w.DB.prepare('SELECT COUNT(*) AS n FROM social_spans').first().n,1)
+})
+test('Geçmişten silinen oturum gruptan da düşer, geç gelen kopyası geri getirmez',async t=>{
+ const now=Date.parse('2026-12-23T17:00:00Z')
+ t.mock.timers.enable({apis:['Date'],now})
+ const w=await groupWorld(t),groupId=await w.group('ada'),night=[[now-10*hour,now-6*hour],[now-5*hour,now-hour]]
+ const remove=(parts,lesson=4)=>w.credit('ada',null,{credit:{lesson,parts,remove:true}}),room=()=>w.call('ada','get',{groupId})
+ const {socket}=await w.screen('ada',groupId)
+ assert.equal(await w.credit('ada',[[now-6*hour,now-5*hour]],{credit:{lesson:7,parts:[[now-6*hour,now-5*hour]]}}),'credited')
+ assert.equal(await w.credit('ada',night),'credited')
+ assert.equal((await room()).group.days[6],9*hour)
+ // Two devices delete it together; the hour studied in between belongs to another session.
+ assert.deepEqual((await Promise.all([remove(night),remove(night)])).sort(),['duplicate','removed'])
+ const told=socket.sent.findLast(message=>message.totals)
+ assert.deepEqual(told.totals,[hour,hour,hour])
+ const {group,members:[mine]}=await room()
+ assert.equal(group.days[6],hour)
+ assert.deepEqual([mine.totals,(await w.call('ada','memberProfile',{groupId,memberId:mine.memberId,...lastDays()})).days.map(row=>row.subjects)],[[hour,hour,hour],[{4:0,7:hour}]])
+ assert.equal(await w.credit('ada',night),'duplicate')
+ assert.equal((await w.member(groupId,'ada')).totals[0],hour)
+ assert.equal(await remove([[now-8*24*hour,now-8*24*hour+hour]]),'rejected')
+})
+test('Gün Türkiye saatiyle 06.00’da değişir, dönemler kayar; katılmadan önceki günler gruba yazılmaz',async t=>{
+ const morning=Date.parse('2026-12-28T03:00:00Z')
+ t.mock.timers.enable({apis:['Date'],now:morning-30*60000})
+ const w=await groupWorld(t),groupId=await w.group('ada')
+ assert.equal(await w.credit('ada',[[morning-2*hour,morning-hour]]),'credited')
+ // The session runs into the next day; the last 7 and 30 days keep both.
+ t.mock.timers.setTime(morning+90*60000)
+ assert.equal(await w.credit('ada',[[morning-30*60000,morning+hour]],{credit:{lesson:7,parts:[[morning-30*60000,morning+hour]]}}),'credited')
+ assert.deepEqual(w.DB.prepare('SELECT day,ms FROM social_daily ORDER BY day').all().results.map(row=>[row.day,row.ms]),[['2026-12-27',1.5*hour],['2026-12-28',hour]])
+ const mine=await w.member(groupId,'ada')
+ assert.deepEqual(mine.totals,[hour,2.5*hour,2.5*hour])
+ const profile=await w.call('ada','memberProfile',{groupId,memberId:mine.memberId,...lastDays()})
+ // A member's page gets every day with its lessons and the hours behind them.
+ assert.deepEqual(profile.days,[{day:'2026-12-27',ms:1.5*hour,subjects:{4:hour,7:hour/2}},{day:'2026-12-28',ms:hour,subjects:{7:hour}}])
+ assert.deepEqual(profile.sessions,[[[morning-2*hour,morning-hour,4]],[[morning-30*60000,morning+hour,7]]])
+ // One day alone cuts the session at six; more than a month or no dates are refused.
+ const part=(from,to)=>w.call('ada','memberProfile',{groupId,memberId:mine.memberId,from,to})
+ assert.deepEqual((await part('2026-12-28','2026-12-28')).sessions,[[[morning,morning+hour,7]]])
+ for(const range of [['2026-11-01','2026-12-28'],['2026-12-28','2026-12-27'],['dün','bugün'],[]])assert.equal((await part(...range)).http,400,range.join())
+ const later=await w.group('efe')
+ await w.join(later,'ada')
+ assert.deepEqual((await w.member(later,'ada')).totals,[hour,hour,hour])
+ assert.deepEqual([(await w.call('ada','get',{groupId})).group.days.slice(5),(await w.call('ada','get',{groupId:later})).group.days.slice(5)],[[1.5*hour,hour],[0,hour]])
+ // The days leave the last 7 one by one and the last 30 later.
+ t.mock.timers.setTime(Date.parse('2027-01-03T09:00:00Z'))
+ assert.deepEqual((await w.member(groupId,'ada')).totals,[0,hour,2.5*hour])
+ assert.deepEqual((await w.call('ada','get',{groupId})).group.days,[hour,0,0,0,0,0,0])
+ t.mock.timers.setTime(Date.parse('2027-01-28T09:00:00Z'))
+ assert.deepEqual((await w.member(groupId,'ada')).totals,[0,0,0])
+})
+test('Grubun son 7 günü üyelerinin süresidir: katılan getirir, ayrılan götürür, gece eskisi düşer',async t=>{
+ const now=Date.parse('2026-12-23T09:00:00Z')
+ t.mock.timers.enable({apis:['Date'],now})
+ const w=await groupWorld(t),groupId=await w.group('ada')
+ const study=(uid,hours,end=Date.now())=>w.credit(uid,[[end-hours*hour,end]])
+ // The cover, the page, the order of Discover and the ranking must always agree.
+ const total=async()=>{
+  const {group,members}=await w.call('ada','get',{groupId,limit:500}),card=(await w.call('cem','discover')).groups.find(row=>row.id===groupId)
+  const ms=group.days.reduce((a,b)=>a+b)
+  assert.deepEqual(card.days,group.days)
+  assert.equal(w.DB.prepare('SELECT week_ms FROM groups WHERE id=?').bind(groupId).first().week_ms,ms)
+  assert.equal(members.reduce((sum,row)=>sum+row.totals[1],0),ms)
+  return ms/hour
+ }
+ await study('ada',2)
+ await study('efe',1);await w.join(groupId,'efe')
+ assert.equal(await total(),2,'gruba girmeden önce hiç grubu olmayan hesabın süresi sayılmaz')
+ await study('efe',3)
+ assert.equal(await total(),5)
+ // A session that arrives a day late lands on its own day.
+ await study('ada',1,now-24*hour)
+ assert.equal(await total(),5,'katılmadan önceki gün')
+ t.mock.timers.setTime(now+24*hour)
+ await study('ada',1);await study('efe',1,now)
+ assert.equal(await total(),6)
+ // Someone who already studied today in another group brings that day along.
+ const other=await w.group('bora');await study('bora',4);await w.join(groupId,'bora')
+ assert.equal(await total(),10)
+ const id=async name=>(await w.member(groupId,name,'ada')).memberId
+ assert.equal((await w.call('efe','leave',{groupId})).http,200)
+ assert.equal(await total(),7)
+ assert.equal((await w.call('ada','kick',{groupId,memberId:await id('bora')})).http,200)
+ assert.equal(await total(),3)
+ assert.equal((await w.call('bora','get',{groupId:other})).group.days[6],4*hour)
+ // Seven days later only the second day is left, then nothing.
+ t.mock.timers.setTime(now+7*24*hour)
+ assert.equal(await total(),1)
+ t.mock.timers.setTime(now+30*24*hour)
+ assert.equal(await total(),0)
+ assert.equal(w.DB.prepare('SELECT days FROM groups WHERE id=?').bind(groupId).first().days,'{}')
+})
+test('Eski önizleme veritabanı yeni sürüme geçer, var olan süreler gruba yazılır',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('ada'),now=Date.now()
+ await w.credit('ada',[[now-hour,now]])
+ const {days}=(await w.call('ada','get',{groupId})).group
+ w.DB.prepare('DROP INDEX groups_week').run()
+ for(const column of ['days','week_ms'])w.DB.prepare('ALTER TABLE groups DROP COLUMN '+column).run()
+ w.DB.prepare("DELETE FROM groups_schema_meta WHERE epoch='groups-v13'").run()
+ w.DB.prepare('CREATE INDEX groups_member_count ON groups(member_count, id)').run()
+ const env={...w.env,DB:{...w.env.DB}},response=await apiHandler(new Request(host+'/api/groups',{method:'POST',headers:{Authorization:'Bearer '+await w.token('ada'),'content-type':'application/json'},body:JSON.stringify({action:'get',groupId})}),env,{jwks:w.jwks})
+ assert.deepEqual((await response.json()).group.days,days)
+ assert.equal(w.DB.prepare('SELECT week_ms FROM groups').first().week_ms,hour)
+ assert.equal(w.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name='groups_member_count'").first().n,0)
+})
+test('Üye olmayan açık grubun içini görür, özel grubun yalnız kapağını; yönetim bilgisi üyelerde kalır',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('ada',{access:'approval'}),secret=await w.group('ada',{access:'private'})
+ await w.credit('ada',[[Date.now()-1000,Date.now()]])
+ await w.call('ada','announceSet',{groupId,body:'Yalnız üyelere'})
+ await w.call('cem','join',{groupId,nickname:'Cem'})
+ const seen=await w.call('efe','get',{groupId}),[ada]=seen.members
+ assert.deepEqual([seen.me,seen.members.length,ada.nickname,ada.totals],[{memberId:null,role:null,asked:false},1,'ada',[1000,1000,1000]])
+ assert.deepEqual([seen.announcements,seen.requests,seen.transfer],[[],[],null])
+ assert.equal((await w.call('cem','get',{groupId})).me.asked,true)
+ assert.deepEqual((await w.call('efe','memberProfile',{groupId,memberId:ada.memberId,...lastDays()})).days[0].ms,1000)
+ assert.equal((await w.screen('efe',groupId)).status,101)
+ assert.equal((await w.call('efe','report',{groupId,kind:'member',memberId:ada.memberId,reason:'x'})).http,200)
+ const inside=(await w.call('ada','get',{groupId:secret})).me.memberId
+ for(const [action,payload] of Object.entries({get:{},memberProfile:{memberId:inside,...lastDays()},report:{kind:'member',memberId:inside,reason:'x'}}))assert.equal((await w.call('efe',action,{groupId:secret,...payload})).http,403,action)
+ assert.equal((await w.screen('efe',secret)).status,403)
+ assert.equal((await w.call('efe','discover')).groups.find(row=>row.id===secret).days[6],1000)
+ // A visitor blocked by a member does not see that member.
+ const shared=await w.group('efe');await w.join(shared,'ada')
+ await w.call('ada','block',{groupId:shared,memberId:(await w.member(shared,'efe')).memberId})
+ assert.equal((await w.call('efe','get',{groupId})).members[0].blocked,true)
+ assert.equal((await w.call('efe','memberProfile',{groupId,memberId:ada.memberId,...lastDays()})).http,403)
+})
+test('Sıralama hazır okunur; istek başına sorgu üye sayısıyla artmaz',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-23T09:00:00Z')})
+ const w=await groupWorld(t),small=await w.group('efe'),groupId=await w.group('ada')
+ const day=n=>'2026-12-'+String(n).padStart(2,'0')
+ for(let i=1;i<=120;i++){
+  w.DB.prepare("INSERT INTO group_members(group_id,account_id,member_id,role,joined,nickname) VALUES(?,?,?,'member',0,?)").bind(groupId,'kişi-'+i,crypto.randomUUID(),'Üye '+i).run()
+  for(const [n,ms] of [[23,i*60000],[21,(121-i)*300000],[2,hour]])w.DB.prepare('INSERT INTO social_daily(account_id,day,ms) VALUES(?,?,?)').bind('kişi-'+i,day(n),ms).run()
+ }
+ const cost=async run=>{w.log.length=0;await run();return w.log.length}
+ let room=await w.call('ada','get',{groupId})
+ assert.deepEqual([room.total,room.members.length,room.members[0].nickname,room.members[0].rank],[121,51,'Üye 120',1])
+ assert.deepEqual([room.members.at(-1).nickname,room.members.at(-1).rank],['ada',121])
+ w.log.length=0
+ room=await w.call('ada','get',{groupId,period:'week'})
+ assert.equal(room.members[0].nickname,'Üye 1')
+ assert.equal(w.log.some(sql=>/social_daily/.test(sql)),false)
+ assert.equal((await w.call('ada','get',{groupId,period:'month',limit:500})).members.length,121)
+ await w.call('efe','get',{groupId:small})
+ const now=Date.now(),finish=(uid,offset)=>()=>w.credit(uid,[[now-offset-1000,now-offset]])
+ assert.equal(await cost(()=>w.call('ada','get',{groupId})),await cost(()=>w.call('efe','get',{groupId:small})))
+ assert.equal(await cost(finish('ada',5000)),await cost(finish('efe',5000)))
+ // The finished session is already in the ready ranking; a new day reads the ranking once.
+ w.log.length=0
+ assert.deepEqual((await w.call('ada','get',{groupId})).members.at(-1).totals,[1000,1000,1000])
+ t.mock.timers.tick(19*hour)
+ room=await w.call('ada','get',{groupId,limit:500})
+ assert.deepEqual(room.members.find(row=>row.nickname==='ada').totals,[0,1000,1000])
+ assert.deepEqual(room.members.find(row=>row.nickname==='Üye 120').totals,[0,120*60000+300000,120*60000+300000+hour])
+ await w.call('ada','get',{groupId})
+ assert.equal(w.log.filter(sql=>/social_daily/.test(sql)).length,1)
+})
+test('Söz yalnız çalışan üyeye gider, dakikada bir gönderilir ve hiçbir yere yazılmaz',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-23T09:00:00Z')})
+ const w=await groupWorld(t),groupId=await w.group('ada');await w.join(groupId,'efe')
+ const {socket}=await w.screen('efe',groupId),ada=await w.member(groupId,'ada'),efe=await w.member(groupId,'efe')
+ const cheer=(uid,memberId,kind=0)=>w.call(uid,'cheer',{groupId,memberId,kind}).then(answer=>answer.http)
+ assert.equal(await cheer('ada',efe.memberId),429)
+ await w.call('efe','timer',{status:'studying',elapsed:0,lesson:3,now:Date.now()})
+ w.log.length=0
+ assert.equal(await cheer('ada',efe.memberId,1),200)
+ assert.deepEqual(socket.sent.at(-1),{type:'cheer',from:ada.memberId,to:efe.memberId,kind:1})
+ assert.equal(w.log.some(sql=>/^(INSERT|UPDATE|DELETE)/.test(sql)),false)
+ t.mock.timers.tick(59000);assert.equal(await cheer('ada',efe.memberId),429)
+ t.mock.timers.tick(1000);assert.equal(await cheer('ada',efe.memberId),200)
+ assert.equal(await cheer('ada',efe.memberId,2),400)
+ // The room may sleep in between; the sender's open screen still remembers.
+ await w.screen('ada',groupId);t.mock.timers.tick(60000);assert.equal(await cheer('ada',efe.memberId),200)
+ const room=w.roomOf(groupId);room.object=new GroupRoom(room.ctx,{})
+ assert.equal(await cheer('ada',efe.memberId),429)
+ t.mock.timers.tick(60000);assert.equal(await cheer('ada',efe.memberId),200)
+ assert.deepEqual([await cheer('efe',efe.memberId),await cheer('ada',efe.memberId,'<b>'),await cheer('yabancı',efe.memberId)],[400,400,403])
+})
+test('Engellenen üyeler birbirini görmez, engel kalkınca yeniden görür',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('ada')
+ await w.join(groupId,'efe','cem')
+ const [ada,efe]=[(await w.member(groupId,'ada')).memberId,(await w.member(groupId,'efe')).memberId]
+ const open=(await w.screen('efe',groupId)).socket
+ assert.equal((await w.call('ada','block',{groupId,memberId:efe})).http,200)
+ assert.equal(open.code,4002)
+ const seenBy=async(uid,memberId)=>(await w.call(uid,'get',{groupId})).members.find(row=>row.memberId===memberId)
+ assert.deepEqual(await seenBy('ada',efe),{memberId:efe,blocked:true,blockedByMe:true,rank:3})
+ assert.deepEqual(await seenBy('efe',ada),{memberId:ada,blocked:true,blockedByMe:false,rank:3})
+ assert.equal((await seenBy('cem',ada)).nickname,'ada')
+ for(const [uid,memberId] of [['ada',efe],['efe',ada]])assert.equal((await w.call(uid,'memberProfile',{groupId,memberId,...lastDays()})).http,403)
+ const [blocked,free]=[(await w.screen('efe',groupId)).socket,(await w.screen('cem',groupId)).socket]
+ await w.call('ada','timer',{status:'studying',elapsed:0,now:Date.now()})
+ assert.deepEqual([blocked.sent.some(m=>m.type==='presence'),free.sent.some(m=>m.type==='presence')],[false,true])
+ assert.equal((await w.call('efe','unblock',{groupId,memberId:ada})).http,200)
+ assert.equal((await seenBy('ada',efe)).blocked,true)
+ assert.equal((await w.call('ada','unblock',{groupId,memberId:efe})).http,200)
+ assert.equal((await seenBy('efe',ada)).nickname,'ada')
+})
+test('Keşfet son 7 günün süresine göre sıralanır, Türkçe harfe ve büyük harfe takılmaz',async t=>{
+ const w=await groupWorld(t),crowded=await w.group('ada',{name:'İstanbul Şafağı',description:'Erken kalkanlar'}),secret=await w.group('ada',{name:'Gizli Çalışma',access:'private',description:'Görünmemeli'})
+ for(let i=1;i<=22;i++)await w.group('kurucu-'+i,{name:'Sıradan '+i,access:'approval'})
+ await w.join(crowded,'efe')
+ const quiet=await w.group('dila',{name:'Az Kişi Çok Çalışma'})
+ await w.credit('dila',[[Date.now()-5000,Date.now()]])
+ const find=async(q,page=1)=>w.call('cem','discover',{q,page}),names=async q=>(await find(q)).groups.map(row=>row.name)
+ const first=await find('')
+ assert.deepEqual([first.groups[0].id,first.groups[0].days,first.groups.length,first.hasMore],[quiet,[0,0,0,0,0,0,5000],20,true])
+ // Equal times are ordered by member count.
+ assert.deepEqual([first.groups[1].name,first.groups[1].memberCount],['İstanbul Şafağı',2])
+ const rest=await find('',2)
+ assert.deepEqual([rest.groups.length,rest.hasMore],[5,false])
+ assert.equal(new Set([...first.groups,...rest.groups].map(row=>row.id)).size,25)
+ for(const q of ['istanbul','ISTANBUL','safagi','İSTANBUL ŞAFAĞI'])assert.deepEqual(await names(q),['İstanbul Şafağı'],q)
+ assert.deepEqual(await names('GİZLİ calisma'),['Gizli Çalışma'])
+ for(const q of ['%','_',"'"])assert.deepEqual(await names(q),[],q)
+ const hidden=(await find('gizli')).groups[0]
+ assert.deepEqual(hidden,{id:secret,name:'Gizli Çalışma',description:'',access:'private',memberCount:1,days:noDays})
+})
+test('Duyuruları yöneticiler yazar; bildirimler sınırlıdır ve yalnız inceleme yetkilisine açılır',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('ada')
+ w.env.ODAK_GROUP_REVIEWERS=accountOf('yetkili')
+ await w.join(groupId,'efe')
+ const say=(uid,body,id)=>w.call(uid,'announceSet',{groupId,body,id}),news=async()=>(await w.call('efe','get',{groupId})).announcements
+ assert.equal((await say('efe','Merhaba')).http,403)
+ for(const body of ['',' \u200b ','x'.repeat(281)])assert.equal((await say('ada',body)).http,400)
+ assert.equal((await say('ada','<b>Pazar</b> deneme')).http,200)
+ const [post]=await news()
+ assert.deepEqual(Object.keys(post).sort(),['body','created','id'])
+ assert.equal((await say('ada','Cumartesi deneme',post.id)).http,200)
+ assert.deepEqual((await news()).map(row=>row.body),['Cumartesi deneme'])
+ for(let i=0;i<7;i++)await say('ada','Duyuru '+i)
+ assert.equal((await say('ada','Dokuzuncu')).error,'announce_limit')
+ assert.equal((await w.call('efe','announceDelete',{groupId,id:post.id})).http,403)
+ assert.equal((await w.call('ada','announceDelete',{groupId,id:post.id})).http,200)
+ assert.equal((await news()).length,7)
+ const report=(uid,payload)=>w.call(uid,'report',{groupId,reason:'Uygunsuz',...payload}),{memberId}=await w.member(groupId,'ada')
+ assert.equal((await report('efe',{kind:'member',memberId})).http,200)
+ assert.equal((await report('efe',{kind:'member',memberId})).http,200)
+ assert.equal((await report('ada',{kind:'member',memberId})).http,400)
+ assert.equal((await report('efe',{kind:'announcement',announcementId:crypto.randomUUID()})).http,404)
+ assert.equal((await w.call('ada','reportList')).http,403)
+ const {reports}=await w.call('yetkili','reportList')
+ assert.deepEqual(reports.map(row=>[row.kind,row.targetId,row.status]),[['member',memberId,'open']])
+ assert.doesNotMatch(JSON.stringify(reports),/account|reporter|[0-9a-f]{64}/)
+ assert.equal((await w.call('ada','reportReview',{id:reports[0].id,status:'closed'})).http,403)
+ assert.equal((await w.call('yetkili','reportReview',{id:reports[0].id,status:'closed'})).http,200)
+ for(let i=0;i<6;i++)await report('efe',{kind:'group'})
+ assert.equal((await report('efe',{kind:'group'})).error,'report_limited')
+ // Closed reports are deleted after ninety days.
+ w.DB.prepare("UPDATE group_reports SET created=created-91*86400 WHERE target_kind='member'").run()
+ await report('ada',{kind:'group'})
+ assert.equal(w.DB.prepare("SELECT COUNT(*) AS n FROM group_reports WHERE target_kind='member'").first().n,0)
+})
+test('Canlı grup bağlantısı kimlik ister, çıkarılan üyeyi hemen ayırır',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('ada')
+ await w.join(groupId,'efe')
+ assert.equal((await w.screen('ada',groupId,'https://elsewhere.test')).status,403)
+ assert.equal((await w.screen('',groupId)).status,401)
+ assert.equal((await w.screen('ada',crypto.randomUUID())).status,403)
+ assert.equal((await w.screen('ada','1')).status,400)
+ const [ada,efe]=[(await w.screen('ada',groupId)).socket,(await w.screen('efe',groupId)).socket]
+ const {version}=await w.call('ada','get',{groupId})
+ assert.equal((await w.screen('ada',groupId)).socket.sent[0].version,version)
+ const count=ada.sent.length
+ await w.call('ada','announceSet',{groupId,body:'Merhaba'})
+ assert.deepEqual([efe.sent.at(-1),ada.sent.length],[{type:'changed'},count])
+ await w.call('ada','kick',{groupId,memberId:(await w.member(groupId,'efe')).memberId})
+ assert.deepEqual([efe.sent.at(-1),efe.code],[{type:'left'},4003])
+ assert.deepEqual(ada.sent.at(-1),{type:'changed'})
+ for(let i=0;i<6;i++)assert.equal((await w.screen('ada',groupId)).status,101)
+ assert.equal((await w.screen('ada',groupId)).status,429)
+ w.env.GROUPS=undefined
+ assert.equal((await w.screen('ada',groupId)).status,503)
+ assert.equal((await w.call('ada','get',{groupId})).members[0].nickname,'ada')
+})
+test('Grup odası uykudan aynı durumla döner, eski olayı ve bayat sıralamayı kabul etmez',async()=>{
+ const ctx=roomContext(),room=new GroupRoom(ctx,{}),now=Date.now(),starts=['2026-12-23','2026-12-17','2026-11-24']
+ const [ada,efe]=['1','2'].map(n=>'00000000-0000-4000-8000-00000000000'+n)
+ const post=async(path,body,target=room)=>(await target.fetch(new Request(host+path,{method:'POST',body:JSON.stringify(body)}))).status
+ const live=async(target=room)=>(await target.fetch(new Request(host+'/live?board=1'))).json()
+ assert.equal(await (await room.fetch(new Request(host+'/health'))).text(),'odak-groups-v1')
+ assert.equal((await roomWorker.fetch(new Request(host+'/subscribe'),{})).status,404)
+ const {version}=await live()
+ assert.equal(await post('/presence',{member:ada,status:'studying',elapsed:1000,lesson:2,updatedAt:now}),204)
+ assert.equal(await post('/presence',{member:ada,status:'idle',elapsed:0,updatedAt:now-1}),204)
+ assert.equal((await live()).presence[ada].status,'studying')
+ // A ranking read before that event is refused, a current one is kept.
+ const members={[ada]:['Ada','founder',10,20,30],[efe]:['Efe','member',5,5,5]}
+ assert.equal(await post('/board',{version,starts:[...starts],members}),409)
+ assert.equal(await post('/board',{version:(await live()).version,starts:[...starts],members}),204)
+ await post('/presence',{member:ada,status:'break',elapsed:9000,lesson:2,updatedAt:now+1})
+ const woken=new GroupRoom(ctx,{}),state=await live(woken)
+ assert.deepEqual([state.presence[ada].status,state.presence[ada].elapsed,state.board.members[efe]],['break',9000,members[efe]])
+ assert.notEqual(state.version,version)
+ // A finished session is added to the ranking; the first one of a new day drops yesterday's copy.
+ await post('/presence',{member:ada,status:'idle',elapsed:0,updatedAt:now+2,starts,totals:[17,27,37]},woken)
+ assert.deepEqual((await live(woken)).board.members,{[ada]:['Ada','founder',17,27,37],[efe]:['Efe','member',5,5,5]})
+ await post('/presence',{member:efe,status:'idle',elapsed:0,updatedAt:now+3,starts:['2026-12-24','2026-12-18','2026-11-25'],totals:[1,6,6]},woken)
+ assert.deepEqual([(await live(woken)).board,(await live(new GroupRoom(ctx,{}))).board],[null,null])
+ const expired=new RoomSocket(),reader=new RoomSocket()
+ expired.attachment={member:efe,expires:now/1000-1};reader.attachment={member:efe,expires:now/1000+60}
+ ctx.acceptWebSocket(expired,[efe]);ctx.acceptWebSocket(reader,[efe])
+ await post('/changed',{},woken)
+ assert.deepEqual([expired.code,expired.sent.length,reader.sent],[4001,0,[{type:'changed'}]])
+ await woken.webSocketMessage(reader,'merhaba')
+ assert.equal(reader.code,1008)
+ // In a crowded room one change does not make every open screen fetch again.
+ const crowd=Array.from({length:51},()=>Object.assign(new RoomSocket(),{attachment:{member:efe,expires:now/1000+60}}))
+ for(const socket of crowd)ctx.acceptWebSocket(socket,[efe])
+ await post('/changed',{},woken)
+ assert.equal(crowd.some(socket=>socket.sent.length),false)
+ assert.equal(await post('/presence',{member:'x',status:'idle'},woken),400)
+ const config=readFileSync(new URL('./groups/wrangler.jsonc',import.meta.url),'utf8')
+ assert.match(config,/new_sqlite_classes/);assert.doesNotMatch(config,/odak-yks-db|odak-realtime/)
+})
+// The 31 study days up to today, the most a member's page asks for.
+function lastDays(){const iso=ms=>new Date(ms-3*3600000).toISOString().slice(0,10);return {from:iso(Date.now()-30*86400000),to:iso(Date.now())}}
+async function groupClient(t,{w,...options}={}){
+ w??=await groupWorld(t)
+ const sent=[],c=await client(t,{server:{env:w.env,jwks:w.jwks,tokenA:await w.token('uid-student-a'),tokenB:await w.token('uid-student-b')},...options})
+ let fail=false
+ c.setFetch(async(path,init)=>{
+  if(path==='/api/groups')sent.push(JSON.parse(init.body))
+  return fail?new Response('{}',{status:503}):apiHandler(new Request(host+path,init),w.env,{jwks:w.jwks})
+ })
+ c.run('save=()=>{};render=()=>{};db=seed();workspaceUid="uid-student-a"')
+ return Object.assign(c,{w,sent,failServer(value){fail=value},settle:()=>c.run('groupLive.chain')})
+}
+test('Çalışan kronometre sayfa yenilenince sıfırlanmaz',async t=>{
+ const a=await client(t),b=await client(t)
+ a.run('db=seed();db.timer.parts=[[Date.now()-7200000,Date.now()-5400000,3]];db.timer.start=Date.now()-3600000;db.timer.s=3')
+ b.run('db='+a.run('JSON.stringify(db)'))
+ const ms=b.run('sum(capture().map(row=>row.ms))')
+ assert.ok(ms>=5400000&&ms<5405000,String(ms))
+})
+test('Uygulama gruplar için yalnız kronometre olayında istek gönderir',async t=>{
+ const c=await groupClient(t),events=()=>c.sent.splice(0).map(body=>body.status)
+ // Without a group: one question a day, then silence.
+ c.run('act("start")');await c.settle()
+ assert.deepEqual(events(),['studying'])
+ c.run('act("start");act("start")');await c.settle()
+ assert.deepEqual(events(),[])
+ await c.w.group('uid-student-a',{nickname:'Ada'});c.run('rememberGroups(1);db.timer=zero()')
+ c.run('act("start")');await c.settle()
+ assert.deepEqual(events(),['studying'])
+ for(const {fn} of c.intervals)fn()
+ c.run('tickGroupRoom();syncGroupRoom();syncGroupRoom()');await c.settle()
+ assert.deepEqual(events(),[])
+ c.run('act("start")');await c.settle()
+ assert.deepEqual(events(),['break'])
+ // A session that runs for hours confirms itself once an hour, only while the app is used.
+ c.run('act("start")');await c.settle();events()
+ c.run('groupLive.sentAt-=3600001;syncGroupRoom();syncGroupRoom()');await c.settle()
+ assert.deepEqual(events(),['studying'])
+ assert.doesNotMatch(readFileSync(new URL('./groups.js',import.meta.url),'utf8'),/setInterval\((?!tickGroupRoom,1000\))/)
+})
+test('Biten oturum çevrimdışıyken ve sunucu hatasında sırada bekler, bir kez eklenir',async t=>{
+ const c=await groupClient(t),groupId=await c.w.group('uid-student-a',{nickname:'Ada'}),total=async()=>(await c.w.member(groupId,'Ada','uid-student-a')).totals[0]
+ const finish=async minutes=>{
+  c.run(`rememberGroups(1);queueGroupCredit('oturum-${minutes}',[[Date.now()-${minutes*60000},Date.now()-1000,4]],4);groupsPresenceChanged()`)
+  await c.settle()
+ }
+ c.navigator.onLine=false
+ await finish(2)
+ assert.equal(c.sent.length,0)
+ c.navigator.onLine=true;c.failServer(true)
+ await finish(5)
+ assert.equal(c.run('groupStore("groupCredits",[]).length'),2)
+ c.sent.length=0
+ c.run('syncGroupRoom()');await c.settle()
+ assert.equal(c.sent.length,0)
+ // A failed event is sent again after five minutes, together with what waits.
+ c.failServer(false)
+ c.run('groupLive.sentAt-=300001;syncGroupRoom()');await c.settle()
+ assert.deepEqual(c.sent.map(body=>body.credit.timerRun),['oturum-2','oturum-5'])
+ assert.equal(c.run('groupStore("groupCredits",[]).length'),0)
+ const day=await total()
+ assert.ok(day<=5*60000&&day>0,String(day))
+ c.run('syncGroupRoom()');await c.settle()
+ assert.equal(c.sent.length,2)
+ c.run('queueGroupCredit("uzun",[[Date.now()-13*3600000,Date.now(),4]],4);groupsPresenceChanged()');await c.settle()
+ assert.match(c.run("$('#msg').textContent"),/En fazla 12 saatlik/)
+})
+test('Başka cihazda gruba katılan kişinin bu cihazda bekleyen oturumu da eklenir',async t=>{
+ const c=await groupClient(t),finish=name=>{c.run(`queueGroupCredit('${name}',[[Date.now()-5000,Date.now()-1000]],4);groupsPresenceChanged()`);return c.settle()}
+ await finish('ilk')
+ assert.equal(c.sent.length,1)
+ assert.equal(c.run('waitingCredits()'),false)
+ await finish('ikinci')
+ assert.equal(c.sent.length,1)
+ const groupId=await c.w.group('uid-student-a',{nickname:'Ada'})
+ await c.run('loadHome()');await c.settle()
+ assert.deepEqual(c.sent.slice(1).map(body=>body.credit?.timerRun||body.action),['list','ikinci'])
+ assert.equal((await c.w.member(groupId,'Ada','uid-student-a')).totals[0],4000)
+ assert.equal(c.run('waitingCredits()'),false)
+})
+test('Geri tuşu gruptan geldiği listeye döner',async t=>{
+ const c=await groupClient(t),groupId=await c.w.group('uid-student-a',{nickname:'Ada'})
+ const step=state=>{c.run('history').state=state;for(const fn of c.events['window:popstate'])fn({state})},shown=()=>c.run('groupState.view+" "+groupState.id')
+ c.run("page='gruplar';location.hash='#gruplar'")
+ await c.run(`groupsAct('groups-view','discover')`)
+ await c.run(`openGroup('${groupId}')`)
+ assert.deepEqual([shown(),c.run('history.state.group')],['detail '+groupId,groupId])
+ step(null)
+ assert.equal(c.run('groupState.view'),'discover')
+ step({group:groupId})
+ assert.equal(shown(),'detail '+groupId)
+ // Steps between other pages are not the group page's business.
+ c.run("location.hash='#planlayici'");step(null)
+ assert.equal(shown(),'detail '+groupId)
+})
+test('Hesaptan çıkınca grup bilgisi ekranda, geçmişte ve gecikmiş yanıtta kalmaz',async t=>{
+ const c=await groupClient(t),groupId=await c.w.group('uid-student-a',{nickname:'Ada'}),left=()=>c.run('JSON.stringify([groupState.view,groupState.id,groupState.home,groupState.detail,groupState.discover,history.state])')
+ c.run("authScreen=()=>{};page='gruplar';location.hash='#gruplar'")
+ await c.run('loadHome()');await c.run(`openGroup('${groupId}')`)
+ assert.equal(c.run('groupState.detail.me.role+groupState.home.groups.length'),'founder1')
+ c.setFetch(async(path,init)=>{const answer=await apiHandler(new Request(host+path,init),c.w.env,{jwks:c.w.jwks});c.run('logout()');return answer})
+ await assert.rejects(c.run('loadHome()'),/auth/)
+ assert.equal(left(),'["home","",null,null,null,null]')
+})
+test('Uygulamada silinen kronometre oturumu grup toplamından da düşer',async t=>{
+ const c=await groupClient(t),groupId=await c.w.group('uid-student-a',{nickname:'Ada'}),total=async()=>(await c.w.member(groupId,'Ada','uid-student-a')).totals[0]
+ c.run(`rememberGroups(1);modal=(heading,html,submit)=>{submit({})};db.timer={s:19,start:0,parts:[[Date.now()-5000,Date.now()-3000,19],[Date.now()-2000,Date.now()-1000,19]]}
+  const run=timerIdentity(db.timer),parts=db.timer.parts;recordTimer(run,4);queueGroupCredit(run,parts,4);groupsPresenceChanged()`)
+ await c.settle()
+ assert.equal(await total(),3000)
+ for(const id of c.run('db.sessions.map(row=>row.id).join()').split(','))c.run(`act('del','session','${id}')`)
+ await c.settle()
+ assert.equal(await total(),0)
+ assert.equal(c.run('db.sessions.length+groupStore("groupCredits",[]).length'),0)
+ // Time added by hand never reached the ranking, so nothing is sent for it.
+ c.sent.length=0
+ c.run("db.sessions=[{id:'elle',d:now(),ms:60000,s:4}];act('del','session','elle')");await c.settle()
+ assert.equal(c.sent.length,0)
+})
+test('Grup sayfaları her durumu açıklar ve kullanıcı metnini kod olarak çalıştırmaz',async t=>{
+ const c=await groupClient(t),page=()=>c.run('renderGroupsPage()'),evil='<img src=x onerror=alert(1)>'
+ assert.match(page(),/aria-label="Yükleniyor"/)
+ c.run('groupState.home={groups:[],pending:[]}')
+ assert.match(page(),/Birlikte çalışın/);assert.match(page(),/Davet kodun mu var\?/)
+ const days='[0,0,0,0,0,3600000,5400000]',quiet=`days:${days},studying:[],studyingCount:0,liveMs:0,requests:0`
+ c.run(`groupState.homeAt=Date.now();groupState.home={groups:[{id:'g1',name:'${evil}',memberCount:1234,days:${days},studying:[['m2',1800000],['m3',900000]],studyingCount:2,liveMs:2700000,requests:3},{id:'g2',name:'İki',memberCount:1,${quiet}},{id:'g3',name:'Üç',memberCount:1,${quiet}}],pending:[{id:'g4',name:'Bekleyen',memberCount:9,days:${days}}]}`)
+ // A cover tells who studies now and what the group did in seven days, running sessions included.
+ assert.doesNotMatch(page(),/<img src=x/)
+ for(const text of [/2 kişi çalışıyor/,/1\.234 üye/,/aria-label="3 başvuru"/,/Onay bekleniyor/,/3 sa 15 dk<\/b><small>son 7 gün/,/2 sa 30 dk<\/b><small>son 7 gün/])assert.match(page(),text)
+ assert.match(page(),/En fazla üç gruba katılabilirsin/);assert.doesNotMatch(page(),/groups-create/)
+ c.run(`groupState.view='discover';groupState.discover={groups:[{id:'g1',name:'A',description:'${evil}',access:'open',memberCount:3,days:${days}},{id:'g4',name:'B',description:'',access:'approval',memberCount:2,days:${days}},{id:'g5',name:'C',description:'',access:'private',memberCount:1,days:${days}}],hasMore:true}`)
+ for(const text of [/Üyesin/,/Başvuruldu/,/Özel/,/<strong>2 sa 30 dk/,/groups-open:g4/,/groups-locked:g5/,/Daha fazla göster/])assert.match(page(),text)
+ assert.doesNotMatch(page(),/<img src=x/)
+ // Withdrawing an application clears the own list while Discover is on the screen.
+ c.run('var own=groupState.home;groupState.home=null');assert.match(page(),/aria-label="Yükleniyor"/);c.run('groupState.home=own')
+ c.run(`groupState.view='detail';groupState.id='g1';groupState.detail={group:{id:'g1',name:'${evil}',description:'${evil}',access:'open',memberCount:2,days:${days}},me:{memberId:'m1',role:'founder'},period:'day',total:2,studyingCount:1,
+  members:[{memberId:'m1',nickname:'${evil}',role:'founder',status:'idle',totals:[7200000,7200000,7200000],live:null,rank:1},{memberId:'m2',nickname:'Efe',role:'member',status:'studying',totals:[0,0,0],live:{elapsed:3723000,lesson:0,seen:monoNow()},rank:2}],
+  announcements:[{id:'a1',body:'${evil}',created:0}],requests:[{requestId:'r1',nickname:'${evil}'}],transfer:null}`)
+ const room=page()
+ assert.doesNotMatch(room,/<img src=x/)
+ for(const text of [/1 kişi çalışıyor/,/01:02:03|01:02:04/,/Çalışmaya başla/,/Ayarlar, 1 başvuru bekliyor/,/<b>Sen<\/b>/])assert.match(room,text)
+ c.run('openGroupRequests()');assert.doesNotMatch(c.run('dlg.innerHTML'),/<img src=x/)
+ c.run('openGroupNews()');assert.doesNotMatch(c.run('dlg.innerHTML'),/<img src=x/)
+ c.run("groupState.detail.me.role='member'");assert.doesNotMatch(page(),/groups-invite/)
+ // A visitor sees the same page, with the way in instead of the timer.
+ c.run("groupState.detail.me={memberId:null,role:null};groupState.home.groups=[]")
+ assert.match(page(),/Gruba katıl/);assert.doesNotMatch(page(),/Çalışmaya başla|groups-settings|groups-invite|<b>Sen/)
+ c.run("groupState.detail.group.access='approval'");assert.match(page(),/Katılmak için başvur/)
+ c.run("groupState.detail.me.asked=true");assert.match(page(),/Başvurun yöneticilerin onayını bekliyor/)
+ // A failed background refresh keeps the room; a failed first load says so.
+ c.failServer(true);c.run('page="gruplar"')
+ await c.run('refreshGroups(false,true)')
+ assert.equal(c.run('groupState.error+!!groupState.detail'),'true')
+ await c.run('refreshGroups()')
+ assert.match(page(),/Gruplar yüklenemedi/)
+ c.navigator.onLine=false
+ await c.run('refreshGroups()')
+ assert.match(page(),/Kişisel çalışman devam eder/)
+ const form=c.run('groupsCreateForm()')
+ for(const name of ['name','nickname','access','description'])assert.match(form,new RegExp('name="'+name+'"'))
+ assert.doesNotMatch(form,/<select|capacity|category|icon/)
+})
+test('Davet bağlantısı kod veya bağlantı olarak okunur ve hesap açarken kaybolmaz',async t=>{
+ const c=await groupClient(t),groupId=await c.w.group('kurucu',{access:'private',name:'Tıp Yolu'}),{code}=await c.w.call('kurucu','invite',{groupId})
+ assert.equal(c.run(`readCode(' https://odak-yks.pages.dev/#gruplar/${code} ')`),code)
+ assert.equal(c.run(`readCode('${code}')`),code)
+ c.run(`let opened='';openInviteCode=value=>{opened=value};history={replaceState(a,b,url){location.hash=url}};location.hash='#gruplar/${code}';render=()=>{page=routePage(location.hash);syncGroupRoom()}`)
+ assert.equal(c.run('groupInvite()'),code)
+ c.run('authScreen()')
+ assert.match(c.run('gate.innerHTML'),/Davet edildiğin gruba/)
+ await c.run('createFirebaseWorkspace("Yeni öğrenci")')
+ assert.deepEqual([c.run('opened'),c.run('location.hash'),c.run('page')],[code,'#gruplar','gruplar'])
+ c.run("location.hash='#planlayici'")
+ c.run('authScreen()')
+ assert.doesNotMatch(c.run('gate.innerHTML'),/Davet edildiğin gruba/)
+})
+test('Bugün’de başlayan oturum grubu açar, oda aynı yanıtla gelir',async t=>{
+ const c=await groupClient(t),shown=()=>c.run('[page,groupState.view,groupState.id,!!groupState.detail,groupState.error].join()')
+ c.run('history={state:null,pushState(state,_,url){this.state=state;location.hash=url||location.hash},replaceState(state){this.state=state}};render=()=>{page=routePage(location.hash)}')
+ const start=async()=>{
+  c.sent.length=0
+  c.run('db.timer=zero();location.hash="#bugun";render();Object.assign(groupState,emptyGroups());act("start")')
+  const opened=c.run('page')
+  await c.settle()
+  return [opened,...c.sent.map(body=>body.action+(body.open?':'+body.open:''))]
+ }
+ // Without a group the session stays in Bugün, and the question is not repeated.
+ assert.deepEqual(await start(),['bugun','timer:any']);assert.equal(shown(),'bugun,home,,false,')
+ assert.deepEqual(await start(),['bugun'])
+ // A device that does not know the group yet learns it from the answer.
+ const groupId=await c.w.group('uid-student-a',{nickname:'Ada'});c.run('rememberGroups(1)')
+ assert.deepEqual(await start(),['gruplar','timer:any']);assert.equal(shown(),'gruplar,detail,'+groupId+',true,')
+ // From then on the group opens at once, still with a single request.
+ assert.deepEqual(await start(),['gruplar','timer:'+groupId]);assert.equal(shown(),'gruplar,detail,'+groupId+',true,')
+ assert.equal(c.run('history.state.session'),true)
+ // Going on after a break opens the group as well, a pause does not.
+ c.run('location.hash="#bugun";render();act("start")')
+ assert.equal(c.run('page'),'bugun')
+ c.run('act("start")')
+ assert.equal(shown().slice(0,14),'gruplar,detail');await c.settle()
+ assert.equal(shown(),'gruplar,detail,'+groupId+',true,')
+ // The remembered group is gone: another own one takes its place.
+ const other=await c.w.group('uid-student-a',{nickname:'Ada'});await c.w.call('uid-student-a','deleteGroup',{groupId})
+ assert.deepEqual(await start(),['gruplar','timer:'+groupId]);assert.equal(shown(),'gruplar,detail,'+other+',true,')
+ // The timer runs even if the server does not answer or there is no connection.
+ c.failServer(true)
+ assert.deepEqual(await start(),['gruplar','timer:'+other,'get']);assert.equal(shown(),'gruplar,detail,'+other+',false,Gruplar yüklenemedi.')
+ assert.ok(c.run('db.timer.start')>0)
+ c.navigator.onLine=false
+ assert.deepEqual(await start(),['bugun'])
+})
+test('Grubu olmayan kişinin oturumu en son baktığı grubu açar',async t=>{
+ const c=await groupClient(t),groupId=await c.w.group('kurucu')
+ c.run('history={state:null,pushState(state,_,url){this.state=state;location.hash=url||location.hash},replaceState(state){this.state=state}};render=()=>{page=routePage(location.hash)};location.hash="#gruplar";render()')
+ await c.run('loadHome()');await c.run(`showGroup('${groupId}')`)
+ c.run('location.hash="#bugun";render();act("start")')
+ assert.equal(c.run('[page,groupState.view,groupState.id,isVisitor(),groupState.opening].join()'),'gruplar,detail,'+groupId+',false,')
+ await c.run('refreshGroups()')
+ assert.equal(c.run('isVisitor()'),true)
+})
+test('Grup ekranları küçük ekranı ve azaltılmış hareketi destekler, yoldaş saat saat gelişir',async t=>{
+ const css=readFileSync(new URL('./groups.css',import.meta.url),'utf8'),c=await groupClient(t)
+ for(const rule of ['@media(max-width:800px)','@media(max-width:370px)','@media(prefers-reduced-motion:reduce)','[data-page=gruplar] #inside>header{display:none}'])assert.ok(css.includes(rule),rule)
+ // On a phone the document stands still, so the bottom bar cannot be dragged along.
+ assert.match(css,/\[data-page=gruplar\]:has\(#inside:not\(\[hidden\]\)\)\{position:fixed;inset:0;overflow:hidden/)
+ assert.doesNotMatch(css+c.run('skyScene()'),/url\((?!#)|<img|NaN|undefined/)
+ assert.deepEqual(JSON.parse(c.run('JSON.stringify([0,hourMs-1,hourMs,7.9*hourMs,8*hourMs,30*hourMs].map(stepOf))')),[0,0,1,7,8,8])
+ const views=JSON.parse(c.run('JSON.stringify(Array.from({length:9},(_,step)=>drawMoon(step)))'))
+ assert.equal(new Set(views).size,9)
+ assert.doesNotMatch(views.join(),/NaN|undefined/)
+ // Every hour adds something and the Moon is whole in all of them.
+ assert.ok(views.every((view,step)=>!step||view.length>=views[step-1].length));assert.ok(views.every(view=>view.includes('<circle r="30"')))
+ // Whoever does not study has the same split Moon, on a break or away and after any number of hours.
+ const look=(status,hours)=>c.run(`companion(${hours}*hourMs,'${status}')`).replace(/ data-step="\d"| style="--t:[^"]*"/g,'')
+ assert.equal(look('break',7),look('idle',0));assert.notEqual(look('studying',0),look('idle',0));assert.ok(!views.some(view=>view.includes(c.run('restMoon()'))))
+ assert.equal(c.run('restMoon()').split('rotate(').length,3)
+ assert.deepEqual(JSON.parse(c.run('JSON.stringify([5,6,12,18,23].map(hour=>dayPart(hour)))')),['night','morning','day','evening','night'])
+ // The companion page needs no answer from the server and shows every hour.
+ c.run("page='gruplar';groupState.view='mate'")
+ assert.match(c.run('groupsPage()'),/groups-mate:moon.*<b>Ay<\/b>/s)
+ c.run("openCompanion('moon')")
+ assert.deepEqual([...c.run('dlg.innerHTML').matchAll(/<b>(\d+) saat<\/b>/g)].map(row=>+row[1]),[1,2,3,4,5,6,7,8])
+ assert.equal(c.sent.length,0)
+})
+test('Üyenin sayfası kendi istatistik ekranıdır: hafta, ay, gün ve oturumlar; yönetim ayrı menüdedir',async t=>{
+ const now=Date.parse('2026-12-23T17:00:00Z')
+ t.mock.timers.enable({apis:['Date'],now})
+ const c=await groupClient(t),groupId=await c.w.group('uid-student-a',{nickname:'Ada'});await c.w.join(groupId,'efe')
+ c.w.DB.prepare('UPDATE group_members SET joined=joined-20*86400').run()
+ await c.w.credit('efe',[[now-26*hour,now-25*hour]],{credit:{lesson:7,parts:[[now-26*hour,now-25*hour]]}})
+ await c.w.credit('efe',[[now-5*hour,now-3*hour]])
+ await c.w.call('efe','timer',{status:'studying',elapsed:hour,lesson:4,now})
+ c.run(`{const Real=Date;Date=class extends Real{constructor(...parts){parts.length?super(...parts):super(${now})}static now(){return ${now}}}}`)
+ c.run('history={state:null,pushState(state){this.state=state},replaceState(state){this.state=state},back(){}};location.hash="#gruplar";page="gruplar"')
+ await c.run(`showGroup('${groupId}')`)
+ const id=c.run('groupState.detail.members.find(row=>row.nickname==="efe").memberId')
+ c.sent.length=0
+ await c.run(`openGroupMember('${id}')`)
+ assert.deepEqual([c.sent.length,c.sent[0].from,c.sent[0].to,c.run('history.state.member')],[1,'2026-12-21','2026-12-27',id])
+ const page=()=>c.run('groupsPage()')
+ // Two hours today, the running third one and an hour of yesterday.
+ assert.match(page(),/<b class="group-today">03:00:00<\/b>/)
+ assert.match(page(),/Toplam · 4 sa</)
+ assert.match(page(),/<dd>Çalışıyor<\/dd>.*<dd>2 sa<\/dd>/s)
+ assert.match(page(),/Şu an çalışıyor/)
+ assert.doesNotMatch(page(),/del:session|data-act="(day|period|shift):|manual|groups-kick/)
+ await c.run('groupsAct("groups-day","2026-12-22")')
+ assert.match(page(),/22 Aralık Salı · 1 sa/)
+ assert.doesNotMatch(page(),/Şu an çalışıyor/)
+ // A month is one more question; going back to the week asks nothing.
+ await c.run('groupsAct("groups-period","1")');await c.run('groupsAct("groups-period","0")')
+ assert.deepEqual(c.sent.map(row=>row.from),['2026-12-21','2026-12-01'])
+ c.run(`groupsAct('groups-person-menu','${id}')`)
+ for(const act of ['groups-kick','groups-role','groups-transfer','groups-report','groups-block'])assert.ok(c.run('dlg.innerHTML').includes(act),act)
+ // The step back is the room, without reading it again.
+ c.run('history').state={group:groupId}
+ for(const fn of c.events['window:popstate'])fn({state:{group:groupId}})
+ assert.deepEqual([c.run('groupState.person'),c.run('groupState.view'),c.sent.length],[null,'detail',2])
+ assert.match(page(),/group-crew-list/)
+})
+test('Grup o günün süresine göre dizilir, çalışan üye öne ayrıca alınmaz',async t=>{
+ const c=await client(t)
+ assert.equal(c.run('orderKey(groupOrder({members:[{memberId:"a",totals:[1000],status:"studying",live:{elapsed:500,seen:monoNow()}},{memberId:"b",totals:[9000],status:"idle"},{memberId:"c",blocked:true}]}))'),'b,a,c')
+})
+test('Üyeler sayılarına göre dizilir: dört kişi iki iki, sekizden sonra dört sütun',async t=>{
+ const c=await client(t)
+ assert.deepEqual(JSON.parse(c.run('JSON.stringify([1,2,3,4,5,6,7,8,9,40].map(crewColumns))')),[1,2,3,2,3,3,3,4,4,4])
+})
+test('Ortak tur odada yaşar: biri açar, diğerleri katılır, açan başlatır',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-23T09:00:00Z')})
+ const w=await groupWorld(t),groupId=await w.group('ada');await w.join(groupId,'efe')
+ const {socket}=await w.screen('efe',groupId),ada=(await w.member(groupId,'ada')).memberId,efe=(await w.member(groupId,'efe')).memberId
+ const round=(uid,minutes,start)=>w.call(uid,'round',{groupId,minutes,start})
+ assert.deepEqual([(await round('ada',10)).http,(await round('yabancı',25)).http],[400,403])
+ assert.equal((await w.call('ada','get',{groupId})).round,null)
+ w.log.length=0
+ assert.deepEqual((await round('ada',50)).round,{by:ada,ms:3000000,left:1800000,members:[ada],waiting:true})
+ assert.equal(w.log.some(sql=>/^(INSERT|UPDATE|DELETE)/.test(sql)),false)
+ assert.deepEqual([socket.sent.at(-1).type,socket.sent.at(-1).round.by],['round',ada])
+ t.mock.timers.tick(600000)
+ // Another length opens no second round, and only the opener starts it.
+ assert.deepEqual((await round('efe',25,true)).round,{by:ada,ms:3000000,left:1200000,members:[ada,efe],waiting:true})
+ const started=(await round('ada',50,true)).round
+ assert.deepEqual([started.waiting,started.left,started.members.length,started.by],[undefined,3000000,2,ada])
+ assert.deepEqual((await w.call('efe','get',{groupId})).round,started)
+ t.mock.timers.tick(50*60000)
+ assert.equal((await w.call('ada','get',{groupId})).round,null)
+ // The opener leaves: the next member can start. The last one closes it.
+ await round('ada',25);await round('efe',25)
+ assert.equal((await round('ada',0)).round.by,efe)
+ assert.equal((await round('efe',25,true)).round.waiting,undefined)
+ assert.equal((await round('efe',0)).round,null)
+ // A round that nobody starts goes away after half an hour.
+ await round('ada',25);t.mock.timers.tick(30*60000)
+ assert.equal((await w.call('ada','get',{groupId})).round,null)
+})
+test('Ortak tur başlayınca katılanın kronometresi başlar, katılmayanınki başlamaz',async t=>{
+ const c=await groupClient(t)
+ c.run("groupsPresenceChanged=()=>{};page='gruplar';Object.assign(groupState,{view:'detail',id:'g',detail:{me:{memberId:'ben',role:'member'},members:[],total:2}})")
+ const round=(members,waiting)=>c.run('applyRound({round:'+JSON.stringify({by:'ece',ms:1500000,left:1500000,members,...(waiting?{waiting}:{})})+'})')
+ round(['ece'],true);round(['ece']);assert.equal(c.run('db.timer.start'),0)
+ round(['ece','ben'],true);assert.equal(c.run('db.timer.start'),0)
+ round(['ece','ben']);assert.ok(c.run('db.timer.start')>0)
+ // The confirmation of the same start changes nothing.
+ round(['ece','ben']);assert.ok(c.run('db.timer.start')>0)
+})
+test('Grup ekranı dolan saati ve biten turu istek göndermeden söyler',async t=>{
+ const c=await groupClient(t)
+ c.run(`main.querySelector=()=>null;page='gruplar'
+  const row=(memberId,ms,status='studying')=>({memberId,nickname:memberId,role:'member',status,totals:[ms,ms,ms],live:status==='idle'?null:{elapsed:0,lesson:19,seen:monoNow()}})
+  Object.assign(groupState,{view:'detail',id:'g',detail:{group:{id:'g',name:'G',days:[0,0,0,0,0,0,0]},me:{memberId:'ben',role:'member'},members:[row('ben',50*60000),row('Ece',2*hourMs-20)],total:2,studyingCount:2,round:{ms:1500000,left:1500000,members:['ben','Ece'],seen:monoNow()}}})
+  Date.now=(real=>()=>real()+12*3600000)(Date.now)`)
+ const line=()=>c.run('groupPulse()')
+ assert.equal(line(),'')
+ c.run('watchRoom(groupState.detail);groupState.detail.members[1].totals[0]+=60000;watchRoom(groupState.detail)')
+ assert.match(line(),/Ece bugünkü 2\. saatini doldurdu.*groups-cheer:Ece:0/)
+ c.run('groupState.detail.round.left=0;watchRoom(groupState.detail)')
+ assert.match(line(),/25 dakikalık turu 2 kişi birlikte tamamladınız/)
+ assert.equal(c.run('groupState.detail.round'),null)
+ assert.equal(c.sent.length,0)
+})
+test('Çalışma günü 06.00’da başlar: gece çalışılan süre önceki güne yazılır',async t=>{
+ const c=await client(t),at=(d,h,m=0)=>+new Date(2026,11,d,h,m)
+ const parts=JSON.stringify([[at(24,23),at(25,2)],[at(25,5,30),at(25,6,30)]])
+ assert.deepEqual(JSON.parse(c.run(`JSON.stringify(capture({parts:${parts},start:0}))`)).map(({d,ms,spans})=>[d,ms,spans]),
+  [['2026-12-24',3.5*3600000,[[82800000,86400000],[0,7200000],[19800000,21600000]]],['2026-12-25',1800000,[[21600000,23400000]]]])
+ // Deleting the session points the group at the same real hours.
+ c.run("groupsPresenceChanged=()=>{};removeGroupCredit({id:'x',timerRun:'r',s:4,d:'2026-12-24',spans:[[82800000,86400000],[0,7200000]]})")
+ assert.deepEqual(JSON.parse(c.run('JSON.stringify(groupStore("groupCredits",[])[0].parts)')),[[at(24,23),at(25,0)],[at(25,0),at(25,2)]])
+})
+
+test('İlk kayıt Firebase lookup yönlendirmesini izlemez ve manual kullanır',async t=>{
+ const worker=readFileSync(new URL('./_worker.js',import.meta.url),'utf8')
+ assert.match(worker,/accounts:'\+action[\s\S]*redirect:'manual'/)
+ assert.doesNotMatch(worker,/redirect:'error'/)
+ const DB=localDB(':memory:')
+ t.after(()=>DB.close())
+ const env={DB,FIREBASE_PROJECT_ID:'odak-test-proj',FIREBASE_WEB_API_KEY:'test-key',ODAK_DATA_KEY_1:'ab'.repeat(32)}
+ await rawApiHandler(new Request(host+'/api/health'),env)
+ const {jwks,sign}=await signerPromise
+ const token=await sign(baseClaims('uid-redirect'))
+ const save=await rawApiHandler(cloudRequest({format:'packed-v2',action:'save',revision:0,content:packRaw()},{},token),env,{jwks,firebaseFetch:async(url,init)=>{
+  assert.equal(init.redirect,'manual')
+  return new Response(null,{status:302,headers:{location:'https://example.test/redirect'}})
+ }})
+ assert.equal(save.status,503)
+ assert.equal((await save.json()).error,'auth_unavailable')
+ assert.equal(DB.prepare('SELECT COUNT(*) AS n FROM study').first().n,0)
 })

@@ -6,6 +6,7 @@
 | --- | --- |
 | Firebase Authentication | Google/e-posta kimliği, UID, doğrulama ve oturum |
 | Cloudflare D1 (`odak-yks-db`, binding `DB`) | Hesabın sıkıştırılmış ve AES-GCM ile şifrelenmiş çalışma durumu, revizyonu |
+| Aynı D1, grup tabloları (üretimde yok) | `groups`, `group_members`, `group_join_requests`, `group_invites`, `group_invite_attempts`, `group_blocks`, `group_founder_transfers`, `group_announcements`, `group_reports`, `group_report_attempts`, `social_daily` (hesap ve gün başına süre), `social_spans` (son 8 günün sayılmış aralıkları), `groups_schema_meta`. Şema `_worker.js` içindeki `groupMigrations` listesindedir, eklemelidir ve ilk grup isteğinde bir kez uygulanır. Sıralama için gereken takma ad, gün ve ders toplamları şifresizdir; davet kodunun yalnız özeti durur. `study` satırına dokunulmaz |
 | Tarayıcı/PWA IndexedDB | Güvenilen cihazda son onaylı sıkıştırılmış kayıt ve revizyon |
 | localStorage | Cihaz erişim işareti, sıkıştırılmış bekleyen taslaklar, yerel tercihler |
 | Cache Storage | Yalnız sürümlü statik uygulama kabuğu |
@@ -41,12 +42,14 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 
 | İstek | Sonuç |
 | --- | --- |
-| GET /api/health | ready, version 8.9.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
+| GET /api/health | ready, version 9.0.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
 | GET /api/live | Doğrulanmış aynı kökenli WebSocket, ready/change revizyon bildirimi; kullanıcı verisi taşımaz |
+| POST /api/groups | Bütün grup işlemleri, gövdedeki `action` ile. Firebase Bearer, üyelik ve rol her istekte denetlenir ([GROUPS_PLAN.md](GROUPS_PLAN.md)). Üretimde yok |
+| GET /api/groups/live | Üyeye açık, yalnız dinlenen WebSocket; canlı durum ve “ekranı yenile” bildirimi. Binding yoksa 503 |
 | POST /api/cloud · read | Accept: application/octet-stream ile ikili içerik ve X-Odak-Revision; satır yoksa 404 |
 | POST /api/cloud · save, revision 0 | INSERT OR IGNORE; başarılıysa revision 1 |
 | POST /api/cloud · save, güncel revision | UPDATE id + revision şartı, yeni revision |
-| POST /api/cloud · remove | Firebase kimliğini doğrulayarak sil, ardından yalnız bu UID’nin tüm çalışma kaydını sil; iki adım doğrulanırsa deleted: true |
+| POST /api/cloud · remove | Firebase kimliğini doğrulayarak sil, ardından bu UID’nin çalışma kaydını ve grup verisini sil; kurduğu grup başka üyeye geçer, üye yoksa kapanır. İki adım doğrulanırsa deleted: true |
 | POST /api/cloud · key, transfer veya recovery | Kaldırıldı, 410 |
 
 Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octet-stream gövdesi, X-Odak-Format: packed-v2 ve X-Odak-Revision üstbilgileriyle yapılır. Eski 8.3 JSON yazmaları ve ikili yanıt istemeyen okumalar reddedilir; doğrulanmış Bearer, mevcutsa aynı origin/sec-fetch-site şartları, parametreli SQL, no-store/nosniff/no-referrer korunur. 400 geçersiz girdi; 401 token veya eski oturum; 403 yetki/doğrulama; 405 yöntem; 409 revizyon çakışması; 410 eski işlem; 413 boyut; 422 bozuk şifreli kayıt; 426 eski protokol; 429 sağlayıcı kotası/geçici sınır + varsa Retry-After; 503 geçici hata veya eksik/yanlış anahtar.

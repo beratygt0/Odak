@@ -22,7 +22,7 @@ nav .active:after{background:var(--lav)}
 .subject>.ic{color:var(--course)}.subject select{width:auto;max-width:100%}
 .goal-bar{background:var(--tint);border-color:color-mix(in srgb,var(--lav) 15%,var(--surface))}
 .goal-bar:hover{background:var(--soft);border-color:var(--edge)}
-input,select,.tabs,.details{background-color:var(--inset);border-color:var(--edge)}option,optgroup{background:var(--card);color:var(--white)}
+input,select,textarea,.tabs,.details{background-color:var(--inset);border-color:var(--edge);color:var(--white)}option,optgroup{background:var(--card);color:var(--white)}
 label,legend,.tag,.foot b{color:var(--white)}
 .tabs .chosen{color:var(--white)}.bar,.pill{background:var(--soft)}
 :focus-visible{outline-color:var(--focus)}

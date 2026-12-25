@@ -50,7 +50,7 @@ function streakView(state,n){
  <p class="sub">${hint}</p>
  <div class="streak-help"><p><b>60 dakika</b> çalıştığın her gün serine eklenir. Günlük hedefin bu kuralı değiştirmez.</p>
  <p>Serin başladıktan sonra haftada <b>2 gün mola</b> verebilirsin. Mola günlerinde serin korunur. Üçüncü eksik günde sıfırlanır.</p>
- <p>Mola hakların pazartesi yenilenir.</p></div>`
+ <p>Mola hakların pazartesi yenilenir. Bir gün 06.00’da başlar, ertesi sabah 05.59’da biter.</p></div>`
 }
 function showStreak(){
  const data=dailyData()
@@ -96,22 +96,28 @@ function calendar(p,d){
 function wall(ms,seconds){
  return pad(Math.floor(ms/3600000))+':'+pad(Math.floor(ms/60000)%60)+(seconds?':'+pad(Math.floor(ms/1000)%60):'')
 }
-function timeline(rows){
+// A member's records come without the parts that only the owner may change.
+function timeline(rows,{chosen=false,own=true,none='Çalışma kaydı yok.'}={}){
  const items=rows.flatMap(r=>r.spans?.length?r.spans.map(([a,b],i)=>({r,a,b,i})):[{r}])
  items.sort((x,y)=>y.r.d.localeCompare(x.r.d)||(x.a??Infinity)-(y.a??Infinity))
  return items.map(({r,a,b,i})=>{
   const short=b-a<60000,many=r.spans?.length>1
-  const label=a==null?'Saat kaydı yok':wall(a,short)+' – '+wall(b,short)
+  const label=a==null?r.note||'Saat kaydı yok':wall(a,short)+' – '+wall(b,short)
   const source=r.sources?'':sourceLabel(r)
   const courses=[...new Set((r.sources||r.subjects||[r]).map(x=>x.s))]
   const detail=r.sources&&!i?r.sources.map(x=>`<div class="time-book"><small>${dot(x.s)}${esc(x.src)}${r.sources.length>1?' · '+digital(x.ms):''}</small>${x.worked.map(w=>'<small>'+esc(w)+'</small>').join('')}</div>`).join(''):r.subjects&&!i?r.subjects.map(x=>`<small>${dot(x.s)}${subjects[x.s]} · ${digital(x.ms)}</small>`).join(''):''
-  return `<div class="session-row" style="--c:${colors[r.s]}"><div class="grow"><small>${selectedDay?'':fmt(r.d)+' · '}${label}${many?' · '+(i+1)+'. aralık':''}</small>
-  <b>${r.live?'Açık oturum':courses.map(s=>subjects[s]).join(' · ')}</b>${detail}${source?'<small>'+esc(source)+'</small>':''}${i?'':(r.worked||[]).map(label=>'<small>'+esc(label)+'</small>').join('')}</div>
-  <span>${digital(many?b-a:r.ms)}</span>${r.live||i?'':icon('del:session:'+r.id,'close',many?'Oturumu tüm aralıklarıyla sil':'Oturumu sil')}</div>`
- }).join('')||empty('Çalışma kaydı yok.')
+  return `<div class="session-row" style="--c:${colors[r.s]||'var(--lav)'}"><div class="grow"><small>${chosen?'':fmt(r.d)+' · '}${label}${many?' · '+(i+1)+'. aralık':''}</small>
+  <b>${r.live?'Açık oturum':courses.map(s=>subjects[s]||'Çalışma').join(' · ')}</b>${detail}${source?'<small>'+esc(source)+'</small>':''}${i?'':(r.worked||[]).map(label=>'<small>'+esc(label)+'</small>').join('')}</div>
+  <span>${digital(many?b-a:r.ms)}</span>${!own||r.live||i?'':icon('del:session:'+r.id,'close',many?'Oturumu tüm aralıklarıyla sil':'Oturumu sil')}</div>`
+ }).join('')||empty(none)
 }
 function stats(){
- const {from,end,next,count,dates,label}=calendar(period,anchor||now()),data=dailyData()
+ return heading('İstatistikler','Çalışma süren ve oturumların',plus('manual','Süre ekle'))+
+  studyStats({data:dailyData(),sessions:[...db.sessions,...capture().map(r=>({...r,s:db.timer.s,live:true}))],period,anchor,selected:selectedDay})
+}
+// The same screen shows the own records and those of a group member; `act` leads the buttons to their page.
+function studyStats({data,sessions,period,anchor,selected,act='',own=true,none}){
+ const {from,end,next,count,dates,label}=calendar(period,anchor||now())
 
  const totalBySubject=new Map()
  const groups=dates.map(d=>{
@@ -121,25 +127,24 @@ function stats(){
   return {d,n:bucket?.total||0,parts}
  })
  const high=Math.max(1,...groups.map(x=>x.n)),by=ordered(totalBySubject),n=sum(by.map(x=>x[1]))
- const chosen=groups.find(g=>g.d===selectedDay)
- const rows=[...db.sessions,...capture().map(r=>({...r,s:db.timer.s,live:true}))].filter(r=>r.d>=from&&r.d<=end&&(!chosen||r.d===chosen.d)).sort((a,b)=>b.d.localeCompare(a.d))
+ const chosen=groups.find(g=>g.d===selected)
+ const rows=sessions.filter(r=>r.d>=from&&r.d<=end&&(!chosen||r.d===chosen.d)).sort((a,b)=>b.d.localeCompare(a.d))
  const bars=groups.map(({d,n,parts},i)=>{
   const short=!period?fmt(d,{weekday:'short'})+'<small>'+date(d).getDate()+'</small>':i===0||i===count-1||((i+1)%5===0&&i<count-3)?i+1:''
   const label=fmt(d)+' · '+duration(n)+parts.map(([s,t])=>' · '+subjects[s]+' '+duration(t)).join('')
-  return `<button ${d>now()?'disabled':''} class="bar-day ${d===now()?'current':''} ${chosen?.d===d?'selected':''}" data-act="day:${d}" aria-pressed="${chosen?.d===d}" aria-label="${esc(label)}" title="${esc(label)}">
+  return `<button ${d>now()?'disabled':''} class="bar-day ${d===now()?'current':''} ${chosen?.d===d?'selected':''}" data-act="${act}day:${d}" aria-pressed="${chosen?.d===d}" aria-label="${esc(label)}" title="${esc(label)}">
    <div class="bar-space"><span class="bar-total">${!period&&n?duration(n):''}</span>
    <div class="segments" style="height:${100*n/high}%">${parts.map(([s,t])=>`<i style="background:${colors[s]};flex:${t/n} 1 0"></i>`).join('')}</div></div>
    <span class="day-label">${short}</span></button>`
  }).join('')
  const named=chosen?.parts||by,denom=chosen?.n??n,daysPassed=Math.max(1,dates.filter(d=>d<=now()).length)
- const log=`<section class="card">${title(chosen?'Çalışma saatleri':'Oturumlar')}${timeline(rows)}</section>`
+ const log=`<section class="card">${title(chosen?'Çalışma saatleri':'Oturumlar')}${timeline(rows,{chosen:!!chosen,own,none:(chosen?chosen.n:n)?none:undefined})}</section>`
  const distribution=`<section class="card">${title(chosen?'Günün ders dağılımı':'Ders dağılımı')}${named.map(([s,x])=>`<div class="mt"><div class="row"><span>${dot(s)}${subjects[s]}</span><b>${duration(x)}</b></div><div class="bar"><div style="--c:${colors[s]};width:${x/denom*100}%"></div></div></div>`).join('')||empty('Çalışma kaydı yok.')}</section>`
- return heading('İstatistikler','Çalışma süren ve oturumların',plus('manual','Süre ekle'))+
- `<section class="card"><div class="row auto">${tabs('period',['Haftalık','Aylık'],period)}<b>Toplam · ${duration(n)}</b></div>
- <div class="calendar-nav"><button data-act="shift:-1" class="soft" aria-label="Önceki ${period?'ay':'hafta'}">‹</button>
- <b>${label}</b><button data-act="shift:1" class="soft" aria-label="Sonraki ${period?'ay':'hafta'}" ${next>now()?'disabled':''}>›</button></div>
+ return `<section class="card"><div class="row auto">${tabs(act+'period',['Haftalık','Aylık'],period)}<b>Toplam · ${duration(n)}</b></div>
+ <div class="calendar-nav"><button data-act="${act}shift:-1" class="soft" aria-label="Önceki ${period?'ay':'hafta'}">‹</button>
+ <b>${label}</b><button data-act="${act}shift:1" class="soft" aria-label="Sonraki ${period?'ay':'hafta'}" ${next>now()?'disabled':''}>›</button></div>
  <div class="study-plot ${period?'month':'workweek'}">${bars}</div>
- <div class="row auto"><small>Günlük ortalama · ${duration(n/daysPassed)}</small>${next<=now()?btn('shift:reset',period?'Bu aya dön':'Bu haftaya dön','text'):'<small>Çalışma saatleri için bir gün seç.</small>'}</div></section>
- ${chosen?`<div class="row mt" id="detail"><b>${fmt(chosen.d,{day:'numeric',month:'long',weekday:'long'})} · ${duration(chosen.n)}</b>${icon('day:clear','close','Gün filtresini kaldır')}</div>`:''}
+ <div class="row auto"><small>Günlük ortalama · ${duration(n/daysPassed)}</small>${next<=now()?btn(act+'shift:reset',period?'Bu aya dön':'Bu haftaya dön','text'):'<small>Çalışma saatleri için bir gün seç.</small>'}</div></section>
+ ${chosen?`<div class="row mt" id="detail"><b>${fmt(chosen.d,{day:'numeric',month:'long',weekday:'long'})} · ${duration(chosen.n)}</b>${icon(act+'day:clear','close','Gün filtresini kaldır')}</div>`:''}
  <div class="stack mt stats-panels">${distribution}${log}</div>`
 }

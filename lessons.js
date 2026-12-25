@@ -103,7 +103,9 @@ function manual(){
   const info={...linkBook(f),lineId:line?.id||'',lineLabel:line?lineName(line):''}
   let rows=[{d:f.d,ms}]
   if(f.startTime){
-   const start=+new Date(f.d+'T'+f.startTime)
+   // Before six the clock belongs to the night after the chosen day.
+   let start=+new Date(f.d+'T'+f.startTime)
+   if(f.startTime<'06:00'&&start+86400000+ms<=Date.now())start+=86400000
    if(!Number.isFinite(start)||start+ms>Date.now())return error('Başlangıcı kontrol et. Bitiş saati gelecekte olamaz.')
    rows=capture({parts:[[start,start+ms]]})
   }
