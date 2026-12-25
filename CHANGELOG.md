@@ -5,9 +5,10 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 ## 25 Aralık 2026 — Gruplar yeniden yazıldı (önizleme, yayımlanmadı)
 
 - Düzeltilen hatalar: Kronometre sayfa yenilenince sıfırlanıyor, ekran açık kaldıkça sunucuya sürekli istek gidiyor, aynı süre birden çok kez veya uydurma olarak eklenebiliyordu. Çalışan üyenin saati ilerlemiyor, çıkarılan üye bir daha katılamıyor, engel kaldırılamıyor, davet kodu bir kez görünüp kayboluyor, davet bağlantısı yeni hesap açanda işe yaramıyordu.
-- Gruplar sekmesi çizim bir galaksinin önünde baştan tasarlandı, üst çubuk bu sekmede gizlendi. Üyeler yan yana gezegen karakterleridir ve o günkü süreleriyle görünür; çalışana hazır söz gönderilir.
+- Gruplar sekmesi dönen bir galaksinin önünde baştan tasarlandı, üst çubuk bu sekmede gizlendi. Üyeler yan yana, o günkü süreleriyle ve aynı ayla görünür; ay her çalışma saatinde parlar, 10 saatte en parlak hâlini alır.
+- Grupta ortak tur, dolan saate tek dokunuşla tebrik, bugünkü sıra ve fark, canlı ders seçimi eklendi.
 - Çalışma günü bütün uygulamada 06.00’da başlar ve 05.59’da biter. Eski kayıtların günü değişmez.
-- Bugün’de oturum başlayınca grup kendiliğinden açılır; oda aynı isteğin yanıtıyla gelir. Kronometre grup ekranından da kullanılır.
+- Bugün’de oturum başlayınca veya devam edince son bakılan grup kendiliğinden açılır; oda aynı isteğin yanıtıyla gelir. Kronometre grup ekranından da kullanılır.
 - Keşfet son 7 günün toplamına göre sıralanır, kapaklarda haftalık süre görünür. Herkese açık ve onaylı grupların içi üye olmadan da görülür. Haftalık hedef ve başarımlar kaldırıldı.
 - Başvuru izlenir ve geri çekilir, takma ad sonradan değişir, davet kodu yeniden açılır. Geçmişten silinen oturum sıralamadan da düşer. Geri tuşu gruptan listeye döner.
 - Kurucusu hesabını silen grup kapanmaz, başka bir üyeye geçer. Çıkarılan veya reddedilen kişi yalnız onayla döner. 12 saatten uzun oturum sıralamaya girmez.

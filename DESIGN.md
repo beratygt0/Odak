@@ -46,9 +46,9 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 ## Gruplar
 
 - Üst çubuk gizlenir, arka planda `galaxy.js` ile çizilen düz renkli bir galaksi döner. Fotoğraf veya üretilmiş görsel yoktur. Grup bugün ne kadar çalıştıysa galaksi o kadar parlar.
-- Üyeler gezegen karakterleridir: türü ve rengi kimlikten, hali kronometreden gelir. Aynı gezegen kapakta, grupta ve üye özetinde kullanılır. Hareket CSS iledir, hareket azaltma tercihinde durur.
-- Kronometre grubun altında sabit durur. Olaylar (başladı, mola verdi, bitirdi, söz) gezegenin üstünde kısa baloncuktur.
-- Üyenin rengi kimliğinden gelir; gezegeninde, süresinde ve özetinde aynıdır. Sekiz kişiye kadar grupta iki üye aynı rengi almaz.
+- Her üyenin görseli aynı aydır (`moon()`): cihazda bir kez çizilen sade yüzey ve `--l` (0–10) ile artan CSS ışığı. Yüz, eşya, taç, baloncuk gibi çizgi film öğesi eklenmez. Aynı ay kapakta, grupta ve üye özetinde kullanılır. Hareket CSS iledir, hareket azaltma tercihinde durur.
+- Kronometre grubun altında sabit durur. Olaylar üstündeki tek satırda, gelen söz ayın altında kısa süre görünür.
+- Gruplarda iki vurgu vardır: sıcak ay ışığı çalışanı, soğuk mavi ortak turu gösterir. Üyeye göre renk yoktur.
 - Ayrıntılar ve yönetim işlemleri aynı tür açılır pencerededir; ayrı yönetim ekranı yoktur.
 - Canlı değişiklik ekranı topluca yeniler; süren dokunuşu ve klavye odağını bozmaz.
 

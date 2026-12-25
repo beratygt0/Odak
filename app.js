@@ -406,9 +406,8 @@ function act(a,k,j,index){
  if(a==='del'&&k==='task'&&db.tasks.some(t=>t.id===j&&t.routine))return modal('Rutini sil','<p>Rutin bundan sonra tekrarlanmayacak. Tamamlanan ve kısmen yapılan günler korunur.</p>',()=>{db.tasks=db.tasks.filter(t=>t.id!==j);return 'Rutin silindi'},'','Sil')
  if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{if(k==='session'&&typeof removeGroupCredit==='function')removeGroupCredit(db.sessions.find(x=>x.id===j));db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')
  if(a==='start'){
-  const begins=!active()
-  if(t.start)pause();else{if(begins)t.s=19;t.start=Date.now()}
-  const toGroup=begins&&typeof openGroupForSession==='function'&&openGroupForSession()
+  if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}
+  const toGroup=t.start&&typeof openGroupForSession==='function'&&openGroupForSession()
   if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
   if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
   if(toGroup){save();return glide(()=>{render();toTop()},true)}

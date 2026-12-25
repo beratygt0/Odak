@@ -17,7 +17,8 @@ export class GroupRoom extends DurableObject {
   for(const [member,row] of this.live)if(row.updatedAt<Date.now()-dayMs)this.forget(member)
   this.cheered=new Map()
   this.board=null
-  for(const row of this.sql.exec('SELECT body FROM board'))this.board=JSON.parse(row.body)
+  this.round=null
+  for(const row of this.sql.exec('SELECT id,body FROM board'))this[row.id===1?'board':'round']=JSON.parse(row.body)
   // Changes with the room, so an answer that was read before a change is noticed.
   this.version=crypto.randomUUID()
  }
@@ -28,7 +29,7 @@ export class GroupRoom extends DurableObject {
    if(path==='/subscribe')return this.subscribe(request)
    if(path==='/live')return Response.json({
     presence:Object.fromEntries([...this.live].filter(([,row])=>row.status!=='idle')),
-    ...(url.searchParams.has('board')?{board:this.board,version:this.version}:{})
+    ...(url.searchParams.has('board')?{board:this.board,round:this.openRound(),version:this.version}:{})
    })
    return empty(404)
   }
@@ -36,7 +37,7 @@ export class GroupRoom extends DurableObject {
   let message
   try{message=await request.json()}catch{return empty(400)}
   const {member}=message
-  if(['/presence','/member','/kick','/cheer'].includes(path)&&!validId(member))return empty(400)
+  if(['/presence','/member','/kick','/cheer','/round'].includes(path)&&!validId(member))return empty(400)
   if(path==='/presence')this.setPresence(message)
   else if(path==='/member'){this.patchBoard(message);this.changed(message.by)}
   else if(path==='/kick'){
@@ -44,6 +45,7 @@ export class GroupRoom extends DurableObject {
    this.forget(member)
    this.version=crypto.randomUUID()
    if(this.board?.members[member]){delete this.board.members[member];this.saveBoard()}
+   if(this.round?.members.includes(member))this.setRound(member,0)
    this.changed()
   }
   else if(path==='/board'){
@@ -60,11 +62,12 @@ export class GroupRoom extends DurableObject {
     if(!hidden.includes(member)&&!hidden.includes(message.to))this.send(socket,{type:'cheer',from:member,to:message.to,kind:message.kind})
    }
   }
+  else if(path==='/round'){this.setRound(member,message.minutes);return Response.json({round:this.openRound()})}
   else if(path==='/changed')this.changed(message.by)
   else if(path==='/reconnect')for(const id of message.members||[])this.closeSockets(id,4002,'reconnect')
   else if(path==='/close'){
    this.closeSockets(undefined,4003,'group closed',{type:'left'})
-   this.live.clear();this.board=null
+   this.live.clear();this.board=this.round=null
    await this.room.storage.deleteAll()
   }
   else return empty(404)
@@ -93,6 +96,22 @@ export class GroupRoom extends DurableObject {
   const who=this.board?.members[member]
   for(const socket of this.room.getWebSockets())if(!socket.deserializeAttachment()?.hidden?.includes(member))this.send(socket,{type:'presence',...message,...(who?{who}:{})})
  }
+ // One shared round at a time. Clocks differ between devices, so screens hear how
+ // much of it is left. It ends by itself or when the last one leaves.
+ openRound(){
+  const left=this.round?this.round.at+this.round.ms-Date.now():0
+  return left>0?{by:this.round.by,ms:this.round.ms,left,members:this.round.members}:null
+ }
+ setRound(member,minutes){
+  const open=this.openRound(),members=open?.members.filter(id=>id!==member)||[]
+  if(!open&&!minutes)return
+  if(minutes)members.push(member)
+  this.round=!members.length?null:open?{...this.round,members}:{by:member,at:Date.now(),ms:minutes*60000,members}
+  if(this.round)this.sql.exec('INSERT OR REPLACE INTO board(id,body) VALUES(2,?)',JSON.stringify(this.round))
+  else this.sql.exec('DELETE FROM board WHERE id=2')
+  this.version=crypto.randomUUID()
+  for(const socket of this.room.getWebSockets())this.send(socket,{type:'round',round:this.openRound(),member,joined:!!minutes})
+ }
  forget(member){
   this.live.delete(member)
   this.sql.exec('DELETE FROM live WHERE member_id=?',member)
@@ -114,7 +133,7 @@ export class GroupRoom extends DurableObject {
  saveBoard(){
   try{if(this.board)return this.sql.exec('INSERT OR REPLACE INTO board(id,body) VALUES(1,?)',JSON.stringify(this.board))}
   catch{this.board=null}
-  this.sql.exec('DELETE FROM board')
+  this.sql.exec('DELETE FROM board WHERE id=1')
  }
  // Open screens fetch the room again. In a crowded room they do so when reopened,
  // so one join cannot cause hundreds of requests.

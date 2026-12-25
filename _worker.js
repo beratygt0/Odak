@@ -467,7 +467,7 @@ async function roomCall(env,groupId,path,message){
  const init=message&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(message)}
  for(let attempt=0;attempt<2;attempt++)try{
   const response=await env.GROUPS.get(env.GROUPS.idFromName(groupId)).fetch('https://odak.internal'+path,init)
-  return response.ok?message?{}:await response.json():null
+  return response.ok?response.status===204?{}:await response.json():null
  }catch{}
  return null
 }
@@ -719,7 +719,7 @@ async function readRoom({env,db,accountId,groupId,period:asked,limit:wanted}){
   group:{id:groupId,name:group.name,description:group.description,access:group.access,memberCount:group.member_count,days:lastDays(group.days)},
   me:mine?{memberId:group.member_id,role:group.role}:{memberId:null,role:null,asked:!!group.asked},period:['day','week','month'][period],members,total:all.length,
   studyingCount:all.filter(member=>member.status==='studying').length,
-  announcements:mine?news:[],requests:requests.map(row=>({requestId:row.id,nickname:row.nickname})),
+  announcements:mine?news:[],requests:requests.map(row=>({requestId:row.id,nickname:row.nickname})),round:room?.round||null,
   transfer:mine&&offer?{mine:offer.to_account_id===accountId,offered:offer.from_account_id===accountId}:null,version:room?.version
  }
 }
@@ -900,10 +900,16 @@ const groupActions={
   await makeFounder(env,db,groupId,from.member_id,me)
   return json({ok:true})
  }),
- // A short greeting between planets. It lives only on the open screens.
+ // A short greeting between members. It lives only on the open screens.
  cheer:inGroup('member',async({env,groupId,me,body:{memberId,kind}})=>{
   if(!isId(memberId)||memberId===me.member_id||![0,1,2,3].includes(kind))return json({},400)
   return await roomCall(env,groupId,'/cheer',{member:me.member_id,to:memberId,kind})?json({}):json({},429)
+ }),
+ // A shared round: whoever joins studies towards the same end. It lives in the room.
+ round:inGroup('member',async({env,groupId,me,body:{minutes}})=>{
+  if(![0,25,50,75].includes(minutes))return json({},400)
+  const answer=await roomCall(env,groupId,'/round',{member:me.member_id,minutes})
+  return answer?json({round:answer.round}):json({},503)
  }),
  announceSet:inGroup('staff',async context=>{
   const {db,groupId,accountId,body}=context,text=cleanText(body.body,280,true),now=unixNow()
