@@ -3254,11 +3254,12 @@ test('Grup ekranları küçük ekranı ve azaltılmış hareketi destekler, yold
  const views=JSON.parse(c.run('JSON.stringify(Array.from({length:9},(_,step)=>drawMoon(step)))'))
  assert.equal(new Set(views).size,9)
  assert.doesNotMatch(views.join(),/NaN|undefined/)
- // It starts broken; every hour rocks fly back until it is whole after four.
- assert.deepEqual(views.map(view=>view.split('mate-bit').length-1),[7,6,5,3,0,0,0,0,0])
- // A break looks the same as being away.
- const look=status=>c.run(`companion(3*hourMs,'${status}')`).replace(/--t:[^"]*/,'')
- assert.equal(look('break'),look('idle'));assert.notEqual(look('studying'),look('idle'))
+ // Every hour adds something and the Moon is whole in all of them.
+ assert.ok(views.every((view,step)=>!step||view.length>=views[step-1].length));assert.ok(views.every(view=>view.includes('<circle r="30"')))
+ // Whoever does not study has the same split Moon, on a break or away and after any number of hours.
+ const look=(status,hours)=>c.run(`companion(${hours}*hourMs,'${status}')`).replace(/ data-step="\d"| style="--t:[^"]*"/g,'')
+ assert.equal(look('break',7),look('idle',0));assert.notEqual(look('studying',0),look('idle',0));assert.ok(!views.some(view=>view.includes(c.run('restMoon()'))))
+ assert.equal(c.run('restMoon()').split('rotate(').length,3)
  assert.deepEqual(JSON.parse(c.run('JSON.stringify([5,6,12,18,23].map(hour=>dayPart(hour)))')),['night','morning','day','evening','night'])
  // The companion page needs no answer from the server and shows every hour.
  c.run("page='gruplar';groupState.view='mate'")
