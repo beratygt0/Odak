@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — 9.1.1 Kaynak içeriği
+
+- Kaynağın içindekiler listesi bütün bölüm ve konular kapalı açılır; ilk konu artık kendiliğinden açılmaz.
+
 ## 25 Aralık 2026 — 9.1.0 Sadeleşme ve düzeltmeler
 
 - Düzeltilen hatalar: Bugün’deki kuzey ışığı masaüstünde dik kenarla kesiliyordu. “Son 7 gün” Gruplarım’da ve Keşfet’te farklı çıkıyordu; ikisi de artık biten oturumları gösterir. Kapaktaki yoldaşlar yalnız süren oturuma göre gelişiyordu, artık bütün günü gösterir. Haftalık grafiğin yazıları telefonda okunmuyor, bir çizgi gün adlarının üstünden geçiyordu. Betik, stil ve görseller sıkıştırılmadan gönderiliyordu.

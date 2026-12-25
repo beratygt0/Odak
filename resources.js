@@ -13,7 +13,7 @@ function outlineValid(b){
  const positive=n=>Number.isInteger(n)&&n>=0&&n<=99999
  return b.outline.every(x=>x&&typeof x.id==='string'&&/^[\da-f-]{36}$/.test(x.id)&&typeof x.chapter==='string'&&x.chapter.length<=100&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=100&&positive(x.total)&&x.total>0&&positive(x.n)&&x.n<=x.total&&(!x.marks||(Array.isArray(x.marks)&&new Set(x.marks).size===x.n&&x.marks.length===x.n&&x.marks.every(n=>positive(n)&&n>0&&n<=x.total))))&&new Set(b.outline.map(x=>x.id)).size===b.outline.length&&topicCount(b,'n')<=b.n&&topicCount(b,'total')<=b.total
 }
-let pendingBook=null,openedParts=new Map()
+let openedParts=new Map()
 function normalizeBook(b){
  const rows=b.outline||[]
  const left=b.total-topicCount(b,'total'),n=b.n-topicCount(b,'n')
@@ -273,13 +273,12 @@ function openParts(){
 }
 function restoreParts(opened){
  for(const el of main.querySelectorAll('details[data-part]')){
-  if(opened.size&&!pendingBook)el.open=opened.has(el.dataset.part)
-  if(!opened.has(el.dataset.part))continue
+  el.open=opened.has(el.dataset.part)
+  if(!el.open)continue
   const grid=el.querySelector(':scope > .test-pills')
   if(grid)grid.scrollTop=opened.get(el.dataset.part)
  }
- if(pendingBook)main.querySelector('.book-open[open]')?.scrollIntoView({block:'nearest'})
- pendingBook=null;pulse=null
+ pulse=null
 }
 function resourceAction(a,k,j,index){
  const book=oneBook(k),x=book?.outline?.find(x=>x.id===j)
@@ -308,8 +307,8 @@ function choices(b,x,pages){
  if(x.single)return `<button class="single-mark" data-act="testMark:${b.id}:${x.id}:1" aria-pressed="${finished(x)}" aria-label="${esc(x.name)} · tamamlandı"><span>${finished(x)?ic('check'):''}</span>${finished(x)?'Tamamlandı':'Tamamla'}</button>`
  return lineTests(b,x,pages)
 }
-function lineView(b,x,auto){
- return `<details class="line-card" data-part="${x.id}" ${auto?'open':''}>
+function lineView(b,x){
+ return `<details class="line-card" data-part="${x.id}">
  <summary><span class="grow">${esc(x.name)}</span>${status(finished(x),x.single?'Bekliyor':x.n+' / '+x.total+' '+esc(b.unit))}</summary>
  ${choices(b,x)}<div class="row line-tools">${plus('lineTask:'+b.id+':'+x.id,'Görev oluştur','text')}</div></details>`
 }
@@ -319,16 +318,15 @@ function tidy(items,key,done,draw,word){
  if(aside.length<2)return items.map(draw).join('')
  return items.filter(x=>!aside.includes(x)).map(draw).join('')+`<details class="done-parts" data-part="d-${key}"><summary>${ic('check')}<span class="grow">${aside.length} ${word} bitti</span></summary>${aside.map(draw).join('')}</details>`
 }
-function contents(b,groups,focus){
+// Every chapter and topic starts closed; the student opens what they need.
+function contents(b,groups){
  const flat=b.outline.find(x=>x.flat)
- const current=groups.find(([,rows])=>rows.some(x=>x.id===focus))||groups.find(([,rows])=>!rows.every(finished))||groups[0]
- const settled=x=>finished(x)&&x.id!==focus&&!openedParts.has(x.id)
+ const settled=x=>finished(x)&&!openedParts.has(x.id)
  const sections=tidy(groups,'s'+b.id,([name,rows])=>name&&rows.every(settled)&&!openedParts.has('c-'+rows[0].id),([name,rows])=>{
-  const done=rows.filter(finished).length,alone=rows[0].alone,auto=rows===current[1]
-  const picked=rows.find(x=>x.id===focus)||rows.find(x=>!finished(x))||rows[0]
-  const lines=()=>tidy(rows,rows[0].id,settled,x=>lineView(b,x,auto&&x===picked),'konu')
+  const done=rows.filter(finished).length,alone=rows[0].alone
+  const lines=()=>tidy(rows,rows[0].id,settled,x=>lineView(b,x),'konu')
   if(!name)return lines()
-  return `<details data-part="c-${rows[0].id}" class="read-section" ${auto?'open':''}>
+  return `<details data-part="c-${rows[0].id}" class="read-section">
   <summary><span class="chapter-no">${groups.findIndex(([key])=>key===name)+1-(groups[0][0]?0:1)}</span><b class="grow">${esc(name)}</b>${status(done===rows.length,alone?'Bekliyor':done+'/'+rows.length+' konu')}</summary>
   ${alone?choices(b,rows[0]):lines()}</details>`
  },'bölüm')
@@ -339,18 +337,17 @@ function contents(b,groups,focus){
 function bookCard(b){
  const time=sum(db.sessions.map(r=>r.sources?(r.sources.find(a=>a.bookId===b.id)?.ms||0):r.bookId===b.id?r.ms:0))
  const fx=pulse?.id===b.id?pulse:null,pct=Math.floor(percentOf(b)),groups=[...chapters(b)]
- const selected=pendingBook?.id===b.id
  const sections=groups.filter(([name])=>name),direct=groups.find(([name])=>!name)?.[1]||[]
  const progress=[sections.length?sections.filter(([,rows])=>rows.every(finished)).length+'/'+sections.length+' bölüm':'',direct.length?direct.filter(finished).length+'/'+direct.length+' konu':''].filter(Boolean).join(' · ')
  const unit=b.outline.some(x=>x.single)?'adım':b.unit
  return `<section class="card book-card ${finished(b)?'complete':''} ${fx?'progressed':''}" style="--c:${colors[b.s]};--from:${fx?.from||0}%">
  ${icon('book:'+b.id,'edit','Kaynağı düzenle · '+b.name)}
- <details class="book-open" data-part="${b.id}" ${selected?'open':''}>
+ <details class="book-open" data-part="${b.id}">
  <summary><span class="row book-info">${tile(b.s)}<span class="grow"><b>${esc(b.name)}</b><small>${subjects[b.s]}${time?' · '+duration(time):''}</small></span></span>
  <span class="meter-row row"><b>%${pct}${finished(b)?'<strong> Tamamlandı</strong>':''}</b><span>${tr(b.n)} / ${tr(b.total)} ${esc(unit)}</span></span>
  <span class="meter" role="progressbar" aria-label="${esc(b.name)}" aria-valuenow="${pct}"><i style="width:${percentOf(b)}%"></i></span>
  <span class="row book-bottom"><small>${groups.length?progress:finished(b)?'Tümü tamamlandı':'İlerlemeyi işaretle'}</small><span class="open-note">İçindekiler</span></span></summary>
- ${contents(b,groups,selected?pendingBook.line:null)}</details></section>`
+ ${contents(b,groups)}</details></section>`
 }
 
 function resources(){

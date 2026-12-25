@@ -26,7 +26,7 @@ Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gru
 
 - Kaynak türü için sabit yayınevi/kitap listesi şart değildir. Kitap veya video dahil serbest ad, ders, birim ve isteğe bağlı toplam. Birimler: test, gün, sayfa, soru, bölüm, ünite, video, deneme.
 - İçindekiler isteğe bağlıdır: düz ilerleme, bölüm → konu → numaralı birimler veya doğrudan konu → test yapısı. Ders kataloğundan toplu konu eklenebilir ve hepsi tek dokunuşla seçilebilir; “Her konunun test sayısı” boş satırları doldurur, elle yazılan sayıya dokunmaz. Özel bölüm/konu ve birim sayısı düzenlenebilir.
-- Tam test numarası işaretlenir, geri alınabilir; bölüm ve tüm kaynak toplamı alt satırlardan hesaplanır. Tamamlanma yüzde ve metinle gösterilir; büyük listeler 24'lü sayfalanır. Biten konular ve bölümler iki veya daha çoksa listenin sonunda “9 konu bitti” satırında toplanır; açık olan yerinde kalır. Açık kaynak bölümlerini mümkün olduğunda koru.
+- Tam test numarası işaretlenir, geri alınabilir; bölüm ve tüm kaynak toplamı alt satırlardan hesaplanır. Tamamlanma yüzde ve metinle gösterilir; büyük listeler 24'lü sayfalanır. Biten konular ve bölümler iki veya daha çoksa listenin sonunda “9 konu bitti” satırında toplanır; açık olan yerinde kalır. Kaynağın içindekiler listesi bütün bölüm ve konular kapalı açılır; öğrencinin açtıkları sayfada kaldıkça açık kalır.
 - Kaynaktaki konu görev, oturum veya tekrarla ilişkilendirilebilir. Kimlikler ve gerektiğinde okunabilir ad saklanır; kaynak adı/ilerlemesi değişince geçmiş kayıtların anlamı kaybolmamalıdır.
 
 ### Konu kataloğu ve tekrarlar

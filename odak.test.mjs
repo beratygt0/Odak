@@ -2478,6 +2478,16 @@ test('Bitirilen konular katlanır, açılan konu yerinde kalır',async t=>{
  c.run('openedParts.set(2,true)')
  assert.equal(draw(),'<p>1</p><p>2</p><p>3</p><p>4</p>')
 })
+test('Kaynağın içeriği bütün bölüm ve konular kapalı açılır, açılanlar yerinde kalır',async t=>{
+ const c=await client(t)
+ c.run("db=seed();db.books=[{id:'k',name:'Kitap',unit:'test',s:0,n:0,total:6,outline:[{id:'a',name:'Üslü',chapter:'Sayılar',n:0,total:2},{id:'b',name:'Köklü',chapter:'Sayılar',n:0,total:2},{id:'c',name:'Kümeler',chapter:'',n:0,total:2}]}]")
+ const parts=[...c.run('bookCard(db.books[0])').matchAll(/<details([^>]*)>/g)].map(x=>x[1])
+ assert.equal(parts.length,5)
+ for(const part of parts)assert.doesNotMatch(part,/\bopen(?!-|")/)
+ // A redraw keeps what the student opened and nothing else.
+ c.run("var rows=['k','c-a','a','b'].map(part=>({dataset:{part},open:part==='b',querySelector:()=>null}));main.querySelectorAll=()=>rows;restoreParts(new Map([['k',0],['c-a',0]]))")
+ assert.equal(c.run("rows.map(x=>+x.open).join('')"),'1100')
+})
 test('Yalnız HTML kabuğu dönüştürmeye kapalıdır, betik ve stil sıkıştırılabilir',()=>{
  const rules=readFileSync(new URL('./_headers',import.meta.url),'utf8').split(/\n\s*\n/).map(block=>block.trim().split('\n').map(line=>line.trim()))
  const closed=rules.filter(block=>block.some(line=>/no-transform/.test(line))).map(block=>block[0])
