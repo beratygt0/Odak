@@ -643,7 +643,8 @@ async function publishPresence(env,accountId,body){
  for(const row of groups){
   if(!env.GROUPS)continue
   const room=groupRoomFor(env,row.group_id)
-  await room.fetch('https://odak.internal/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:row.member_id,status,start,lesson,updatedAt,eventId})})
+  const wrote=await room.fetch('https://odak.internal/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:row.member_id,status,start,lesson,updatedAt,eventId})})
+  if(!wrote.ok)return json({error:'presence_unavailable'},503)
   const members=await groupRows(env.DB,'SELECT account_id,member_id FROM group_members WHERE group_id=?',[row.group_id])
   const presence=await readRoomPresence(env,row.group_id)
   for(const viewer of members){

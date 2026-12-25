@@ -443,6 +443,7 @@ async function connectGroupRoom(){
  }catch{scheduleGroupFallback()}
  scheduleGroupFallback()
  startGroupClock()
+ groupsPresenceChanged()
 }
 function startGroupClock(){
  if(typeof clearInterval==='function')clearInterval(groupLive.clock)
