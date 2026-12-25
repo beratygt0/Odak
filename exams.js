@@ -8,11 +8,12 @@ const exams={
  'AYT SÖZ':[...social1,['Tarih-2',11,33],['Coğrafya-2',11,34],['Felsefe Grubu',12,35],['Din / Ek Felsefe',6,36]],
  YDT:[['Yabancı Dil',80,12]]
 }
+const mathRow=type=>exams[type].findIndex(r=>r[2]===0||r[2]===3)
 const legacyTYT=t=>t.type==='TYT'&&t.rows?.length===4
 function schema(t){
  if(legacyTYT(t))return originalTYT
  if(t.type==='YDT'&&langs.includes(t.lang))return [[subjects[t.lang].slice(4),80,t.lang]]
- return exams[t.type]
+ return t.geo?exams[t.type].map((row,i)=>i===mathRow(t.type)?['Geometri',t.geo,geometryId]:row):exams[t.type]
 }
 function examOrder(){
  return db.track?[...new Set(['TYT',suggestedExam(db)])]:Object.keys(exams)
@@ -21,6 +22,8 @@ const paperName=t=>t.startsWith('AYT')?'AYT':t
 const paperTabs=()=>[...new Set(examOrder().map(paperName))]
 // A subject ("branş") exam keeps the rows of its full paper and lists the answered
 // ones in `part`. Older clients ignore the field and still read a valid record.
+// Geometry has no row of its own: it uses the mathematics row, and `geo` holds the
+// number of questions because publishers differ.
 const partOf=t=>t.part||t.rows.map((_,i)=>i)
 const bundles={
  TYT:[['Sosyal',[1,2,3,4]],['Fen',[6,7,8]]],
@@ -34,16 +37,17 @@ const layers={
  'AYT SÖZ':[['Edebiyat',[0]],['Tarih',[1,3]],['Coğrafya',[2,4]],['Felsefe ve Din',[5,6]]]
 }
 const variantName={'AYT SAY':'Sayısal','AYT EA':'Eşit ağırlık','AYT SÖZ':'Sözel'}
-const partKey=(type,part)=>part.map(i=>exams[type][i][2]).join(',')
-const partName=(type,part)=>part.length===1?subjects[exams[type][part[0]][2]]:
+const partKey=(type,part,geo)=>geo?paperName(type)+'-'+geometryId:part.map(i=>exams[type][i][2]).join(',')
+const partName=(type,part,geo)=>geo?paperName(type)+' Geometri':part.length===1?subjects[exams[type][part[0]][2]]:
  paperName(type)+' '+(bundles[type].find(([,rows])=>rows.join()===part.join())?.[0]||part.map(i=>exams[type][i][0]).join(', '))
-const examTitle=t=>t.part?partName(t.type,t.part):paperName(t.type)
+const examTitle=t=>t.part?partName(t.type,t.part,t.geo):paperName(t.type)
 function partChoices(){
  const seen=new Set()
  return examOrder().filter(type=>bundles[type]).flatMap(type=>
   [...exams[type].map((_,i)=>[i]),...bundles[type].map(([,part])=>part)]
    .map(part=>({type,part,key:partKey(type,part),name:partName(type,part),max:sum(part.map(i=>exams[type][i][1]))}))
-   .sort((a,b)=>b.max-a.max)).filter(x=>!seen.has(x.key)&&seen.add(x.key))
+   .sort((a,b)=>b.max-a.max)
+   .flatMap(x=>x.part.join()===String(mathRow(type))?[x,{type,part:x.part,geo:10,key:partKey(type,x.part,10),name:partName(type,x.part,10),max:10}]:[x])).filter(x=>!seen.has(x.key)&&seen.add(x.key))
 }
 // Geometry is asked inside the mathematics rows; legacy TYT rows cover several courses.
 function rowCourses(t,i){
@@ -58,7 +62,8 @@ const inPlan=t=>t.part?t.part.every(i=>relevant(exams[t.type][i][2])):examOrder(
 function examValid(t){
  const count=n=>Number.isSafeInteger(n)&&n>0&&n<=120
  const part=t.part==null||Array.isArray(t.part)&&t.part.length>0&&!legacyTYT(t)&&t.part.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&n<t.rows.length&&(!i||n>t.part[i-1]))
- return part&&(t.miss==null||Array.isArray(t.miss)&&t.miss.length<=500&&t.miss.every(m=>m&&Number.isSafeInteger(m.s)&&m.s>=0&&m.s<subjects.length&&typeof m.name==='string'&&m.name.length<500&&count(m.n)))
+ const geo=t.geo==null||Number.isSafeInteger(t.geo)&&t.geo>0&&t.geo<=40&&t.part?.length===1&&t.part[0]===mathRow(t.type)
+ return part&&geo&&(t.miss==null||Array.isArray(t.miss)&&t.miss.length<=500&&t.miss.every(m=>m&&Number.isSafeInteger(m.s)&&m.s>=0&&m.s<subjects.length&&typeof m.name==='string'&&m.name.length<500&&count(m.n)))
 }
 const paperMax=type=>sum(exams[type].map(r=>r[1]))
 function examGoalsValid(goals){
@@ -82,7 +87,7 @@ const branchTab='Branş'
 function examSeries(tab){
  const map=new Map()
  for(const t of db.tests.filter(t=>inPlan(t)&&(tab===branchTab?t.part:!t.part&&paperName(t.type)===tab))){
-  const key=t.part?partKey(t.type,t.part):t.type
+  const key=t.part?partKey(t.type,t.part,t.geo):t.type
   if(!map.has(key))map.set(key,{key,name:t.part?examTitle(t):variantName[t.type]||t.type,max:sum(partOf(t).map(i=>schema(t)[i][1])),list:[]})
   map.get(key).list.push(t)
  }
@@ -236,7 +241,7 @@ function tests(){
  examView.drawn=drawn
  const legend=picker?series.map(x=>{
   const t=x===chosen?cur:x.list.at(-1),prev=x.list[x.list.indexOf(t)-1]
-  return {act:'exam-series:'+x.key,on:x===chosen,name:x.name,color:colors[schema(t)[partOf(t)[0]][2]],net:score(t),max:x.max,delta:prev?score(t)-score(prev):null}
+  return {act:'exam-series:'+x.key,on:x===chosen,name:x.name,color:colors[schema(t)[partOf(t)[0]][2]],net:score(t),max:sum(partOf(t).map(i=>schema(t)[i][1])),delta:prev?score(t)-score(prev):null}
  }):base.length>1?base.map((l,i)=>({act:'exam-focus:'+i,on:l===opened,name:l[0],color:layerColor(model,l),net:layerNet(cur,l,base),max:sum(l[1].map(r=>schema(model)[r][1])),delta:before?layerNet(cur,l,base)-layerNet(before,l,base):null})):[]
  const single=legacyTYT(cur)&&opened?[base.indexOf(opened)]:opened?opened[1]:partOf(cur)
  const detail=parts.length>1&&(opened||picker)?parts.map(p=>`<span>${dot(schema(model)[p[1][0]][2])}${esc(p[0])} <b>${netText(layerNet(cur,p,base))}</b></span>`).join(''):single.length===1||opened?answerCounts(cur,single):''
@@ -295,7 +300,7 @@ function examAct(a,k){
  redrawExams(action)
 }
 function showExam(t){
- Object.assign(examView,{tab:t.part?branchTab:paperName(t.type),series:t.part?partKey(t.type,t.part):t.type,pick:t.id})
+ Object.assign(examView,{tab:t.part?branchTab:paperName(t.type),series:t.part?partKey(t.type,t.part,t.geo):t.type,pick:t.id})
 }
 function examSheet(id){
  const t=db.tests.find(x=>x.id===id)
@@ -335,17 +340,22 @@ function editExamGoal(type){
 
 function editTest(o,put,remove){
  const lang=o.type?o.lang:db.lang,fixed=!!o.type,state=fixed?null:examState(),choices=fixed?[]:partChoices()
- const rowsOf=(type,part)=>{const rows=schema({...o,type,lang});return (part||rows.map((_,i)=>i)).map(i=>[...rows[i],i])}
+ const shape=()=>({...o,type,lang,geo})
+ const rowsOf=(type,part)=>{const rows=schema(shape());return (part||rows.map((_,i)=>i)).map(i=>[...rows[i],i])}
  const variants=tab=>examOrder().filter(type=>paperName(type)===tab)
- const drafts=new Map(),slot=()=>type+'|'+(part||'')
- let moved=0,tab=fixed?'':state.tab,type,part=null,d=o.d||now(),month=periodStart(1,d)
+ const drafts=new Map(),slot=()=>type+'|'+(part||'')+(geo?'|geo':'')
+ let moved=0,tab=fixed?'':state.tab,type,part=null,geo=o.geo||null,d=o.d||now(),month=periodStart(1,d)
  function choose(name){
   tab=name
   if(tab===branchTab){
-   const used=newest(db.tests.filter(t=>t.part&&inPlan(t))),wanted=state.tab===branchTab?state.chosen?.key:used&&partKey(used.type,used.part)
+   const used=newest(db.tests.filter(t=>t.part&&inPlan(t))),wanted=state.tab===branchTab?state.chosen?.key:used&&partKey(used.type,used.part,used.geo)
    const x=choices.find(x=>x.key===wanted)||choices[0]
-   type=x.type;part=x.part
-  }else{type=variants(tab).includes(state.chosen?.key)?state.chosen.key:variants(tab).includes(kind)?kind:variants(tab)[0];part=null}
+   pickPart(x)
+  }else{type=variants(tab).includes(state.chosen?.key)?state.chosen.key:variants(tab).includes(kind)?kind:variants(tab)[0];part=null;geo=null}
+ }
+ function pickPart(x){
+  type=x.type;part=x.part
+  geo=x.geo?newest(db.tests.filter(t=>t.geo&&partKey(t.type,t.part,t.geo)===x.key))?.geo||x.geo:null
  }
  if(fixed){type=o.type;part=o.part||null;drafts.set(slot(),new Map(rowsOf(type,part).map(([,,,i])=>[i,o.rows[i].map(String)])))}
  else choose(state.names.includes(tab)?tab:'TYT')
@@ -360,18 +370,18 @@ function editTest(o,put,remove){
  const form=dlg.querySelector('form'),name=form.elements.name
  const values=()=>{if(!drafts.has(slot()))drafts.set(slot(),new Map());return drafts.get(slot())}
  const read=i=>(values().get(i)||['','']).map(Number)
- const sameKind=()=>db.tests.filter(t=>t.type===type&&(t.part||'').toString()===(part||'').toString())
- const autoName=()=>(part?partName(type,part):paperName(type))+' denemesi '+(sameKind().length+1)
+ const sameKind=()=>db.tests.filter(t=>t.type===type&&(t.part||'').toString()===(part||'').toString()&&!t.geo===!geo)
+ const autoName=()=>(part?partName(type,part,geo):paperName(type))+' denemesi '+(sameKind().length+1)
  function drawKind(){
   const holder=$('#examKind')
-  if(fixed){holder.innerHTML=`<small class="exam-fixed">${esc(part?partName(type,part):paperName(type))}${legacyTYT(o)?' · Bu denemenin Sosyal ve Fen sonuçları toplu kaydedilmiş.':''}</small>`;return}
-  const more=tab===branchTab?[...new Set(choices.map(x=>paperName(x.type)))].map(paper=>`<small>${paper}</small><div class="exam-parts">${choices.filter(x=>paperName(x.type)===paper).map(x=>`<button type="button" data-part="${x.key}" aria-pressed="${x.type===type&&x.part.join()===part?.join()}">${dot(exams[x.type][x.part[0]][2])}${esc(x.name.replace(/^(TYT|AYT) /,''))}</button>`).join('')}</div>`).join(''):
+  if(fixed){holder.innerHTML=`<small class="exam-fixed">${esc(part?partName(type,part,geo):paperName(type))}${legacyTYT(o)?' · Bu denemenin Sosyal ve Fen sonuçları toplu kaydedilmiş.':''}</small>`;return}
+  const more=tab===branchTab?[...new Set(choices.map(x=>paperName(x.type)))].map(paper=>`<small>${paper}</small><div class="exam-parts">${choices.filter(x=>paperName(x.type)===paper).map(x=>`<button type="button" data-part="${x.key}" aria-pressed="${x.key===partKey(type,part,geo)}">${dot(schema(x)[x.part[0]][2])}${esc(x.name.replace(/^(TYT|AYT) /,''))}</button>`).join('')}</div>`).join(''):
    variants(tab).length>1?segment(variants(tab).map(x=>[x,variantName[x]]),type,'variant'):''
   holder.innerHTML=segment(state.names.map(x=>[x,x]),tab,'tab')+more
   for(const b of holder.querySelectorAll('button'))b.onclick=()=>{
    if(b.dataset.tab)choose(b.dataset.tab)
    else if(b.dataset.variant)type=b.dataset.variant
-   else{const x=choices.find(x=>x.key===b.dataset.part);type=x.type;part=x.part}
+   else{const x=choices.find(x=>x.key===b.dataset.part);pickPart(x)}
    const [attr,value]=Object.entries(b.dataset)[0]
    draw()
    holder.querySelector('[data-'+attr+'="'+CSS.escape(value)+'"]')?.focus({preventScroll:true})
@@ -411,20 +421,28 @@ function editTest(o,put,remove){
   const rows=rowsOf(type,part)
   drawKind()
   name.placeholder=o.name||autoName()
-  const hints=[rows.some(([l])=>l.includes('Matematik'))&&'Geometriyi matematiğe ekle.',rows.some(([l])=>l.startsWith('Din /'))&&'Din dersinden muafsan o satıra ek felsefe sonucunu yaz.'].filter(Boolean).join(' ')
-  $('#examRows').innerHTML=`<div class="exam-line exam-head"><span>Ders</span><span>Doğru</span><span>Yanlış</span><span>Net</span></div>${rows.map(([label,max,s,i])=>{
+  const hints=[rows.some(([l])=>l.includes('Matematik'))&&(part?'Denemende geometri varsa matematiğe ekle.':'Geometriyi matematiğe ekle.'),rows.some(([l])=>l.startsWith('Din /'))&&'Din dersinden muafsan o satıra ek felsefe sonucunu yaz.'].filter(Boolean).join(' ')
+  $('#examRows').innerHTML=`${geo?`<div class="exam-count"><label for="examCount">Soru sayısı</label><button type="button" class="soft" data-count="-1" aria-label="Azalt">−</button><input id="examCount" inputmode="numeric" maxlength="2" autocomplete="off" value="${geo}"><button type="button" class="soft" data-count="1" aria-label="Artır">+</button></div>`:''}<div class="exam-line exam-head"><span>Ders</span><span>Doğru</span><span>Yanlış</span><span>Net</span></div>${rows.map(([label,max,s,i])=>{
    const input=(j,what)=>`<input data-cell="${i}:${j}" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="2" placeholder="0" aria-label="${esc(label+' '+what)}" value="${esc(values().get(i)?.[j]||'')}">`
    return `<div class="exam-entry-row" data-row="${i}" style="--c:${colors[s]}"><div class="exam-line"><span><b>${esc(label)}</b><small></small></span>${input(0,'doğru')}${input(1,'yanlış')}<strong></strong></div><div class="exam-bar" aria-hidden="true"><i></i><i></i></div></div>`
   }).join('')}${hints?'<small class="exam-hint">'+hints+'</small>':''}`
+  if(geo){
+   const count=$('#examCount'),apply=n=>{geo=Math.min(40,Math.max(1,n));$('#error').hidden=true;refresh()}
+   count.onfocus=()=>count.select()
+   count.oninput=()=>{count.value=count.value.replace(/\D/g,'');if(Number(count.value))apply(Number(count.value))}
+   count.onblur=()=>{count.value=geo}
+   count.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();form.querySelector('[data-cell]').focus()}}
+   for(const b of form.querySelectorAll('[data-count]'))b.onclick=()=>{apply(geo+Number(b.dataset.count));count.value=geo}
+  }
   const cells=[...form.querySelectorAll('[data-cell]')],move=(cell,n)=>cells[cells.indexOf(cell)+n]?.focus()
   for(const cell of cells){
-   const [i,j]=cell.dataset.cell.split(':').map(Number),max=schema({...o,type,lang})[i][1]
+   const [i,j]=cell.dataset.cell.split(':').map(Number),limit=()=>schema(shape())[i][1]
    cell.onfocus=()=>cell.select()
    cell.oninput=()=>{
     const v=cell.value=cell.value.replace(/\D/g,''),row=[...(values().get(i)||['',''])]
     row[j]=v;values().set(i,row);$('#error').hidden=true;refresh()
     // Continue with the next box once no further digit can fit.
-    const room=max-(j?Number(row[0])||0:0)
+    const room=limit()-(j?Number(row[0])||0:0)
     if(v&&Number(v)<=room&&(v.length===2||Number(v)===0||Number(v)*10>room)){move(cell,1);moved=Date.now()}
    }
    cell.onkeydown=e=>{
@@ -445,11 +463,11 @@ function editTest(o,put,remove){
  }
  form.onsubmit=e=>{
   e.preventDefault()
-  const picked=rowsOf(type,part),rows=schema({...o,type,lang}).map((_,i)=>picked.some(r=>r[3]===i)?read(i):[0,0])
+  const picked=rowsOf(type,part),rows=schema(shape()).map((_,i)=>picked.some(r=>r[3]===i)?read(i):[0,0])
   const bad=picked.find(([,max,,i])=>sum(rows[i])>max)
   if(bad){form.querySelector('[data-cell="'+bad[3]+':0"]').focus();return error('Doğru ve yanlış toplamı soru sayısını aşıyor.')}
   if(!rows.flat().some(Boolean))return error('En az bir dersin sonucunu gir.')
-  const data={type,rows,name:name.value.trim()||o.name||autoName(),d,weak:o.weak||'',lang:type==='YDT'?lang:null,...(part?{part}:{})}
+  const data={type,rows,name:name.value.trim()||o.name||autoName(),d,weak:o.weak||'',lang:type==='YDT'?lang:null,...(part?{part}:{}),...(geo?{geo}:{})}
   if(o.miss)data.miss=trimMiss({...data,miss:o.miss})
   if(!part&&examOrder().includes(type))kind=type
   put(data)

@@ -53,7 +53,7 @@ Eski dört alanlı TYT kayıtları kendi şemasıyla okunur. AYT sekmesi görün
 
 - Ekran TYT, AYT, YDT (alana göre) ve Branş sekmelerinden oluşur. Net geçmişi derslerin üst üste bindiği bir sıradağ olarak çizilir; hedef net gezegenin yüksekliğidir. Derse dokununca grafik, konular ve liste o derse iner; denemeye dokununca o günün neti, öncekine göre farkı ve arada çalışılan süre görünür.
 - Hedef net isteğe bağlıdır ve her sınav türü için ayrıdır.
-- **Branş denemesi** tek dersin ya da Sosyal, Fen gibi bir bölümün denemesidir. Kendi grafiği vardır; TYT ve AYT ortalamasına, en iyi nete ve grafiğe girmez.
+- **Branş denemesi** tek dersin ya da Sosyal, Fen gibi bir bölümün denemesidir. Kendi grafiği vardır; TYT ve AYT ortalamasına, en iyi nete ve grafiğe girmez. Geometri TYT ve AYT için ayrı seçilir; soru sayısı yayına göre değiştiği için 10’dan başlar ve değiştirilebilir. Sonuç matematik denemelerine karışmaz.
 - Ekleme formunda kutular dolunca imleç sıradaki kutuya geçer. Boş ad “TYT denemesi 9” gibi otomatik doldurulur. Net, kaydetmeden önce canlı hesaplanır.
 - Kayıttan sonra yanlış ve boş soruların konuları isteğe bağlı işaretlenir. Bir derste kaybedilen sorudan fazla işaret konamaz; sonuç düzeltilince fazla işaretler azalır. Geometri matematik satırının içindedir.
 - “Soru kaybettiğin konular” son üç işaretli denemeyi toplar. “Tekrar planla” tekrar formunu ders ve konu dolu açar; günü yine öğrenci seçer. Bekleyen tekrarı olan konuda tarih gösterilir.

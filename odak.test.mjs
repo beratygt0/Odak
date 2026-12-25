@@ -998,6 +998,21 @@ test('Branş denemesi tam deneme kaydıyla uyumlu kalır, ortalamayı etkilemez'
  c.run("showExam(db.tests[3])")
  assert.match(c.run('tests()'),/aria-label="Fen, 6 Aralık, 15 net"/)
 })
+test('Geometri branşı kendi soru sayısıyla matematikten ayrı tutulur',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.track='SAY';const zero9=[0,1,2,3,4,5,6,7,8].map(()=>[0,0]),geoTest=(name,d,right,wrong,more)=>({id:crypto.randomUUID(),name,d,type:'TYT',rows:zero9.map((r,i)=>i===5?[right,wrong]:r),part:[5],weak:'',lang:null,...more})
+  db.tests=[geoTest('Mat','2026-12-01',30,4,{}),geoTest('Geo 1','2026-12-02',7,2,{geo:10}),geoTest('Geo 2','2026-12-03',12,0,{geo:15,miss:[{s:geometryId,name:'Üçgende Alan',n:3}]}),
+   {id:crypto.randomUUID(),name:'AYT Geo',d:'2026-12-04',type:'AYT SAY',rows:[[8,0],[0,0],[0,0],[0,0]],part:[0],geo:10,weak:'',lang:null}]`)
+ assert.equal(c.run('valid(db)'),true)
+ assert.equal(c.run("examSeries('Branş').map(x=>x.name+':'+x.list.map(t=>t.name)).join('|')"),'TYT Matematik:Mat|AYT Geometri:AYT Geo|TYT Geometri:Geo 1,Geo 2')
+ assert.equal(c.run("partChoices().slice(0,3).map(x=>x.name).join()"),'TYT Türkçe,TYT Matematik,TYT Geometri')
+ assert.equal(c.run('lostTotal(db.tests[1])+":"+rowCourses(db.tests[1],5)+":"+trimMiss(db.tests[2])[0].n'),'3:2:3')
+ assert.equal(c.run('valid({...cloneState(db),tests:db.tests.map(({geo,part,...x})=>x)})'),true)
+ for(const bad of [{geo:0},{geo:41},{geo:'10'},{geo:8},{part:[0]},{part:null}])assert.equal(c.run('valid({...db,tests:[{...db.tests[1],...'+JSON.stringify(bad)+'}]})'),false,JSON.stringify(bad))
+ c.run('showExam(db.tests[2])')
+ const page=c.run('tests()')
+ assert.match(page,/TYT Geometri/);assert.match(page,/<small>\/ 15<\/small>/);assert.match(page,/Üçgende Alan/)
+})
 test('Deneme konuları, branş bölümleri ve hedef netler bozuk veriyi kabul etmez',async t=>{
  const c=await client(t)
  const check=(extra,goals)=>c.run(`(()=>{const b=seed();b.tests=[{id:crypto.randomUUID(),name:'A',d:'2026-12-01',type:'TYT',rows:schema({type:'TYT'}).map(()=>[1,1]),weak:'',lang:null,...${JSON.stringify(extra)}}];${goals===undefined?'':'b.examGoals='+JSON.stringify(goals)};return valid(b)})()`)

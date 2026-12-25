@@ -5,12 +5,12 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 ## 25 Aralık 2026 — Yeni Denemeler (önizleme, yayımlanmadı)
 
 - Net geçmişi derslere ayrılan sıradağ grafiğiyle gösterilir. Hedef net, ders ayrıntısı, denemeler arasında çalışılan süre ve önceki denemeye göre fark eklendi. Ortalama, en iyi net ve doğru/yanlış/boş ayrıntıları korunur.
-- Branş denemeleri TYT ve AYT ortalamasını etkilemeden ayrı tutulur.
+- Branş denemeleri TYT ve AYT ortalamasını etkilemeden ayrı tutulur. Geometri de ayrı bir branştır.
 - Kaybedilen soruların konuları işaretlenir; en çok kaybedilen konudan doğrudan tekrar planlanır.
 - Deneme formu yenilendi: kutular arasında kendiliğinden ilerler, tarih uygulamanın kendi takviminden seçilir.
-- Eski denemeler aynen okunur. `tests` kayıtlarına isteğe bağlı `part` ve `miss`, hesaba `examGoals` eklendi; API, şifreleme ve sunucu şeması değişmedi. Yeni sunucu isteği yoktur.
+- Eski denemeler aynen okunur. `tests` kayıtlarına isteğe bağlı `part`, `geo` ve `miss`, hesaba `examGoals` eklendi; API, şifreleme ve sunucu şeması değişmedi. Yeni sunucu isteği yoktur.
 - Çalışma sekmelerinin sağında kalan boş sütun kaldırıldı.
-- iPhone ve iPad’de Google girişi Safari sekmesinde de Odak’ın kendi adresi üzerinden yapılır. Firebase alan adındaki geçici kaydın kaybolmasıyla çıkan “missing initial state” hatasını hedefler; fiziksel cihaz doğrulaması bekliyor.
+- iPhone ve iPad’de Google girişi Safari sekmesinde de Odak’ın kendi adresi üzerinden yapılır. Firebase alan adındaki geçici kaydın kaybolmasıyla çıkan “missing initial state” hatasını giderir; Berat’ın iPhone’unda önizlemede doğrulandı.
 
 ## 24 Aralık 2026 — 8.8.9 Planlayıcı tekrarları ve günlük hedef
 
