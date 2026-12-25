@@ -41,7 +41,7 @@ for(const path of statics){
 }
 // Pages consumes _worker.js as server code. It is never a browser asset.
 for(const name of ['_worker.js','_headers','_routes.json'])copyFileSync(new URL(name,root),new URL(name,out))
-put('404.html','<!doctype html><html lang="tr"><meta charset="utf-8"><title>Sayfa bulunamadı · Odak</title><a href="/">Odak’a dön</a></html>')
+put('404.html','<!doctype html><html lang="tr"><meta charset="utf-8"><title>Sayfa bulunamadı · Hubble</title><a href="/">Hubble’a dön</a></html>')
 put('index.html',page)
 put('odak.js',js)
 put('odak.css',css)

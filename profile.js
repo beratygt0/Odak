@@ -92,7 +92,7 @@ function openDailyGoal(){
 }
 function openGoals(settings=false){
  const personal=settings?`<label>Adın veya takma adın<input name="name" value="${esc(db.name)}" required maxlength="24"></label>${themePicker()}`:''
- const settingsExtras=settings?`<section class="details"><h3>Uygulama</h3><p class="sub">Odak’ı ana ekrana ekleyerek uygulama görünümünde açabilirsin.</p>${installGuideButton()}</section>`:''
+ const settingsExtras=settings?`<section class="details"><h3>Uygulama</h3><p class="sub">Hubble’ı ana ekrana ekleyerek uygulama görünümünde açabilirsin.</p>${installGuideButton()}</section>`:''
  modal(settings?'Ayarlar':'Hedeflerim',personal+
   `<div>${settings?'<h3>Hedeflerim</h3>':''}<p class="sub">İstediğin alanları boş bırakabilir, hedeflerini dilediğin zaman değiştirebilirsin.</p></div>`+
   goalFields(db,true)+settingsExtras,f=>{

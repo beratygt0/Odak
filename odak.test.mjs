@@ -344,6 +344,12 @@ test('WebSocket doğrulanmış hesaba bağlanır, kayıt sonrası revizyon bildi
  assert.equal(events.at(-2).path,'/subscribe')
  assert.equal(events.at(-1).path,'/initial')
  assert.deepEqual(events.at(-1).payload,{id:events.at(-2).connection,revision:1})
+ // Both public addresses reach the same room; an unrelated address never does.
+ for(const [site,room] of [['https://odak-yks.pages.dev','https://odak-yks.pages.dev'],['https://hubblestudy.com.tr','https://odak-yks.pages.dev'],['https://hubblestudy.com.tr.example','https://hubblestudy.com.tr.example']]){
+  const headers={Upgrade:'websocket',Origin:site,'Sec-WebSocket-Protocol':'odak-sync-v1, '+tokenA}
+  assert.equal((await apiHandler(new Request(site+'/api/live',{headers}),env,{jwks})).status,101)
+  assert.equal(events.at(-1).id,room+':'+accountId)
+ }
  assert.equal((await socket(tokenB)).status,101)
  assert.equal(events.at(-1).id,host+":"+otherId)
  assert.equal(events.at(-1).payload.revision,0)
@@ -469,7 +475,7 @@ async function client(t,{storage=new Map(),server,uid='uid-student-a',offlineRec
  let fetchRequest,fetchCount=0,intervals=[],fetchImpl,authObserved,authFailed
  fetchImpl=(path,init)=>apiHandler(new Request(host+path,init),env,{jwks})
  const fetch=(path,init)=>{fetchRequest={path,init};fetchCount++;return fetchImpl(path,init)}
- const node={innerHTML:'<section id="startup">Odak açılıyor…</section>',classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},removeAttribute(){},addEventListener(){},close(){},showModal(){},focus(){},select(){},scrollIntoView(){},querySelector(selector){return selector==='#startup'&&!node.innerHTML.includes('id="startup"')?null:node},querySelectorAll(){return []}}
+ const node={innerHTML:'<section id="startup">Hubble açılıyor…</section>',classList:{toggle(){}},dataset:{},style:{setProperty(){}},setAttribute(){},removeAttribute(){},addEventListener(){},close(){},showModal(){},focus(){},select(){},scrollIntoView(){},querySelector(selector){return selector==='#startup'&&!node.innerHTML.includes('id="startup"')?null:node},querySelectorAll(){return []}}
  const events={}
  const listen=target=>({...node,addEventListener:(name,fn)=>{(events[target+':'+name]||=[]).push(fn)}})
  const documentNode=listen('document'),windowNode=listen('window')
@@ -640,14 +646,14 @@ test('Geciken Firebase token yenilemesi yerel hesabı kapatmaz ve bir sonraki e�
  assert.equal(b.run('revision'),1)
 })
 test('Açılış ekranı DOM hazır olduğunda hata göstermez; yalnız uzun beklemede yeniden deneme sunar',()=>{
- const messages={textContent:'Odak açılıyor…'},retry={hidden:true,onclick:null,getAttribute(){},setAttribute(){},addEventListener(_event,fn){this.onclick=fn}}
+ const messages={textContent:'Hubble açılıyor…'},retry={hidden:true,onclick:null,getAttribute(){},setAttribute(){},addEventListener(_event,fn){this.onclick=fn}}
  const panel={isConnected:true,closest:()=>null}
  let timeout,reloads=0
  vm.runInNewContext(readFileSync(new URL('./startup.js',import.meta.url),'utf8'),{
   document:{getElementById:id=>({startup:panel,starting:messages,'retry-start':retry})[id]},
   location:{reload(){reloads++}},setTimeout(fn,ms){assert.equal(ms,12000);timeout=fn}
  })
- assert.equal(messages.textContent,'Odak açılıyor…')
+ assert.equal(messages.textContent,'Hubble açılıyor…')
  assert.equal(retry.hidden,true)
  timeout()
  assert.match(messages.textContent,/beklenenden uzun/)
@@ -803,7 +809,7 @@ test('İstemci ağ ve hesap hatalarını Türkçe eşler',async t=>{
  const c=await client(t)
  await assert.rejects(c.run('api("read")'),/Hesap kaydı bulunamadı/)
  c.setFetch(async()=>{throw new TypeError('Failed to fetch')})
- await assert.rejects(c.run('api("read")'),/Odak sunucusuna bağlanılamadı/)
+ await assert.rejects(c.run('api("read")'),/Hubble sunucusuna bağlanılamadı/)
  assert.equal(c.run('dirty'),false)
 })
 test('Manuel yedek aktarımı ve arşiv kurtarma arayüzü kaldırıldı',async t=>{
@@ -1562,7 +1568,7 @@ function pwaClient({ua='iPhone',standalone=false,storage=new Map(),session=new M
 test('Kurulum ekranı bir kez görünür, tarayıcı yeniden açıldığında hatırlanır ve standalone’da gizlenir',async t=>{
  const p=pwaClient()
  assert.equal(p.run('maybeShowInstallScreen(()=>{})'),true)
- assert.match(p.gate.innerHTML,/Odak hep yanında\./)
+ assert.match(p.gate.innerHTML,/Hubble hep yanında\./)
  assert.match(p.gate.innerHTML,/Android/)
  // The own device is chosen already, the other one stays a tap away.
  assert.match(p.gate.innerHTML,/id="installIos" class="primary" aria-pressed="true"/)
@@ -1824,7 +1830,7 @@ test('Firebase istemci yapılandırması ve Türkçe hata eşlemeleri',async t=>
  assert.equal(c.run('redirectCount'),1)
  // Safari tabs and preview addresses use the same path; other sites never do.
  c.navigator.standalone=false
- for(const [address,expected] of [['https://odak-yks.pages.dev/',true],['https://dal.odak-yks.pages.dev/',true],['https://baska-odak-yks.pages.dev/',false],['https://odak-yks.pages.dev.example/',false]]){
+ for(const [address,expected] of [['https://hubblestudy.com.tr/',true],['https://hubblestudy.com.tr.example/',false],['https://odak-yks.pages.dev/',true],['https://dal.odak-yks.pages.dev/',true],['https://baska-odak-yks.pages.dev/',false],['https://odak-yks.pages.dev.example/',false]]){
   c.run('location.href='+JSON.stringify(address))
   assert.equal(c.run('iosGoogleRedirect()'),expected,address)
  }

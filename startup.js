@@ -7,7 +7,7 @@
   const pending = () => panel.isConnected && !panel.closest('[hidden]')
   setTimeout(() => {
     if (!pending()) return
-    message.textContent = 'Odak açılışı beklenenden uzun sürüyor.'
+    message.textContent = 'Hubble açılışı beklenenden uzun sürüyor.'
     retry.hidden = false
   }, 12000)
   retry.addEventListener('click', event => {

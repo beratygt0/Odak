@@ -224,7 +224,7 @@ function groupForm(run,fallback){
 }
 const groupError='<p id="error" class="red" role="alert" hidden></p>'
 const nicknameField=(value=groupStore('groupName',''))=>'<label>Bu gruptaki takma adın<input name="nickname" maxlength="24" required autocomplete="off" value="'+esc(value)+'"></label>'
-const groupShareNote=access=>'<p class="group-hint">'+(access==='private'?'Takma adını, çalışma saatlerini ve sürelerini gruptaki herkes görür.':access?'Takma adını, çalışma saatlerini ve sürelerini Odak’taki herkes görebilir.':'Grubun içini gören herkes takma adını, çalışma saatlerini ve sürelerini de görür.')+'</p>'
+const groupShareNote=access=>'<p class="group-hint">'+(access==='private'?'Takma adını, çalışma saatlerini ve sürelerini gruptaki herkes görür.':access?'Takma adını, çalışma saatlerini ve sürelerini Hubble’daki herkes görebilir.':'Grubun içini gören herkes takma adını, çalışma saatlerini ve sürelerini de görür.')+'</p>'
 // Three choices side by side; the line below explains the one that is chosen.
 function accessPicker(selected='open'){
  return '<fieldset class="group-access"><legend>Kimler katılabilir?</legend>'+Object.entries(groupAccess).map(([value,[label,,key]])=>'<label><input type="radio" name="access" value="'+value+'" '+(value===selected?'checked':'')+'>'+ic(key)+'<b>'+label+'</b></label>').join('')+'<p class="group-hint">'+groupAccess[selected][1]+'</p></fieldset>'
@@ -856,7 +856,7 @@ async function groupsAct(a,k,j){
   case'groups-invite-copy':case'groups-invite-share':{
    const {code}=groupState,link=inviteLink(code)
    try{
-    if(a==='groups-invite-share'&&navigator.share)return await navigator.share({title:'Odak · '+detail.group.name,text:detail.group.name+' grubuna katıl',url:link})
+    if(a==='groups-invite-share'&&navigator.share)return await navigator.share({title:'Hubble · '+detail.group.name,text:detail.group.name+' grubuna katıl',url:link})
     await navigator.clipboard.writeText(a==='groups-invite-share'?link:code)
     dlg.close();toast(a==='groups-invite-share'?'Bağlantı kopyalandı':'Kod kopyalandı')
    }catch(err){if(err?.name!=='AbortError')error('Kopyalanamadı. Kodu elle seçebilirsin.')}
