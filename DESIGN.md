@@ -22,10 +22,10 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 
 ## Ekran düzeni
 
-- Masaüstü ve mobil alt navigasyonu: Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar. Çalışma içeriğinde Kaynaklar/Denemeler ayrı alt sekmeler. Tekrarlar Planlayıcı’dadır. Gruplar dalda mevcut tema, kart ve alt menüyü kullanır; Profil sekmesi ve ham form yoktur. Gruplar tek ortak çalışma amblemi kullanır; simge seçimi yoktur. Ayarlar grup ekranındaki ayar düğmesinden açılır. Mobilde üst ve alt çubuklar ekranın güvenli alanlarında kalır; yalnız içerik kayar ve ana menü aynı yükseklikte korunur.
+- Masaüstü ve mobil alt navigasyonu: Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar. Çalışma içeriğinde Kaynaklar/Denemeler ayrı alt sekmeler. Tekrarlar Planlayıcı’dadır. Mobilde üst ve alt çubuklar ekranın güvenli alanlarında kalır; yalnız içerik kayar ve ana menü aynı yükseklikte korunur.
 - Masaüstünde dengeli iki sütun, küçük telefonda tek sütun. Kart köşeleri, boşluk, başlık ve form hiyerarşisi tutarlı; 800/600/370px ve ilgili ek breakpoint'lerde taşma kontrolü.
 - Üstte marka, profil, ayarlar ve eşitleme durumu uygun biçimde erişilebilir olmalı. iOS standalone'da koyu, şeffaf olmayan durum çubuğu (`black`) kullanılır. `viewport-fit=cover` ile bildirilen `safe-area-inset-top` başlığa ve `safe-area-inset-bottom` alt menüye uygulanır. WebKit [313800](https://bugs.webkit.org/show_bug.cgi?id=313800) nedeniyle eski `black-translucent` kurulumları ekranın altında erişilemeyen bir şerit bırakabilir; kurulum meta ayarı iOS'ta simge eklenirken alınır. Eski simgeyi kaldırıp tekrar eklemeden önce yerel değişikliklerin buluta kaydedildiği doğrulanmalıdır. İçerik sabit menü altında kalmasın; yukarı/aşağı kaydırmada kontroller kaybolmasın.
-- Bugün ilk bakışta çalışma süresi, günlük plan ve hedefi gösterir. Kronometre kutusunun sol üstünde ders seçilir. Büyük okunur kronometre, ayrışan başlat/duraklat/bitir eylemleri. Bitirme ek soru açmaz.
+- Bugün ilk bakışta çalışma süresi, günlük plan ve hedefi gösterir. Büyük okunur kronometre, ayrışan başlat/duraklat/bitir eylemleri. Bitirirken yalnız ders seçilir.
 - Mobil tarayıcı ve PWA’da içerik kayar; sağdaki kaydırma çubuğu görünmez. Günlük hedef düzenlemesi görev süresindeki saat ve dakika sütunlarını kullanır.
 
 ## Kaynak, tekrar ve grafik
@@ -41,6 +41,13 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 - Kurulum rehberinde Android/iOS seçimine göre kısa yol; desteklenen Android'de doğrudan yükle, iOS'ta paylaşım menüsü yönergesi. İlk uygun gösterim bir kez; sonra giriş ekranı/Ayarlar. Standalone'da otomatik gösterim yok.
 - Kayıtlı oturum açılırken giriş sayfası bir anlığına gösterilmemeli. Geçerli yerel kayıt varsa önce çalışma alanı; yoksa sakin başlangıç ekranı. Hata/yeniden dene yalnız gerçek bekleme veya bağlantı sorununda.
 - Çevrimdışı veya eşitleme bekliyor durumu doğru ve kısa; ayrı cihaz seçimi yok. Güncelleme güvenli anda sessiz; gerçek kronometre nedeniyle ertelendiğinde gerekli bilgi gösterilir. Başka durumlarda sürekli “yeni sürüm” uyarısı yok.
+
+## Gruplar
+
+- Grup ekranının başı bir gökyüzüdür: ortada hesabın gezegeni, çevresinde o an çalışan en çok sekiz üye, küçük noktalar olarak diğerleri. Gezegen kronometredekiyle aynıdır ve haftalık hedefle 0–8 seviyelerinde büyür. Hareket CSS ile yapılır; hareket azaltma tercihinde üyeler sabit durur.
+- Üyenin rengi kimliğinden gelir; gezegende, sıralamada ve özetinde aynıdır. Çalışan üye renkli çerçeve, ders adı ve akan saatle ayrılır. Satır dolgusu birinciye göre süredir.
+- Tek amblem yalnız renk değiştirir. Ayrıntılar ve yönetim işlemleri aynı tür açılır pencerededir; ayrı yönetim ekranı yoktur.
+- Canlı değişiklik ekranı topluca yeniler; süren dokunuşu ve klavye odağını bozmaz.
 
 ## Erişilebilirlik ve metin
 

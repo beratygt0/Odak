@@ -2,118 +2,19 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
-## 25 Aralık 2026 — Gruplar yeni plan (yayın yok)
+## 25 Aralık 2026 — Gruplar yeniden yazıldı (önizleme, yayımlanmadı)
 
-- Gruplar yeni plana göre yenilendi: görsel simge galerisi, 3 üyelik sınırı, Keşfet araması, Bugün/Haftalık/Aylık süre, grup içi profil ve ayarlar simgesi.
-- Kategori, kapasite, bağımsız profil ve paylaşım izinleri yok. Sayaç cihazda akar. Üretim yayını yok.
-- Kitap simgesi açık kitap çizimine alındı. Üye profilindeki 7 gün grafiği gün numarasıyla okunur.
-- Gruplarım yinelenen Keşfet/Davet düğmelerini bırakır. Ayarlar kısa bölümlere ayrılır. Boş profil grafiği sakin boş durum gösterir. Mobil listeler alt menünün üstünde kalır.
-- Yeni kronometre, önceki açık grup oturumunu kapatıp canlı durumu yeniden başlatır. Gizlilik seçenekleri formun üstündedir.
-- Grup oluşturma, profil ve ayar formlarının son düğmeleri alt menünün üstüne kaydırılabilir.
-- Grup simgesi seçimi kalktı; her yerde aynı çalışma grubu amblemi kullanılır. Gizlilikte yalnız seçilen seçenek işaretli kalır. Oluştur düğmesi istek bitene kadar kilitlenir.
-- Çevrimdışı kronometre süresi eşitlemeden sonra grup istatistiğine yazılır. Elle eklenen süre yazılmaz. Saat oynatmak süreyi şişirmez.
-- Giriş yapılmış hesapta Gruplar yenilemesi giriş hatası göstermez.
+- Düzeltilen hatalar: Kronometre sayfa yenilenince sıfırlanıyor, ekran açık kaldıkça sunucuya sürekli istek gidiyor, aynı süre birden çok kez veya uydurma olarak eklenebiliyordu. Çalışan üyenin saati ilerlemiyor, çıkarılan üye bir daha katılamıyor, engel kaldırılamıyor, davet kodu bir kez görünüp kayboluyor, davet bağlantısı yeni hesap açanda işe yaramıyordu.
+- Gruplarım, Keşfet, grup ekranı ve bütün pencereler yeniden tasarlandı. Çalışanlar gezegenin çevresinde döner, haftalık hedef doldukça gezegen büyür, sıralama canlı değişir.
+- Kronometre grup ekranından da kullanılır. Haftalık hedef her pazartesi kendiliğinden yenilenir. Başvuru izlenir ve geri çekilir, takma ad sonradan değişir, davet kodu yeniden açılır. Geçmişten silinen oturum sıralamadan da düşer. Geri tuşu gruptan listeye döner.
+- Kurucusu hesabını silen grup kapanmaz, başka bir üyeye geçer. Çıkarılan veya reddedilen kişi yalnız onayla döner. 12 saatten uzun oturum sıralamaya girmez.
+- Sunucu, istek başına okuma üye sayısıyla artmayacak biçimde yeniden yazıldı; ölçümler [GROUPS_PLAN.md](GROUPS_PLAN.md) içinde. Grup testleri gerçek sunucu ve oda koduyla baştan yazıldı.
+- Kişisel kayıt, şifreleme, hesaplar ve canlı site değişmedi.
 
-## 25 Aralık 2026 — Gruplar arayüz düzeltmesi (yayın yok)
+## 25 Aralık 2026 — Grupların ilk prototipleri (yayımlanmadı)
 
-- Gruplar ekranı sadeleştirildi: Profil sekmesi, keşfet filtreleri, kapasite ve 3 grup sınırı kalktı.
-- Keşfet tüm grupları üye sayısına göre listeler. Özel grup davet ister. Takma ad grup bazlıdır.
-- Çalışan üye çerçevesi değişir; süre cihazda akar. Ayarlar ayrı düğmededir. Üretim yayını yok.
-- Açıklama ve duyuru alanları sitenin koyu alan stiline alındı. Grup ekranı tek kartta ad, açıklama ve üye listesini gösterir.
-
-## 25 Aralık 2026 — Önizleme çalışma alanı kaydı (yayın yok)
-
-- İlk kayıt Firebase hesap sorgusu `redirect: "error"` kullandığı için Pages uyumluluk tarihinde istek atılmadan düşüyordu.
-- Sorgu `redirect: "manual"` ile yapılır; yönlendirme kayıt oluşturmaz. Üretim yayını yok.
-
-## 25 Aralık 2026 — Önizleme giriş düzeltmesi (yayın yok)
-
-- Önizleme girişindeki `storage_unavailable` hatası, preview ortamında eksik `ODAK_DATA_KEY_1` yüzündendi.
-- Preview’a üretimden ayrı Secret eklendi. Üretim D1, `main` ve odak-yks.pages.dev değişmedi.
-
-## 25 Aralık 2026 — G15 önizleme ve kabul testi (yayın yok)
-
-- İzole önizleme dalda yayınlandı. Üretim D1/DO ve odak-yks.pages.dev değişmedi.
-- Kabul testi 3 grup, yarış, açık/özel, başvuru, rol/devir, izin, engel, rapor, hedef ve ölçümü kapsar. G16 başlanmadı.
-
-## 25 Aralık 2026 — G14 bildirme, engelleme ve inceleme (yayın yok)
-
-- Kişi, grup ve duyuru bildirilebilir. Engel profil ve durum erişimini keser.
-- Bildirim hızı sınırlıdır. İnceleme kuyruğu yalnız yetkili hesaba açıktır. Raporlar 90 gün saklanır. Üretim yayını yok. G15 başlanmadı.
-
-## 25 Aralık 2026 — G13 gizlilik ve erişim denetimi (yayın yok)
-
-- Paylaşım izinleri ayrı ve varsayılan kapalıdır. Kapatınca canlı durum hemen gizlenir.
-- Sıralama, profil ve oda üyelik ile engeli denetler. Profil düzenleme korunur. Üretim yayını yok. G14 başlanmadı.
-
-## 25 Aralık 2026 — G12 grup duyuruları (yayın yok)
-
-- Kurucu ve yönetici kısa duyuru oluşturur, düzenler ve siler. Üyeler duyuruları okur.
-- Duyuru metni güvenli çizilir ve raporlanabilir kimlik taşır. Sohbet, yanıt ve DM yok. Üretim yayını yok. G13 başlanmadı.
-
-## 25 Aralık 2026 — G11 keşfet arayüzü (yayın yok)
-
-- Keşfet açık grupları arar; kategori, kapasite, katılım tercihi ve boş yer ile süzülür.
-- Özel gruplar ve bireysel üye verileri keşif listesinde yoktur. Üretim yayını yok. G12 başlanmadı.
-
-## 25 Aralık 2026 — G10 yönetim, roller ve hesap silme (yayın yok)
-
-- Kurucu, yönetici ve üye yetkileri ayrıldı. Davet, başvuru, kapasite ve katılım yöntemi yönetilir.
-- Kuruculuk yalnız üyenin kabulüyle devredilir. Hesap silme sahipsiz grup bırakmaz; diğer kişisel kayıtlar korunur.
-- Üretim yayını yok. G11 başlanmadı.
-
-## 25 Aralık 2026 — G9 grup başarıları (yayın yok)
-
-- İlk Adım, Birlikte Başardık, Düzenli Takım ve Takım Ruhu kalıcıdır; tekrar hesap aynı kaydı çoğaltmaz.
-- Başarılar süre rekoru, ceza veya satın alma çağrısı taşımaz. Üretim yayını yok. G10 başlanmadı.
-
-## 25 Aralık 2026 — G8 haftalık ortak hedef (yayın yok)
-
-- Kurucu veya yönetici haftalık grup hedefi koyabilir. Katkı isteğe bağlıdır ve `share_goal` iznine bağlıdır.
-- İlerleme yalnız doğrulanmış süreyi kullanır. Arşiv geçmişi değişmez. Tamamlanınca sade kutlama gösterilir.
-- Üretim yayını yok. G9 başlanmadı.
-
-## 25 Aralık 2026 — G7 sıralama ve profil istatistikleri (yayın yok)
-
-- Günlük, haftalık ve aylık sıralama yalnız doğrulanmış tamamlanmış kronometre süresini kullanır.
-- İzinli profil son 7 gün ve ders dağılımını gösterir. Elle eklenen süre sıralamaya girmez.
-- Aynı oturum iki kez sayılmaz; kişisel gün özeti gruplar arasında kopyalanmaz. Üretim yayını yok. G8 başlanmadı.
-
-## 25 Aralık 2026 — G6 canlı çalışma odası (yayın yok)
-
-- Tek kronometre olayları izinli grup odalarına gider. İstemci süreyi zaman damgasından hesaplar.
-- Durum, mola ve ders paylaşımı opt-in’dir. Kopuk bağlantı mola sayılmaz; süre aşımında veri güncel değil gösterilir.
-- Saniyelik D1 yoklaması yok. Üretim yayını yok. G7 başlanmadı.
-
-## 25 Aralık 2026 — G5 sosyal profil ve avatar (yayın yok)
-
-- Takma ad kişisel hesap adından ayrıdır. Varsayılan avatar özgün baş-omuz simgesidir; bilinmeyen anahtar buna döner.
-- Ortak grup üyeleri profili yalnız opt-in izinle görür. Engel veya üyelik yoksa erişim kapalıdır.
-- E-posta, ham Firebase kimliği ve özel çalışma kayıtları paylaşılmaz. Üretim yayını yok. G6 başlanmadı.
-
-## 25 Aralık 2026 — G4 Gruplarım ve detay iskeleti (yayın yok)
-
-- Gruplar sekmesi üyelik kartları, 3 hak göstergesi, oluşturma, davet ve keşfet sunar.
-- Grup detayında çalışma odası ve sıralama sekmeleri vardır. Çevrimdışıyken kişisel çalışma sürer.
-- Üretim yayını yok. G5 başlanmadı.
-
-## 25 Aralık 2026 — G3 açık/özel grup, davet ve arama (yayın yok)
-
-- Açık grup doğrudan veya yönetici onayıyla katılır. Özel grup keşif ve aramada görünmez; geçerli davet kodu gerekir.
-- Davet yenilenince eski kod kapanır. Kod düz metin saklanmaz. Deneme limiti vardır.
-- Keşif yalnız grup metadata döner; üye adı ve avatarı dışarı çıkmaz. Üretim yayını yok. G4 başlanmadı.
-
-## 25 Aralık 2026 — G2 grup oluşturma ve sınırlar (yayın yok)
-
-- Grup oluşturma kurucuyu üye yapar. Kullanıcı en fazla 3 grupta olabilir; kapasite 8/16/24/32/48/64.
-- Katılma ve onay sunucuda doluluk ile 3 grup sınırını yeniden denetler. Eşzamanlı yazmalar trigger ile korunur.
-- Üretim yayını yok. G3 başlanmadı.
-
-## 25 Aralık 2026 — G1 grup prototipi (yayın yok)
-
-- Gruplar için eklemeli D1 şeması, Firebase kimlikli `/api/groups` ve ayrı SQLite Durable Object oda prototipi eklendi.
-- Üretim sürümü 8.8.9, `main` ve odak-yks.pages.dev değişmedi. Gruplar menüsü boş.
-- Yerel test 121/121. Preview D1 göç tekrarı, kota sayaçları ve `odak-groups-preview` SQLite DO health doğrulandı. Üretim yayını yok.
+- Grup şeması, `/api/groups` ve ayrı oda Worker’ı aşama aşama denendi (G1–G15). Kategori, kapasite, bağımsız profil, paylaşım izinleri ve simge seçimi bu dönemde kaldırıldı.
+- Önizlemede ilk kaydın açılması için Firebase hesap sorgusu `redirect: "manual"` kullanır ve preview ortamına üretimden ayrı `ODAK_DATA_KEY_1` eklendi.
 
 ## 24 Aralık 2026 — 8.8.9 Planlayıcı tekrarları ve günlük hedef
 

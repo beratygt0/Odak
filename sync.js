@@ -458,7 +458,6 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
  }catch{const error=new Error('Sunucudan beklenmeyen bir yanıt alındı. Daha sonra yeniden dene.');error.status=0;throw error}
 }
 function save(){
- if(typeof checkpointTimer==='function')checkpointTimer()
  if(!db||deleting)return
  dirty=true;pendingWriteId=crypto.randomUUID()
  scheduleDraft()
@@ -615,6 +614,7 @@ function authScreen(view='signin',err='',info='',draft={}){
  const installHtml=authInstallButton()
  gate.innerHTML=`<div class="welcome auth-welcome"><div class="scenery"><div class="left"><img src="/icon.svg" width="41" alt="">Odak</div></div><div class="welcomeBody">
  <h1>${isReset?'Şifreni sıfırla':emailMode?'E-posta ile devam et':'Giriş yap veya kayıt ol'}</h1>
+ ${groupInvite()?'<p>Davet edildiğin gruba giriş yaptıktan sonra katılabilirsin.</p>':''}
  <span role="alert" class="red" id="problem"></span>
  <span role="status" class="ok-note" id="info"></span>
  ${emailMode?`${isReset?'':tabsHtml}<form id="entry">${fieldsHtml}
@@ -711,7 +711,7 @@ async function createFirebaseWorkspace(name,goals={}){
   revision=remote.revision;db=next;baseSnapshot=cloneState(next);kind=suggestedExam(db);selectedDay='';anchor='';period=0;planDate='';conflict=false;dirty=false
   await cacheOfflineBase(next,revision,sid,uid)
   if(!sessionCurrent(sid,uid))return
-  if(location.hash)history.replaceState(null,'','#bugun')
+  if(location.hash&&!groupInvite())history.replaceState(null,'','#bugun')
   gate.hidden=true;inside.hidden=false;render();state(syncStatus());void connectRealtime()
  }catch(e){
   if(!sessionCurrent(sid,uid))return
@@ -723,7 +723,6 @@ async function createFirebaseWorkspace(name,goals={}){
 function enterWorkspace(next,rev){
  revision=rev;db=next;baseSnapshot=cloneState(next);kind=suggestedExam(db);selectedDay='';anchor='';period=0;planDate=''
  conflict=false;dirty=false
- if(db.timer?.start&&typeof armTimerMono==='function')armTimerMono()
  gate.hidden=true;inside.hidden=false;render();state(syncStatus());void connectRealtime()
  if(typeof flushGroupCredits==='function')flushGroupCredits()
 }
@@ -905,6 +904,7 @@ async function resumeOnlineWorkspace(user){
 
 function logout(message='',signOut=true){
  stopRealtime(true)
+ if(typeof resetGroups==='function')resetGroups()
  const priorUid=workspaceUid
  if(priorUid)revokeOfflineAccess(priorUid)
  offlineOnly=false;offlineLease='';offlineCacheReady=false
@@ -946,6 +946,7 @@ function account(){
    if(!sessionCurrent(sid,uid))return
    if(result.deleted!==true)throw Error('Hesap silme doğrulanamadı. Uygulamayı güncelleyip yeniden dene.')
    try{for(const key of pendingKeys())removeDraft(key)}catch{}
+   if(typeof clearGroupStore==='function')clearGroupStore()
    logout('Hesabın ve çalışma kayıtların silindi.')
   }catch(e){
    if(sessionCurrent(sid,uid))problem.textContent=authErrorMessage(e)||'Hesap silinemedi. Yeniden dene.'

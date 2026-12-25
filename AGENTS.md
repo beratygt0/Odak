@@ -27,7 +27,7 @@ Bu belge insan ve yapay zekâ geliştiricilerinin ortak başlangıç noktasıdı
 - Kullanıcı metinlerini güvenli DOM veya `esc()` ile işle; SQL parametreleri `.bind()` kullanır. Hesap kimliğini doğrulamadan bulut okuma/yazma yapma.
 - Sırları, tokenları, Firebase parolalarını, gerçek çalışma kayıtlarını veya veritabanı yedeklerini Git'e, çıktılara veya sohbetlere koyma. Testler gerçek hesap verisi yerine sentetik veriler kullanır.
 - Üretim Pages projesini, D1'i veya Firebase yapılandırmasını sıradan görev sırasında silme, sıfırlama, yeniden oluşturma ya da taşıma. 23 Aralık 2026 onaylı tek seferlik packed-v2 D1 temizliği dışında dağıtımda veri sıfırlama yapılmaz. Firebase kimlikleri ayrıca yetkili yönetimden silinir; gerçek durum doğrulanmadan temizlendi denmez.
-- Gruplar dalında kişi başı en fazla 3 üyelik vardır; grup başına üye sınırı yoktur. Grup süresi mevcut kronometreden gelir, saniyelik API veya D1 yazması eklenmez. Üretim yayını ayrı onay ister.
+- Gruplar için kararlar ve teknik sözleşme [GROUPS_PLAN.md](GROUPS_PLAN.md) içindedir. Grup süresi mevcut kronometreden gelir; süre akarken API isteği veya D1 yazması eklenmez. Üretim yayını ayrı onay ister.
 - Görev/rutin sıralaması görüntüleme katmanında ders kataloğuna göre yapılır. Ders kimlikleri veya veri kayıtlarının sırası değiştirilmez. Rutin tanımı ve günlük oluşumu mevcut görev şemasındadır; rutinler takvim sayısına girmez. Görev detayındaki Tamam kapatır, Görev Tamamlandı tamamlar.
 - Adlandırılmış işlevler ve mevcut yardımcıları kullan; sırf modernleştirmek için çalışan mimariyi değiştirme. Öğrenciye yönelik özgün, sade tasarımı ve erişilebilirliği koru.
 
@@ -35,7 +35,7 @@ Bu belge insan ve yapay zekâ geliştiricilerinin ortak başlangıç noktasıdı
 
 - Node.js 24. Statik uygulama varlıkları değiştiğinde `node prepare-pwa.mjs` ile HTML/worker parmak izlerini yenile; `npm test` ve ilgili sözdizimi kontrollerini çalıştır.
 - Yeni hata senaryosunu mümkün olduğunda otomatik testle yeniden üret. İşlevleri değiştirmeden yalnız doküman güncelleniyorsa bağlantı, doğruluk ve diff kontrolü yeterlidir.
-- Rutin uygulama geliştirmesi doğrudan `main` üzerinden yürür. GitHub Actions testleri başarılı olunca mevcut https://odak-yks.pages.dev adresine dağıtır. Önceki test ortamı şimdilik kullanılmaz; silinmez.
+- `main` dalına giren kod GitHub Actions ile https://odak-yks.pages.dev adresinde kendiliğinden yayımlanır. Berat açıkça onaylamadan kodu `main`e alma; işi kendi dalında ve o dalın önizlemesinde teslim et.
 - Yalnız Markdown değişikliklerinde commit mesajına `[skip ci]` eklenir. Uygulama koduna dokunulmadığında yeni site yayını gerekmez.
 - Geliştirici kod, otomatik test, gerektiğinde hedefli teknik kontrol, dağıtım ve hata düzeltmesini üstlenir. Berat normal sitede gerçek kullanım testini yapar. Kota tüketen tekrarlı tarayıcı incelemeleri ve gereksiz yayınlardan kaçın. Ürün sahibi yerel testleri açıkça istemezse ek yerel test çalıştırma; otomatik yayın kapısını değiştirme ve atlanan kontrolleri belirt.
 - Başarılı olmayan veya hiç çalıştırılmayan testi başarılı gösterme. Canlı yayın, otomatik test, gerçek cihaz testi ve erken erişim duyurusu ayrı durumlardır.

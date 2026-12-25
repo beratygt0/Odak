@@ -30,6 +30,7 @@ const nav={bugun:'Bugün',calisma:'Çalışma',istatistik:'İstatistik',planlayi
 const studySections={kaynaklar:'Kaynaklar',denemeler:'Denemeler'}
 function routePage(hash){
  const path=hash.replace(/^#/,'')
+ if(path.startsWith('gruplar/'))return 'gruplar'
  if(path==='tekrarlar'||path==='calisma/tekrarlar')return 'planlayici'
  if(path==='calisma')return 'kaynaklar'
  if(path.startsWith('calisma/')){
@@ -39,6 +40,8 @@ function routePage(hash){
  return Object.hasOwn(studySections,path)||Object.hasOwn(nav,path)?path:'bugun'
 }
 const activeNav=p=>Object.hasOwn(studySections,p)?'calisma':p
+// The code in an invite link, which also has to survive signing up.
+const groupInvite=()=>/^#gruplar\/(.+)/.exec(location.hash)?.[1]
 function studyTabs(p){
  return '<nav class="study-sections" aria-label="Çalışma bölümleri">'+Object.entries(studySections).map(([k,l])=>'<a href="#calisma/'+k+'" '+(p===k?'class="selected" aria-current="page"':'')+'>'+ic(k)+l+'</a>').join('')+'</nav>'
 }
@@ -80,34 +83,10 @@ const options=(list,s)=>list.map((x,i)=>`<option value="${i}" ${i===s?'selected'
 const duration=ms=>{let n=Math.floor(ms/60000);return n>=60?Math.floor(n/60)+' sa'+(n%60?' '+n%60+' dk':''):ms>0&&n===0?Math.max(1,Math.floor(ms/1000))+' sn':n+' dk'}
 const digital=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(pad).join(':')
 function active(t=db.timer){return t.parts.length||t.start}
-const timerMono={origin:0}
-function monoNow(){return typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now()}
-function armTimerMono(){timerMono.origin=monoNow()}
-function runningElapsed(t=db?.timer){
- if(!t?.start)return 0
- const base=Number.isSafeInteger(t.runMs)?t.runMs:0
- if(!timerMono.origin){
-  if(base)armTimerMono()
-  else{
-   const wall=Date.now()-t.start
-   return wall>0&&wall<=12*3600000?wall:0
-  }
- }
- return base+Math.max(0,monoNow()-timerMono.origin)
-}
-function checkpointTimer(){
- if(!db?.timer?.start)return
- db.timer.runMs=runningElapsed(db.timer)
- armTimerMono()
-}
-function timerElapsed(t=db?.timer){
- if(!t)return 0
- return sum((t.parts||[]).map(part=>Math.max(0,part[1]-part[0])))+runningElapsed(t)
-}
 const localClock=d=>((d.getHours()*60+d.getMinutes())*60+d.getSeconds())*1000+d.getMilliseconds()
 function capture(t=db.timer){
  const out=new Map()
- const ranges=[...t.parts.map(part=>[part[0],part[1],part[2]??t.s]),...(t.start?[[t.start,t.start+runningElapsed(t),t.s]]:[])]
+ const ranges=[...t.parts.map(part=>[part[0],part[1],part[2]??t.s]),...(t.start?[[t.start,Date.now(),t.s]]:[])]
  for(let [a,b,s] of ranges){
   while(a<b){
    const dt=new Date(a),d=day(dt),start=localClock(dt)
@@ -246,7 +225,7 @@ function valid(b){
   b.archive.rank!==undefined&&!rank(b.archive.rank)||b.archive.goal!==undefined&&!goal(b.archive.goal)))return false
  if(b.goalLog!==undefined&&(!Array.isArray(b.goalLog)||!b.goalLog.every(g=>ok(g.d)&&(g.goal===null||goal(g.goal)))))return false
  if(b.lang!=null&&!langs.includes(b.lang))return false
- if(!pos(b.timer.s)||!pos(b.timer.start)||b.timer.runMs!=null&&!pos(b.timer.runMs))return false
+ if(!pos(b.timer.s)||!pos(b.timer.start))return false
  for(const list of Object.values(lists)){
   if(!Array.isArray(b[list]))return false
   const rows=['books','tasks'].includes(list)&&b.archive?b[list].concat(b.archive[list]):b[list]
@@ -275,7 +254,7 @@ function valid(b){
  }
  return true
 }
-function pause(){const t=db.timer;if(t.start){const elapsed=runningElapsed(t);t.parts.push([t.start,t.start+elapsed,t.s]);t.start=0;t.runMs=0;timerMono.origin=0}}
+function pause(){const t=db.timer;if(t.start){t.parts.push([t.start,Math.max(t.start,Date.now()),t.s]);t.start=0}}
 function moveTaskTo(id,d,persist=true){
  const task=db.tasks.find(x=>x.id===id)
  if(!task||task.done||!regularTask(task)||!/^\d{4}-\d\d-\d\d$/.test(d)||d<'2020-01-01'||d>'2099-12-31'||day(date(d))!==d||task.d===d)return false
@@ -404,7 +383,7 @@ function bindPlannerDrag(){
 function act(a,k,j,index){
  const t=db.timer
  if(a==='streak')return showStreak()
- if(a.startsWith('groups-')&&typeof groupsAct==='function')return groupsAct(a,k)
+ if(a.startsWith('groups-')&&typeof groupsAct==='function')return groupsAct(a,k,j)
  if(a==='task-test')return toggleTaskTest(k,+j,+index)
  if(a==='cloud')return cloud();if(a==='account')return account();if(a==='close')return dlg.close()
  if(a==='pwa-guide')return openInstallGuide()
@@ -422,8 +401,8 @@ function act(a,k,j,index){
  if(a==='move-task')return moveTask(k)
  if(['task','topic','book','manual','settings','test'].includes(a))return edit(a,k)
  if(a==='del'&&k==='task'&&db.tasks.some(t=>t.id===j&&t.routine))return modal('Rutini sil','<p>Rutin bundan sonra tekrarlanmayacak. Tamamlanan ve kısmen yapılan günler korunur.</p>',()=>{db.tasks=db.tasks.filter(t=>t.id!==j);return 'Rutin silindi'},'','Sil')
- if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')
- if(a==='start'){if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now();t.runMs=0;armTimerMono()}if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()}
+ if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{if(k==='session'&&typeof removeGroupCredit==='function')removeGroupCredit(db.sessions.find(x=>x.id===j));db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')
+ if(a==='start'){if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()}
  if(a==='finish')return finishTimer()
  if(a==='toggle'){
  const x=db.tasks.find(x=>x.id===k)
@@ -461,7 +440,7 @@ function act(a,k,j,index){
  if(a==='period'){selectedDay='';anchor='';period=+k;render();return}
  if(a==='shift'){selectedDay='';anchor=k==='reset'?'':periodStart(period,anchor||now(),+k);render();return}
  if(a==='kind'){const name=paperTabs()[k];kind=examOrder().find(t=>paperName(t)===name);render();return}
- save();render();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
+ save();render();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(...b.dataset.act.split(':'))})
 window.addEventListener('hashchange',()=>{dlg.close();render();main.scrollTop=0;window.scrollTo(0,0)})

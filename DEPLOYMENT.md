@@ -47,7 +47,7 @@ npm run build
 
 1. Güncel main'i esas al, yalnız ilgili kod ve belgeleri düzenle.
 2. Node 24 testleri, sözdizimi ve diff; statik değişiklikte PWA parmak izlerini üret. Sır veya kullanıcı verisi eklenmediğini kontrol et.
-3. Yetkili rutin değişikliği fast-forward main'e gönder. Önceki çalışan commit'i not et; kullanıcıya gereksiz dosya/terminal işi bırakma.
+3. Kod değişikliğini dalda ve önizlemede teslim et. main’e alınan kod üretimde kendiliğinden yayımlanır; bunu yalnız Berat açıkça onaylayınca yap. Önceki çalışan commit’i not et; kullanıcıya gereksiz dosya/terminal işi bırakma.
 4. Actions test ve dağıtım sonucunu takip et. Başarılı dağıtımın sağlık kontrolünü doğrula.
 5. Berat normal sitede gerçek kullanım testini yapar; geliştirici otomatik ve gerekli hedefli teknik testleri yürütür. Kullanıcıdan bir sürümü elle yüklemesi istenmez, güvenli otomatik PWA güncellemesi korunur.
 
@@ -79,9 +79,12 @@ Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınl
 
 Kurulum/güncelleme için `Odak Realtime` manuel workflow (`.github/workflows/realtime.yml`) kullanılır. Worker yayınlamak için Pages tokenından ayrı Workers Scripts düzenleme yetkili kısa süreli `ODAK_REALTIME_API_TOKEN` Secret gerekebilir. Rutin Pages yayınları bu tokenı kullanmaz. Cloudflare Pages Settings → Bindings → Production altında `REALTIME` Durable Object namespace'i olarak `odak-realtime` / `SyncRoom` eklenir. Mevcut DB binding ve Secret'lar değiştirilmez. Preview'a üretim bağlantısı eklenmez. Main Pages yayını ancak bu Worker hazır ve binding eklenmişse yapılır; sağlık kontrolü gerçek DO'dan yanıt bekler. Sonrasında geçici Worker dağıtım tokenı kaldırılır.
 
-## G1 grup prototipi (üretim dışı)
+## Gruplar (yalnız önizleme)
 
-`groups/wrangler.jsonc` yalnız test Worker `odak-groups-preview` içindir. SQLite `GroupRoom` kullanır. 25 Aralık 2026 test ortamı: Worker `odak-groups-preview` yayında, `/health` `odak-groups-v1`. Pages `odak-yks` preview `DB`=`odak-yks-preview-db`, preview `GROUPS`=`odak-groups-preview_GroupRoom`. Production `DB`=`odak-yks-db`, `REALTIME`=`odak-realtime_SyncRoom` kaldı. Preview D1 göçü tekrarlandı; üretim D1’e grup tablosu yazılmadı. Preview ortamına üretim anahtarından ayrı `ODAK_DATA_KEY_1` Secret eklendi; değer belgelenmez. Secret sonraki preview dağıtımında geçerli olur. Pages uyumluluk tarihi `2026-12-17` olduğu için Firebase hesap sorgusu `redirect: "error"` kullanmaz; `manual` ile yönlendirmeyi izlemez.
+- Dal `cursor/groups-g1-prototype-8216`, adres https://cursor-groups-g1-prototype-8.odak-yks.pages.dev. Pages preview `DB`=`odak-yks-preview-db`, `GROUPS`=`odak-groups-preview` / `GroupRoom` ve üretimden ayrı bir `ODAK_DATA_KEY_1` kullanır. Firebase Authentication üretimle ortaktır.
+- Oda Worker’ı Pages ile birlikte yayımlanmaz. `groups/worker.mjs` değişince ayrıca dağıtılır: `npx --yes wrangler@4.92.0 deploy --config groups/wrangler.jsonc`.
+- Üretime geçiş Berat’ın açık onayını ister. Sıra: oda Worker’ını üretim adıyla ve `workers_dev: false` ile yayımla, Pages Production’a `GROUPS` binding’ini ekle, sonra dalı main’e al. Grup tabloları ilk grup isteğinde mevcut D1’e eklenir. Bildirimleri inceleyecek hesaplar `ODAK_GROUP_REVIEWERS` değişkeniyle tanımlanır.
+- Pages uyumluluk tarihi `2026-12-17` olduğu için Firebase hesap sorgusu `redirect: "error"` kullanmaz; `manual` ile yönlendirmeyi izlemez.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 

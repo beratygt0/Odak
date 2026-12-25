@@ -1,531 +1,644 @@
-const groupEmblem='<circle cx="8.2" cy="8.1" r="2.15"/><circle cx="15.8" cy="8.1" r="2.15"/><circle cx="12" cy="7.15" r="2.35"/><path d="M4.4 18.4c.55-2.7 2.15-4.15 3.85-4.15 1.15 0 2.05.55 2.7 1.45"/><path d="M19.6 18.4c-.55-2.7-2.15-4.15-3.85-4.15-1.15 0-2.05.55-2.7 1.45"/><path d="M8.1 15.7c.7-1.55 2-2.4 3.9-2.4s3.2.85 3.9 2.4"/><path d="M6.4 19.15h11.2"/>'
-const groupState={view:'home',page:1,query:'',period:'day',loading:false,error:'',offline:false,home:null,discover:null,detail:null,inviteCode:'',joinTarget:null,requests:null,settings:false,settingsSection:'',goal:null,announcements:null,memberId:'',memberProfile:null,descOpen:false,createKey:''}
-const socialAvatarFallback='<svg class="social-avatar" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="23" r="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14 54c3.2-12.4 12-18 18-18s14.8 5.6 18 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
-function renderAvatar(key){
- const known={default:socialAvatarFallback}
- return known[key]||socialAvatarFallback
+Object.assign(paths,{
+ back:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',lock:'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 15v2',search:'M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0M16 16l5 5',
+ door:'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',flag:'M5 21V4M5 5c5-3 8 3 14 0v9c-6 3-9-3-14 0',horn:'M4 10v4h4l9 5V5l-9 5zM20 10v4',invite:'M4 7h16v10H4zM4 8l8 6 8-6',adduser:'M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3.5 20c0-3.8 2.6-6 6.5-6s6.5 2.2 6.5 6M19 8v6M16 11h6',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20.5c.4-4 3.3-6 7.5-6s7.1 2 7.5 6',
+ copy:'M8 8h12v12H8zM4 16V4h12',share:'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',medal:'M8 4h8v5a4 4 0 0 1-8 0zM8 5H4v1a4 4 0 0 0 4 4M16 5h4v1a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4v3h-4z',minus:'M5 12h14',ban:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M6 6l12 12',crown:'M4 18h16M4 15l-1-8 5 4 4-6 4 6 5-4-1 8z',
+ globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18'})
+const groupMaxSession=12*3600000
+const groupPeriods=['day','week','month']
+const emptyGroups=()=>({view:'home',list:'home',id:'',home:null,homeAt:0,discover:null,query:'',detail:null,period:'day',limit:50,error:'',offline:false,descOpen:false,code:'',order:''})
+const groupState={...emptyGroups(),seq:0}
+const monoNow=()=>performance.now()
+const personPath='M12 12.2a4.3 4.3 0 1 0 0-8.6 4.3 4.3 0 0 0 0 8.6M4 21.2c.5-4.6 3.6-7.2 8-7.2s7.5 2.6 8 7.2z'
+const memberTints=['#bba6ff','#7edcf5','#ff9db0','#ffc179','#8fe3b0','#9db4ff','#efa6f5','#f2dc8c']
+function memberTint(seed=''){let n=0;for(const c of String(seed))n=(n*31+c.charCodeAt(0))>>>0;return memberTints[n%memberTints.length]}
+// Everyone gets the silhouette until Odak characters exist.
+function renderAvatar(seed='',extra=''){
+ return '<span class="social-avatar '+extra+'" style="--tint:'+memberTint(seed)+'" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="'+personPath+'"/></svg></span>'
 }
-async function groupsToken(){
- if(typeof getFirebaseToken!=='function')return ''
- for(let i=0;i<25;i++){
-  const token=await getFirebaseToken()
-  if(token)return token
-  if(!db)return ''
-  await new Promise(resolve=>setTimeout(resolve,200))
- }
- return typeof getFirebaseToken==='function'?await getFirebaseToken():''
-}
+// The single Odak group emblem: people circling one shared centre. Only its colour follows the group.
+const groupEmblem=groupId=>'<span class="group-emblem" style="--tint:'+memberTint(groupId)+'" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><ellipse cx="24" cy="24" rx="19" ry="9.5" stroke="currentColor" stroke-width="1.8" opacity=".55" transform="rotate(-28 24 24)"/><circle cx="24" cy="24" r="7.5" fill="currentColor"/><circle cx="8" cy="31.5" r="3.6" fill="currentColor"/><circle cx="39.5" cy="16" r="3.6" fill="currentColor"/><circle cx="31" cy="32.5" r="2.6" fill="currentColor" opacity=".8"/></svg></span>'
+
 async function groupsApi(payload){
  if(!navigator.onLine)throw Error('offline')
- const token=await groupsToken()
- if(!token)throw Error('auth')
+ const owner=workspaceUid
+ let token=''
+ // Firebase may still be restoring the session right after a reload.
+ for(let i=0;i<25&&!token&&db;i++){
+  token=await getFirebaseToken()
+  if(!token)await new Promise(resolve=>setTimeout(resolve,200))
+ }
+ // Another account may have signed in meanwhile; nothing may cross over.
+ if(!token||owner!==workspaceUid)throw Error('auth')
  const response=await fetch('/api/groups',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(15000)})
  const data=await response.json().catch(()=>({}))
+ if(owner!==workspaceUid)throw Error('auth')
  if(!response.ok)throw Object.assign(Error(data.error||'groups'),{status:response.status,data})
  return data
 }
-function groupIcon(){
- return '<span class="group-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+groupEmblem+'</svg></span>'
-}
-function groupRole(role){return role==='founder'?'Kurucu':role==='admin'?'Yönetici':'Üye'}
-function groupAccessLabel(group){
- if(group.visibility==='private')return 'Özel'
- if(group.joinMode==='approval')return 'Onaydan sonra giriş'
- return 'Herkese açık'
-}
-function groupAccessValue(group){
- if(group.visibility==='private')return 'private'
- if(group.joinMode==='approval')return 'approval'
- return 'open'
-}
-function parseAccess(value){
- if(value==='private')return {visibility:'private',joinMode:'open'}
- if(value==='approval')return {visibility:'public',joinMode:'approval'}
- return {visibility:'public',joinMode:'open'}
-}
-function groupSummary(text,limit=92){
- const value=String(text||'').trim()
- if(value.length<=limit)return value
- return value.slice(0,limit).trim()+'…'
-}
-function groupPeriodMs(member){
- const period=groupState.period||'day'
- let ms=period==='week'?member.weekMs||0:period==='month'?member.monthMs||0:member.todayMs||0
- if(member.status==='studying'&&member.live){
-  const base=Number.isSafeInteger(member.live.elapsed)?member.live.elapsed:0
-  const seen=member.live.seen||0
-  ms+=base+(seen?Math.max(0,monoNow()-seen):0)
- }
- return ms
-}
-function groupPeriodLabel(){
- return groupState.period==='week'?'Haftalık':groupState.period==='month'?'Aylık':'Bugün'
-}
-function groupLessonName(lesson){
- if(lesson==null||typeof courses==='undefined'||!courses[lesson])return ''
- return courses[lesson][0]||''
-}
-function groupSlots(){
- const used=groupState.home?.slots?.used??(groupState.home?.groups||[]).length
- return {used,max:groupState.home?.slots?.max||3,full:used>=3}
-}
-function groupFail(err,fallback){
- if(err?.data?.error==='group_limit'||err?.message==='group_limit')return 'En fazla 3 gruba üye olabilirsin.'
- return fallback
-}
+const groupErrors={group_limit:'En fazla 3 gruba üye olabilirsin.',member_limit:'Bu kişi zaten üç gruba üye.',nickname:'Takma ad en fazla 24 karakter olabilir ve @ içeremez.',goal_low:'Bu hafta zaten bu kadar çalışıldı. Daha yüksek bir hedef seç.',invite_limited:'Çok fazla deneme yaptın. 15 dakika sonra yeniden dene.',invite_invalid:'Bu davet kodu geçerli değil.',invite_required:'Bu gruba davet koduyla girilir.',report_limited:'Çok fazla bildirim gönderdin.',announce_limit:'En fazla 8 duyuru tutulur. Önce birini sil.',founder_must_transfer:'Ayrılmadan önce kuruculuğu devret.',offline:'İnternet bağlantısı gerekiyor.'}
+const groupFail=(err,fallback)=>groupErrors[err?.data?.error]||groupErrors[err?.message]||fallback
+const groupAccess={
+ open:['Herkese açık','İsteyen hemen katılır.','globe'],
+ approval:['Onaylı','Katılmak isteyenleri siz onaylarsınız.','check'],
+ private:['Özel','Yalnız davet koduyla girilir.','lock']}
+const isStaff=()=>['founder','admin'].includes(groupState.detail?.me.role)
+const myMember=()=>groupState.detail?.members.find(row=>row.memberId===groupState.detail.me.memberId)
+const roleName=role=>role==='founder'?'Kurucu':role==='admin'?'Yönetici':'Üye'
+const groupsFull=()=>(groupState.home?.groups.length||0)>=3
+// The running session on top of the credited totals. Only its part after midnight counts for today.
+const liveMs=member=>member.live?member.live.elapsed+(member.status==='studying'?monoNow()-member.live.seen:0):0
+const sinceMidnight=()=>Date.now()-new Date().setHours(0,0,0,0)
+const liveIn=(member,period)=>period==='day'?Math.min(liveMs(member),sinceMidnight()):liveMs(member)
+const memberMs=(member,period=groupState.period)=>member.totals[groupPeriods.indexOf(period)]+liveIn(member,period)
+const memberClock=member=>member.status==='studying'?digital(memberMs(member)):memberMs(member)?duration(memberMs(member)):'–'
+
+/* Pages */
 function renderGroupsPage(){
- let body=''
- if(groupState.offline)body='<section class="card"><p>Çevrimdışısın. Kişisel çalışman devam eder; gruplar bağlantı gelince yenilenir.</p></section>'
- else if(groupState.error)body='<section class="card"><p>'+esc(groupState.error)+'</p>'+btn('groups-reload','Yeniden dene')+'</section>'
- else if(groupState.view==='create')body=groupsCreateForm()
- else if(groupState.view==='discover')body=groupsDiscoverView()
- else if(groupState.view==='join')body=groupsJoinForm()
- else if(groupState.view==='detail')body=groupsDetailView()
- else body=groupsHomeView()
- const nested=groupState.view==='detail'||groupState.view==='create'||groupState.view==='join'
- const tabs=nested?'':
-  '<div class="left tabs group-tabs">'+btn('groups-view:home','Gruplarım',groupState.view==='home'?'chosen':'')+btn('groups-view:discover','Keşfet',groupState.view==='discover'?'chosen':'')+btn('groups-view:join','Davet',groupState.view==='join'?'chosen':'')+'</div>'
- const slots=groupSlots()
- const create=groupState.view==='home'&&!slots.full?btn('groups-view:create','Grup oluştur','primary'):''
- return '<div class="groups-shell"><div class="heading group-heading"><div><h1>Gruplar</h1>'+(groupState.view==='home'&&groupState.home?'<p class="sub">'+esc(String(slots.used))+' / 3 grup</p>':'')+'</div>'+create+'</div>'+tabs+(groupState.loading?'<p class="muted" role="status">Gruplar yükleniyor…</p>':'')+body+'</div>'
+ const detail=groupState.view==='detail'
+ const head=detail?'':'<div class="heading row group-head"><div><h1>Gruplar</h1>'+(groupState.home?'<div class="sub">'+groupState.home.groups.length+' / 3 grup</div>':'')+'</div>'+(groupState.home&&!groupsFull()?plus('groups-create','Grup oluştur'):'')+'</div>'+
+  '<div class="left tabs group-tabs">'+btn('groups-view:home','Gruplarım',groupState.view==='home'?'chosen':'')+btn('groups-view:discover','Keşfet',groupState.view==='discover'?'chosen':'')+'</div>'
+ let body
+ if(groupState.offline)body=groupNotice('globe','Çevrimdışısın','Kişisel çalışman devam eder. Gruplar bağlantı gelince açılır.',btn('groups-reload','Yeniden dene'))
+ else if(groupState.error)body=groupNotice('info',groupState.error,'',btn('groups-reload','Yeniden dene'))
+ else body=detail?groupDetailView():groupState.view==='discover'?groupDiscoverView():groupHomeView()
+ return '<div class="groups-shell">'+(detail&&(groupState.offline||groupState.error)?btn('groups-back',ic('back')+'Gruplar','text group-back'):'')+head+body+'</div>'
 }
-function groupsHomeView(){
- const groups=groupState.home?.groups||[]
- const slots=groupSlots()
- return (groups.length?'<div class="group-list">'+groups.map(groupCard).join('')+'</div>':'<section class="card group-empty"><p>Henüz bir grubun yok.</p><small>Keşfet’ten bakabilir, davet kodu kullanabilir veya yeni grup oluşturabilirsin.</small></section>')+
-  (slots.full?'<p class="muted">Üç grup sınırına ulaştın. Yeni gruba katılmak için birinden ayrılman gerekir.</p>':'')
+function groupNotice(iconKey,heading,text,action=''){
+ return '<section class="card group-notice"><span class="tile">'+ic(iconKey)+'</span><b>'+esc(heading)+'</b>'+(text?'<p>'+esc(text)+'</p>':'')+action+'</section>'
 }
-function groupCard(group){
- const studying=group.studyingCount?esc(String(group.studyingCount))+' çalışıyor':'Şu an çalışan yok'
- return '<button type="button" class="card group-card" data-act="groups-open:'+esc(group.id)+'">'+
-  groupIcon()+'<div class="grow"><b>'+esc(group.name)+'</b><small>'+esc(String(group.memberCount))+' üye · '+studying+'</small>'+
-  (group.description?'<small class="group-desc group-desc-clip">'+esc(groupSummary(group.description,88))+'</small>':'')+'</div></button>'
+const groupSkeleton=n=>'<div class="group-skeleton" role="status" aria-label="Yükleniyor">'+'<i></i>'.repeat(n)+'</div>'
+const studyingText=n=>n?'<span class="group-live">'+n+' kişi çalışıyor</span>':'<span>Şu an çalışan yok</span>'
+function groupHomeView(){
+ if(!groupState.home)return groupSkeleton(2)
+ const {groups,pending}=groupState.home
+ const code='<button type="button" class="group-code-row" data-act="groups-code">'+ic('invite')+'<span class="grow">Davet kodun mu var?</span>'+ic('next')+'</button>'
+ if(!groups.length&&!pending.length)return '<section class="group-welcome">'+groupScene({studying:[],total:9},'bos')+'<h2>Birlikte çalışın</h2><p>Arkadaşlarınla bir grup kur ya da Keşfet’ten bir gruba katıl. Kimin çalıştığını canlı gör, haftalık hedefe birlikte ulaş.</p>'+btn('groups-view:discover','Grupları keşfet','soft')+'</section>'+code
+ return '<div class="group-list">'+groups.map(group=>'<button type="button" class="group-card '+(group.studyingCount?'live':'')+'" data-act="groups-open:'+esc(group.id)+'">'+groupEmblem(group.id)+(group.requests?'<i class="group-badge" aria-label="'+group.requests+' başvuru">'+group.requests+'</i>':'')+
+  '<span class="grow"><b>'+esc(group.name)+'</b><small>'+studyingText(group.studyingCount)+'</small></span><span class="group-count">'+tr(group.memberCount)+'<small>üye</small></span></button>').join('')+
+  pending.map(group=>'<button type="button" class="group-card pending" data-act="groups-pending:'+esc(group.id)+'">'+groupEmblem(group.id)+'<span class="grow"><b>'+esc(group.name)+'</b><small>Onay bekleniyor</small></span>'+ic('clock')+'</button>').join('')+'</div>'+
+  (groupsFull()?'<p class="group-hint">Üç grup hakkının hepsi dolu.</p>':code)
 }
+function groupDiscoverView(){
+ const {discover:data,home}=groupState
+ const rows=!data||!home?groupSkeleton(4):data.groups.length?'<section class="card group-discover">'+data.groups.map(group=>{
+  const {access}=group,mine=home.groups.some(row=>row.id===group.id),asked=!mine&&home.pending.some(row=>row.id===group.id)
+  return '<button type="button" class="group-row" data-act="'+(mine?'groups-open:':asked?'groups-pending:':'groups-preview:')+esc(group.id)+'">'+groupEmblem(group.id)+'<span class="grow"><b>'+esc(group.name)+'</b><small>'+tr(group.memberCount)+' üye · '+groupAccess[access][0]+'</small></span>'+
+   '<span class="group-row-end '+(mine||asked?'joined':'')+'">'+(mine?'Üyesin':asked?'Başvuruldu':access==='private'?ic('lock'):access==='approval'?'Başvur':'Katıl')+'</span></button>'
+ }).join('')+'</section>':groupNotice('search',groupState.query?'Bu ada uyan grup yok':'Henüz grup yok','')
+ return '<form id="group-search" class="group-search" role="search">'+ic('search')+'<input name="q" maxlength="40" value="'+esc(groupState.query)+'" placeholder="Grup ara" aria-label="Grup ara" enterkeyhint="search" autocomplete="off">'+(groupState.query?icon('groups-search-clear','close','Aramayı temizle'):'')+'</form>'+rows+
+  (data?.hasMore?'<div class="group-more">'+btn('groups-more','Daha fazla göster')+'</div>':'')
+}
+// Members who are studying now circle the planet, which grows as the weekly goal fills.
+function groupScene(detail,seed,goal=null){
+ let n=0;for(const c of String(seed))n=(n*31+c.charCodeAt(0))>>>0
+ const random=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296}
+ const stars=Array.from({length:40},()=>'<circle cx="'+(random()*400).toFixed(1)+'" cy="'+(8+random()*230).toFixed(1)+'" r="'+(.4+random()*.9).toFixed(2)+'" opacity="'+(.2+random()*.55).toFixed(2)+'"/>').join('')
+ const orbits=[[112,68],[172,98]]
+ const at=([rx,ry],turn)=>[200+rx*Math.cos(turn*2*Math.PI),122+ry*Math.sin(turn*2*Math.PI)]
+ const studying=detail.studying||[],rest=Math.min(12,Math.max(0,(detail.total||0)-studying.length))
+ const dots=Array.from({length:rest},(_,i)=>{const [x,y]=at(orbits[i%2],(i*.381+.09)%1);return '<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="2.6"/>'}).join('')
+ const people=[studying.slice(0,3),studying.slice(3,8)].flatMap((list,ring)=>list.map((member,i)=>{
+  // A circle flattened to an ellipse. The start comes from the clock, so a redraw
+  // changes nothing; with reduced motion everyone rests in a fixed place.
+  const seconds=ring?150:100,rest=(i/list.length+(ring?.12:.04))*seconds,from=(rest+Date.now()/1000)%seconds,[rx,ry]=orbits[ring],flat=(ry/rx).toFixed(4),round=(rx/ry).toFixed(4)
+  return '<g class="orbiter" data-act="groups-member:'+esc(member.memberId)+'" style="--tint:'+memberTint(member.memberId)+';--turn:'+seconds+'s;--from:-'+from.toFixed(2)+'s;--rest:-'+rest.toFixed(2)+'s" transform="translate(200 122) scale(1 '+flat+')"><g class="spin"><g transform="translate('+rx+')"><g class="spin"><g transform="scale(1 '+round+')">'+
+   '<circle r="17" class="halo"/><circle r="12.5" class="body"/><path transform="translate(-8 -8.5) scale(.667)" d="'+personPath+'"/></g></g></g></g></g>'
+ })).join('')
+ const {defs,body}=planetFor(themeKey(db.theme),goal?Math.min(8,Math.floor(goal.progressMs*8/goal.targetMs)):2)
+ return '<svg class="group-scene" viewBox="0 8 400 230" aria-hidden="true"><defs>'+defs+'</defs><g class="stars">'+stars+'</g><g class="orbits">'+orbits.map(([rx,ry])=>'<ellipse cx="200" cy="122" rx="'+rx+'" ry="'+ry+'"/>').join('')+'</g><g class="resting">'+dots+'</g>'+
+  '<g transform="translate(200 122) scale(.86)"'+(goal?' data-act="groups-goal"':'')+'>'+body+'</g>'+people+'</svg>'
+}
+function groupGoalStrip(goal){
+ if(!goal)return isStaff()?'<button type="button" class="group-goal" data-act="groups-goal">'+ic('goal')+'<span class="grow">Haftalık hedef belirle</span>'+ic('next')+'</button>':''
+ const {done}=goal,hours=(Math.floor(goal.progressMs/360000)/10).toLocaleString('tr-TR')
+ return '<button type="button" class="group-goal" data-act="groups-goal" style="--part:'+Math.min(100,goal.progressMs*100/goal.targetMs).toFixed(1)+'%">'+ic(done?'medal':'goal')+'<span class="grow">'+(done?'Hedef tamamlandı':'Haftalık hedef')+'</span><b>'+
+  (goal.progressMs<3600000?duration(goal.progressMs):hours)+' / '+duration(goal.targetMs)+'</b>'+ic('next')+'</button>'
+}
+function groupDetailView(){
+ const detail=groupState.detail
+ if(!detail)return btn('groups-back',ic('back')+'Gruplar','text group-back')+groupSkeleton(3)
+ const {group,goal}=detail,pending=detail.requests.length,news=detail.announcements[0],desc=group.description.trim()
+ const hero='<section class="group-hero"><div class="row group-hero-top">'+icon('groups-back','back','Gruplara dön')+'<div class="left">'+(isStaff()?icon('groups-invite','adduser','Davet et'):'')+
+  '<button type="button" class="icon" data-act="groups-settings" aria-label="'+(pending?'Ayarlar, '+pending+' başvuru bekliyor':'Ayarlar')+'" title="Ayarlar">'+ic('settings')+(pending?'<i class="group-badge">'+pending+'</i>':'')+'</button></div></div>'+
+  groupScene(detail,group.id,goal)+
+  '<div class="group-hero-text"><h1>'+esc(group.name)+'</h1><p>'+studyingText(detail.studyingCount)+' · '+tr(group.memberCount)+' üye</p>'+
+  (active()?'<div class="digits group-clock">'+digital(timerTotal())+'</div>':desc?'<button type="button" class="group-desc '+(groupState.descOpen?'open':'')+'" data-act="groups-desc" aria-expanded="'+groupState.descOpen+'">'+esc(desc)+'</button>':'')+
+  '<div class="pair group-timer">'+btn('start',ic(db.timer.start?'pause':'play')+(db.timer.start?'Duraklat':active()?'Devam et':'Çalışmaya başla'),'primary')+(active()?btn('finish',ic('stop')+'Bitir'):'')+'</div></div>'+groupGoalStrip(goal)+'</section>'
+ const newsCard=news?'<button type="button" class="card group-news" data-act="groups-news">'+ic('horn')+'<span class="grow"><p>'+esc(news.body)+'</p><small>'+groupAgo(news.created)+(detail.announcements.length>1?' · '+detail.announcements.length+' duyuru':'')+'</small></span></button>':''
+ const offer=detail.transfer?.mine?'<section class="card group-offer"><p>Kurucu, grubu sana devretmek istiyor.</p>'+btn('groups-transfer-accept','Kabul et','primary')+'</section>':''
+ return '<div class="group-room">'+hero+'<div class="group-side">'+offer+newsCard+'<section class="card group-board"><div class="row title"><h2>Sıralama</h2>'+
+  '<div class="left tabs">'+[['day','Bugün'],['week','Hafta'],['month','Ay']].map(([key,label])=>btn('groups-period:'+key,label,groupState.period===key?'chosen':'')).join('')+'</div></div>'+groupBoard(detail)+'</section></div></div>'
+}
+const groupOrder=detail=>[...detail.members].sort((a,b)=>(a.blocked?1:0)-(b.blocked?1:0)||(a.blocked?0:memberMs(b)-memberMs(a))||a.memberId.localeCompare(b.memberId))
+const orderKey=members=>members.map(member=>member.memberId).join()
+function groupBoard(detail){
+ // With every member at hand, switching the period needs no request.
+ const complete=detail.members.length>=detail.total
+ groupState.order=''
+ if(!complete&&detail.period!==groupState.period)return groupSkeleton(3)
+ const members=groupOrder(detail)
+ groupState.order=orderKey(members)
+ const top=Math.max(1,...members.filter(member=>!member.blocked).map(member=>memberMs(member)))
+ return '<ol class="group-members">'+members.map((member,i)=>{
+  if(member.blocked)return '<li><button type="button" class="group-member" '+(member.blockedByMe?'data-act="groups-unblock:'+esc(member.memberId)+'"':'disabled')+'><span class="group-rank"></span><span class="social-avatar off">'+ic('ban')+'</span><span class="grow"><b>Engellenen üye</b></span>'+(member.blockedByMe?'<small>Engeli kaldır</small>':'')+'</button></li>'
+  const self=member.memberId===detail.me.memberId,lesson=subjects[member.live?.lesson],ms=memberMs(member)
+  const state=member.status==='studying'?(lesson&&member.live.lesson!==19?esc(lesson):'Çalışıyor'):member.status==='break'?'Mola':member.role==='member'?'':roleName(member.role)
+  return '<li><button type="button" class="group-member '+member.status+(self?' self':'')+'" data-act="groups-member:'+esc(member.memberId)+'" style="--tint:'+memberTint(member.memberId)+';--part:'+(ms/top*100).toFixed(1)+'%">'+
+   '<span class="group-rank">'+(ms?member.rank>members.length?member.rank:i+1:'')+'</span>'+renderAvatar(member.memberId,member.status)+
+   '<span class="grow"><b>'+esc(member.nickname)+(self?' <em>Sen</em>':'')+'</b>'+(state?'<small>'+state+'</small>':'')+'</span><span class="group-time" data-member="'+esc(member.memberId)+'">'+memberClock(member)+'</span></button></li>'
+ }).join('')+'</ol>'+(complete?detail.total===1&&isStaff()?'<button type="button" class="group-code-row" data-act="groups-invite">'+ic('adduser')+'<span class="grow">Arkadaşlarını davet et</span>'+ic('next')+'</button>':'':groupState.limit<500?'<div class="group-more">'+btn('groups-members-more','Daha fazla göster')+'</div>':'')
+}
+function groupAgo(created){
+ const hours=Math.floor((Date.now()/1000-created)/3600)
+ return hours<1?'Az önce':hours<24?hours+' saat önce':hours<48?'Dün':fmt(day(new Date(created*1000)))
+}
+
+/* Sheets */
+function groupSheet(heading,html,back='',label=''){
+ dlg.innerHTML='<div class="row title"><div class="left">'+(back?icon(back,'back','Geri'):'')+'<h2 tabindex="-1" autofocus'+(label?' aria-label="'+esc(label)+'"':'')+'>'+esc(heading)+'</h2></div>'+icon('close','close','Kapat')+'</div><div class="group-sheet">'+html+'</div>'
+ if(!dlg.open)dlg.showModal()
+ dlg.scrollTop=0
+}
+// An answer can arrive after its sheet was closed or replaced by another one.
+function sheetWatch(){const node=dlg.firstElementChild;return ()=>dlg.open&&node.isConnected}
+function showGroupError(err,fallback){const text=groupFail(err,fallback);if(dlg.open&&$('#error'))error(text);else toast(text)}
+// Runs one submit at a time and shows failures inside the sheet.
+function groupForm(run,fallback){
+ const form=dlg.querySelector('form'),button=form.querySelector('.primary'),open=sheetWatch()
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(button.disabled)return
+  button.disabled=true
+  try{await run(Object.fromEntries(new FormData(form)),open)}
+  catch(err){showGroupError(err,fallback)}
+  button.disabled=false
+ }
+}
+const groupError='<p id="error" class="red" role="alert" hidden></p>'
+const nicknameField=(value=groupStore('groupName',''))=>'<label>Bu gruptaki takma adın<input name="nickname" maxlength="24" required autocomplete="off" value="'+esc(value)+'"></label>'
+const groupShareNote='<p class="group-hint">Çalışma istatistiklerini gruptaki herkes görür.</p>'
 function accessPicker(selected='open'){
- const options=[['open','Herkese açık'],['approval','Onaydan sonra giriş'],['private','Özel']]
- return '<fieldset class="group-access"><legend>Gizlilik</legend><div>'+options.map(([value,label])=>
-  '<label class="group-choice"><input type="radio" name="access" value="'+value+'" '+(value===selected?'checked':'')+'>'+label+'</label>'
- ).join('')+'</div></fieldset>'
+ return '<fieldset class="group-options"><legend>Kimler katılabilir?</legend>'+Object.entries(groupAccess).map(([value,[label,text,key]])=>'<label><input type="radio" name="access" value="'+value+'" '+(value===selected?'checked':'')+'>'+ic(key)+'<span><b>'+label+'</b><small>'+text+'</small></span></label>').join('')+'</fieldset>'
 }
-function groupsCreateForm(){
- if(groupSlots().full)return '<section class="card"><p>En fazla 3 gruba üye olabilirsin.</p>'+btn('groups-view:home','Gruplarım')+'</section>'
- return '<section class="card"><form id="group-create" class="group-form"><label>Ad<input name="name" maxlength="40" required></label>'+
-  '<label>Bu gruptaki takma adın<input name="nickname" maxlength="24" required></label>'+
-  accessPicker()+
-  '<label>Açıklama<textarea name="description" rows="3" maxlength="8000"></textarea></label>'+
-  '<p class="group-note">Katılınca çalışma istatistiklerin grup üyelerine görünür.</p>'+
-  '<div class="group-actions"><button class="primary">Oluştur</button>'+btn('groups-view:home','Vazgeç')+'</div></form></section>'
+function groupsCreateForm(group=null){
+ return '<form>'+'<label>Grup adı<input name="name" maxlength="40" required autocomplete="off" value="'+esc(group?.name)+'"></label>'+(group?'':nicknameField())+accessPicker(group?.access)+
+  '<label>Açıklama (isteğe bağlı)<textarea name="description" rows="3" maxlength="8000">'+esc(group?.description)+'</textarea></label>'+(group?'':groupShareNote)+groupError+'<button class="primary">'+(group?'Kaydet':'Grubu oluştur')+'</button></form>'
 }
-function groupsJoinForm(){
- const target=groupState.joinTarget
- if(groupSlots().full)return '<section class="card"><p>En fazla 3 gruba üye olabilirsin.</p>'+btn('groups-view:home','Gruplarım')+'</section>'
- return '<section class="card"><form id="group-join" class="group-form">'+
-  (target?'<div class="group-hero">'+groupIcon()+'<div><b>'+esc(target.name)+'</b><small>'+esc(groupAccessLabel(target))+'</small></div></div>':'<label>Davet kodu<input name="inviteCode" maxlength="64" required></label>')+
-  '<label>Bu gruptaki takma adın<input name="nickname" maxlength="24" required></label>'+
-  '<p class="group-note">Katılınca çalışma istatistiklerin grup üyelerine görünür.</p>'+
-  '<div class="group-actions"><button class="primary">'+(target?.joinMode==='approval'?'Başvur':'Katıl')+'</button>'+btn('groups-view:home','Vazgeç')+'</div></form></section>'
+// The id is chosen here, so sending the form twice cannot create two groups.
+function openGroupCreate(){
+ const groupId=id()
+ groupSheet('Yeni grup',groupsCreateForm())
+ groupForm(async f=>{
+  await groupsApi({action:'create',groupId,name:f.name,description:f.description,nickname:f.nickname,access:f.access})
+  await enterGroup(groupId,f.nickname)
+  if(f.access==='private')openInvite()
+ },'Grup oluşturulamadı. Yeniden dene.')
 }
-function groupsDiscoverView(){
- const data=groupState.discover||{groups:[],page:1,hasMore:false}
- const slots=groupSlots()
- return '<form id="group-search" class="group-search"><label>Ada göre ara<input name="q" maxlength="40" value="'+esc(groupState.query||'')+'"></label><button class="soft">Ara</button></form>'+
-  (data.groups.length?'<div class="group-list">'+data.groups.map(g=>'<article class="card group-card">'+groupIcon()+'<div class="grow"><b>'+esc(g.name)+'</b><small>'+esc(String(g.memberCount))+' üye · '+esc(groupAccessLabel(g))+'</small>'+(g.description?'<small class="group-desc group-desc-clip">'+esc(groupSummary(g.description,88))+'</small>':'')+'</div>'+(g.joined?btn('groups-open:'+g.id,'Aç'):g.visibility==='private'?btn('groups-view:join','Davetle gir'):slots.full?btn('groups-view:home','Sınır dolu'):btn('groups-join-open:'+g.id,g.joinMode==='approval'?'Başvur':'Katıl'))+'</article>').join('')+'</div>':'<section class="card group-empty"><p>'+(groupState.query?'Bu ada uyan grup yok.':'Henüz grup yok.')+'</p></section>')+
-  '<div class="group-actions">'+(data.page>1?btn('groups-page:'+(data.page-1),'Önceki'):'')+(data.hasMore?btn('groups-page:'+(data.page+1),'Sonraki'):'')+'</div>'
+function enterGroup(groupId,nickname){
+ rememberGroups(1);setGroupStore('groupName',nickname)
+ Object.assign(groupState,{list:'home',home:null,discover:null})
+ dlg.close()
+ flushGroupCredits()
+ return openGroup(groupId)
 }
-function groupsDetailView(){
- const detail=groupState.detail
- if(!detail)return '<section class="card"><p>Grup yükleniyor…</p></section>'
- if(groupState.memberId)return groupsMemberProfileView()
- if(groupState.settings)return groupsSettingsView()
- const group=detail.group
- if(!detail.me){
-  return '<section class="card group-room-card"><div class="group-hero">'+groupIcon()+'<div><h2>'+esc(group.name)+'</h2><p>'+esc(String(group.memberCount))+' üye · '+esc(groupAccessLabel(group))+'</p></div></div>'+
-   (group.description?'<p class="group-desc">'+esc(group.description)+'</p>':'')+
-   '<p class="group-note">Üye istatistikleri yalnız grup üyelerine görünür.</p>'+
-   '<div class="group-actions">'+(group.visibility==='private'?btn('groups-view:join','Davetle gir','primary'):btn('groups-join-open:'+group.id,group.joinMode==='approval'?'Başvur':'Katıl','primary'))+btn('groups-view:discover','Keşfet')+'</div></section>'
+function openGroupJoin(group,code=''){
+ const {access}=group,needsCode=access==='private'&&!code
+ groupSheet(group.name,'<div class="group-preview">'+groupEmblem(group.id)+'<div><b>'+tr(group.memberCount)+' üye</b><small>'+groupAccess[access][0]+'</small></div></div>'+(group.description?'<p class="group-about">'+esc(group.description)+'</p>':'')+
+  (groupsFull()?'<p class="group-hint">Üç gruba üyesin. Katılmak için önce birinden ayrılman gerekir.</p>':'<form>'+(needsCode?codeField:'')+nicknameField()+groupShareNote+groupError+'<button class="primary">'+(access==='approval'?'Başvur':'Katıl')+'</button></form>'))
+ if(groupsFull())return
+ groupForm(async f=>{
+  const {status}=await groupsApi({action:'join',groupId:group.id,inviteCode:code||readCode(f.code),nickname:f.nickname})
+  if(status==='member')return enterGroup(group.id,f.nickname)
+  dlg.close();toast('Başvurun gönderildi')
+  groupState.home=null
+  return showGroupList('home')
+ },'Gruba katılınamadı. Bilgileri kontrol et.')
+}
+// Accepts the code itself or a whole invite link.
+const readCode=value=>String(value||'').trim().split('/').pop()
+const codeField='<label>Davet kodu<input name="code" maxlength="200" required autocomplete="off" autocapitalize="characters" spellcheck="false" class="group-code-input"></label>'
+async function openInviteCode(code=''){
+ if(code){
+  groupSheet('Davet','<p class="group-hint" role="status">Davet açılıyor…</p>')
+  const open=sheetWatch()
+  try{
+   if(!groupState.home)await loadHome()
+   const {group}=await groupsApi({action:'resolveInvite',inviteCode:code})
+   if(!open())return
+   if(groupState.home?.groups.some(g=>g.id===group.id)){dlg.close();return openGroup(group.id)}
+   return openGroupJoin(group,code)
+  }catch(err){if(open())groupSheet('Davet','<p>'+esc(groupFail(err,'Davet açılamadı. Yeniden dene.'))+'</p>');return}
  }
- const members=[...(detail.members||[])].sort((a,b)=>groupPeriodMs(b)-groupPeriodMs(a)||String(a.memberId).localeCompare(String(b.memberId)))
- const studying=detail.studyingCount??members.filter(m=>m.status==='studying').length
- const desc=group.description||''
- const room=members.length?members.map((m,i)=>m.blocked?'<article class="group-member"><b>Engelli üye</b></article>':
-  '<button type="button" class="group-member'+(m.status==='studying'?' studying':'')+'" data-act="groups-member:'+esc(m.memberId)+'">'+
-  '<span class="group-rank">'+esc(String(i+1))+'</span>'+renderAvatar(m.avatarKey)+
-  '<div class="grow"><b>'+esc(m.nickname||'Üye')+'</b>'+(groupMemberStatus(m)?'<small>'+groupMemberStatus(m)+(m.status==='studying'&&groupLessonName(m.live?.lesson)?' · '+esc(groupLessonName(m.live.lesson)):'')+'</small>':'')+
-  '<small class="group-time" data-today="'+esc(String(m.todayMs||0))+'" data-week="'+esc(String(m.weekMs||0))+'" data-month="'+esc(String(m.monthMs||0))+'" data-elapsed="'+(m.status==='studying'&&Number.isSafeInteger(m.live?.elapsed)?esc(String(m.live.elapsed)):'')+'" data-seen="'+(m.status==='studying'&&m.live?.seen?esc(String(m.live.seen)):'')+'">'+esc(groupPeriodLabel())+' '+duration(groupPeriodMs(m))+'</small></div></button>').join(''):'<p>Üye listesi yok.</p>'
- return '<section class="card group-room-card"><div class="group-hero">'+groupIcon()+'<div class="grow"><h2>'+esc(group.name)+'</h2><p>'+esc(String(group.memberCount))+' üye · '+esc(String(studying))+' çalışıyor</p></div>'+
-  '<button type="button" class="icon" data-act="groups-settings" aria-label="Ayarlar" title="Ayarlar">'+ic('settings')+'</button></div>'+
-  (desc?'<p class="group-desc">'+(groupState.descOpen||desc.length<140?esc(desc):esc(groupSummary(desc,140)))+'</p>'+(desc.length>=140?btn('groups-desc',groupState.descOpen?'Kısalt':'Devamını gör','text'):''):'')+
-  groupsGoalBanner()+groupsAnnounceList()+
-  '<div class="left tabs group-periods">'+btn('groups-period:day','Bugün',groupState.period==='day'?'chosen':'')+btn('groups-period:week','Haftalık',groupState.period==='week'?'chosen':'')+btn('groups-period:month','Aylık',groupState.period==='month'?'chosen':'')+'</div>'+
-  '<div class="group-members">'+room+'</div></section>'+
-  (detail.transfer?.mine?'<section class="card"><p>Kuruculuk sana önerildi.</p>'+btn('groups-transfer-accept','Kabul et','primary')+'</section>':'')+
-  '<div class="group-actions">'+btn('groups-view:home','Gruplarım')+'</div>'
+ groupSheet('Davet koduyla katıl','<form>'+codeField+groupError+'<button class="primary">Devam et</button></form>')
+ groupForm(async(f,open)=>{
+  const code=readCode(f.code),{group}=await groupsApi({action:'resolveInvite',inviteCode:code})
+  if(open())openGroupJoin(group,code)
+ },'Davet açılamadı. Yeniden dene.')
 }
-function groupsGoalBanner(){
- const goal=groupState.goal?.goal
- if(!goal)return ''
- const pct=Math.min(100,Math.round((goal.progressMs||0)*100/Math.max(1,goal.targetMs)))
- return '<div class="group-goal'+(goal.celebrate?' celebrate':'')+'"><b>Haftalık hedef</b><div class="group-goal-bar" aria-hidden="true"><span style="width:'+pct+'%"></span></div><p>'+duration(goal.progressMs||0)+' / '+duration(goal.targetMs||0)+'</p>'+(goal.celebrate?'<p>Bu haftanın hedefi tamamlandı.</p>':'')+'</div>'
-}
-function groupsAnnounceList(){
- const rows=(groupState.announcements?.announcements||[]).map(item=>'<article class="group-announce"><p>'+esc(item.body)+'</p></article>').join('')
- return rows?'<div class="group-announces">'+rows+'</div>':''
-}
-function groupsMemberProfileView(){
- const data=groupState.memberProfile
- if(!data)return '<section class="card"><p>Profil yükleniyor…</p></section>'
- const profile=data.profile||{}
- const stats=profile.stats||{}
- const last7=stats.last7||[]
- const max=Math.max(1,...last7.map(day=>day.ms||0))
- const hasWeek=last7.some(day=>day.ms)
- const subjects=Object.entries(profile.subjects||{}).filter(([,ms])=>ms>0).sort((a,b)=>b[1]-a[1])
- const achievements=profile.achievements||[]
- const badges=achievements.map(item=>'<span class="pill">'+esc(item.name)+'</span>').join('')
- return '<section class="card group-profile-card"><div class="group-hero">'+renderAvatar(profile.avatarKey)+'<div class="grow"><h2>'+esc(profile.nickname||'Üye')+'</h2><p>Grup içi çalışma özeti</p></div></div>'+
-  '<div class="group-stat-row"><div><small>Bugün</small><b>'+duration(stats.today||0)+'</b></div><div><small>Haftalık</small><b>'+duration(stats.week||0)+'</b></div><div><small>Aylık</small><b>'+duration(stats.month||0)+'</b></div></div>'+
-  (hasWeek?'<div class="group-chart-wrap"><small>Son 7 gün</small><div class="group-chart" aria-label="Son 7 gün">'+last7.map(day=>{
-   const pct=day.ms?Math.max(14,Math.round((day.ms||0)*100/max)):0
-   return '<span title="'+esc(day.day)+'"><i style="height:'+pct+'%"></i><em>'+esc(String(+day.day.slice(8)))+'</em></span>'
-  }).join('')+'</div></div>':'<div class="group-empty-panel"><b>Son 7 gün</b><p>Kayıtlı süre yok.</p></div>')+
-  (subjects.length?'<div class="group-subjects"><small>Ders dağılımı</small>'+subjects.map(([id,ms])=>'<p><span>'+esc(groupLessonName(+id)||'Ders')+'</span><b>'+duration(ms)+'</b></p>').join('')+'</div>':'<div class="group-empty-panel"><b>Ders dağılımı</b><p>Bu dönemde kayıt yok.</p></div>')+
-  '<div class="group-achieve"><small>Başarımlar</small>'+(badges?'<div class="group-badges">'+badges+'</div>':'<div class="group-empty-panel"><p>Henüz grup başarımı yok.</p></div>')+'</div>'+
-  '<div class="group-actions">'+btn('groups-member-close','Gruba dön')+(groupState.detail?.me?.memberId!==data.memberId?btn('groups-report-member:'+data.memberId,'Bildir')+btn('groups-block:'+data.memberId,'Engelle'):'')+'</div></section>'
-}
-function groupsSettingsView(){
- const detail=groupState.detail
- if(!detail)return ''
- const role=detail.me?.role
- const staff=role==='founder'||role==='admin'
- const members=(detail.members||[]).filter(m=>!m.blocked&&m.memberId!==detail.me?.memberId)
- const requests=(groupState.requests||[]).map(row=>'<article class="group-setting-row"><b>'+esc(row.nickname||'Üye')+'</b>'+btn('groups-approve:'+row.requestId,'Kabul')+btn('groups-reject:'+row.requestId,'Reddet')+'</article>').join('')
- const roster=members.map(m=>'<article class="group-setting-row"><div><b>'+esc(m.nickname||'Üye')+'</b><small>'+esc(groupRole(m.role))+'</small></div>'+(role==='founder'&&m.role!=='founder'?btn(m.role==='admin'?'groups-make-member:'+m.memberId:'groups-make-admin:'+m.memberId,m.role==='admin'?'Üye yap':'Yönetici yap'):'')+(staff&&(role==='founder'||m.role==='member')?btn('groups-kick:'+m.memberId,'Çıkar'):'')+(role==='founder'?btn('groups-transfer:'+m.memberId,'Kuruculuğu öner'):'')+'</article>').join('')
- const section=groupState.settingsSection||''
- let html='<section class="card group-settings-card"><div class="group-hero"><div class="grow"><h2>'+(section?esc(groupsSettingsTitle(section)):'Ayarlar')+'</h2><p>'+esc(detail.group.name)+'</p></div>'+(section?btn('groups-settings-back','Geri'):btn('groups-settings','Kapat'))+'</div>'
- if(!section){
-  html+='<div class="group-settings-menu">'
-  if(role==='founder')html+=groupsSettingsLink('info','Grup bilgileri','Ad, açıklama, simge ve gizlilik')
-  if(staff)html+=groupsSettingsLink('invite','Davet','Kodu yenile')
-  if(staff)html+=groupsSettingsLink('requests','Başvurular',(groupState.requests||[]).length?String(groupState.requests.length)+' bekleyen':'Bekleyen yok')
-  if(staff)html+=groupsSettingsLink('members','Üyeler','Rol ve çıkarma')
-  html+=groupsSettingsLink('goal','Haftalık hedef',groupState.goal?.goal?'Hedef açık':'Hedef yok')
-  html+=groupsSettingsLink('announce','Duyurular',(groupState.announcements?.announcements||[]).length?String(groupState.announcements.announcements.length)+' duyuru':'Duyuru yok')
-  html+='</div><div class="group-actions">'+btn('groups-report-group','Grubu bildir')+(role!=='founder'?btn('groups-leave','Ayrıl'):'')+(role==='founder'?btn('groups-delete','Grubu sil'):'')+'</div>'
-  if(detail.transfer?.offered)html+='<p>Kuruculuk önerisi bekleniyor.</p>'+btn('groups-transfer-cancel','Öneriyi iptal et')
-  html+='</section>'
-  return html
- }
- if(section==='info'&&role==='founder'){
-  const group=detail.group
-  html+='<form id="group-settings" class="group-form"><label>Ad<input name="name" maxlength="40" value="'+esc(group.name)+'" required></label>'+
-   accessPicker(groupAccessValue(group))+
-   '<label>Açıklama<textarea name="description" rows="3" maxlength="8000">'+esc(group.description||'')+'</textarea></label>'+
-   '<button class="primary">Kaydet</button></form>'
- }
- if(section==='invite'&&staff)html+='<p class="group-note">Yeni kod eski daveti kapatır.</p><div class="group-actions">'+btn('groups-invite-renew','Daveti yenile','primary')+'</div>'
- if(section==='requests'&&staff)html+='<div class="group-settings-block">'+(requests||'<p class="group-empty-note">Bekleyen başvuru yok.</p>')+'</div>'
- if(section==='members'&&staff)html+='<div class="group-settings-block">'+(roster||'<p class="group-empty-note">Başka üye yok.</p>')+'</div>'
- if(section==='goal')html+=groupsGoalEditor()
- if(section==='announce')html+=groupsAnnounceEditor()
- html+='</section>'
- return html
-}
-function groupsSettingsTitle(section){
- return {info:'Grup bilgileri',invite:'Davet',requests:'Başvurular',members:'Üyeler',goal:'Haftalık hedef',announce:'Duyurular'}[section]||'Ayarlar'
-}
-function groupsSettingsLink(section,title,note){
- return '<button type="button" class="group-settings-link" data-act="groups-settings-section:'+section+'"><span><b>'+esc(title)+'</b><small>'+esc(note)+'</small></span><span aria-hidden="true">›</span></button>'
-}
-function groupsAnnounceEditor(){
- const data=groupState.announcements
- const rows=(data?.announcements||[]).map(item=>'<article class="group-announce"><p>'+esc(item.body)+'</p>'+btn('groups-report-announce:'+item.id,'Bildir','text')+(data.canEdit?btn('groups-announce-edit:'+item.id,'Düzenle','text')+btn('groups-announce-delete:'+item.id,'Sil','text'):'')+'</article>').join('')
- return '<div class="group-settings-block"><b>Duyurular</b>'+(rows||'<p class="muted">Duyuru yok.</p>')+(data?.canEdit?'<form id="group-announce" class="group-form"><label>Duyuru<textarea name="body" maxlength="280" required></textarea></label><input type="hidden" name="id" value="'+esc(groupState.announceEdit||'')+'"><button class="primary">'+(groupState.announceEdit?'Güncelle':'Yayınla')+'</button></form>':'')+'</div>'
-}
-function groupsGoalEditor(){
- const data=groupState.goal
- if(!data)return ''
- const goal=data.goal
- if(!data.canEdit)return goal?'':'<div class="group-settings-block"><b>Haftalık hedef</b><p class="muted">Hedef yok.</p></div>'
- return '<div class="group-settings-block"><b>Haftalık hedef</b>'+(goal?'<p>'+duration(goal.progressMs||0)+' / '+duration(goal.targetMs||0)+'</p>':'')+
-  '<form id="group-goal" class="group-form"><label>Saat<input name="hours" type="number" min="1" max="200" value="'+(goal?Math.max(1,Math.round(goal.targetMs/3600000)): '')+'" required></label><button class="primary">'+(goal?'Hedefi güncelle':'Hedefi kaydet')+'</button></form>'+
-  (goal?btn('groups-goal-clear','Hedefi arşivle'):'')+'</div>'
-}
-async function refreshGroups(){
- if(page!=='gruplar'||!db)return
- groupState.loading=true;groupState.error='';groupState.offline=!navigator.onLine
- if(groupState.offline){groupState.loading=false;render();return}
+const inviteLink=code=>location.origin+'/#gruplar/'+code
+async function openInvite(back='',renew=false){
+ if(!renew)groupSheet('Davet et',groupSkeleton(1),back)
+ const open=sheetWatch()
+ let body
  try{
-  if(!groupState.home)groupState.home=await groupsApi({action:'list'})
-  if(groupState.view==='discover')groupState.discover=await groupsApi({action:'discover',page:groupState.page,pageSize:20,q:groupState.query||''})
-  else if(groupState.view==='detail'&&groupState.detailId){
-   groupState.detail=await groupsApi({action:'get',groupId:groupState.detailId})
-   if(groupState.detail?.me){
-    groupState.goal=await groupsApi({action:'goalGet',groupId:groupState.detailId})
-    groupState.announcements=await groupsApi({action:'announceList',groupId:groupState.detailId})
-    groupState.requests=null
-    if(groupState.detail?.me?.role==='founder'||groupState.detail?.me?.role==='admin')groupState.requests=(await groupsApi({action:'requests',groupId:groupState.detailId})).requests
-    if(groupState.memberId)groupState.memberProfile=await groupsApi({action:'memberProfile',groupId:groupState.detailId,memberId:groupState.memberId})
-   }else{
-    groupState.goal=null;groupState.announcements=null;groupState.requests=null;groupState.memberProfile=null
+  const {code}=await groupsApi({action:'invite',groupId:groupState.id,renew})
+  groupState.code=code
+  body='<div class="group-code">'+esc(code.slice(0,4)+' '+code.slice(4))+'</div><div class="two">'+btn('groups-invite-share',ic('share')+'Bağlantıyı paylaş','primary')+btn('groups-invite-copy',ic('copy')+'Kodu kopyala')+'</div>'+groupError+btn('groups-invite-renew:'+back,'Kodu yenile','text')+'<p class="group-hint">Yenilersen eski kod ve bağlantı çalışmaz.</p>'
+ }catch(err){body='<p class="red" role="alert">'+esc(groupFail(err,'Davet kodu alınamadı. Yeniden dene.'))+'</p>'}
+ if(open())groupSheet('Davet et',body,back)
+}
+const settingsRow=(action,key,label,note='',tone='')=>'<button type="button" class="group-setting '+tone+'" data-act="'+action+'">'+ic(key)+'<span class="grow">'+label+'</span>'+(note?'<small>'+esc(note)+'</small>':'')+ic('next')+'</button>'
+function openGroupSettings(){
+ const {me,requests,goal,announcements,transfer,group}=groupState.detail,founder=me.role==='founder'
+ groupSheet('Ayarlar',(transfer?.offered?'<div class="group-offer"><p>Kuruculuk devri yanıt bekliyor.</p>'+btn('groups-transfer-cancel','İptal et')+'</div>':'')+groupError+
+  (isStaff()&&requests.length?settingsRow('groups-requests','gruplar','Başvurular',String(requests.length),'hot'):'')+(founder?settingsRow('groups-info','edit','Grup bilgileri',groupAccess[group.access][0]):'')+
+  (isStaff()?settingsRow('groups-invite:menu','adduser','Davet et'):'')+settingsRow('groups-goal:menu','goal','Haftalık hedef',goal?duration(goal.targetMs):'Yok')+settingsRow('groups-news:menu','horn','Duyurular',announcements.length?String(announcements.length):'Yok')+settingsRow('groups-nickname','user','Takma adın',myMember()?.nickname)+
+  '<div class="group-setting-end">'+settingsRow('groups-report:group','flag','Grubu bildir')+(founder?settingsRow('groups-delete','trash','Grubu sil','','red'):settingsRow('groups-leave','door','Gruptan ayrıl','','red'))+'</div>')
+}
+function openGroupRequests(){
+ const rows=groupState.detail.requests
+ groupSheet('Başvurular',(rows.map(row=>'<div class="row group-request">'+renderAvatar(row.requestId)+'<b>'+esc(row.nickname)+'</b><div class="left">'+btn('groups-reject:'+row.requestId,'Reddet','text')+btn('groups-approve:'+row.requestId,'Kabul et','primary')+'</div></div>').join('')||empty('Bekleyen başvuru yok.'))+groupError,'groups-settings')
+}
+function openGroupNews(back='',editing=null){
+ const {announcements}=groupState.detail
+ groupSheet('Duyurular',(isStaff()?'<form><label>'+(editing?'Duyuruyu düzenle':'Yeni duyuru')+'<textarea name="body" maxlength="280" rows="3" required>'+esc(editing?.body)+'</textarea></label>'+groupError+'<button class="primary">'+(editing?'Kaydet':'Yayınla')+'</button></form>':groupError)+
+  (announcements.map(item=>'<article class="group-post"><p>'+esc(item.body)+'</p><div class="row"><small>'+groupAgo(item.created)+'</small><div class="left">'+(isStaff()?icon('groups-news-edit:'+item.id,'edit','Düzenle')+icon('groups-news-delete:'+item.id,'trash','Sil'):icon('groups-report:announcement:'+item.id,'flag','Duyuruyu bildir'))+'</div></div></article>').join('')||empty('Duyuru yok.')),back)
+ if(isStaff())groupForm(async(f,open)=>{await groupsApi({action:'announceSet',groupId:groupState.id,id:editing?.id,body:f.body});await refreshGroups();if(open())openGroupNews(back)},'Duyuru kaydedilemedi.')
+}
+const groupMedals={first_step:['İlk Adım','İlk haftalık hedef tamamlanır.'],together:['Birlikte Başardık','İki haftanın hedefi tamamlanır.'],steady:['Düzenli Takım','Üç haftanın hedefi tamamlanır.'],team_spirit:['Takım Ruhu','Hedefe birden fazla üye katkı verir.']}
+// Small groups choose by the hour, large ones in bigger steps.
+const goalStep=hours=>hours<10?1:hours<100?5:hours<500?25:100
+function openGroupGoal(back='',editing=false){
+ const {goal,achievements,weekMs,total}=groupState.detail,staff=isStaff()
+ if(staff&&(editing||!goal)){
+  const least=Math.floor(weekMs/3600000)+1
+  let hours=Math.max(least,goal?Math.round(goal.targetMs/3600000):Math.min(500,total*10))
+  groupSheet('Haftalık hedef','<form><div class="group-stepper"><button type="button" class="soft" aria-label="Azalt">'+ic('minus')+'</button><output aria-live="polite"></output><button type="button" class="soft" aria-label="Artır">'+ic('plus')+'</button></div><p class="group-hint">'+(weekMs?'Bu hafta şu ana kadar '+duration(weekMs)+' çalışıldı. ':'')+'Bütün üyelerin süresi birlikte sayılır. Hedef her pazartesi yeniden başlar.</p>'+groupError+'<button class="primary">Kaydet</button></form>',goal?'groups-goal:'+back:back?'groups-settings':'')
+  const show=()=>{dlg.querySelector('output').innerHTML='<b>'+tr(hours)+'</b> saat';less.disabled=hours<=least}
+  const [less,more]=dlg.querySelectorAll('.group-stepper button')
+  less.onclick=()=>{const step=goalStep(hours-1);hours=Math.max(least,(Math.ceil(hours/step)-1)*step);show()}
+  more.onclick=()=>{const step=goalStep(hours);hours=Math.min(10000,(Math.floor(hours/step)+1)*step);show()}
+  show()
+  return groupForm(async()=>{await groupsApi({action:'goalSet',groupId:groupState.id,targetMs:hours*3600000});dlg.close();toast('Haftalık hedef kaydedildi');await refreshGroups()},'Hedef kaydedilemedi.')
+ }
+ const left=goal?Math.max(0,goal.targetMs-goal.progressMs):0
+ groupSheet('Haftalık hedef',(goal?'<div class="group-goal-sum"><b>'+duration(goal.progressMs)+'</b><span>/ '+duration(goal.targetMs)+'</span></div><div class="meter group-meter"><i style="width:'+Math.min(100,goal.progressMs*100/goal.targetMs)+'%"></i></div><p class="group-hint">'+(goal.done?'Bu haftanın hedefi tamamlandı.':'Pazar gününe kadar '+duration(left)+' kaldı.')+(groupState.detail.studyingCount?' Süren oturumlar bitince eklenir.':'')+'</p>'+(staff?'<div class="row">'+btn('groups-goal-clear','Hedefi kaldır','text')+btn('groups-goal-edit:'+back,'Hedefi değiştir')+'</div>':''):'<p class="group-hint">Bu hafta için hedef belirlenmedi.</p>')+groupError+
+  '<h3 class="group-sub">Başarımlar</h3><div class="group-medals">'+Object.entries(groupMedals).map(([key,[name,text]])=>{const won=achievements.includes(key);return '<div class="'+(won?'won':'')+'"><span>'+ic(won?'medal':'lock')+'</span><b>'+name+'</b><small>'+text+'</small></div>'}).join('')+'</div>',back?'groups-settings':'')
+}
+async function openGroupMember(memberId){
+ const member=groupState.detail.members.find(row=>row.memberId===memberId)
+ if(!member)return
+ const {me}=groupState.detail,self=memberId===me.memberId
+ const head='<div class="group-person">'+renderAvatar(memberId,member.status+' big')+'<b>'+esc(member.nickname)+'</b><small>'+roleName(member.role)+'</small></div>'
+ const show=html=>groupSheet('',head+html,'',member.nickname)
+ show(groupSkeleton(2))
+ const open=sheetWatch()
+ let profile
+ try{profile=await groupsApi({action:'memberProfile',groupId:groupState.id,memberId})}
+ catch(err){if(open())show('<p>'+esc(groupFail(err,'Üye bilgileri açılamadı.'))+'</p>');return}
+ if(!open())return
+ // The sheet shows the same totals as the ranking, including the running session.
+ const {last7}=profile,[today,week,month]=profile.totals.map((ms,i)=>ms+liveIn(member,groupPeriods[i])),live=liveMs(member)
+ last7.at(-1).ms+=liveIn(member,'day')
+ if(live)profile.subjects[member.live.lesson]=(profile.subjects[member.live.lesson]||0)+live
+ const high=Math.max(1,...last7.map(row=>row.ms)),lessons=Object.entries(profile.subjects).filter(([key,ms])=>ms>0&&subjects[key]).sort((a,b)=>b[1]-a[1]),all=sum(lessons.map(row=>row[1]))
+ const manage=(me.role==='founder'&&member.role!=='founder'?settingsRow('groups-role:'+memberId+':'+(member.role==='admin'?'member':'admin'),'medal',member.role==='admin'?'Yöneticilikten al':'Yönetici yap')+settingsRow('groups-transfer:'+memberId,'crown','Kuruculuğu devret'):'')+
+  (isStaff()&&(me.role==='founder'||member.role==='member')?settingsRow('groups-kick:'+memberId,'door','Gruptan çıkar','','red'):'')
+ show('<div class="group-stats"><div><b>'+duration(today)+'</b><small>Bugün</small></div><div><b>'+duration(week)+'</b><small>Bu hafta</small></div><div><b>'+duration(month)+'</b><small>Bu ay</small></div></div>'+
+  '<h3 class="group-sub">Son 7 gün</h3><div class="group-week">'+last7.map(row=>'<div title="'+esc(fmt(row.day)+' · '+duration(row.ms))+'"><span>'+(row.ms?(row.ms/3600000).toLocaleString('tr-TR',{maximumFractionDigits:1}):'')+'</span><i style="--r:'+(row.ms/high).toFixed(3)+'"></i><small>'+esc(fmt(row.day,{weekday:'short'}))+'</small></div>').join('')+'</div>'+
+  (lessons.length?'<h3 class="group-sub">Bu ayın dersleri</h3><div class="group-split">'+lessons.map(([key,ms])=>'<i style="--c:'+colors[key]+';flex:'+ms+'"></i>').join('')+'</div>'+lessons.map(([key,ms])=>'<div class="row group-lesson"><span>'+dot(key)+esc(subjects[key])+'</span><span>'+duration(ms)+' · %'+Math.round(ms*100/all)+'</span></div>').join(''):'')+
+  (profile.achievements.length?'<h3 class="group-sub">Grup başarımları</h3><div class="group-badges">'+profile.achievements.map(key=>'<span class="pill">'+groupMedals[key][0]+'</span>').join('')+'</div>':'')+
+  (self?'':'<div class="group-setting-end">'+groupError+manage+settingsRow('groups-report:member:'+memberId,'flag','Bildir')+settingsRow('groups-block:'+memberId,'ban','Engelle')+'</div>'))
+}
+function groupConfirm(heading,text,label,run,fallback){
+ groupSheet(heading,'<form><p>'+esc(text)+'</p>'+groupError+'<div class="row"><button type="button" class="soft" data-act="close">Vazgeç</button><button class="primary danger">'+esc(label)+'</button></div></form>')
+ groupForm(async()=>{await run();dlg.close()},fallback)
+}
+function openGroupReport(kind,target){
+ const reasons=['Uygunsuz ad veya içerik','Rahatsız edici davranış','Gerçek olmayan süre','Diğer']
+ groupSheet('Bildir','<form><fieldset class="group-options"><legend>Sorun nedir?</legend>'+reasons.map((reason,i)=>'<label><input type="radio" name="reason" value="'+reason+'" '+(i?'':'checked')+'><span><b>'+reason+'</b></span></label>').join('')+'</fieldset>'+groupError+'<button class="primary">Gönder</button></form>')
+ groupForm(async f=>{await groupsApi({action:'report',groupId:groupState.id,kind,memberId:kind==='member'?target:undefined,announcementId:kind==='announcement'?target:undefined,reason:f.reason});dlg.close();toast('Bildirimin alındı')},'Bildirim gönderilemedi.')
+}
+
+/* Data */
+async function loadHome(){
+ groupState.home=await groupsApi({action:'list'});groupState.homeAt=Date.now()
+ rememberGroups(groupState.home.groups.length)
+ if(waitingCredits())groupsPresenceChanged()
+}
+function acceptDetail(detail){
+ const seen=monoNow()
+ for(const member of detail.members)if(member.live)member.live.seen=seen
+ groupState.detail=Object.assign(detail,{day:now()})
+ // Approved while studying: the room does not know about the running timer yet.
+ if(active()&&myMember()?.status==='idle'&&Date.now()-groupLive.sentAt>10000)groupsPresenceChanged()
+}
+// A quiet refresh follows a live change. If it fails, the screen stays as it is.
+async function refreshGroups(more=false,quiet=false){
+ if(page!=='gruplar'||!db)return
+ const seq=++groupState.seq,{view}=groupState
+ groupState.error='';groupState.offline=!navigator.onLine
+ if(groupState.offline)return render()
+ try{
+  if(view==='detail'){
+   const detail=await groupsApi({action:'get',groupId:groupState.id,period:groupState.period,limit:groupState.limit})
+   if(seq!==groupState.seq)return
+   acceptDetail(detail)
+  }else{
+   if(!groupState.home||view==='home')await loadHome()
+   if(view==='discover'){
+    const next=more?groupState.discover.page+1:1,data=await groupsApi({action:'discover',page:next,pageSize:20,q:groupState.query})
+    if(seq!==groupState.seq)return
+    groupState.discover=more?{...data,groups:[...groupState.discover.groups,...data.groups.filter(g=>!groupState.discover.groups.some(old=>old.id===g.id))]}:data
    }
   }
-  else if(groupState.view==='home'||groupState.view==='create'||groupState.view==='join')groupState.home=await groupsApi({action:'list'})
- }catch(e){
-  groupState.offline=e.message==='offline'||!navigator.onLine
-  groupState.error=groupState.offline?'':e.message==='auth'?'Gruplar için giriş gerekli.':'Gruplar yüklenemedi.'
+ }catch(err){
+  if(seq!==groupState.seq)return
+  if(view==='detail'&&err.status===403)return leaveRoom()
+  if(quiet&&navigator.onLine&&(view==='detail'?groupState.detail:groupState.home))return
+  groupState.offline=err.message==='offline'||!navigator.onLine
+  groupState.error=groupState.offline?'':err.message==='auth'?'Gruplar için yeniden giriş yapman gerekiyor.':'Gruplar yüklenemedi.'
  }
- groupState.loading=false
- if(page==='gruplar')render()
+ if(seq===groupState.seq&&page==='gruplar')quiet?drawRoom():render()
+}
+// An open group is a step in the browser history, so the back button and the back
+// swipe return to the list and a reload stays in the group.
+function openGroup(groupId){
+ if(history.state?.group!==groupId)history.pushState({group:groupId},'')
+ return showGroup(groupId)
+}
+function showGroup(groupId){
+ Object.assign(groupState,{view:'detail',id:groupId,detail:null,period:'day',limit:50,error:'',descOpen:false})
+ render();main.scrollTop=0;window.scrollTo(0,0)
+ return refreshGroups()
+}
+function showGroupList(view){
+ Object.assign(groupState,{view,list:view,detail:null,error:''})
+ render()
+ if(!groupState.home||(view==='home'?Date.now()-groupState.homeAt>30000:!groupState.discover))return refreshGroups()
+}
+window.addEventListener('popstate',({state})=>{
+ // Coming from another page, the hash change draws the group page itself.
+ if(!db||page!=='gruplar'||routePage(location.hash)!=='gruplar')return
+ dlg.close()
+ if(state?.group)showGroup(state.group)
+ else if(groupState.view==='detail')showGroupList(groupState.list)
+})
+if(history.state?.group)Object.assign(groupState,{view:'detail',id:history.state.group})
+// Signing out leaves nothing of the account on the screen, connected or in the history.
+function resetGroups(){
+ stopGroupRoom()
+ Object.assign(groupState,emptyGroups());groupState.seq++
+ if(history.state?.group)history.replaceState(null,'')
 }
 function bindGroupForms(){
- const create=$('#group-create'),join=$('#group-join'),goalForm=$('#group-goal'),settingsForm=$('#group-settings'),announceForm=$('#group-announce'),search=$('#group-search')
- if(search)search.onsubmit=async e=>{
+ const search=$('#group-search')
+ if(search)search.onsubmit=e=>{
   e.preventDefault()
-  groupState.query=String(new FormData(search).get('q')||'').trim()
-  groupState.page=1
-  await refreshGroups()
- }
- if(create)create.onsubmit=async e=>{
-  e.preventDefault()
-  if(create.dataset.busy==='1')return
-  const button=create.querySelector('button.primary')
-  create.dataset.busy='1'
-  if(button)button.disabled=true
-  const f=Object.fromEntries(new FormData(create))
-  const access=parseAccess(f.access)
-  if(!groupState.createKey)groupState.createKey=id().replace(/-/g,'')
-  try{
-   const created=await groupsApi({action:'create',name:f.name,description:f.description,nickname:f.nickname,visibility:access.visibility,joinMode:access.joinMode,idempotencyKey:groupState.createKey})
-   groupState.createKey=''
-   if(created.inviteCode)toast('Davet kodu: '+created.inviteCode)
-   groupState.view='detail';groupState.detailId=created.groupId;groupState.settings=false;groupState.home=null
-   await refreshGroups()
-  }catch(err){
-   create.dataset.busy=''
-   if(button)button.disabled=false
-   toast(groupFail(err,'Grup oluşturulamadı.'))
-  }
- }
- if(join)join.onsubmit=async e=>{
-  e.preventDefault()
-  const f=Object.fromEntries(new FormData(join))
-  try{
-   let groupId=groupState.joinTarget?.id,inviteCode=f.inviteCode
-   if(!groupId){
-    const resolved=await groupsApi({action:'resolveInvite',inviteCode})
-    groupId=resolved.group.id
-   }
-   const joined=await groupsApi({action:'join',groupId,inviteCode,nickname:f.nickname})
-   toast(joined.status==='pending'?'Başvurun alındı.':'Gruba katıldın.')
-   groupState.view=joined.status==='pending'?'home':'detail'
-   groupState.detailId=joined.status==='pending'?'':groupId
-   groupState.joinTarget=null;groupState.home=null
-   await refreshGroups()
-  }catch(err){toast(groupFail(err,'Katılınamadı. Davet kodunu ve takma adı kontrol et.'))}
- }
- if(goalForm)goalForm.onsubmit=async e=>{
-  e.preventDefault()
-  const hours=Number(new FormData(goalForm).get('hours'))
-  try{
-   await groupsApi({action:'goalSet',groupId:groupState.detailId,targetMs:Math.round(hours*3600000)})
-   toast('Haftalık hedef kaydedildi.')
-   await refreshGroups()
-  }catch{toast('Hedef kaydedilemedi.')}
- }
- if(settingsForm)settingsForm.onsubmit=async e=>{
-  e.preventDefault()
-  const f=Object.fromEntries(new FormData(settingsForm))
-  const access=parseAccess(f.access)
-  try{
-   const saved=await groupsApi({action:'updateGroup',groupId:groupState.detailId,name:f.name,description:f.description,visibility:access.visibility,joinMode:access.joinMode})
-   if(saved.inviteCode)toast('Davet kodu: '+saved.inviteCode)
-   else toast('Grup ayarları kaydedildi.')
-   await refreshGroups()
-  }catch{toast('Ayarlar kaydedilemedi.')}
- }
- if(announceForm)announceForm.onsubmit=async e=>{
-  e.preventDefault()
-  const f=Object.fromEntries(new FormData(announceForm))
-  try{
-   await groupsApi({action:'announceSet',groupId:groupState.detailId,id:f.id||undefined,body:f.body})
-   groupState.announceEdit=''
-   toast('Duyuru kaydedildi.')
-   await refreshGroups()
-  }catch(err){toast(err.data?.error==='announce_limit'?'En fazla 8 duyuru tutulur.':'Duyuru kaydedilemedi.')}
+  groupState.query=String(new FormData(search).get('q')||'').trim();groupState.discover=null
+  render();refreshGroups()
  }
 }
-function groupMemberStatus(member){
- if(member.status==='stale')return 'Güncel değil'
- if(member.status==='break')return 'Mola'
- if(member.status==='studying')return 'Çalışıyor'
- return ''
+
+/* Timer events. Nothing is sent while the timer simply runs. */
+const groupLive={socket:null,id:'',retry:0,timer:null,clock:null,refresh:null,draw:null,pressedAt:0,away:null,hiddenAt:0,sentAt:0,failed:false,chain:Promise.resolve()}
+const groupKey=name=>'odak.'+name+'.'+(typeof workspaceUid==='string'?workspaceUid:'')
+function groupStore(name,fallback){try{return JSON.parse(localStorage.getItem(groupKey(name)))??fallback}catch{return fallback}}
+function setGroupStore(name,value){try{localStorage.setItem(groupKey(name),JSON.stringify(value))}catch{}}
+function clearGroupStore(){try{for(const name of ['groupName','groupMember','groupCredits'])localStorage.removeItem(groupKey(name))}catch{}}
+// Accounts without a group ask at most once a day.
+const rememberGroups=n=>setGroupStore('groupMember',{n,d:now()})
+const outsideGroups=()=>{const known=groupStore('groupMember',null);return known?.n===0&&known.d===now()}
+// Sessions wait here even without a group, because another device may have joined
+// one today. The next request sends or drops them.
+function queueGroupCredit(timerRun,parts,lesson,remove=false){
+ if(!timerRun||!parts.length)return
+ const longest=parts.length>100?[...parts].sort((a,b)=>b[1]-b[0]-a[1]+a[0]).slice(0,100).sort((a,b)=>a[0]-b[0]):parts
+ setGroupStore('groupCredits',[...groupStore('groupCredits',[]).filter(row=>row.timerRun!==timerRun),{timerRun,parts:longest.map(([a,b])=>[a,b]).filter(([a,b])=>b>a),lesson,...(remove?{remove}:{})}].slice(-20))
 }
-const groupLive={socket:null,groupId:'',retry:0,timer:null,fallbackAt:0,heartbeat:null,clock:null}
-function currentPresence(){
- if(!db)return {status:'idle',start:0,lesson:null}
- if(db.timer.start)return {status:'studying',start:db.timer.start,elapsed:typeof timerElapsed==='function'?timerElapsed():0,lesson:db.timer.s}
- if(active())return {status:'break',start:0,lesson:db.timer.s}
- return {status:'idle',start:0,lesson:null}
-}
-const socialTimer={sessionId:'',timerRun:'',elapsedMs:0}
-async function syncSocialTimer(){
- if(!db||!navigator.onLine||typeof getFirebaseToken!=='function')return
- const run=typeof timerIdentity==='function'?timerIdentity(db.timer):''
- try{
-  if(db.timer.start){
-   if(!socialTimer.sessionId||socialTimer.timerRun!==run){
-    const started=await groupsApi({action:'timerStart',timerRun:run,lesson:db.timer.s})
-    socialTimer.sessionId=started.sessionId;socialTimer.timerRun=run
-    if(started.reused&&started.status==='paused')await groupsApi({action:'timerResume',sessionId:socialTimer.sessionId})
-   }else await groupsApi({action:'timerResume',sessionId:socialTimer.sessionId})
-  }else if(active()&&socialTimer.sessionId){
-   await groupsApi({action:'timerPause',sessionId:socialTimer.sessionId})
-  }else if(!active()&&socialTimer.sessionId){
-   const elapsedMs=socialTimer.elapsedMs||creditStore().find(row=>row.timerRun===socialTimer.timerRun)?.elapsedMs
-   await groupsApi({action:'timerFinish',sessionId:socialTimer.sessionId,elapsedMs})
-   socialTimer.sessionId='';socialTimer.timerRun='';socialTimer.elapsedMs=0
-  }
- }catch{}
-}
-async function groupsPresenceChanged(){
- if(!navigator.onLine||typeof getFirebaseToken!=='function')return
- const presence=currentPresence()
- try{await groupsApi({action:'presence',status:presence.status,start:presence.start,elapsed:presence.elapsed||0,lesson:presence.lesson,eventId:id().replace(/-/g,'').slice(0,16)})}catch{}
- await syncSocialTimer()
- await flushGroupCredits()
- schedulePresenceHeartbeat()
-}
-function creditStore(){
- try{return JSON.parse(localStorage.getItem('odak.groupCredits')||'[]')}catch{return []}
-}
-function saveCredits(rows){try{localStorage.setItem('odak.groupCredits',JSON.stringify(rows.slice(-20)))}catch{}}
-function queueGroupCredit(timerRun,elapsedMs,lesson){
- if(!timerRun||!Number.isSafeInteger(elapsedMs)||elapsedMs<=0)return
- socialTimer.elapsedMs=elapsedMs
- const rows=creditStore().filter(row=>row.timerRun!==timerRun)
- rows.push({timerRun,elapsedMs,lesson:Number.isSafeInteger(lesson)?lesson:null})
- saveCredits(rows)
-}
-async function flushGroupCredits(){
- if(!navigator.onLine||typeof getFirebaseToken!=='function')return
- const rows=creditStore()
- if(!rows.length)return
- const left=[]
- for(const row of rows){
-  try{await groupsApi({action:'timerCredit',timerRun:row.timerRun,elapsedMs:row.elapsedMs,lesson:row.lesson})}
-  catch{left.push(row)}
- }
- saveCredits(left)
-}
-function schedulePresenceHeartbeat(){
- clearTimeout(groupLive.heartbeat)
- if(!db||!active()||!navigator.onLine)return
- groupLive.heartbeat=setTimeout(()=>groupsPresenceChanged(),45000)
-}
-function stopGroupRoom(){
- if(groupLive.socket){try{groupLive.socket.close()}catch{};groupLive.socket=null}
- clearTimeout(groupLive.timer);if(typeof clearInterval==='function')clearInterval(groupLive.clock)
- groupLive.groupId=''
-}
-async function connectGroupRoom(){
- if(!groupState.detailId||groupState.view!=='detail'||page!=='gruplar'||!navigator.onLine||groupState.settings||groupState.memberId)return stopGroupRoom()
- if(groupLive.socket&&groupLive.groupId===groupState.detailId)return
- stopGroupRoom()
- const token=typeof getFirebaseToken==='function'?await getFirebaseToken():''
- if(!token||typeof WebSocket!=='function')return scheduleGroupFallback()
- const endpoint=new URL('/api/groups/live',location.href)
- endpoint.protocol=endpoint.protocol==='https:'?'wss:':'ws:'
- endpoint.searchParams.set('group',groupState.detailId)
- try{
-  const socket=new WebSocket(endpoint.href,['odak-groups-v1',token])
-  groupLive.socket=socket;groupLive.groupId=groupState.detailId
-  socket.onmessage=event=>{
-   if(groupLive.socket!==socket)return
-   let message
-   try{message=JSON.parse(event.data)}catch{return}
-   if(message?.type==='snapshot'&&message.group){groupState.detail={...groupState.detail,group:message.group,me:message.me,members:message.members,studyingCount:(message.members||[]).filter(m=>m.status==='studying').length};if(page==='gruplar')render()}
-   if(message?.type==='presence'&&message.member&&groupState.detail?.members){
-    groupState.detail.members=groupState.detail.members.map(m=>m.memberId===message.member.memberId?{...m,...message.member}:m)
-    groupState.detail.studyingCount=groupState.detail.members.filter(m=>m.status==='studying').length
-    if(page==='gruplar'&&groupState.view==='detail')render()
-   }
-  }
-  socket.onclose=()=>{
-   if(groupLive.socket!==socket)return
-   groupLive.socket=null
-   const wait=Math.min(30000,1000*2**groupLive.retry++)
-   groupLive.timer=setTimeout(()=>connectGroupRoom(),wait)
-  }
- }catch{scheduleGroupFallback()}
- scheduleGroupFallback()
- startGroupClock()
+// A timer session deleted from the own history leaves the ranking too.
+function removeGroupCredit(session){
+ if(!session?.timerRun||!session.spans?.length)return
+ const start=new Date(session.d+'T00:00').getTime()
+ queueGroupCredit('sil:'+session.id,session.spans.map(([a,b])=>[start+a,start+b]),session.s,true)
  groupsPresenceChanged()
 }
-function startGroupClock(){
- if(typeof clearInterval==='function')clearInterval(groupLive.clock)
- groupLive.clock=setInterval(()=>{
-  if(page!=='gruplar'||groupState.view!=='detail'||groupState.settings||groupState.memberId)return
-  const period=groupState.period||'day'
-  for(const node of document.querySelectorAll?.('.group-time')||[]){
-   const elapsed=+node.dataset.elapsed||0
-   const seen=+node.dataset.seen||0
-   const base=period==='week'?+node.dataset.week||0:period==='month'?+node.dataset.month||0:+node.dataset.today||0
-   node.textContent=groupPeriodLabel()+' '+duration(base+(elapsed||seen?elapsed+Math.max(0,monoNow()-seen):0))
-  }
- },1000)
+const timerTotal=()=>Math.min(groupMaxSession,Math.round(sum(capture().map(row=>row.ms))))
+function groupsPresenceChanged(){
+ if(!db||typeof getFirebaseToken!=='function')return Promise.resolve()
+ groupLive.sentAt=Date.now()
+ groupLive.chain=groupLive.chain.then(sendTimerEvents).then(()=>{groupLive.failed=false},()=>{groupLive.failed=true})
+ return groupLive.chain
 }
-async function scheduleGroupFallback(){
- if(groupLive.socket||!groupState.detailId||Date.now()-groupLive.fallbackAt<60000)return
- groupLive.fallbackAt=Date.now()
+async function sendTimerEvents(){
+ if(!db||!navigator.onLine||outsideGroups())return
+ for(let i=0;i<21;i++){
+  const credit=groupStore('groupCredits',[])[0]||null,status=db.timer.start?'studying':active()?'break':'idle'
+  const elapsed=status==='idle'?credit&&!credit.remove?sum(credit.parts.map(([a,b])=>b-a)):0:timerTotal(),lesson=status==='idle'?null:db.timer.s
+  if(groupState.detail)applyPresence({member:groupState.detail.me.memberId,status,elapsed,lesson},true)
+  const sent=await groupsApi({action:'timer',status,elapsed,lesson,credit:credit||undefined,now:Date.now()})
+  rememberGroups(sent.groups)
+  if(!credit)return
+  if(!sent.groups)return setGroupStore('groupCredits',[])
+  if(sent.credit==='rejected'&&!credit.remove){
+   toast('Bu oturum sıralamaya eklenmedi. En fazla 12 saatlik oturumlar sayılır.')
+   refreshGroups(false,true)
+  }
+  setGroupStore('groupCredits',groupStore('groupCredits',[]).filter(row=>row.timerRun!==credit.timerRun))
+  if(!groupStore('groupCredits',[]).length)return
+ }
+}
+const waitingCredits=()=>groupStore('groupCredits',[]).length>0
+function flushGroupCredits(){
+ if(waitingCredits()||db&&active())return groupsPresenceChanged()
+}
+function applyPresence({member:memberId,status,elapsed,lesson,totals,goal},own=false){
+ const detail=groupState.detail,member=detail?.members.find(row=>row.memberId===memberId)
+ if(goal&&detail?.goal){
+  const reached=goal.done&&!detail.goal.done
+  detail.goal=goal
+  if(reached){toast('Haftalık hedefe ulaştınız');refreshGroups()}
+ }
+ if(member&&!member.blocked){
+  // The own finish shows at once; the room then sends the exact totals.
+  if(own&&status==='idle'&&member.live)totals=member.totals.map((ms,i)=>ms+(i?elapsed:Math.min(elapsed,sinceMidnight())))
+  if(totals){detail.weekMs+=totals[1]-member.totals[1];member.totals=totals}
+  member.live=status==='idle'?null:{elapsed,lesson,seen:monoNow()}
+  detail.studyingCount+=(status==='studying')-(member.status==='studying')
+  member.status=status
+  detail.studying=[...detail.studying.filter(row=>row.memberId!==memberId),...(status==='studying'?[{memberId,nickname:member.nickname}]:[])].slice(0,8)
+ }
+ drawRoom()
+}
+// Live changes are drawn together, never in the middle of a tap, and leave the
+// keyboard focus where it was.
+function drawRoom(){
+ groupLive.draw??=setTimeout(()=>{
+  groupLive.draw=null
+  if(!db||page!=='gruplar')return
+  if(Date.now()-groupLive.pressedAt<800)return drawRoom()
+  const act=document.activeElement?.dataset?.act
+  render()
+  if(act)main.querySelector('[data-act="'+act+'"]')?.focus({preventScroll:true})
+ },100)
+}
+document.addEventListener('pointerdown',()=>{groupLive.pressedAt=Date.now()})
+for(const end of ['click','pointercancel'])document.addEventListener(end,()=>{groupLive.pressedAt=0})
+function stopGroupRoom(){
+ const socket=groupLive.socket
+ groupLive.socket=null;groupLive.id='';clearTimeout(groupLive.timer);clearTimeout(groupLive.refresh)
+ if(typeof clearInterval==='function')clearInterval(groupLive.clock)
+ groupLive.clock=null
+ if(socket)try{socket.close(1000,'inactive')}catch{}
+}
+async function connectGroupRoom(){
+ const groupId=groupState.id
+ groupLive.id=groupId
+ const retry=()=>{
+  if(groupLive.id!==groupId)return
+  groupLive.socket=null
+  groupLive.timer=setTimeout(async()=>{if(groupLive.id===groupId){await refreshGroups(false,true);if(groupLive.id===groupId)connectGroupRoom()}},[2,5,15,30,60,120][Math.min(5,groupLive.retry++)]*1000)
+ }
  try{
-  groupState.detail=await groupsApi({action:'room',groupId:groupState.detailId})
-  if(page==='gruplar'&&groupState.view==='detail')render()
- }catch{}
+  const token=await getFirebaseToken()
+  if(groupLive.id!==groupId)return
+  if(!token)return retry()
+  const endpoint=new URL('/api/groups/live',location.href)
+  endpoint.protocol=endpoint.protocol==='https:'?'wss:':'ws:'
+  endpoint.searchParams.set('group',groupId)
+  const socket=groupLive.socket=new WebSocket(endpoint.href,['odak-groups-v1',token])
+  socket.onopen=()=>{groupLive.retry=0}
+  socket.onmessage=event=>{
+   if(groupLive.socket!==socket)return
+   const message=JSON.parse(event.data)
+   if(message.type==='presence')applyPresence(message)
+   else if(message.type==='left'){stopGroupRoom();toast('Artık bu grubun üyesi değilsin');leaveRoom()}
+   // A room that moved on before the socket opened is read again.
+   else if(message.type==='changed'||message.version!==groupState.detail?.version){
+    clearTimeout(groupLive.refresh)
+    groupLive.refresh=setTimeout(refreshGroups,200+Math.random()*1200,false,true)
+   }
+  }
+  socket.onclose=()=>{if(groupLive.socket===socket)retry()}
+ }catch{retry()}
+}
+function leaveRoom(){
+ if(history.state?.group)history.replaceState(null,'')
+ if(dlg.open)dlg.close()
+ groupState.home=null
+ return showGroupList('home')
+}
+function tickGroupRoom(){
+ const detail=groupState.detail,members=detail?.members||[]
+ if(document.hidden||!detail)return
+ if(detail.day!==now()){detail.day=now();refreshGroups(false,true)}
+ for(const node of main.querySelectorAll('.group-member.studying .group-time')){
+  const member=members.find(row=>row.memberId===node.dataset.member)
+  if(member)node.textContent=memberClock(member)
+ }
+ const clock=db.timer.start&&main.querySelector('.group-clock')
+ if(clock)clock.textContent=digital(timerTotal())
+ // Someone just overtook another member.
+ if(groupState.order&&orderKey(groupOrder(detail))!==groupState.order)drawRoom()
 }
 function syncGroupRoom(){
- if(page==='gruplar'&&groupState.view==='detail'&&groupState.detailId&&!groupState.settings&&!groupState.memberId)connectGroupRoom()
- else stopGroupRoom()
- schedulePresenceHeartbeat()
-}
-async function groupsAct(a,k){
- if(a==='groups-reload')return refreshGroups()
- if(a==='groups-view'){groupState.view=k;groupState.page=1;groupState.settings=false;groupState.settingsSection='';groupState.memberId='';groupState.memberProfile=null;groupState.descOpen=false;if(k!=='join')groupState.joinTarget=null;if(k==='home'||k==='discover'||k==='create'||k==='join')await refreshGroups();else render();return}
- if(a==='groups-open'){groupState.view='detail';groupState.detailId=k;groupState.settings=false;groupState.settingsSection='';groupState.memberId='';groupState.memberProfile=null;groupState.period='day';groupState.descOpen=false;await refreshGroups();return}
- if(a==='groups-settings'){groupState.settings=!groupState.settings;groupState.settingsSection='';groupState.memberId='';render();return}
- if(a==='groups-settings-section'){groupState.settings=true;groupState.settingsSection=k;render();return}
- if(a==='groups-settings-back'){groupState.settingsSection='';render();return}
- if(a==='groups-period'){groupState.period=k==='week'||k==='month'?k:'day';render();return}
- if(a==='groups-desc'){groupState.descOpen=!groupState.descOpen;render();return}
- if(a==='groups-member'){groupState.memberId=k;groupState.memberProfile=null;groupState.settings=false;await refreshGroups();return}
- if(a==='groups-member-close'){groupState.memberId='';groupState.memberProfile=null;render();return}
- if(a==='groups-goal-clear'){try{await groupsApi({action:'goalClear',groupId:groupState.detailId});await refreshGroups()}catch{toast('Hedef arşivlenemedi.')}return}
- if(a==='groups-leave'){try{await groupsApi({action:'leave',groupId:groupState.detailId});groupState.view='home';groupState.detailId='';groupState.settings=false;groupState.home=null;await refreshGroups()}catch(err){toast(err.data?.error==='founder_must_transfer'?'Kurucu ayrılmadan önce kuruculuğu devretmeli.':'Ayrılamadın.')}return}
- if(a==='groups-approve'){try{await groupsApi({action:'approve',groupId:groupState.detailId,requestId:k});await refreshGroups()}catch(err){toast(groupFail(err,'Başvuru kabul edilemedi.'))}return}
- if(a==='groups-reject'){try{await groupsApi({action:'reject',groupId:groupState.detailId,requestId:k});await refreshGroups()}catch{toast('Başvuru reddedilemedi.')}return}
- if(a==='groups-kick'){try{await groupsApi({action:'kick',groupId:groupState.detailId,memberId:k});await refreshGroups()}catch{toast('Üye çıkarılamadı.')}return}
- if(a==='groups-make-admin'||a==='groups-make-member'){try{await groupsApi({action:'setRole',groupId:groupState.detailId,memberId:k,role:a==='groups-make-admin'?'admin':'member'});await refreshGroups()}catch{toast('Rol değiştirilemedi.')}return}
- if(a==='groups-transfer'){try{await groupsApi({action:'transferOffer',groupId:groupState.detailId,memberId:k});await refreshGroups()}catch{toast('Devir önerilemedi.')}return}
- if(a==='groups-transfer-accept'){try{await groupsApi({action:'transferAccept',groupId:groupState.detailId});await refreshGroups()}catch{toast('Devir kabul edilemedi.')}return}
- if(a==='groups-transfer-cancel'){try{await groupsApi({action:'transferCancel',groupId:groupState.detailId});await refreshGroups()}catch{toast('Devir iptal edilemedi.')}return}
- if(a==='groups-invite-renew'){try{const invited=await groupsApi({action:'invite',groupId:groupState.detailId,renew:true});if(invited.inviteCode)toast('Davet kodu: '+invited.inviteCode);await refreshGroups()}catch{toast('Davet yenilenemedi.')}return}
- if(a==='groups-delete'){if(typeof confirm==='function'&&!confirm('Grup silinsin mi? Üyelerin kişisel kayıtları kalır.'))return;try{await groupsApi({action:'deleteGroup',groupId:groupState.detailId});groupState.view='home';groupState.detailId='';groupState.settings=false;groupState.home=null;await refreshGroups()}catch{toast('Grup silinemedi.')}return}
- if(a==='groups-announce-edit'){groupState.announceEdit=k;render();const form=typeof $==='function'?$('#group-announce'):null;const item=(groupState.announcements?.announcements||[]).find(row=>row.id===k);if(form&&item)form.body.value=item.body;return}
- if(a==='groups-announce-delete'){try{await groupsApi({action:'announceDelete',groupId:groupState.detailId,id:k});await refreshGroups()}catch{toast('Duyuru silinemedi.')}return}
- if(a==='groups-block'){try{await groupsApi({action:'block',groupId:groupState.detailId,memberId:k});toast('Üye engellendi.');groupState.memberId='';await refreshGroups()}catch{toast('Engellenemedi.')}return}
- if(a==='groups-report-member'||a==='groups-report-group'||a==='groups-report-announce'){
-  const reason=typeof prompt==='function'?prompt('Kısa bildirim nedeni'):'bildirim'
-  if(!reason)return
-  try{
-   await groupsApi({action:'report',groupId:groupState.detailId,kind:a==='groups-report-member'?'member':a==='groups-report-announce'?'announcement':'group',memberId:a==='groups-report-member'?k:undefined,announcementId:a==='groups-report-announce'?k:undefined,reason})
-   toast('Bildirim alındı.')
-  }catch(err){toast(err.data?.error==='report_limited'?'Çok fazla bildirim gönderdin.':'Bildirim gönderilemedi.')}
-  return
+ const invite=page==='gruplar'&&groupInvite()
+ if(invite){
+  history.replaceState(null,'','#gruplar')
+  let code='';try{code=decodeURIComponent(invite)}catch{}
+  if(code)openInviteCode(code)
  }
- if(a==='groups-page'){groupState.page=+k;await refreshGroups();return}
- if(a==='groups-join-open'){
-  const found=(groupState.discover?.groups||[]).find(g=>g.id===k)||(groupState.detail?.group?.id===k?groupState.detail.group:null)
-  groupState.joinTarget=found||{id:k,name:'Grup',joinMode:'open'}
-  groupState.view='join'
-  render()
+ const open=page==='gruplar'&&groupState.view==='detail'&&groupState.detail&&navigator.onLine&&typeof WebSocket==='function'
+ if(!open||groupLive.id!==groupState.id)stopGroupRoom()
+ if(open){
+  if(!groupLive.id&&!document.hidden)connectGroupRoom()
+  if(!groupLive.clock)groupLive.clock=setInterval(tickGroupRoom,1000)
+ }
+ // While the app is in use, a long session confirms itself at most hourly and
+ // a failed event is sent again after five minutes.
+ if(db&&(groupLive.failed||db.timer.start)&&Date.now()-groupLive.sentAt>(groupLive.failed?300000:3600000))groupsPresenceChanged()
+}
+// A short look at another app keeps the room open; a longer one closes it.
+document.addEventListener('visibilitychange',()=>{
+ clearTimeout(groupLive.away)
+ if(document.hidden){groupLive.hiddenAt=Date.now();groupLive.away=setTimeout(stopGroupRoom,60000);return}
+ const fresh=groupState.view==='detail'?groupLive.socket?.readyState===1&&Date.now()-groupLive.hiddenAt<60000:Date.now()-groupState.homeAt<30000
+ if(!fresh)resumeGroups()
+})
+window.addEventListener('online',()=>{if(db)flushGroupCredits();resumeGroups()})
+// Coming back to the app or the network. A list that is being browsed stays in place.
+function resumeGroups(){
+ const {view,discover,offline,error}=groupState,failed=offline||!!error
+ if(db&&page==='gruplar'&&(failed||view!=='discover'||!discover))refreshGroups(false,!failed)
+}
+
+/* Actions */
+async function groupAction(payload,after,fallback){
+ const open=dlg.open?sheetWatch():()=>false
+ try{await groupsApi({groupId:groupState.id,...payload});await after(open)}
+ catch(err){showGroupError(err,fallback)}
+}
+async function groupsAct(a,k,j){
+ const detail=groupState.detail,name=detail?.members.find(row=>row.memberId===k)?.nickname||'Bu üye'
+ switch(a){
+  case'groups-reload':return refreshGroups()
+  case'groups-view':return showGroupList(k)
+  case'groups-back':return history.state?.group?history.back():showGroupList(groupState.list)
+  case'groups-open':return openGroup(k)
+  case'groups-create':return openGroupCreate()
+  case'groups-code':return openInviteCode()
+  case'groups-pending':{
+   const group=groupState.home?.pending.find(row=>row.id===k)
+   return group&&groupSheet(group.name,'<p class="group-hint">Başvurun yöneticilerin onayını bekliyor. Kabul edilince grup burada açılır.</p>'+groupError+btn('groups-withdraw:'+k,'Başvuruyu geri çek'))
+  }
+  case'groups-withdraw':return groupAction({action:'withdraw',groupId:k},()=>{dlg.close();groupState.home=null;render();return refreshGroups()},'Başvuru geri çekilemedi.')
+  case'groups-preview':{const group=groupState.discover?.groups.find(row=>row.id===k);return group&&openGroupJoin(group)}
+  case'groups-more':return refreshGroups(true)
+  case'groups-search-clear':groupState.query='';groupState.discover=null;render();return refreshGroups()
+  case'groups-members-more':groupState.limit+=50;return refreshGroups()
+  case'groups-period':groupState.period=k;render();return detail.members.length<detail.total?refreshGroups():undefined
+  case'groups-desc':groupState.descOpen=!groupState.descOpen;return render()
+  case'groups-member':return openGroupMember(k)
+  case'groups-settings':return openGroupSettings()
+  case'groups-requests':return openGroupRequests()
+  case'groups-invite':return openInvite(k?'groups-settings':'')
+  case'groups-goal':return openGroupGoal(k||'')
+  case'groups-goal-edit':return openGroupGoal(k||'',true)
+  case'groups-news':return openGroupNews(k?'groups-settings':'')
+  case'groups-news-edit':return openGroupNews('',detail.announcements.find(row=>row.id===k))
+  case'groups-report':return openGroupReport(k,j)
+  case'groups-info':
+   groupSheet('Grup bilgileri',groupsCreateForm(detail.group),'groups-settings')
+   return groupForm(async f=>{
+    await groupsApi({action:'updateGroup',groupId:groupState.id,name:f.name,description:f.description,access:f.access})
+    dlg.close();toast('Grup bilgileri kaydedildi');groupState.home=null;await refreshGroups()
+   },'Bilgiler kaydedilemedi.')
+  case'groups-nickname':
+   groupSheet('Takma adın','<form>'+nicknameField(myMember()?.nickname)+groupError+'<button class="primary">Kaydet</button></form>','groups-settings')
+   return groupForm(async f=>{
+    await groupsApi({action:'setNickname',groupId:groupState.id,nickname:f.nickname})
+    dlg.close();toast('Takma adın değişti');await refreshGroups()
+   },'Takma ad kaydedilemedi.')
+  case'groups-invite-copy':case'groups-invite-share':{
+   const {code}=groupState,link=inviteLink(code)
+   try{
+    if(a==='groups-invite-share'&&navigator.share)return await navigator.share({title:'Odak · '+detail.group.name,text:detail.group.name+' grubuna katıl',url:link})
+    await navigator.clipboard.writeText(a==='groups-invite-share'?link:code)
+    dlg.close();toast(a==='groups-invite-share'?'Bağlantı kopyalandı':'Kod kopyalandı')
+   }catch(err){if(err?.name!=='AbortError')error('Kopyalanamadı. Kodu elle seçebilirsin.')}
+   return
+  }
+  case'groups-invite-renew':return openInvite(k,true)
+  case'groups-goal-clear':return groupAction({action:'goalSet',targetMs:0},()=>{dlg.close();return refreshGroups()},'Hedef kaldırılamadı.')
+  case'groups-news-delete':return groupAction({action:'announceDelete',id:k},async open=>{await refreshGroups();if(open())openGroupNews()},'Duyuru silinemedi.')
+  case'groups-approve':case'groups-reject':return groupAction({action:a.slice(7),requestId:k},async open=>{await refreshGroups();if(open())openGroupRequests()},'Başvuru yanıtlanamadı. Listeyi yenileyip tekrar dene.')
+  case'groups-role':return groupAction({action:'setRole',memberId:k,role:j},()=>{dlg.close();toast('Rol değişti');return refreshGroups()},'Rol değiştirilemedi.')
+  case'groups-transfer-accept':case'groups-transfer-cancel':return groupAction({action:a==='groups-transfer-accept'?'transferAccept':'transferCancel'},()=>{dlg.close();return refreshGroups()},'İşlem tamamlanamadı.')
+  case'groups-transfer':return groupConfirm('Kuruculuğu devret',name+' kabul ederse grubun kurucusu olur.','Öner',async()=>{await groupsApi({action:'transferOffer',groupId:groupState.id,memberId:k});await refreshGroups()},'Devir önerilemedi.')
+  case'groups-kick':return groupConfirm('Gruptan çıkar',name+' gruptan çıkarılsın mı? Yeniden katılmak isterse onayınız gerekir.','Çıkar',async()=>{await groupsApi({action:'kick',groupId:groupState.id,memberId:k});await refreshGroups()},'Üye çıkarılamadı.')
+  case'groups-block':return groupConfirm('Engelle',name+' ile birbirinizin süresini ve bilgilerini görmezsiniz.','Engelle',async()=>{await groupsApi({action:'block',groupId:groupState.id,memberId:k});await refreshGroups()},'Üye engellenemedi.')
+  case'groups-unblock':return groupConfirm('Engeli kaldır','Bu üye ile birbirinizi yeniden görürsünüz.','Engeli kaldır',async()=>{await groupsApi({action:'unblock',groupId:groupState.id,memberId:k});await refreshGroups()},'Engel kaldırılamadı.')
+  case'groups-leave':return groupConfirm('Gruptan ayrıl','Kişisel çalışma kayıtların silinmez.','Ayrıl',async()=>{stopGroupRoom();await groupsApi({action:'leave',groupId:groupState.id});await leaveRoom()},'Gruptan ayrılamadın.')
+  case'groups-delete':return groupConfirm('Grubu sil',detail.group.name+' bütün üyeler için kapanır. Kişisel çalışma kayıtları silinmez. Bu işlem geri alınamaz.','Grubu sil',async()=>{stopGroupRoom();await groupsApi({action:'deleteGroup',groupId:groupState.id});await leaveRoom()},'Grup silinemedi.')
  }
 }

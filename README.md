@@ -18,7 +18,7 @@ Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışma süresini, kaynak
 | Çalışma | Kaynaklar, konu ve test ilerlemesi, TYT/AYT/YDT denemeleri |
 | İstatistik | Haftalık/aylık süre, ders dağılımı ve gün ayrıntıları |
 | Planlayıcı | Takvim, ders sıralı görevler, rutinler ve tekrarlar |
-| Gruplar | Üretimde henüz kapalı; geliştirme dalında Gruplarım iskeleti |
+| Gruplar | Önizlemede: birlikte çalışma odaları, canlı sıralama, haftalık ortak hedef. Üretimde henüz kapalı |
 
 - Google veya e-posta ile giriş, şifre sıfırlama ve cihazlar arası olay tabanlı otomatik bulut eşitlemesi.
 - Kalıcı oturumda cihazdaki sıkıştırılmış son kayıtla hızlı açılış, internet olmadan çalışma ve bağlantı gelince otomatik eşitleme. İlk giriş veya cihaz hazırlığı internet gerektirir.

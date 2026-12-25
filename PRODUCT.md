@@ -18,7 +18,7 @@ Tüm YKS puan türleri desteklenir: SAY, EA, SÖZ, DİL, TYT. Yeni hesap kişise
 
 ## Gezinme
 
-Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gruplar**. Çalışma içinde Kaynaklar ve Denemeler alt sekmeleri. Gruplar sekmesi Gruplarım, oluşturma, davet ve keşfeti gösterir. Profil sekmesi yoktur. Kullanıcı kurduğu gruplar dahil en fazla üç gruba üye olabilir; grup başına üye sınırı yoktur. Keşfet tüm grupları üye sayısına göre listeler; ada göre aranır; özel gruba davetle girilir. Gizlilik herkese açık, onaylı veya özeldir. Oluştururken ad, açıklama, görsel simge ve gizlilik seçilir; takma ad kurucu dahil katılımda alınır. Grup ekranında Bugün / Haftalık / Aylık süre, çalışan üye çerçevesi ve ayarlar simgesi vardır. Üyeye dokununca gruba özel profil açılır. Çalışma istatistikleri üyelere görünür; katılım öncesi bu belirtilir. Paylaşım izni istenmez. Önizleme ayrı adrestedir; üretim yayını ayrı onay ister. Eski kaynak ve deneme adresleri ilgili Çalışma sekmesine, eski tekrar adresleri Planlayıcı’ya yönlenir. Planlayıcı aylık takvim, seçili günün rutinleri, görevleri ve tekrarları, geciken görevler ve seçilen tarihe rutin, tekrar veya görev eklemeyi destekler.
+Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gruplar**. Çalışma içinde Kaynaklar ve Denemeler alt sekmeleri. Profil sekmesi yoktur. Eski kaynak ve deneme adresleri ilgili Çalışma sekmesine, eski tekrar adresleri Planlayıcı’ya yönlenir. Planlayıcı aylık takvim, seçili günün rutinleri, görevleri ve tekrarları, geciken görevler ve seçilen tarihe rutin, tekrar veya görev eklemeyi destekler.
 
 ## Akademik takip
 
@@ -69,6 +69,16 @@ Eski dört alanlı TYT kayıtları kendi şemasıyla okunur. AYT sekmesi görün
 Hafta pazartesi–pazar, ay seçili takvim ayının başından sonuna kadar. Grafikler derslere göre renklenir. Ders dağılımı, haftalık ve aylık görünümde oturumların, gün seçilince çalışma saatlerinin üstünde gösterilir. Gerçek zaman aralığı bilinmeyen manuel/eski oturumlara sahte saat atanmaz. İleri günler etkileşim dışıdır. Oturum ve kaynak sürelerini çift sayma.
 
 Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptün temaları korunur; detay [DESIGN.md](DESIGN.md). Yerleşik kullanıcı JSON dışa/içe aktarma veya eski arşiv kurtarma arayüzü yoktur. Hesaba özel sunucu yedeği veya geri yükleme menüsü yoktur. Bozuk bulut kaydı hata olarak bildirilir; yerel taslaklar ve normal eşitleme korunur.
+
+## Gruplar
+
+Üretimde henüz kapalıdır. Kararlar, süre kuralları ve teknik sözleşme [GROUPS_PLAN.md](GROUPS_PLAN.md) içindedir.
+
+- Gruplarım, üye olunan grupları ve yanıt bekleyen başvuruları; Keşfet, bütün grupları üye sayısına göre gösterir.
+- Grup ekranında o an çalışanlar gezegenin çevresinde döner, haftalık hedef doldukça gezegen büyür. Kronometre buradan da başlatılır, duraklatılır ve bitirilir.
+- Sıralama bugün, hafta ve ay içindir. Çalışan üyenin süresi saniye saniye ilerler, sırası canlı değişir.
+- Davet kod veya bağlantıyla yapılır. Bağlantı, yeni hesap açan kişide de girişten sonra grubu açar.
+- Başvuru, davet, hedef, duyuru, takma ad, ad ve gizlilik, bildirme, ayrılma ve silme Ayarlar’dadır. Rol, kuruculuk devri, çıkarma ve engelleme üyenin özetindedir.
 
 ## PWA ve eşitleme deneyimi
 

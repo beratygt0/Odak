@@ -1,107 +1,144 @@
-// Test-only group room. Production Pages and production Durable Objects are not bound here.
+// One room per group: who is studying now, live changes for open screens and a
+// ranking that is ready to read. D1 stays the source; anything here can be rebuilt.
 import { DurableObject } from 'cloudflare:workers'
 const protocol='odak-groups-v1'
+const dayMs=86400000,maxOpenPerMember=8,maxRefreshedScreens=50
 const empty=(status=204)=>new Response(null,{status})
 const validId=id=>typeof id==='string'&&/^[0-9a-f-]{36}$/.test(id)
 export class GroupRoom extends DurableObject {
  constructor(ctx,env){
   super(ctx,env)
   this.room=ctx
-  this.presence=new Map()
-  try{
-   this.room.storage?.sql?.exec('CREATE TABLE IF NOT EXISTS presence (member_id TEXT PRIMARY KEY, status TEXT NOT NULL, started_at INTEGER NOT NULL, elapsed INTEGER NOT NULL DEFAULT 0, lesson INTEGER, updated_at INTEGER NOT NULL, event_id TEXT NOT NULL)')
-   try{this.room.storage?.sql?.exec('ALTER TABLE presence ADD COLUMN elapsed INTEGER NOT NULL DEFAULT 0')}catch{}
-   for(const row of this.room.storage?.sql?.exec('SELECT member_id,status,started_at,elapsed,lesson,updated_at,event_id FROM presence')||[]){
-    this.presence.set(row.member_id,{status:row.status,start:row.started_at,elapsed:row.elapsed||0,lesson:row.lesson,updatedAt:row.updated_at,eventId:row.event_id})
-   }
-  }catch{}
- }
- persist(member,row){
-  this.presence.set(member,row)
-  try{this.room.storage?.sql?.exec('INSERT OR REPLACE INTO presence(member_id,status,started_at,elapsed,lesson,updated_at,event_id) VALUES(?,?,?,?,?,?,?)',member,row.status,row.start,row.elapsed||0,row.lesson,row.updatedAt,row.eventId)}catch{}
+  this.sql=ctx.storage.sql
+  this.sql.exec('CREATE TABLE IF NOT EXISTS live (member_id TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID')
+  this.sql.exec('CREATE TABLE IF NOT EXISTS board (id INTEGER PRIMARY KEY, body TEXT NOT NULL)')
+  // Only running and paused timers are stored, so waking up reads few rows.
+  this.live=new Map([...this.sql.exec('SELECT member_id,body FROM live')].map(row=>[row.member_id,JSON.parse(row.body)]))
+  for(const [member,row] of this.live)if(row.updatedAt<Date.now()-dayMs)this.forget(member)
+  this.board=null
+  for(const row of this.sql.exec('SELECT body FROM board'))this.board=JSON.parse(row.body)
+  // Changes with the room, so an answer that was read before a change is noticed.
+  this.version=crypto.randomUUID()
  }
  async fetch(request){
-  const path=new URL(request.url).pathname
-  if(path==='/health'&&request.method==='GET')return new Response(protocol)
-  if(path==='/subscribe'&&request.method==='GET'){
-   const member=request.headers.get('x-odak-member'),expires=Number(request.headers.get('x-odak-expires'))
-   if(request.headers.get('upgrade')?.toLowerCase()!=='websocket'||!validId(member)||!Number.isSafeInteger(expires)||expires<=Date.now()/1000)return empty(403)
-   const pair=new WebSocketPair(),client=pair[0],server=pair[1]
-   this.room.acceptWebSocket(server,[member])
-   server.serializeAttachment({member,expires})
-   return new Response(null,{status:101,webSocket:client,headers:{'Sec-WebSocket-Protocol':protocol}})
+  const url=new URL(request.url),path=url.pathname
+  if(request.method==='GET'){
+   if(path==='/health')return new Response(protocol)
+   if(path==='/subscribe')return this.subscribe(request)
+   if(path==='/live')return Response.json({
+    presence:Object.fromEntries([...this.live].filter(([,row])=>row.status!=='idle')),
+    ...(url.searchParams.has('board')?{board:this.board?.savedAt>Date.now()-dayMs?this.board:null,version:this.version}:{})
+   })
+   return empty(404)
   }
-  if(path==='/snapshot'&&request.method==='POST'){
-   let message
-   try{message=await request.json()}catch{return empty(400)}
-   if(!validId(message?.member)||typeof message?.payload!=='object'||!message.payload)return empty(400)
-   return this.deliver(message.member,{type:'snapshot',...message.payload})
+  if(request.method!=='POST')return empty(404)
+  let message
+  try{message=await request.json()}catch{return empty(400)}
+  const {member}=message
+  if(['/presence','/member','/kick'].includes(path)&&!validId(member))return empty(400)
+  if(path==='/presence')this.setPresence(message)
+  else if(path==='/member'){this.patchBoard(message);this.changed(message.by)}
+  else if(path==='/kick'){
+   this.closeSockets(member,4003,'membership ended',{type:'left'})
+   this.forget(member)
+   this.version=crypto.randomUUID()
+   if(this.board?.members[member]){delete this.board.members[member];this.saveBoard()}
+   this.changed()
   }
-  if(path==='/live'&&request.method==='GET'){
-   return Response.json({presence:Object.fromEntries(this.presence)})
+  else if(path==='/board'){
+   if(message.version!==this.version)return empty(409)
+   this.board={starts:message.starts,members:message.members,savedAt:Date.now()}
+   this.saveBoard()
   }
-  if(path==='/presence'&&request.method==='POST'){
-   let message
-   try{message=await request.json()}catch{return empty(400)}
-   if(!validId(message?.member)||!['studying','break','idle'].includes(message.status)||!Number.isSafeInteger(message.updatedAt)||typeof message.eventId!=='string')return empty(400)
-   const start=Number.isSafeInteger(message.start)?message.start:0
-   const elapsed=Number.isSafeInteger(message.elapsed)&&message.elapsed>=0?message.elapsed:0
-   const lesson=Number.isSafeInteger(message.lesson)?message.lesson:null
-   const prev=this.presence.get(message.member)
-   if(prev&&prev.eventId===message.eventId)return Response.json({presence:Object.fromEntries(this.presence),duplicate:true})
-   if(prev&&prev.updatedAt>message.updatedAt)return Response.json({presence:Object.fromEntries(this.presence),stale:true})
-   this.persist(message.member,{status:message.status,start,elapsed,lesson,updatedAt:message.updatedAt,eventId:message.eventId})
-   return Response.json({presence:Object.fromEntries(this.presence)})
+  else if(path==='/changed')this.changed(message.by)
+  else if(path==='/reconnect')for(const id of message.members||[])this.closeSockets(id,4002,'reconnect')
+  else if(path==='/close'){
+   this.closeSockets(undefined,4003,'group closed',{type:'left'})
+   this.live.clear();this.board=null
+   await this.room.storage.deleteAll()
   }
-  if(path==='/deliver'&&request.method==='POST'){
-   let message
-   try{message=await request.json()}catch{return empty(400)}
-   if(!validId(message?.member)||typeof message?.payload!=='object'||!message.payload)return empty(400)
-   return this.deliver(message.member,message.payload)
-  }
-  if(path==='/kick'&&request.method==='POST'){
-   let message
-   try{message=await request.json()}catch{return empty(400)}
-   if(!validId(message?.member))return empty(400)
-   for(const socket of this.room.getWebSockets(message.member)){try{socket.close(4003,'membership revoked')}catch{}}
-   this.presence.delete(message.member)
-   try{this.room.storage?.sql?.exec('DELETE FROM presence WHERE member_id=?',message.member)}catch{}
-   return empty()
-  }
-  return empty(404)
- }
- deliver(member,payload){
-  const sockets=this.room.getWebSockets(member)
-  if(!sockets.length)return empty(409)
-  const body=JSON.stringify(payload)
-  for(const socket of sockets){
-   if(!this.isCurrent(socket))continue
-   try{socket.send(body)}catch{try{socket.close(1011,'deliver failed')}catch{}}
-  }
+  else return empty(404)
   return empty()
+ }
+ subscribe(request){
+  const member=request.headers.get('x-odak-member'),expires=Number(request.headers.get('x-odak-expires'))
+  if(request.headers.get('upgrade')?.toLowerCase()!=='websocket'||!validId(member)||!Number.isSafeInteger(expires)||expires<=Date.now()/1000)return empty(403)
+  if(this.room.getWebSockets(member).filter(socket=>this.isCurrent(socket)).length>=maxOpenPerMember)return empty(429)
+  const pair=new WebSocketPair(),client=pair[0],server=pair[1]
+  this.room.acceptWebSocket(server,[member])
+  server.serializeAttachment({member,expires,hidden:(request.headers.get('x-odak-hidden')||'').split(',').filter(validId)})
+  this.send(server,{type:'version',version:this.version})
+  return new Response(null,{status:101,webSocket:client,headers:{'Sec-WebSocket-Protocol':protocol}})
+ }
+ setPresence(message){
+  const {member,status,elapsed,lesson,updatedAt}=message
+  if(this.live.get(member)?.updatedAt>updatedAt)return
+  if(status==='idle')this.forget(member)
+  else this.sql.exec('INSERT OR REPLACE INTO live(member_id,body) VALUES(?,?)',member,JSON.stringify({status,elapsed,lesson,updatedAt}))
+  // The idle entry stays in memory to turn away an older event that arrives late.
+  this.live.set(member,{status,elapsed,lesson,updatedAt})
+  this.version=crypto.randomUUID()
+  if(message.totals)this.patchBoard(message)
+  for(const socket of this.room.getWebSockets())if(!socket.deserializeAttachment()?.hidden?.includes(member))this.send(socket,{type:'presence',...message})
+ }
+ forget(member){
+  this.live.delete(member)
+  this.sql.exec('DELETE FROM live WHERE member_id=?',member)
+ }
+ // Row: [nickname, role, today, this week, this month]. A new day, week or month
+ // clears that column without another database read.
+ patchBoard({member,nickname,role,starts,totals}){
+  this.version=crypto.randomUUID()
+  const members=this.board?.members
+  if(!members||!members[member]&&!nickname)return
+  const row=members[member]??=['','member',0,0,0]
+  if(nickname)row[0]=nickname
+  if(role)row[1]=role
+  totals?.forEach((ms,i)=>{
+   if(starts[i]<this.board.starts[i])return
+   if(starts[i]>this.board.starts[i]){this.board.starts[i]=starts[i];for(const other of Object.values(members))other[2+i]=0}
+   row[2+i]=ms
+  })
+  this.saveBoard()
+ }
+ // A ranking too large for one row is simply not kept.
+ saveBoard(){
+  try{this.sql.exec('INSERT OR REPLACE INTO board(id,body) VALUES(1,?)',JSON.stringify(this.board))}
+  catch{this.board=null;this.sql.exec('DELETE FROM board')}
+ }
+ // Open screens fetch the room again. In a crowded room they do so when reopened,
+ // so one join cannot cause hundreds of requests.
+ changed(by){
+  const sockets=this.room.getWebSockets()
+  if(sockets.length<=maxRefreshedScreens)for(const socket of sockets)if(!by||socket.deserializeAttachment()?.member!==by)this.send(socket,{type:'changed'})
+ }
+ send(socket,message){
+  if(!this.isCurrent(socket))return
+  try{socket.send(JSON.stringify(message))}catch{try{socket.close(1011,'delivery failed')}catch{}}
+ }
+ // Browsers report a close only seconds later, so what it means is said first.
+ closeSockets(member,code,reason,message){
+  for(const socket of this.room.getWebSockets(member)){
+   if(message)this.send(socket,message)
+   try{socket.close(code,reason)}catch{}
+  }
  }
  isCurrent(socket){
   if(socket.deserializeAttachment()?.expires>Date.now()/1000)return true
   try{socket.close(4001,'session expired')}catch{}
   return false
  }
- async webSocketMessage(socket,message){
-  if(!this.isCurrent(socket))return
-  if(message==='ping'){try{socket.send('pong')}catch{};return}
-  try{socket.close(1008,'read only')}catch{}
- }
+ // Screens only listen: no client messages, heartbeats, timers or alarms.
+ async webSocketMessage(socket){try{socket.close(1008,'read only')}catch{}}
  async webSocketClose(socket,code,reason){try{socket.close(code,reason)}catch{}}
  async webSocketError(socket){try{socket.close(1011,'connection failed')}catch{}}
 }
 export default {
  async fetch(request,env){
-  const url=new URL(request.url)
-  if(url.pathname==='/health'&&request.method==='GET'){
-   try{
-    const response=await env.ROOMS.get(env.ROOMS.idFromName('health-v1')).fetch('https://odak.internal/health')
-    return new Response(await response.text(),{status:response.status})
-   }catch{return empty(503)}
-  }
-  return empty(404)
+  if(request.method!=='GET'||new URL(request.url).pathname!=='/health')return empty(404)
+  try{
+   const response=await env.ROOMS.get(env.ROOMS.idFromName('health-v1')).fetch('https://odak.internal/health')
+   return new Response(await response.text(),{status:response.status})
+  }catch{return empty(503)}
  }
 }
