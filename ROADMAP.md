@@ -42,7 +42,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |
 | 14 | Gezegen temaları | Deneyim | Üç tema mevcut; geliştirme sırada |
 | 15 | Geri bildirim sistemi | Deneyim | Henüz yok |
-| 16 | Çalışma grupları | Gruplar | G15 kabul testi dalda; üretim yayını yok |
+| 16 | Çalışma grupları | Gruplar | Yeni plan dalda uygulandı; üretim yayını yok |
 
 Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sistemin kapsamı korunmuştur.
 
@@ -90,7 +90,7 @@ Profil, tema, ayarlar, navigasyon ayrıntıları, boş durumlar, erişilebilirli
 
 ### 7 — Gruplar
 
-G0 planı onaylandı. G1–G15 üretim dışı dalda; kabul testi ve önizleme hazır. Preview D1 ve ayrı SQLite Worker kullanıldı. Üretim yayını G16 ve ayrı onay ister.
+25 Aralık 2026 grup planı önceki planın yerine geçer. Uygulama `cursor/groups-g1-prototype-8216` dalında ve önizlemededir. Kişi başı 3 üyelik, görsel simge galerisi, grup içi profil ve ayarlar bu plana göredir. Preview D1 ve ayrı SQLite Worker kullanıldı. Üretim yayını ayrı onay ister. Büyük grup ölçümü ve gerçek cihaz testi Berat’tadır.
 
 ### 8 — Erken erişime hazırlık
 

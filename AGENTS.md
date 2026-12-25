@@ -27,6 +27,7 @@ Bu belge insan ve yapay zekâ geliştiricilerinin ortak başlangıç noktasıdı
 - Kullanıcı metinlerini güvenli DOM veya `esc()` ile işle; SQL parametreleri `.bind()` kullanır. Hesap kimliğini doğrulamadan bulut okuma/yazma yapma.
 - Sırları, tokenları, Firebase parolalarını, gerçek çalışma kayıtlarını veya veritabanı yedeklerini Git'e, çıktılara veya sohbetlere koyma. Testler gerçek hesap verisi yerine sentetik veriler kullanır.
 - Üretim Pages projesini, D1'i veya Firebase yapılandırmasını sıradan görev sırasında silme, sıfırlama, yeniden oluşturma ya da taşıma. 23 Aralık 2026 onaylı tek seferlik packed-v2 D1 temizliği dışında dağıtımda veri sıfırlama yapılmaz. Firebase kimlikleri ayrıca yetkili yönetimden silinir; gerçek durum doğrulanmadan temizlendi denmez.
+- Gruplar dalında kişi başı en fazla 3 üyelik vardır; grup başına üye sınırı yoktur. Grup süresi mevcut kronometreden gelir, saniyelik API veya D1 yazması eklenmez. Üretim yayını ayrı onay ister.
 - Görev/rutin sıralaması görüntüleme katmanında ders kataloğuna göre yapılır. Ders kimlikleri veya veri kayıtlarının sırası değiştirilmez. Rutin tanımı ve günlük oluşumu mevcut görev şemasındadır; rutinler takvim sayısına girmez. Görev detayındaki Tamam kapatır, Görev Tamamlandı tamamlar.
 - Adlandırılmış işlevler ve mevcut yardımcıları kullan; sırf modernleştirmek için çalışan mimariyi değiştirme. Öğrenciye yönelik özgün, sade tasarımı ve erişilebilirliği koru.
 

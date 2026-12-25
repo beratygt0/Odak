@@ -6,7 +6,7 @@
 | --- | --- |
 | Firebase Authentication | Google/e-posta kimliği, UID, doğrulama ve oturum |
 | Cloudflare D1 (`odak-yks-db`, binding `DB`) | Hesabın sıkıştırılmış ve AES-GCM ile şifrelenmiş çalışma durumu, revizyonu |
-| Grup prototipi (G1–G15, üretimde yok) | Ayrı sosyal tablolar: `group_profiles`, `groups`, `group_members`, `group_blocks`, `group_join_requests`, `group_idempotency`, `group_invites`, `group_invite_attempts`, `social_timer_sessions`, `social_daily`, `group_goals`, `group_achievements`, `group_founder_transfers`, `group_announcements`, `group_reports`, `group_report_attempts`, `groups_schema_meta`. Davet kodu yalnız hash olarak saklanır. `group_members.nickname` grup bazlı takma addır. Kapasite ve 3 grup tetikleyicileri groups-v10 ile kalkar. `study` satırına dokunulmaz |
+| Grup prototipi (G1–G15, üretimde yok) | Ayrı sosyal tablolar: `group_profiles`, `groups`, `group_members`, `group_blocks`, `group_join_requests`, `group_idempotency`, `group_invites`, `group_invite_attempts`, `social_timer_sessions`, `social_daily`, `group_goals`, `group_achievements`, `group_founder_transfers`, `group_announcements`, `group_reports`, `group_report_attempts`, `groups_schema_meta`. Davet kodu yalnız hash olarak saklanır. `group_members.nickname` grup bazlı takma addır. Kapasite tetikleyicileri groups-v10 ile kalkar. groups-v11 kişi başı 3 üyelik sınırını geri getirir; mevcut üyelikler silinmez. `study` satırına dokunulmaz |
 | Tarayıcı/PWA IndexedDB | Güvenilen cihazda son onaylı sıkıştırılmış kayıt ve revizyon |
 | localStorage | Cihaz erişim işareti, sıkıştırılmış bekleyen taslaklar, yerel tercihler |
 | Cache Storage | Yalnız sürümlü statik uygulama kabuğu |

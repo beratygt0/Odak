@@ -461,6 +461,12 @@ async function groupsSchema(db){
     db.prepare('CREATE INDEX IF NOT EXISTS groups_member_count ON groups(member_count, id)'),
     db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v10',unixepoch())")
    ])
+   let v11
+   try{v11=await db.prepare("SELECT applied_at FROM groups_schema_meta WHERE epoch='groups-v11'").first()}catch{}
+   if(!v11)await db.batch([
+    db.prepare("CREATE TRIGGER IF NOT EXISTS group_members_account_limit BEFORE INSERT ON group_members WHEN (SELECT COUNT(*) FROM group_members WHERE account_id=NEW.account_id) >= 3 BEGIN SELECT RAISE(ABORT,'group_limit'); END"),
+    db.prepare("INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES('groups-v11',unixepoch())")
+   ])
   })()
   groupsSchemaCache.set(db,promise)
   promise.catch(()=>{if(groupsSchemaCache.get(db)===promise)groupsSchemaCache.delete(db)})
@@ -589,7 +595,7 @@ function publicProfile(row){
 function publicMember(row,blocked,viewerAccountId){
  if(blocked)return {memberId:row.member_id,blocked:true}
  const nickname=row.member_nickname||row.nickname||''
- return {memberId:row.member_id,profileId:row.profile_id,nickname,avatarKey:row.avatar_key||'default',profileShared:true,role:row.role,status:'idle',live:{sharing:true},todayMs:row.today_ms||0}
+ return {memberId:row.member_id,profileId:row.profile_id,nickname,avatarKey:row.avatar_key||'default',profileShared:true,role:row.role,status:'idle',live:{sharing:true},todayMs:row.today_ms||0,weekMs:row.week_ms||0,monthMs:row.month_ms||0}
 }
 const groupLiveTtlMs=90000
 function applyLivePresence(snapshot,rows,presence,viewerAccountId,now=Date.now()){
@@ -620,6 +626,10 @@ async function readRoomPresence(env,groupId){
   const data=await response.json()
   return data?.presence&&typeof data.presence==='object'?data.presence:{}
  }catch{return {}}
+}
+async function groupStudyingCount(env,groupId){
+ const presence=await readRoomPresence(env,groupId),now=Date.now()
+ return Object.values(presence).filter(row=>row?.status==='studying'&&now-(row.updatedAt||0)<=groupLiveTtlMs).length
 }
 async function publishPresence(env,accountId,body){
  const status=body.status==='break'||body.status==='idle'||body.status==='studying'?body.status:null
@@ -849,11 +859,12 @@ async function groupSnapshot(db,accountId,groupId){
  if(!membership)return null
  const group=(await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE id=?',[groupId]))[0]
  if(!group)return null
- const rows=await groupRows(db,'SELECT m.member_id,m.role,m.account_id,m.nickname AS member_nickname,p.profile_id,p.nickname,p.avatar_key FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
- const today=istanbulDay(Date.now())
+ const rows=await groupRows(db,'SELECT m.member_id,m.role,m.account_id,m.joined,m.nickname AS member_nickname,p.profile_id,p.nickname,p.avatar_key FROM group_members m JOIN group_profiles p ON p.account_id=m.account_id WHERE m.group_id=?',[groupId])
  for(const row of rows){
-  const daily=(await groupRows(db,'SELECT ms FROM social_daily WHERE account_id=? AND day=?',[row.account_id,today]))[0]
-  row.today_ms=daily?.ms||0
+  const stats=await profileStats(db,row.account_id,row.joined)
+  row.today_ms=stats.today
+  row.week_ms=stats.week
+  row.month_ms=stats.month
  }
  const blocks=await groupRows(db,'SELECT blocker_account_id,blocked_account_id FROM group_blocks WHERE blocker_account_id=? OR blocked_account_id=?',[accountId,accountId])
  const blocked=new Set()
@@ -896,13 +907,11 @@ async function groupsApi(r,env,deps){
   if(blocked&&target.account_id!==accountId)return json({},403)
   const self=target.account_id===accountId
   const profile=sharedProfileView(target,self)
-  if(profile.stats){
-   const stats=await profileStats(db,target.account_id)
-   profile.stats={today:stats.today,week:stats.week,month:stats.month,last7:stats.last7}
-   if(profile.subjects!==undefined)profile.subjects=stats.subjects
-  }else if(profile.subjects!==undefined){
-   profile.subjects=(await profileStats(db,target.account_id)).subjects
-  }
+  const joined=(await groupRows(db,'SELECT joined FROM group_members WHERE group_id=? AND member_id=?',[body.groupId,body.memberId]))[0]
+  const stats=await profileStats(db,target.account_id,joined?.joined)
+  profile.stats={today:stats.today,week:stats.week,month:stats.month,last7:stats.last7}
+  profile.subjects=stats.subjects
+  profile.achievements=await listGroupAchievements(db,body.groupId)
   return json({memberId:target.member_id,profile,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='timerStart'){
@@ -1030,6 +1039,7 @@ async function groupsApi(r,env,deps){
   const snapshot=await groupSnapshot(db,accountId,body.groupId)
   if(!snapshot)return json({},403)
   applyLivePresence(snapshot,await groupLiveRows(db,body.groupId),await readRoomPresence(env,body.groupId),accountId)
+  snapshot.studyingCount=(snapshot.members||[]).filter(m=>m.status==='studying').length
   return json({...snapshot,serverTime:Date.now(),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='create'){
@@ -1042,6 +1052,8 @@ async function groupsApi(r,env,deps){
   const capacity=0
   const nickname=cleanNickname(body.nickname==null||body.nickname===''?(profile.nickname||'Üye'):body.nickname)
   if(!name||name.length>40||description.length>8000||!visibility||!joinMode||nickname===null||!nickname)return json({},400)
+  const owned=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_members WHERE account_id=?',[accountId]))[0]
+  if((owned?.n||0)>=3)return json({error:'group_limit'},409)
   const idem=typeof body.idempotencyKey==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(body.idempotencyKey)?body.idempotencyKey:null
   if(body.idempotencyKey!=null&&!idem)return json({},400)
   if(idem){
@@ -1069,6 +1081,7 @@ async function groupsApi(r,env,deps){
     const prior=(await groupRows(db,'SELECT response FROM group_idempotency WHERE account_id=? AND idem_key=?',[accountId,idem]))[0]
     if(prior?.response)return json({...JSON.parse(prior.response),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
    }
+   if(String(e?.message||e).includes('group_limit'))return json({error:'group_limit'},409)
    throw e
   }
   return json({...created,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
@@ -1102,6 +1115,8 @@ async function groupsApi(r,env,deps){
   }
   const nickname=cleanNickname(body.nickname==null||body.nickname===''?(profile.nickname||'Üye'):body.nickname)
   if(nickname===null||!nickname)return json({},400)
+  const owned=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_members WHERE account_id=?',[accountId]))[0]
+  if((owned?.n||0)>=3)return json({error:'group_limit'},409)
   const now=Math.floor(Date.now()/1000)
   if(group.join_mode==='approval'){
    const requestId=crypto.randomUUID()
@@ -1129,6 +1144,7 @@ async function groupsApi(r,env,deps){
    }
    const again=(await groupRows(db,'SELECT member_id,role FROM group_members WHERE group_id=? AND account_id=?',[body.groupId,accountId]))[0]
    if(again)return json({groupId:body.groupId,memberId:again.member_id,role:again.role,status:'member',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+   if(String(e?.message||e).includes('group_limit'))return json({error:'group_limit'},409)
    throw e
   }
   return json({...joined,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
@@ -1150,6 +1166,8 @@ async function groupsApi(r,env,deps){
    await db.prepare("UPDATE group_join_requests SET status='accepted' WHERE id=?").bind(request.id).run()
    return json({groupId:body.groupId,memberId:already.member_id,role:already.role,status:'member',meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
   }
+  const owned=(await groupRows(db,'SELECT COUNT(*) AS n FROM group_members WHERE account_id=?',[request.account_id]))[0]
+  if((owned?.n||0)>=3)return json({error:'group_limit'},409)
   const requestNick=(await groupRows(db,'SELECT nickname FROM group_join_requests WHERE id=?',[request.id]))[0]
   const nickname=cleanNickname(requestNick?.nickname||'Üye')||'Üye'
   const now=Math.floor(Date.now()/1000),memberId=crypto.randomUUID()
@@ -1166,19 +1184,25 @@ async function groupsApi(r,env,deps){
     const prior=(await groupRows(db,'SELECT response FROM group_idempotency WHERE account_id=? AND idem_key=?',[accountId,idem]))[0]
     if(prior?.response)return json({...JSON.parse(prior.response),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
    }
+   if(String(e?.message||e).includes('group_limit'))return json({error:'group_limit'},409)
    throw e
   }
   return json({...approved,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='list'){
   const listed=await groupRows(db,'SELECT g.id,g.name,g.description,g.icon_key,g.category,g.member_count,g.capacity,g.visibility,g.join_mode,m.role,m.member_id,m.nickname FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.account_id=?',[accountId])
-  return json({groups:listed.map(row=>({id:row.id,name:row.name,description:row.description,iconKey:row.icon_key,category:row.category,memberCount:row.member_count,capacity:row.capacity,visibility:row.visibility,joinMode:row.join_mode,role:row.role,memberId:row.member_id,nickname:row.nickname||''})),slots:{used:listed.length,max:0},sharingUnique:0,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const groups=[]
+  for(const row of listed){
+   groups.push({id:row.id,name:row.name,description:row.description,iconKey:row.icon_key,memberCount:row.member_count,visibility:row.visibility,joinMode:row.join_mode,role:row.role,memberId:row.member_id,nickname:row.nickname||'',studyingCount:await groupStudyingCount(env,row.id)})
+  }
+  return json({groups,slots:{used:listed.length,max:3},meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='get'){
   if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)
   const snapshot=await groupSnapshot(db,accountId,body.groupId)
   if(snapshot){
    applyLivePresence(snapshot,await groupLiveRows(db,body.groupId),await readRoomPresence(env,body.groupId),accountId)
+   snapshot.studyingCount=(snapshot.members||[]).filter(m=>m.status==='studying').length
    return json({...snapshot,serverTime:Date.now(),meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
   }
   const group=(await groupRows(db,'SELECT id,name,description,icon_key,category,visibility,join_mode,capacity,member_count FROM groups WHERE id=?',[body.groupId]))[0]

@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — Gruplar yeni plan (yayın yok)
+
+- Gruplar yeni plana göre yenilendi: görsel simge galerisi, 3 üyelik sınırı, Keşfet araması, Bugün/Haftalık/Aylık süre, grup içi profil ve ayarlar simgesi.
+- Kategori, kapasite, bağımsız profil ve paylaşım izinleri yok. Sayaç cihazda akar. Üretim yayını yok.
+
 ## 25 Aralık 2026 — Gruplar arayüz düzeltmesi (yayın yok)
 
 - Gruplar ekranı sadeleştirildi: Profil sekmesi, keşfet filtreleri, kapasite ve 3 grup sınırı kalktı.
