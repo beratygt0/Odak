@@ -42,7 +42,7 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 
 | İstek | Sonuç |
 | --- | --- |
-| GET /api/health | ready, version 8.8.9, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
+| GET /api/health | ready, version 8.9.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
 | GET /api/live | Doğrulanmış aynı kökenli WebSocket, ready/change revizyon bildirimi; kullanıcı verisi taşımaz |
 | POST /api/groups | Bütün grup işlemleri, gövdedeki `action` ile. Firebase Bearer, üyelik ve rol her istekte denetlenir ([GROUPS_PLAN.md](GROUPS_PLAN.md)). Üretimde yok |
 | GET /api/groups/live | Üyeye açık, yalnız dinlenen WebSocket; canlı durum ve “ekranı yenile” bildirimi. Binding yoksa 503 |
@@ -90,11 +90,15 @@ Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octe
 | tasks | id, s, d, name, min, done, review, src ve isteğe bağlı description, bookId, lineId, lineLabel, picks, repeat, monthDay, routine, routineId, prevId, nextId, spawnSig |
 | topics | id, s, d, name, checks, isteğe bağlı reviewDates, link ve kaynak bağlantısı |
 | books | id, s, name, unit, total, n, outline, varsa legacyOrder |
-| tests | id, d, name, type, rows (doğru/yanlış), eski weak/lang |
+| tests | id, d, name, type, rows (doğru/yanlış), isteğe bağlı part, own ve miss, eski weak/lang |
+| examGoals | İsteğe bağlı; sınav türüne göre hedef net, örneğin `{TYT:95}` |
+| examKits | İsteğe bağlı; öğrencinin deneme türleri, kimliğe göre `{name, parts, topics?, counts?}` |
 | _syncReceipts | Son 64 yazma kimliği; eski kayıtta olmayabilir |
 | archive | Eski şema/başlangıç verisi; kullanıcı ekranından geri yüklenmez |
 
 Görevlerin `picks[].checked` listesi yalnız o görevde tamamlanmış birim numaralarını tutar. Eski tamamlanmış görevde eksik liste tüm seçimlerin işaretli olduğu anlamına gelir. Birleşim her test için ayrı yapılır. Kaynak satırında isteğe bağlı `taskMarks`, yalnız görevden eklenen `marks` alt kümesidir. Elle değişen işaretler bu kümeden çıkar. `sourceApplied` ile 8.8.0 sürümündeki açık test işaretleri bir kez uygulanır. Yalnızca toplu bitirilmiş eski görevlerden işaret üretilmez.
+
+Hazır branş denemesi tam sınavın `type` ve `rows` yapısını korur, çözülen satırların numaralarını `part` içinde tutar; diğer satırlar sıfırdır. Böylece bu alanı bilmeyen eski istemci sürümü kaydı geçerli sayar. Öğrencinin oluşturduğu türdeki deneme `own` içinde kendi sonucunu taşır: `{id, name, parts:[[ders, soru]], rows, topics?, counts?}`; `topics` yalnız konu eklenen dersleri `{ders: [konu adları]}`, `counts` aynı sırayla konuların soru sayılarını tutar ve toplamı dersin soru sayısına eşittir; `rows` alanı aynı nedenle sıfırdır. `miss` kaybedilen soruların konularıdır: `{s, name, n}`. `type`, `lang`, `rows`, `part`, `own` ve `miss` cihazlar arasında tek grup olarak, `examGoals` ve `examKits` anahtar bazında birleşir. Sunucu şeması ve API değişmez.
 
 Görev açıklaması `description` alanında saklanır ve test seçiminden bağımsız birleştirilir. Boş metin açıklamanın kaldırıldığını gösterir. Alan yoksa eski `name` değeri kaynak adından farklı olduğunda açıklama olarak okunur.
 

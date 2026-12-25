@@ -33,6 +33,7 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 - Kaynak kartında ilerleme yüzdesi, miktar, tamamlanma durumu. %100 olunca açık tamamlanma metni. İşaretleme/geri alma anında anlaşılır geri bildirim; açık bölüm ve odak korunur, büyük liste sayfalanır.
 - Yeni kaynak formunda temel bilgiler önde, içindekiler isteğe bağlı açılır. Toplu konu seçimi ve özel bölüm/konu ekleme aynı mantığı izler.
 - Tekrar formunda ders, tek konu alanı (elle metin veya katalog/kaynak önerisi), isteğe bağlı kaynak ve çoklu tarih takvimi. Ayrı yöntem düğmeleri ve dayatılan tarih aralıkları yoktur. Seçili günler anlaşılır işaretlenir.
+- Deneme grafiği hesabın gezegeninin altında bir sıradağdır. Gökyüzü ve kaya temaya, katmanlar ders rengine uyar; hedef çizgisi gezegenin hizasındadır, hedefe ulaşılınca gezegen dağların önüne geçer. Sayılar grafiğin altında ayrıca yazılıdır. Çok deneme olunca grafik kendi içinde yana kayar. Deneme formu telefonda tam ekrandır; toplam net ve Kaydet altta sabittir.
 - İstatistikte ders renkli hedef halkası, haftalık/aylık dağılım ve gün detayı; gerçek kayıttan türetilen süreler. Animasyon veri onayı anlamına gelmez.
 
 ## Giriş, kurulum ve açılış

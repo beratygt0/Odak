@@ -71,7 +71,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 8.8.9), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 8.9.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Özel canlı bağlantı Workerı
 
@@ -83,7 +83,7 @@ Kurulum/güncelleme için `Odak Realtime` manuel workflow (`.github/workflows/re
 
 - Dal `cursor/groups-g1-prototype-8216`, adres https://cursor-groups-g1-prototype-8.odak-yks.pages.dev. Pages preview `DB`=`odak-yks-preview-db`, `GROUPS`=`odak-groups-preview` / `GroupRoom` ve üretimden ayrı bir `ODAK_DATA_KEY_1` kullanır. Firebase Authentication üretimle ortaktır.
 - Oda Worker’ı Pages ile birlikte yayımlanmaz. `groups/worker.mjs` değişince ayrıca dağıtılır: `npx --yes wrangler@4.92.0 deploy --config groups/wrangler.jsonc`.
-- Üretime geçiş Berat’ın açık onayını ister. Sıra: oda Worker’ını üretim adıyla ve `workers_dev: false` ile yayımla, Pages Production’a `GROUPS` binding’ini ekle, sonra dalı main’e al. Grup tabloları ilk grup isteğinde mevcut D1’e eklenir. Bildirimleri inceleyecek hesaplar `ODAK_GROUP_REVIEWERS` değişkeniyle tanımlanır.
+- Üretime geçiş Berat’ın açık onayını ister. Sıra: oda Worker’ını üretim adıyla ve `workers_dev: false` ile yayımla, Pages Production’a `GROUPS` binding’ini ekle, sonra paket sürümünü yükseltip dalı main’e al. Grup tabloları ilk grup isteğinde mevcut D1’e eklenir. Bildirimleri inceleyecek hesaplar `ODAK_GROUP_REVIEWERS` değişkeniyle tanımlanır.
 - Pages uyumluluk tarihi `2026-12-17` olduğu için Firebase hesap sorgusu `redirect: "error"` kullanmaz; `manual` ile yönlendirmeyi izlemez.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
@@ -110,7 +110,9 @@ Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmak
 
 8.8.4 (24 Aralık 2026): [70f9bf2](https://github.com/beratygt0/Odak/commit/70f9bf2a01e610ef88c30e39936be0de2d6e3c7d), [Actions 51648174807](https://github.com/beratygt0/Odak/actions/runs/51648174807). 117/117 test, üretim yayını ve canlı varlık doğrulaması başarılı; gerçek iPhone testi bekliyor. 8.8.5 için ürün sahibinin talebiyle yerel test çalıştırılmadı.
 
-Son doğrulanmış yayın, 24 Aralık 2026: [2009932](https://github.com/beratygt0/Odak/commit/2009932abb286e8d5d6d4588d467ba710a73f7f4), [Actions 51660880262](https://github.com/beratygt0/Odak/actions/runs/51660880262). 119/119 otomatik test, üretim Pages dağıtımı ve API 8.8.9 sağlık doğrulaması başarılı. Planlayıcı tekrarları ve günlük hedef seçici yerel dar tarayıcıda sentetik veriyle doğrulandı. Canlı sitede oturum açılamadığı için gerçek hesapla denenmedi.
+Son doğrulanmış yayın, 25 Aralık 2026: [a1db4ee](https://github.com/beratygt0/Odak/commit/a1db4ee534a759ec7303361deba3d2208c91125e), [Actions 51791597429](https://github.com/beratygt0/Odak/actions/runs/51791597429). 128/128 otomatik test, üretim Pages dağıtımı ve API 8.9.0 sağlık doğrulaması başarılı. iPhone’da Google girişini ve yeni Denemeler’i önizlemede Berat denedi.
+
+Önceki doğrulanmış yayın, 24 Aralık 2026: [2009932](https://github.com/beratygt0/Odak/commit/2009932abb286e8d5d6d4588d467ba710a73f7f4), [Actions 51660880262](https://github.com/beratygt0/Odak/actions/runs/51660880262). 119/119 otomatik test, üretim Pages dağıtımı ve API 8.8.9 sağlık doğrulaması başarılı. Planlayıcı tekrarları ve günlük hedef seçici yerel dar tarayıcıda sentetik veriyle doğrulandı. Canlı sitede oturum açılamadığı için gerçek hesapla denenmedi.
 
 Önceki doğrulanmış yayın, 24 Aralık 2026: [4f41620](https://github.com/beratygt0/Odak/commit/4f416209af4b314b95402ce7d52abf6e0d47ae14), [Actions 51657306263](https://github.com/beratygt0/Odak/actions/runs/51657306263). 119/119 otomatik test, üretim Pages dağıtımı ve API 8.8.8 sağlık doğrulaması başarılı. Mobil kaydırma çubuğu ve günlük hedef dairesi yerel tarayıcıda sentetik veriyle doğrulandı. Canlı sitede oturum açılamadığı için gerçek hesapla denenmedi.
 

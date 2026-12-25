@@ -990,6 +990,140 @@ test('Aynı gün bağımsız çalışma kayıtları, denemeler, düzenlemeler ve
  assert.equal(result.sessions.length,2);assert.equal(result.tests.length,2)
  assert.equal(result.tasks.length,1);assert.equal(result.tasks[0].name,'Yeni');assert.equal(result.tasks[0].done,true)
 })
+test('Branş denemesi tam deneme kaydıyla uyumlu kalır, ortalamayı etkilemez',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.track='SAY';db.tests=[
+  {id:'00000000-0000-4000-8000-000000000001',name:'Genel',d:'2026-12-01',type:'TYT',rows:[[30,4],[3,0],[3,0],[3,0],[3,0],[25,0],[4,0],[4,0],[4,0]],weak:'',lang:null},
+  {id:'00000000-0000-4000-8000-000000000002',name:'Eski',d:'2026-10-01',type:'TYT',rows:[[20,0],[10,0],[15,0],[8,0]],weak:'',lang:null},
+  {id:'00000000-0000-4000-8000-000000000003',name:'Matematik',d:'2026-12-05',type:'TYT',rows:[[0,0],[0,0],[0,0],[0,0],[0,0],[31,4],[0,0],[0,0],[0,0]],part:[5],weak:'',lang:null},
+  {id:'00000000-0000-4000-8000-000000000004',name:'Fen',d:'2026-12-06',type:'TYT',rows:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[6,0],[5,0],[4,0]],part:[6,7,8],weak:'',lang:null}]`)
+ assert.equal(c.run('valid(db)'),true)
+ assert.equal(c.run("examSeries('TYT').map(x=>x.list.map(t=>t.name)).join()"),'Eski,Genel')
+ assert.equal(c.run("examSeries('Branş').map(x=>x.name+':'+x.max).join()"),'TYT Matematik:40,TYT Fen:20')
+ // An installed older version must still accept the record without its new fields.
+ assert.equal(c.run('(()=>{const plain=cloneState(db);for(const t of plain.tests)delete t.part;return valid(plain)})()'),true)
+ assert.equal(c.run("partChoices().find(x=>x.name==='Fen').key"),c.run("partKey('TYT',[6,7,8])"))
+ assert.equal(c.run("new Set(partChoices().map(x=>x.key)).size===partChoices().length"),true)
+ c.run("examView.tab='TYT'")
+ const page=c.run('tests()')
+ assert.match(page,/Ortalama 65,5/);assert.doesNotMatch(page,/aria-label="Matematik, /)
+ c.run("showExam(db.tests[3])")
+ assert.match(c.run('tests()'),/aria-label="Fen, 6 Aralık, 15 net"/)
+})
+test('Öğrencinin oluşturduğu deneme türü ayrı izlenir, tür değişse de eski sonuç bozulmaz',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.track='SAY';const kitId='11111111-1111-4111-8111-111111111111'
+  db.examKits={[kitId]:{name:'Sayılar <b>',parts:[[0,15]]}}
+  const own=(name,d,right,wrong,parts=[[0,15]])=>({id:crypto.randomUUID(),name,d,type:'TYT',rows:exams.TYT.map(()=>[0,0]),own:{id:kitId,name:'Sayılar <b>',parts,rows:parts.map((_,i)=>i?[0,0]:[right,wrong])},weak:'',lang:null})
+  db.tests=[own('İlk','2026-12-01',9,4),{...own('İkinci','2026-12-05',12,0),miss:[{s:0,name:'Olasılık',n:2}]},
+   {id:crypto.randomUUID(),name:'Mat','d':'2026-12-02',type:'TYT',rows:exams.TYT.map((_,i)=>i===5?[30,4]:[0,0]),part:[5],weak:'',lang:null}]`)
+ assert.equal(c.run('valid(db)'),true)
+ assert.equal(c.run("partChoices().map(x=>x.name).join()"),'Türkçe,Matematik,Sosyal,Fen,Sayılar <b>')
+ assert.equal(c.run("examSeries('Branş').map(x=>x.name+':'+x.max+':'+x.list.map(t=>score(t))).join('|')"),'TYT Matematik:40:29|Sayılar <b>:15:8,12')
+ assert.equal(c.run("examSeries('TYT').length"),0)
+ assert.equal(c.run('lostTotal(db.tests[1])+":"+rowCourses(db.tests[1],0)'),'3:0,2')
+ // Older versions ignore both new fields and must still accept the account.
+ assert.equal(c.run('valid({...cloneState(db),examKits:undefined,tests:db.tests.map(({own,part,...x})=>x)})'),true)
+ c.run('showExam(db.tests[1])')
+ let page=c.run('tests()')
+ assert.match(page,/Sayılar &lt;b&gt;/);assert.doesNotMatch(page,/Sayılar <b>|NaN|undefined/);assert.match(page,/Olasılık/)
+ // Renaming follows every exam; new question counts only shape later exams.
+ c.run("db.examKits={[kitId]:{name:'Temel',parts:[[0,20]]}}")
+ assert.equal(c.run("examSeries('Branş')[1].name+examSeries('Branş')[1].list.length+partChoices()[4].key===('Temel2'+seriesKey(db.tests[0]))"),true)
+ // Exams of a deleted kind stay, and other subjects never share its chart.
+ c.run("db.examKits={};db.tests.push(own('Fizikli','2026-12-07',5,0,[[0,15],[24,7]]))")
+ assert.equal(c.run('valid(db)'),true)
+ assert.equal(c.run("examSeries('Branş').length"),3)
+ page=c.run('tests()');assert.doesNotMatch(page,/NaN|undefined/)
+ for(const bad of [{id:'x'},{name:' '},{parts:[]},{parts:[[0,0]]},{parts:[[0,121]]},{parts:[[999,5]]},{parts:[[0,5],[0,5]]},{rows:[[16,0]]},{rows:[]},{rows:[[-1,0]]}])
+  assert.equal(c.run('(()=>{const b=cloneState(db);Object.assign(b.tests[0].own,'+JSON.stringify(bad)+');return valid(b)})()'),false,JSON.stringify(bad))
+ for(const bad of [[],{x:{name:'A',parts:[[0,5]]}},{'11111111-1111-4111-8111-111111111111':{name:'',parts:[[0,5]]}},{'11111111-1111-4111-8111-111111111111':null}])
+  assert.equal(c.run('valid({...db,examKits:'+JSON.stringify(bad)+'})'),false,JSON.stringify(bad))
+})
+test('Konusu sınırlanan deneme yalnız seçilen konuları sorar',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.track='SAY';const kid='11111111-1111-4111-8111-111111111111'
+  db.examKits={[kid]:{name:'Karma',parts:[[0,15],[24,7]],topics:{0:topicList(0).slice(0,3)}}}
+  const mk=(topics,rows=[[9,4],[5,1]])=>({id:crypto.randomUUID(),name:'D',d:'2026-12-01',type:'TYT',rows:exams.TYT.map(()=>[0,0]),weak:'',lang:null,own:{id:kid,name:'Karma',parts:[[0,15],[24,7]],rows,...(topics?{topics}:{})}})
+  db.tests=[mk(db.examKits[kid].topics),mk({24:['Optik']}),mk()]`)
+ assert.equal(c.run('valid(db)'),true)
+ // Limited mathematics no longer brings the geometry topics along.
+ assert.equal(c.run('db.tests.map(t=>rowCourses(t,0).join()).join("|")'),'0|0,2|0,2')
+ assert.equal(c.run("examSeries('Branş').length"),1)
+ assert.equal(c.run("markSingles({...db.tests[1],miss:[{s:0,name:'Olasılık',n:1},{s:24,name:'Optik',n:9}]}).map(m=>m.s+m.name+m.n).join()"),'0Olasılık1,24Optik2')
+ assert.equal(c.run('markSingles(mk({24:["Optik"]},[[9,4],[7,0]])).length+markSingles(db.tests[0]).length'),0)
+ // Question counts belong to the listed topics and add up to the subject.
+ c.run("const counted=(list,topics={0:['A','B']})=>{const t=mk(topics);t.own.counts=list;return valid({...db,tests:[t],examKits:{[kid]:{name:'K',parts:t.own.parts,topics,counts:list}}})}")
+ assert.equal(c.run('counted({0:[10,5]})'),true)
+ for(const bad of ['{0:[10,4]}','{0:[15]}','{0:[15,0]}','{24:[7]}','{0:15}','[]'])assert.equal(c.run('counted('+bad+')'),false,bad)
+ for(const bad of [[],{0:[]},{0:['']},{0:['A','A']},{1:['A']},{0:'A'},{0:[5]}]){
+  const text=JSON.stringify(bad)
+  assert.equal(c.run('valid({...db,tests:[mk('+text+')]})'),false,text)
+  assert.equal(c.run('valid({...db,examKits:{[kid]:{...db.examKits[kid],topics:'+text+'}}})'),false,text)
+ }
+})
+test('İki cihazda ayrı oluşturulan ve silinen deneme türleri birleşir',async t=>{
+ const c=await client(t)
+ const kits=c.run(`(()=>{const b=seed();b.examKits={a:{name:'A',parts:[[0,5]]},b:{name:'B',parts:[[1,5]]}}
+  const l=cloneState(b),r=cloneState(b);l.examKits.c={name:'C',parts:[[0,9]]};delete r.examKits.a;r.examKits.d={name:'D',parts:[[1,9]]}
+  return Object.keys(mergeSnapshots(b,l,r).examKits).sort().join()})()`)
+ assert.equal(kits,'b,c,d')
+})
+test('Deneme konuları, branş bölümleri ve hedef netler bozuk veriyi kabul etmez',async t=>{
+ const c=await client(t)
+ const check=(extra,goals)=>c.run(`(()=>{const b=seed();b.tests=[{id:crypto.randomUUID(),name:'A',d:'2026-12-01',type:'TYT',rows:schema({type:'TYT'}).map(()=>[1,1]),weak:'',lang:null,...${JSON.stringify(extra)}}];${goals===undefined?'':'b.examGoals='+JSON.stringify(goals)};return valid(b)})()`)
+ assert.equal(check({part:[1,2],miss:[{s:0,name:'Olasılık',n:2}]},{TYT:95,YDT:80}),true)
+ for(const part of [[],[9],[2,1],[1,1],['5'],{},'5'])assert.equal(check({part}),false,JSON.stringify(part))
+ for(const miss of [{},[null],[{s:-1,name:'A',n:1}],[{s:0,name:3,n:1}],[{s:0,name:'A',n:0}],[{s:0,name:'A',n:1.5}]])assert.equal(check({miss}),false,JSON.stringify(miss))
+ for(const goals of [[],{TYT:0},{TYT:121},{TYT:'95'},{LGS:50}])assert.equal(check({},goals),false,JSON.stringify(goals))
+ assert.equal(check({rows:[[1,0],[1,0],[1,0],[1,0]],part:[1]}),false)
+})
+test('Kaybedilen konular son üç işaretli denemeden toplanır, sonuç düzeltilince azalır',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.track='SAY';db.tests=[1,2,3,4,5].map(n=>({id:'t'+n,name:'D'+n,d:'2026-11-0'+n,type:'TYT',rows:schema({type:'TYT'}).map(()=>[1,0]),weak:'',lang:null,
+  ...(n===4?{}:{miss:[{s:0,name:'Olasılık',n},...(n===1?[{s:1,name:'Ses Bilgisi',n:9}]:[]),...(n===5?[{s:geometryId,name:'Üçgende Alan',n:1}]:[])]})}))`)
+ assert.equal(c.run("missTopics(db.tests).rows.map(x=>x.name+':'+x.lost).join()"),'Olasılık:10,Üçgende Alan:1')
+ assert.equal(c.run("missTopics(db.tests,[geometryId]).rows.map(x=>x.name).join()"),'Üçgende Alan')
+ assert.equal(c.run("trimMiss({type:'TYT',rows:schema({type:'TYT'}).map((_,i)=>i===5?[38,1]:[1,0]),miss:[{s:0,name:'Olasılık',n:1},{s:geometryId,name:'Üçgende Alan',n:3},{s:1,name:'Ses Bilgisi',n:2}]}).map(m=>m.name+':'+m.n).join()"),'Olasılık:1,Üçgende Alan:1,Ses Bilgisi:2')
+ // A topic already planned for a later day is shown as planned, others offer the calendar.
+ c.run("db.topics=[{id:'r',s:0,name:'olasılık',d:now(),reviewDates:[now()],checks:[false],src:'',bookId:''}];examView.tab='TYT'")
+ const page=c.run('tests()')
+ assert.match(page,/Planlandı/);assert.match(page,/data-act="exam-review:1"/);assert.doesNotMatch(page,/data-act="exam-review:0"/)
+})
+test('Denemeler arasında çalışılan süre yalnız ilgili dersleri ve aradaki günleri sayar',async t=>{
+ const c=await client(t)
+ c.run("db=seed();db.sessions=[['2026-11-01',0],['2026-11-02',0],['2026-11-03',1],['2026-11-05',0],['2026-11-06',0]].map(([d,s],i)=>({id:'s'+i,d,s,ms:3600000}))")
+ assert.equal(c.run("studiedBetween({d:'2026-11-01'},{d:'2026-11-05'},[0])/3600000"),2)
+ assert.equal(c.run("studiedBetween({d:'2026-11-01'},{d:'2026-11-05'},[0,1])/3600000"),3)
+})
+test('Deneme adı ve konu adı sayfada kaçışlı yazılır, her deneme türü çizilir',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.tests=Object.keys(exams).flatMap(type=>[1,2].map(n=>({id:crypto.randomUUID(),name:'<img src=x>',d:'2026-11-0'+n,type,rows:schema({type}).map(([,max])=>[0,max]),weak:'<i>',lang:null,miss:[{s:0,name:'<script>',n:1}]})))`)
+ assert.equal(c.run('valid(db)'),true)
+ for(const tab of ['TYT','AYT','YDT','Branş']){
+  c.run('Object.assign(examView,{tab:'+JSON.stringify(tab)+",series:'',pick:'',focus:-1})")
+  const page=c.run('tests()')
+  assert.doesNotMatch(page,/<img|<script>|NaN|undefined|Infinity/,tab)
+ }
+ c.run("db.tests=[];examView.tab='TYT'")
+ assert.match(c.run('tests()'),/peaks-empty/)
+})
+test('Deneme sonucu ile konuları birlikte, hedef netler ayrı ayrı birleşir',async t=>{
+ const c=await client(t)
+ const result=c.run(`(()=>{
+  const b=seed();b.examGoals={TYT:80};b.tests=[{id:'a',name:'Eski',d:'2026-12-01',type:'YDT',rows:[[40,8]],miss:[{s:12,name:'Kelime',n:3}]},{id:'b',name:'B',d:'2026-12-02',type:'YDT',rows:[[40,8]]}]
+  const l=cloneState(b),r=cloneState(b)
+  l.tests[0].name='Yeni';l.tests[0].rows=[[78,0]];l.tests[0].miss=[{s:12,name:'Kelime',n:2}]
+  r.tests[0].rows=[[50,8]];r.tests[0].miss=[{s:12,name:'Paragraf',n:4}]
+  l.tests[1].miss=[{s:12,name:'Dil Bilgisi',n:1}]
+  l.examGoals.YDT=60;r.examGoals.TYT=95
+  return mergeSnapshots(b,l,r)
+ })()`)
+ const [a,b]=result.tests
+ assert.equal(a.name,'Yeni');assert.equal(a.rows[0][0],50);assert.equal(a.miss[0].name,'Paragraf')
+ assert.equal(b.miss[0].name,'Dil Bilgisi')
+ assert.equal(result.examGoals.TYT,95);assert.equal(result.examGoals.YDT,60)
+})
 test('Kaynak testlerini işaretleme ve geri alma aynı kayıtta birleşir',async t=>{
  const c=await client(t)
  const result=c.run(`(()=>{
@@ -1692,17 +1826,28 @@ test('Firebase istemci yapılandırması ve Türkçe hata eşlemeleri',async t=>
  assert.equal(c.run('authErrorMessage({code:"auth/requires-recent-login"})'),'Güvenlik için hesabını silmeden önce çıkış yapıp yeniden giriş yapman gerekiyor.')
 })
 
-test('Konu kataloğu kitap odaklı ayrıntıları içerir ve ders kimlikleri değişmez',async t=>{
+test('Konu kataloğu gereksiz bölünmez, eski adlar yeni konuyla eşleşir ve ders kimlikleri değişmez',async t=>{
  const c=await client(t)
  assert.equal(c.run('subjects[0]'),'TYT Matematik')
  assert.equal(c.run('subjects[2]'),'TYT/AYT Geometri')
  assert.equal(c.run('subjects[27]'),'TYT/AYT Geometri')
- for(const [s,names] of [[0,['Tek ve Çift Sayılar','Ardışık Sayılar','Faktöriyel','Kesir Problemleri']],[1,['Zamirler','Zarflar','Ek Fiil']],[2,['Yamuk','Dik Üçgen','Paralelkenar','Kare']],[3,['Permütasyon','Kombinasyon','Limit','Süreklilik']],[29,['Hidrokarbonlar','Alkoller ve Eterler']]]){
+ for(const [s,names] of [[0,['Temel Kavramlar','Permütasyon ve Kombinasyon','Faktöriyel','Kesir Problemleri']],[1,['Zamirler','Zarflar','Ek Fiil']],[2,['Yamuk','Dik Üçgen','Paralelkenar','Kare']],[3,['Permütasyon ve Kombinasyon','Limit ve Süreklilik','Türev','İntegral']],[29,['Organik Bileşikler']]]){
   const list=c.run('topicList('+s+')')
   for(const name of names)assert.ok(list.includes(name),name)
   assert.equal(new Set(list).size,list.length)
  }
  assert.equal(c.run('topicMatches("Birinci Dereceden Eşitsizlikler","basit esitsizlik")'),true)
+ // Retired names stay searchable, never return to the lists, and lead to a listed topic.
+ const lists=c.run('subjects.flatMap((_,s)=>topicList(s))')
+ for(const [old,name] of Object.entries(c.run('joinedTopics'))){
+  assert.ok(lists.includes(name)&&!lists.includes(old),old)
+  assert.equal(c.run('topicMatches('+JSON.stringify(name)+','+JSON.stringify(old)+')'),true,old)
+ }
+ // The exam form takes its subject names from the same list as every other screen.
+ assert.equal(c.run("Object.values(exams).flat().filter(r=>r[2]!==12).every(r=>r[0]===courseName(r[2]))"),true)
+ c.run(`db=seed();db.topics=[{id:id(),s:3,name:'Belirli İntegral',d:now(),reviewDates:[add(now(),2)],checks:[false]}]`)
+ assert.equal(c.run("nextReview(3,'İntegral')?.d===add(now(),2)"),true)
+ assert.equal(c.run("missTopics([{id:'a',miss:[{s:3,name:'Belirli İntegral',n:2},{s:3,name:'Belirsiz İntegral',n:1},{s:3,name:'İntegral',n:1}]}]).rows.map(x=>x.name+x.lost+x.by.get('a')).join()"),'İntegral44')
 })
 test('Tek konu alanı kaynaktaki konuları ve katalog eşleşmelerini birlikte bulur',async t=>{
  const c=await client(t)
@@ -1794,8 +1939,8 @@ test('Görev bitirme tekrar günlerini dayatmaz ve görev tamamlanmasını korur
 test('Kaynak toplu konu seçimi önceden eklenmişleri gizler ve Türkçe aramayı destekler',async t=>{
  const c=await client(t)
  const result=c.run('availableResourceTopics(0,["  ÜSLÜ SAYILAR ","Köklu Sayılar"],"sayilar")')
- assert.ok(result.includes('Tek ve Çift Sayılar'))
- assert.ok(result.includes('Ardışık Sayılar'))
+ assert.ok(result.includes('Temel Kavramlar'))
+ assert.ok(result.includes('Asal Sayılar ve Asal Çarpanlar'))
  assert.ok(!result.includes('Üslü Sayılar'))
  assert.ok(!result.includes('Köklü Sayılar'))
  assert.equal(new Set(result).size,result.length)
