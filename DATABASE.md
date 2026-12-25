@@ -42,7 +42,7 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 
 | İstek | Sonuç |
 | --- | --- |
-| GET /api/health | ready, version 9.0.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
+| GET /api/health | ready, version 9.0.1, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
 | GET /api/live | Doğrulanmış aynı kökenli WebSocket, ready/change revizyon bildirimi; kullanıcı verisi taşımaz |
 | POST /api/groups | Bütün grup işlemleri, gövdedeki `action` ile. Firebase Bearer, üyelik ve rol her istekte denetlenir ([GROUPS_PLAN.md](GROUPS_PLAN.md)). Üretimde yok |
 | GET /api/groups/live | Üyeye açık, yalnız dinlenen WebSocket; canlı durum ve “ekranı yenile” bildirimi. Binding yoksa 503 |

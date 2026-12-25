@@ -88,7 +88,7 @@ function groupDiscoverView(){
  return '<div class="group-ranks">'+data.groups.map((group,i)=>{
   const {access}=group,ms=sumDays(group),mine=home.groups.some(row=>row.id===group.id),asked=!mine&&home.pending.some(row=>row.id===group.id),locked=access==='private'&&!mine,about=group.description.trim()
   return '<button type="button" class="group-card'+(i||query?'':' first')+'" data-act="'+(locked?'groups-locked:':'groups-open:')+esc(group.id)+'">'+companion(Math.round(lastStep*ms/most)*hourMs,'still')+
-   '<span class="group-card-text"><b>'+(query?'':'<em>'+(i+1)+'</em>')+esc(group.name)+'</b>'+(about?'<span class="group-line">'+esc(about)+'</span>':'')+
+   '<span class="group-card-text"><b>'+esc(group.name)+'</b>'+(about?'<span class="group-line">'+esc(about)+'</span>':'')+
    '<small>'+(ms?'<strong>'+duration(ms)+'</strong> · ':'')+tr(group.memberCount)+' üye · '+(mine?'Üyesin':asked?'Başvuruldu':access==='open'?'Açık':groupAccess[access][0])+'</small></span>'+ic(locked?'lock':'next')+'</button>'
  }).join('')+'</div>'+(data.hasMore?'<div class="group-more">'+btn('groups-more','Daha fazla göster')+'</div>':'')
 }

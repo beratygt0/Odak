@@ -3163,6 +3163,7 @@ test('Grup sayfaları her durumu açıklar ve kullanıcı metnini kod olarak ça
  for(const text of [/2 kişi çalışıyor/,/1\.234 üye/,/aria-label="3 başvuru"/,/Onay bekleniyor/,/3 sa 15 dk<\/b><small>son 7 gün/,/2 sa 30 dk<\/b><small>son 7 gün/])assert.match(page(),text)
  assert.match(page(),/En fazla üç gruba katılabilirsin/);assert.doesNotMatch(page(),/groups-create/)
  c.run(`groupState.view='discover';groupState.discover={groups:[{id:'g1',name:'A',description:'${evil}',access:'open',memberCount:3,days:${days}},{id:'g4',name:'B',description:'',access:'approval',memberCount:2,days:${days}},{id:'g5',name:'C',description:'',access:'private',memberCount:1,days:${days}}],hasMore:true}`)
+ assert.doesNotMatch(c.run('groupDiscoverView()'),/<em>|<b>\d/)
  for(const text of [/Üyesin/,/Başvuruldu/,/Özel/,/<strong>2 sa 30 dk/,/groups-open:g4/,/groups-locked:g5/,/Daha fazla göster/])assert.match(page(),text)
  assert.doesNotMatch(page(),/<img src=x/)
  // Withdrawing an application clears the own list while Discover is on the screen.
