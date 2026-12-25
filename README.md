@@ -1,13 +1,13 @@
-# Odak · YKS
+# Hubble · YKS
 
-Odak, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışma süresini, kaynaklarını, tekrarlarını, denemelerini ve planını tek yerde takip edebildiği Türkçe web uygulamasıdır.
+Hubble, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışma süresini, kaynaklarını, tekrarlarını, denemelerini ve planını tek yerde takip edebildiği Türkçe web uygulamasıdır.
 
 **Yüzeyde sade, derinlikte güçlü.** Öğrencinin çalışma biçimini kendisinin belirlemesini sağlayan, hızlı ve mümkün olduğunca ücretsiz bir çalışma merkezi.
 
 - **Durum:** V2 geliştirmesi · erken erişim öncesi.
-- **Canlı:** https://odak-yks.pages.dev
+- **Canlı:** https://hubblestudy.com.tr (eski adres https://odak-yks.pages.dev da çalışır)
 - **GitHub:** [beratygt0/Odak](https://github.com/beratygt0/Odak) · halka açık depo · üretim dalı `main`.
-- **Teknik sürüm:** paket 9.2.0, API 9.2.0, istemci veri şeması v3. V2 yol haritası ayrı ürün geliştirme adıdır.
+- **Teknik sürüm:** paket 9.3.0, API 9.3.0, istemci veri şeması v3. V2 yol haritası ayrı ürün geliştirme adıdır.
 - **Aktif geliştirme:** kaynaklar ve tekrarlar. Sıradaki aşamalar [ROADMAP.md](ROADMAP.md) içinde.
 
 ## Mevcut uygulama

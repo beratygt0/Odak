@@ -1,4 +1,4 @@
-# Odak — Gruplar
+# Hubble — Gruplar
 
 Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Aralık 2026 planına ve aynı günkü düzeltmelerine dayanır; önceki G0–G15 planlarının yerine geçer.
 
@@ -90,4 +90,4 @@ Worker veya D1 sınırı dolunca site açılır ve kronometre çalışır; kayı
 - [ ] Gerçek telefonlarda kullanım denemesi
 - [ ] İlk haftalarda günlük Cloudflare kullanımını izleme
 - [ ] Bildirimleri inceleme ekranı (sunucu hazır, ekran yok)
-- Sonraki sürümler için: silüet yerine Odak karakterleri, açık tema
+- Sonraki sürümler için: silüet yerine Hubble karakterleri, açık tema

@@ -23,13 +23,13 @@ const androidInstallNote=()=>installPrompt?'Yükle’ye dokun ve onayla. Hepsi b
 function refreshAndroidInstall(root,installed=false){
  const note=root?.querySelector('#androidInstallNote')
  if(!note)return
- note.textContent=installed?'Odak yüklendi.':androidInstallNote()
+ note.textContent=installed?'Hubble yüklendi.':androidInstallNote()
  const action=root.querySelector('#installAction')
  if(action)action.hidden=installed||!installPrompt
 }
 function installGuideMarkup(platform=''){
  const steps=platform==='ios'?[
-  'Safari’de Odak’ı aç ve <b>Paylaş</b> düğmesine dokun.',
+  'Safari’de Hubble’ı aç ve <b>Paylaş</b> düğmesine dokun.',
   '<b>Ana Ekrana Ekle</b> seçeneğini seç.',
   'Varsa <b>Web Uygulaması Olarak Aç</b> seçeneğini etkin bırak ve <b>Ekle</b>’ye dokun.'
  ]:[]
@@ -40,7 +40,7 @@ function installGuideMarkup(platform=''){
   </div>
   ${steps.length?`<ol class="install-steps">${steps.map((step,i)=>`<li><span class="install-step-number">${i+1}</span><span>${step}</span></li>`).join('')}</ol>`:''}
   ${platform==='android'?`<p class="install-note" id="androidInstallNote">${androidInstallNote()}</p>`:''}
-  <button id="installAction" class="primary full" type="button" ${platform==='android'&&installPrompt?'':'hidden'}>Odak’ı yükle</button>
+  <button id="installAction" class="primary full" type="button" ${platform==='android'&&installPrompt?'':'hidden'}>Hubble’ı yükle</button>
  </div>`
 }
 function bindInstallGuide(root,platform,render,onAccepted){
@@ -63,8 +63,8 @@ function renderInstallScreen(platform=ownPlatform()){
  const gate=document.querySelector('#gate')
  gate.hidden=false
  gate.innerHTML=`<section class="install-screen" aria-labelledby="installTitle">
-  <div class="install-brand"><img src="/odak-pwa.svg" alt=""><span>Odak · YKS Takip</span></div>
-  <h1 id="installTitle">Odak hep yanında.</h1>
+  <div class="install-brand"><img src="/odak-pwa.svg" alt=""><span>Hubble · YKS Takip</span></div>
+  <h1 id="installTitle">Hubble hep yanında.</h1>
   <p>Telefonuna yükle, uygulama gibi açılsın.</p>
   ${installGuideMarkup(platform)}
   <button id="continueBrowser" class="text" type="button">Şimdilik tarayıcıdan devam et</button>
@@ -85,7 +85,7 @@ function maybeShowInstallScreen(continueAction){
 }
 function openInstallGuide(platform=ownPlatform()){
  dlg.innerHTML=`<section id="installGuideDialog" aria-labelledby="installGuideTitle">
-  <h2 id="installGuideTitle">Odak’ı yükle</h2>
+  <h2 id="installGuideTitle">Hubble’ı yükle</h2>
   ${installGuideMarkup(platform)}
   <button id="closeInstallGuide" type="button" class="text full">Kapat</button>
  </section>`
@@ -96,7 +96,7 @@ function openInstallGuide(platform=ownPlatform()){
  dlg.scrollTop=0
 }
 function authInstallButton(){
- return isMobileInstallTarget()&&!isStandalone()?'<button type="button" class="soft full auth-install" id="authInstallAction">Odak’ı yükle</button>':''
+ return isMobileInstallTarget()&&!isStandalone()?'<button type="button" class="soft full auth-install" id="authInstallAction">Hubble’ı yükle</button>':''
 }
 function installGuideButton(){
  return btn('pwa-guide','Ana ekrana ekleme rehberi','soft')
@@ -144,7 +144,7 @@ function renderUpdateNotice(){
  if((reloadReady||waitingWorker&&releaseDiffers(waitingRelease))&&navigator.onLine!==false&&visibleStudyTimer()){
   node.removeAttribute('hidden')
   node.setAttribute('aria-busy','true')
-  const message='<p>Çalışman bitince Odak otomatik güncellenecek.</p>'
+  const message='<p>Çalışman bitince Hubble otomatik güncellenecek.</p>'
   if(node.innerHTML!==message)node.innerHTML=message
  }else{
   node.setAttribute('hidden','')
@@ -190,7 +190,7 @@ function registerPwa(){
   const check=()=>{if(!document.hidden&&navigator.onLine!==false)registration.update().catch(()=>{})}
   window.addEventListener('online',check)
   document.addEventListener('visibilitychange',check)
- }).catch(error=>console.error('Odak service worker kaydı yapılamadı.',error))
+ }).catch(error=>console.error('Hubble service worker kaydı yapılamadı.',error))
  navigator.serviceWorker.addEventListener('controllerchange',async()=>{
   const generation=++controllerGeneration,first=!hadController
   hadController=true;reloadStarted=false;waitingWorker=null;waitingRelease=null;reloadReady=false

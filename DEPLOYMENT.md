@@ -1,11 +1,11 @@
-# Odak — geliştirme, test ve yayın
+# Hubble — geliştirme, test ve yayın
 
 ## Güncel ortam
 
 | Bileşen | Değer |
 | --- | --- |
 | GitHub | [beratygt0/Odak](https://github.com/beratygt0/Odak), main |
-| Canlı adres | https://odak-yks.pages.dev |
+| Canlı adres | https://hubblestudy.com.tr ve eski adres https://odak-yks.pages.dev |
 | Cloudflare Pages | odak-yks, Direct Upload |
 | D1 | odak-yks-db, binding DB |
 | Realtime | odak-realtime, private Durable Object SyncRoom, Pages üretim binding REALTIME |
@@ -72,7 +72,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.2.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.3.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Özel canlı bağlantı Workerı
 
@@ -100,6 +100,13 @@ Cloudflare Pages ortamında:
 - `DB`: mevcut D1 binding.
 
 Bunların değerleri hiçbir belgeye veya günlük kaydına konmaz. Yeni proje/kurulum yalnız bilinçli taşıma gereğinde, [BACKUP.md](BACKUP.md) planıyla yapılır. Yapılandırmayı rutin görev için değiştirme.
+
+## Ad ve iki adres
+
+- Görünen ad Hubble’dır. `odak` geçen iç adlar (depo, Pages projesi, D1, Worker’lar, `odak.*` cihaz anahtarları, `X-Odak-*` başlıkları, `odak-vault-v1` ve `odak-invite-v2` şifreleme etiketleri) bilerek korunur; değiştirilirse kayıtlar açılamaz veya cihazdaki veri kaybolur.
+- hubblestudy.com.tr Turhost’tan alındı; ad sunucuları Cloudflare’dedir ve alan adı `odak-yks` Pages projesine bağlanır. Firebase izinli alanlarına `hubblestudy.com.tr`, Google OAuth istemcisine `https://hubblestudy.com.tr/__/auth/handler` eklenir.
+- Tarayıcıdaki oturum, çevrimdışı kopya ve gönderilmemiş kayıtlar adrese bağlıdır, yeni adrese taşınmaz. Eski adres bu yüzden kapatılmaz ve sunucudan yönlendirilmez: eski adresteki cihaz bekleyen kaydını yine kendi gönderir. Yeni adreste giriş yapan öğrenci bulut kaydını görür.
+- İki adres `_worker.js` içindeki `roomName` ile aynı canlı odayı kullanır.
 
 ## Önizleme ve erken erişim
 

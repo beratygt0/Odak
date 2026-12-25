@@ -3,9 +3,10 @@
     "providers": {
       "emailPassword": true,
       "googleSignIn": {
-        "oAuthBrandDisplayName": "Odak",
+        "oAuthBrandDisplayName": "Hubble",
         "supportEmail": "REPLACE_WITH_SUPPORT_EMAIL",
         "authorizedRedirectUris": [
+          "https://hubblestudy.com.tr",
           "https://odak-yks.pages.dev",
           "http://localhost:8788"
         ]

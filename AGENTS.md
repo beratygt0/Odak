@@ -1,6 +1,6 @@
-# Odak — geliştirici çalışma rehberi
+# Hubble — geliştirici çalışma rehberi
 
-Bu belge insan ve yapay zekâ geliştiricilerinin ortak başlangıç noktasıdır. Odak'ın kurucusu ve ürün kararlarının sahibi Berat'tır. Projenin devamı tek bir yapay zekâya, modele, sohbete veya aboneliğe bağlı değildir.
+Bu belge insan ve yapay zekâ geliştiricilerinin ortak başlangıç noktasıdır. Hubble'ın kurucusu ve ürün kararlarının sahibi Berat'tır. Projenin devamı tek bir yapay zekâya, modele, sohbete veya aboneliğe bağlı değildir.
 
 ## 1. Değişmez yaklaşım
 
@@ -35,7 +35,7 @@ Bu belge insan ve yapay zekâ geliştiricilerinin ortak başlangıç noktasıdı
 
 - Node.js 24. Statik uygulama varlıkları değiştiğinde `node prepare-pwa.mjs` ile HTML/worker parmak izlerini yenile; `npm test` ve ilgili sözdizimi kontrollerini çalıştır.
 - Yeni hata senaryosunu mümkün olduğunda otomatik testle yeniden üret. İşlevleri değiştirmeden yalnız doküman güncelleniyorsa bağlantı, doğruluk ve diff kontrolü yeterlidir.
-- `main` dalına giren kod GitHub Actions ile https://odak-yks.pages.dev adresinde kendiliğinden yayımlanır. Berat açıkça onaylamadan kodu `main`e alma; işi kendi dalında ve o dalın önizlemesinde teslim et.
+- `main` dalına giren kod GitHub Actions ile https://hubblestudy.com.tr ve https://odak-yks.pages.dev adreslerinde kendiliğinden yayımlanır. Berat açıkça onaylamadan kodu `main`e alma; işi kendi dalında ve o dalın önizlemesinde teslim et.
 - Yalnız Markdown değişikliklerinde commit mesajına `[skip ci]` eklenir. Uygulama koduna dokunulmadığında yeni site yayını gerekmez.
 - Geliştirici kod, otomatik test, gerektiğinde hedefli teknik kontrol, dağıtım ve hata düzeltmesini üstlenir. Berat normal sitede gerçek kullanım testini yapar. Kota tüketen tekrarlı tarayıcı incelemeleri ve gereksiz yayınlardan kaçın. Ürün sahibi yerel testleri açıkça istemezse ek yerel test çalıştırma; otomatik yayın kapısını değiştirme ve atlanan kontrolleri belirt.
 - Başarılı olmayan veya hiç çalıştırılmayan testi başarılı gösterme. Canlı yayın, otomatik test, gerçek cihaz testi ve erken erişim duyurusu ayrı durumlardır.
@@ -49,4 +49,4 @@ Her görev sonunda diff üzerinden değişen davranışları ilgili belgelerle k
 
 Yeni geliştiriciye verilecek başlangıç isteği:
 
-> Odak'ın güncel main dalını aç. AGENTS, DEVIR ve ROADMAP'i oku; görevin ilgili PRODUCT ve teknik bölümlerine bak. Mevcut hesapları, veri uyumluluğunu, sadeliği ve ücretsiz mimariyi koruyarak ürün sahibinin güncel talebini gerçekleştir. Otomatik test ve yetkili dağıtımı üstlen; sonucu ve kalan gerçek kullanım testini doğru bildir.
+> Hubble'ın güncel main dalını aç. AGENTS, DEVIR ve ROADMAP'i oku; görevin ilgili PRODUCT ve teknik bölümlerine bak. Mevcut hesapları, veri uyumluluğunu, sadeliği ve ücretsiz mimariyi koruyarak ürün sahibinin güncel talebini gerçekleştir. Otomatik test ve yetkili dağıtımı üstlen; sonucu ve kalan gerçek kullanım testini doğru bildir.

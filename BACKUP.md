@@ -1,4 +1,4 @@
-# Odak — yedekleme, kurtarma ve bağımsız devir
+# Hubble — yedekleme, kurtarma ve bağımsız devir
 
 Amaç kaynak kodunu ve hesap verisini koruyarak herhangi bir geliştirici veya araçla projeyi sürdürebilmek. Bu belge kurtarma planıdır. 8.5.1 hesap bazlı otomatik sunucu yedeğini depolama ve kota tasarrufu için kaldırır.
 

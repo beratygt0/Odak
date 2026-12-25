@@ -1,4 +1,4 @@
-# Odak — tasarım ve etkileşim
+# Hubble — tasarım ve etkileşim
 
 ## Tasarım hedefi
 
@@ -38,7 +38,7 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 
 ## Giriş, kurulum ve açılış
 
-- Google ve e-posta eşdeğer giriş düğmeleri; e-posta formu yalnız seçilince açılır. Oturum tercihi okunur, gereksiz açıklama metinleri kaldırılır. “Odak'ı yükle” mobil girişte belirgin.
+- Google ve e-posta eşdeğer giriş düğmeleri; e-posta formu yalnız seçilince açılır. Oturum tercihi okunur, gereksiz açıklama metinleri kaldırılır. “Hubble'ı yükle” mobil girişte belirgin.
 - Kurulum rehberinde Android/iOS seçimine göre kısa yol; desteklenen Android'de doğrudan yükle, iOS'ta paylaşım menüsü yönergesi. İlk uygun gösterim bir kez; sonra giriş ekranı/Ayarlar. Standalone'da otomatik gösterim yok.
 - Kayıtlı oturum açılırken giriş sayfası bir anlığına gösterilmemeli. Geçerli yerel kayıt varsa önce çalışma alanı; yoksa sakin başlangıç ekranı. Hata/yeniden dene yalnız gerçek bekleme veya bağlantı sorununda.
 - Çevrimdışı veya eşitleme bekliyor durumu doğru ve kısa; ayrı cihaz seçimi yok. Güncelleme güvenli anda sessiz; gerçek kronometre nedeniyle ertelendiğinde gerekli bilgi gösterilir. Başka durumlarda sürekli “yeni sürüm” uyarısı yok.

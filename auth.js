@@ -42,7 +42,7 @@ let googleReturnError=''
 // installed app and in browser tabs. There the whole flow stays on this site;
 // each address must be an allowed return address of the Google OAuth client.
 function iosGoogleRedirect(){
-  return /^(.+\.)?odak-yks\.pages\.dev$/.test(new URL(location.href).hostname) &&
+  return /^(hubblestudy\.com\.tr|(.+\.)?odak-yks\.pages\.dev)$/.test(new URL(location.href).hostname) &&
     (/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
 }
 function clearGoogleReturn(){
@@ -188,7 +188,7 @@ async function signInWithGoogle(keep = true) {
       if(sessionStorage.getItem(googlePendingKey)!==choice)throw new Error()
     } catch {
       clearGoogleReturn()
-      throw new Error('Odak geçici oturum bilgilerini kaydedemedi. Gizli olmayan bir sekmede dene veya e-posta ile giriş yap.')
+      throw new Error('Hubble geçici oturum bilgilerini kaydedemedi. Gizli olmayan bir sekmede dene veya e-posta ile giriş yap.')
     }
     // Going back from Google may revive this page with its buttons still locked.
     window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()},{once:true})

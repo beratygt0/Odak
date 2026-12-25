@@ -435,7 +435,7 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
    if(action==='remove'&&attempt===0&&[502,503,504].includes(r.status))continue
    break
   }
- }catch(e){const error=new Error(e?.name==='TimeoutError'?'Bağlantı zaman aşımına uğradı. Yeniden dene.':'Odak sunucusuna bağlanılamadı. İnternet bağlantını kontrol edip yeniden dene.');error.status=0;throw error}
+ }catch(e){const error=new Error(e?.name==='TimeoutError'?'Bağlantı zaman aşımına uğradı. Yeniden dene.':'Hubble sunucusuna bağlanılamadı. İnternet bağlantını kontrol edip yeniden dene.');error.status=0;throw error}
  if(r.status===401&&!retried)return api(action,content,rev,true,uid,sid)
  if(!r.ok){
   let payload={}
@@ -446,16 +446,16 @@ async function api(action,content,rev=revision,retried=false,uid=workspaceUid,si
   }
   const messages={
    400:'İstek tamamlanamadı. Bilgileri kontrol edip yeniden dene.',
-   401:payload.error==='reauth_required'?'Odak yenilendi. Lütfen yeniden giriş yap.':'Oturum süresi doldu. Lütfen yeniden giriş yap.',
-   426:'Odak güncellendi. Uygulamayı yeniden aç.',
+   401:payload.error==='reauth_required'?'Hubble yenilendi. Lütfen yeniden giriş yap.':'Oturum süresi doldu. Lütfen yeniden giriş yap.',
+   426:'Hubble güncellendi. Uygulamayı yeniden aç.',
    422:'Bulut kaydı okunamadı. Tekrar dene; sorun sürerse destek al.',
    429:'Hizmet geçici olarak sınırına ulaştı. Kayıtların korunuyor; eşitleme yeniden denenecek.',
    403:payload.error==='recent_login_required'?'Güvenlik için hesabını silmeden önce çıkış yapıp yeniden giriş yapman gerekiyor.':payload.error==='email_not_verified'?'Devam etmek için e-posta adresini doğrulamalısın.':'Giriş bilgisi doğrulanamadı. Yeniden giriş yapmayı dene.',
    404:'Hesap kaydı bulunamadı.',
    409:'Bulut kaydı güncellendi. Eşitleme tekrar deneniyor.',
    413:'Hesap verisi sınırına ulaştı. Daha fazla kayıt eklenemiyor.',
-   502:'Odak sunucusuna şu anda ulaşılamıyor. Daha sonra yeniden dene.',
-   503:payload.error==='delete_cleanup_pending'?'Firebase hesabı silindi ancak çalışma kayıtlarının temizliği tamamlanmadı. Yeniden dene.':payload.error==='delete_unconfirmed'?'Hesap silme doğrulanamadı. İşlemi yeniden dene.':payload.error==='firebase_not_configured'?'Sunucu kimlik doğrulama ayarları henüz tamamlanmamış.':'Odak hizmetinde geçici bir sorun var. Daha sonra yeniden dene.'
+   502:'Hubble sunucusuna şu anda ulaşılamıyor. Daha sonra yeniden dene.',
+   503:payload.error==='delete_cleanup_pending'?'Firebase hesabı silindi ancak çalışma kayıtlarının temizliği tamamlanmadı. Yeniden dene.':payload.error==='delete_unconfirmed'?'Hesap silme doğrulanamadı. İşlemi yeniden dene.':payload.error==='firebase_not_configured'?'Sunucu kimlik doğrulama ayarları henüz tamamlanmamış.':'Hubble hizmetinde geçici bir sorun var. Daha sonra yeniden dene.'
   }
   const error=new Error(messages[r.status]||'İşlem tamamlanamadı. Lütfen daha sonra yeniden dene.')
   error.status=r.status;error.code=payload.error||'';throw error
@@ -576,7 +576,7 @@ const googleIcon='<svg class="g-icon" viewBox="0 0 24 24" width="18" height="18"
 
 function verifyScreen(user,err='',info=''){
  applyTheme('saturn');gate.hidden=false;inside.hidden=true
- gate.innerHTML=`<div class="welcome"><div class="scenery"><div class="left"><img src="/icon.svg" width="41" alt="">Odak</div></div><div class="welcomeBody">
+ gate.innerHTML=`<div class="welcome"><div class="scenery"><div class="left"><img src="/icon.svg" width="41" alt="">Hubble</div></div><div class="welcomeBody">
  <h1>E-postanı doğrula</h1>
  <p><b>${esc(user.email||'')}</b> adresine bir doğrulama bağlantısı gönderdik. Devam etmeden önce gelen kutunu ve spam klasörünü kontrol et.</p>
  <span role="alert" class="red" id="problem"></span>
@@ -627,7 +627,7 @@ function authScreen(view='signin',err='',info='',draft={}){
   `${isSignup?'':'<button type="button" class="text" id="forgotBtn">Şifremi unuttum</button>'}
   <button type="button" class="text" id="backMethods">Diğer giriş seçenekleri</button>`
  const installHtml=authInstallButton()
- gate.innerHTML=`<div class="welcome auth-welcome"><div class="scenery"><div class="left"><img src="/icon.svg" width="41" alt="">Odak</div></div><div class="welcomeBody">
+ gate.innerHTML=`<div class="welcome auth-welcome"><div class="scenery"><div class="left"><img src="/icon.svg" width="41" alt="">Hubble</div></div><div class="welcomeBody">
  <h1>${isReset?'Şifreni sıfırla':emailMode?'E-posta ile devam et':'Giriş yap veya kayıt ol'}</h1>
  ${groupInvite()?'<p>Davet edildiğin gruba giriş yaptıktan sonra katılabilirsin.</p>':''}
  <span role="alert" class="red" id="problem"></span>
@@ -693,7 +693,7 @@ function authScreen(view='signin',err='',info='',draft={}){
 
 function setupProfile(name,p=seed(),err=''){
  gate.innerHTML=`<div class="welcome setup">
- <div class="scenery row"><div class="left"><img src="/icon.svg" width="34" alt="">Odak</div>
+ <div class="scenery row"><div class="left"><img src="/icon.svg" width="34" alt="">Hubble</div>
  <button type="button" class="back" id="back">Çıkış yap</button></div>
  <div class="welcomeBody"><h1>YKS hedefin ne?</h1>
  <p>Hepsi isteğe bağlı. Hedeflerini daha sonra da değiştirebilirsin.</p>

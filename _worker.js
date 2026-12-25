@@ -304,7 +304,9 @@ async function readBinary(message){
 }
 const realtimeProtocol='odak-sync-v1'
 function roomFor(env,id){return env.REALTIME.get(env.REALTIME.idFromName(id))}
-const roomName=(origin,id)=>origin+":"+id
+// The site answers on two addresses. Both must share one room per account, or a
+// device on the old address would miss changes made on the new one.
+const roomName=(origin,id)=>(origin==='https://hubblestudy.com.tr'?'https://odak-yks.pages.dev':origin)+":"+id
 async function roomEvent(room,path,payload){
  const response=await room.fetch('https://odak.internal/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
  if(!response.ok)throw Error('realtime_unavailable')
@@ -1062,7 +1064,7 @@ async function apiHandler(r,env,deps={}){
   const resetAt=await storageEpoch(env.DB)
   try{await vaultReady(env)}catch{return json({ready:false,error:'storage_unavailable'},503)}
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'9.2.0',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'9.3.0',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)

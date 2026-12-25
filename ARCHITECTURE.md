@@ -1,4 +1,4 @@
-# Odak — teknik mimari
+# Hubble — teknik mimari
 
 ## Sistem
 

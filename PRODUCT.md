@@ -1,4 +1,4 @@
-# Odak — ürün vizyonu ve iş kuralları
+# Hubble — ürün vizyonu ve iş kuralları
 
 Bu belge uygulanmış ürün davranışlarını ve korunacak kararları açıklar. Planlanan geliştirmeler için [ROADMAP.md](ROADMAP.md) kullanılır.
 
@@ -92,7 +92,7 @@ Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptü
 
 ## PWA ve eşitleme deneyimi
 
-- Mobilde ilk uygun açılışta kurulum rehberi yalnız bir kez; sonra giriş/kayıt ekranında “Odak'ı yükle” ve oturum açıldıktan sonra Ayarlar'da erişilebilir. Android/iOS seçimi yalnız ilgili kısa yönergeyi verir; desteklenen Android'de doğrudan kurulum. Standalone'da rehber kendiliğinden görünmez.
+- Mobilde ilk uygun açılışta kurulum rehberi yalnız bir kez; sonra giriş/kayıt ekranında “Hubble'ı yükle” ve oturum açıldıktan sonra Ayarlar'da erişilebilir. Android/iOS seçimi yalnız ilgili kısa yönergeyi verir; desteklenen Android'de doğrudan kurulum. Standalone'da rehber kendiliğinden görünmez.
 - Safari ve ana ekran PWA'sı ayrı depolama kullanabilir; ilk PWA girişinde aynı hesapla yeniden giriş gerekebilir. Sonrasında kalıcı oturum cihazda otomatik hatırlanır.
 - Hatırlanan, önceden hazırlanmış cihaz geçerli yerel kayıtla önce açılır; ağ/auth bağlantısı arka planda doğrulanır. İlk giriş/yerel kaydı olmayan cihazda geçerli oturum sonucu beklenir; giriş ekranı gereksiz yere yanıp sönmez.
 - İnternetsiz kronometre, manuel süre, görev, kaynak, tekrar, deneme ve istatistik kullanılabilir; yeni hesap/giriş, e-posta doğrulama, şifre sıfırlama, hesap silme ağ gerektirir. Cihaz kaydı silinir/tahliye edilirse yeniden çevrimiçi hazırlık gerekir.
@@ -103,4 +103,4 @@ Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptü
 
 ## Kapsam
 
-Geri bildirim işlevsel değildir. Native mağaza uygulaması, reklam, zorunlu AI, abonelik ve yönetici paneli mevcut ürün kapsamı değildir. Ürün adı şimdilik Odak; ad değişikliği kesinleşmemiştir.
+Native mağaza uygulaması, reklam, zorunlu AI, abonelik ve yönetici paneli mevcut ürün kapsamı değildir. Ürünün adı 26 Aralık 2026’da Berat’ın kararıyla Odak’tan Hubble’a değişti.
