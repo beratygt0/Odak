@@ -364,12 +364,14 @@ button.goal-bar::before{content:"";position:absolute;z-index:-1;right:-65px;bott
 #primary-nav a .ic{width:22px;height:22px}
 #primary-nav a.active:after{display:none}
 main{padding-bottom:116px}
+#inside>main.wrap:has(.groups-shell){padding-bottom:48px}
 /* A full-height mobile app shell keeps the bars outside the scrolling content.
    Keep the bottom edge at the available viewport, with the home-indicator inset inside the bar. */
 @media(max-width:800px){
  #inside:not([hidden]){display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
  #inside>header{flex:none}
  #inside>main.wrap{flex:1 1 0;min-height:0;margin:0 auto;overflow-y:auto;overscroll-behavior-y:contain;padding-bottom:24px}
+ #inside>main.wrap:has(.groups-shell){padding-bottom:40px}
  #inside>#primary-nav{position:relative;inset:auto;flex:none;backdrop-filter:none;background:var(--surface)}
  html,body,#gate,dialog,#inside>main.wrap{scrollbar-width:none;-ms-overflow-style:none}
  html::-webkit-scrollbar,body::-webkit-scrollbar,#gate::-webkit-scrollbar,dialog::-webkit-scrollbar,#inside>main.wrap::-webkit-scrollbar{display:none;width:0;height:0}
@@ -607,15 +609,17 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 @media(min-width:330px) and (max-width:370px){
  .card:has([data-act="task"])>.title .pill{display:inline-block;padding:2px 5px;font-size:.71rem}
 }
+.groups-shell{display:grid;gap:0;padding-bottom:12px}
+.group-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.group-heading .sub{margin-top:4px}
 .group-tabs,.group-periods{margin:0 0 16px}
 .group-list{display:grid;gap:12px;margin:0 0 16px}
 .group-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.group-home-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
-.group-home-bar .group-actions{margin-top:0}
 .group-card,button.group-card{display:flex;gap:14px;align-items:center;justify-content:flex-start;width:100%;text-align:left}
 .group-card .grow{flex:1;min-width:0;text-align:left}
 .group-card small,.group-member small,.muted,.group-hero small,.group-hero p{display:block;color:var(--muted);margin-top:4px}
 .group-desc{white-space:pre-wrap;overflow-wrap:anywhere}
+.group-desc-clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;max-height:2.7em}
 .group-icon{width:46px;height:46px;border-radius:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--lav) 14%,var(--soft));color:var(--lav);flex:none}
 .group-icon svg{width:24px;height:24px}
 .group-hero{display:flex;gap:14px;align-items:center}
@@ -633,7 +637,9 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 .group-rank{width:22px;color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
 .group-icons,.group-access{border:0;padding:0;margin:0}
 .group-icons legend,.group-access legend{font-size:.91rem;color:var(--white);margin-bottom:8px;padding:0}
-.group-icons>div,.group-access>div{display:flex;flex-wrap:wrap;gap:8px}
+.group-icons>div{display:flex;flex-wrap:wrap;gap:8px}
+.group-access>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.group-choice{min-height:44px;text-align:center}
 .group-icon-field{display:grid;gap:12px}
 .group-icon-preview{display:flex;align-items:center;gap:12px;color:var(--muted)}
 .group-icon-preview .group-icon{width:58px;height:58px;border-radius:18px}
@@ -650,8 +656,8 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 #group-create>.group-actions,#group-join>.group-actions{margin-top:0}
 #group-create>.group-actions .primary,#group-join>.group-actions .primary{flex:1}
 #group-create label,#group-join label,#group-settings label,#group-announce label,#group-goal label,#group-search label{display:grid;gap:6px}
-textarea,.group-form textarea{display:block;width:100%;min-width:0;font:inherit;color:var(--white);background-color:var(--inset);border:1px solid var(--edge);padding:10px 12px;border-radius:10px;-webkit-appearance:none;appearance:none}
-#group-create textarea,#group-settings textarea,#group-announce textarea{min-height:96px;resize:vertical}
+textarea,.group-form textarea{display:block;width:100%;min-width:0;font:inherit;color:var(--white);background-color:var(--inset);border:1px solid var(--edge);padding:10px 12px;border-radius:10px;-webkit-appearance:none;appearance:none;resize:none}
+#group-create textarea,#group-settings textarea,#group-announce textarea{min-height:96px;resize:none}
 .social-avatar{width:48px;height:48px;color:var(--lav);flex:none}
 .group-goal{display:grid;gap:8px;padding:12px 0 4px}
 .group-goal-bar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden}
@@ -660,7 +666,10 @@ textarea,.group-form textarea{display:block;width:100%;min-width:0;font:inherit;
 @media (prefers-reduced-motion:reduce){.group-goal.celebrate{animation:none}}
 @keyframes goal-pop{from{transform:scale(.98);opacity:.7}to{transform:none;opacity:1}}
 .group-badges{display:flex;flex-wrap:wrap;gap:6px}
-.group-announces,.group-settings-block{display:grid;gap:8px}
+.group-announces,.group-settings-block,.group-settings-menu,.group-achieve{display:grid;gap:8px}
+.group-settings-link{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 4px;border:0;border-top:1px solid var(--border);border-radius:0;background:transparent;text-align:left;color:inherit}
+.group-settings-link small,.group-achieve small,.group-subjects small{display:block;color:var(--muted);margin-top:3px}
+.group-empty-note{margin:0;color:var(--muted);font-size:.92rem}
 .group-announce{padding:10px 0;border-top:1px solid var(--border)}
 .group-announce p{margin:0}
 .group-setting-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--border)}
@@ -675,4 +684,5 @@ textarea,.group-form textarea{display:block;width:100%;min-width:0;font:inherit;
 .group-chart em{font-style:normal;font-size:.72rem;color:var(--muted)}
 .group-subjects{display:grid;gap:8px}
 .group-subjects p{display:flex;justify-content:space-between;gap:12px;margin:0}
-@media(max-width:600px){.group-search{flex-direction:column;align-items:stretch}.group-stat-row{grid-template-columns:1fr}}
+@media(min-width:801px){.group-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.group-search{flex-direction:column;align-items:stretch}.group-stat-row{grid-template-columns:1fr}.group-access>div{grid-template-columns:1fr}.group-heading{align-items:flex-start;flex-direction:column}}

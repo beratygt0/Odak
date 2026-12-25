@@ -2484,7 +2484,8 @@ test('G4 Gruplarım kartları, 3 hak, oluşturma alanları ve oda/sıralama sekm
  c.run('groupState.view="detail";groupState.detailId='+JSON.stringify(first.groupId)+';groupState.tab="room"')
  await c.run('refreshGroups()')
  assert.match(c.run('main.innerHTML'),/Ayarlar/)
- assert.match(c.run('main.innerHTML'),/Aktif oturum yok|Bugün/)
+ assert.match(c.run('main.innerHTML'),/Bugün/)
+ assert.doesNotMatch(c.run('main.innerHTML'),/Aktif oturum yok/)
  assert.match(c.run('main.innerHTML'),/Haftalık|Aylık/)
  c.navigator.onLine=false
  await c.run('refreshGroups()')

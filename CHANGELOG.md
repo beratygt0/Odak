@@ -7,6 +7,7 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 - Gruplar yeni plana göre yenilendi: görsel simge galerisi, 3 üyelik sınırı, Keşfet araması, Bugün/Haftalık/Aylık süre, grup içi profil ve ayarlar simgesi.
 - Kategori, kapasite, bağımsız profil ve paylaşım izinleri yok. Sayaç cihazda akar. Üretim yayını yok.
 - Kitap simgesi açık kitap çizimine alındı. Üye profilindeki 7 gün grafiği gün numarasıyla okunur.
+- Gruplarım yinelenen Keşfet/Davet düğmelerini bırakır. Ayarlar kısa bölümlere ayrılır. Boş profil grafiği sakin boş durum gösterir. Mobil listeler alt menünün üstünde kalır.
 
 ## 25 Aralık 2026 — Gruplar arayüz düzeltmesi (yayın yok)
 
