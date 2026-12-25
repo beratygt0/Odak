@@ -2,7 +2,7 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
-## 25 Aralık 2026 — Yeni Denemeler (önizleme, yayımlanmadı)
+## 25 Aralık 2026 — 8.9.0 Yeni Denemeler
 
 - Net geçmişi derslere ayrılan sıradağ grafiğiyle gösterilir. Hedef net, ders ayrıntısı, denemeler arasında çalışılan süre ve önceki denemeye göre fark eklendi. Ortalama, en iyi net ve doğru/yanlış/boş ayrıntıları korunur.
 - Branş denemeleri TYT ve AYT ortalamasını etkilemeden ayrı tutulur. Türkçe, Matematik, Sosyal ve Fen hazırdır; öğrenci ad, ders, soru sayısı ve isterse konu başına soru sayısı seçerek kendi deneme türünü oluşturur.

@@ -1,6 +1,6 @@
 # Odak — geliştirme yol haritası
 
-**Durum: 24 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.8.9) farklı kavramlardır.
+**Durum: 25 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.9.0) farklı kavramlardır.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
@@ -9,6 +9,7 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Altyapı, Firebase hesap akışı, otomatik bulut eşitlemesi, cihazda çevrimdışı açılış ve beş ana menü canlıda.
 - Kaynaklar, konu listesi ve tekrarlar için ilk geliştirme uygulandı; **bu sistemler henüz bitmiş değil**.
 - **Aktif durum: Görev/rutin düzenlemeleri tamamlandı; ürün sahibinin günlük kullanım geri bildirimi bekleniyor.** Kaynak ve tekrar akışlarının olgunlaştırılması, diğer açık işler ve yeni öncelikler ürün sahibiyle belirlenir. Kronometre ve Planlayıcı zaten çalışır durumdadır; eski geliştirme sırası mevcut işlevleri geri alma talimatı değildir.
+- 8.9.0 ile Denemeler yenilendi, bölünmüş konular ortak listede birleştirildi ve iPhone Google girişi düzeltildi.
 - 8.8.9 ile tekrarlar Çalışma’dan Planlayıcı’ya taşındı; günlük hedef düzenlemesi görev süresindeki saat-dakika seçicisini kullanır.
 - 8.8.8 ile mobil kaydırma çubuğu gizlenir; günlük hedef daireden saat ve dakika olarak düzenlenir.
 - 8.8.7 ile Planlayıcı kalemi görev içeriğini açar.
@@ -32,7 +33,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 3 | Kaynak sistemi | Akademik takip | Geliştiriliyor; ilk paket canlı |
 | 4 | Konu listelemesi | Akademik takip | İlk katalog güncellemesi canlı; kaynak ve ders uyumu gözden geçirilecek |
 | 5 | Tekrar sistemi | Akademik takip | Geliştiriliyor; tek konu alanı ve serbest tarih seçimi canlı |
-| 6 | Deneme takip sistemi | Akademik takip | Yeni sistem önizlemede; üretim yayını onay bekliyor |
+| 6 | Deneme takip sistemi | Akademik takip | Yeni sistem 8.9.0 ile yayında |
 | 7 | Kronometre | Günlük çalışma | Bitir ekranında ders seçimi uygulandı |
 | 8 | Günlük çalışma hedefi | Günlük çalışma | Saat-dakika seçici canlı; entegre geliştirme sırada |
 | 9 | Çalışma serisi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
@@ -66,7 +67,7 @@ Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sist
 - [x] Takvimden kullanıcının istediği sayıda ve tarihte tekrar seçebilmesi; eski kayıt uyumluluğu.
 - [ ] Gerçek kitap ve çalışma akışlarıyla kaynak/tekrar ekleme, düzenleme, işaretleme, geri alma ve büyük kaynak listelerini iyileştirme.
 - [ ] Kaynak, konu ve tekrar ilişkilerini sadeleştirme; tekrarlı veri girişi olmadan farklı çalışma biçimlerini destekleme.
-- [ ] Denemeler: net grafiği, hedef net, branş denemesi, konu işaretleme ve tekrar planlama hazır; önizlemede gerçek cihaz denemesi ve üretim onayı bekliyor. Önceki kayıtlar korunur.
+- [x] Denemeler: net grafiği, hedef net, branş denemesi, kendi deneme türü, konu işaretleme ve tekrar planlama 8.9.0 ile yayında. Önceki kayıtlar korunur.
 
 Önerilen kabul testleri (henüz doğrulanmış sayılmaz): bölümlü ve bölümsüz kaynak oluşturma, test işaretleme ve geri alma, kaynak düzenlemesinde ilerlemeyi koruma, serbest konu ve çoklu tekrar tarihi, iki cihazda bağımsız işaretlerin birleşmesi, çevrimdışı değişikliğin yeniden bağlanınca korunması.
 
