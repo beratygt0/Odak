@@ -647,6 +647,8 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 .group-member{display:flex;gap:12px;align-items:center;justify-content:flex-start}
 .group-member>.grow{display:grid;gap:2px;min-width:0;flex:1}
 #group-create,#group-join,#group-settings,#group-announce,#group-goal{display:grid;gap:14px}
+#group-create>.group-actions,#group-join>.group-actions{margin-top:0}
+#group-create>.group-actions .primary,#group-join>.group-actions .primary{flex:1}
 #group-create label,#group-join label,#group-settings label,#group-announce label,#group-goal label,#group-search label{display:grid;gap:6px}
 textarea,.group-form textarea{display:block;width:100%;min-width:0;font:inherit;color:var(--white);background-color:var(--inset);border:1px solid var(--edge);padding:10px 12px;border-radius:10px;-webkit-appearance:none;appearance:none}
 #group-create textarea,#group-settings textarea,#group-announce textarea{min-height:96px;resize:vertical}
@@ -665,8 +667,12 @@ textarea,.group-form textarea{display:block;width:100%;min-width:0;font:inherit;
 .group-stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .group-stat-row div{padding:12px;border-radius:14px;background:var(--soft)}
 .group-stat-row small{display:block;color:var(--muted)}
-.group-chart{display:flex;align-items:end;gap:6px;height:88px;padding:8px 0}
-.group-chart span{flex:1;border-radius:8px 8px 4px 4px;background:color-mix(in srgb,var(--lav) 70%,var(--soft));min-height:8px}
+.group-chart-wrap{display:grid;gap:8px}
+.group-chart-wrap small{color:var(--muted)}
+.group-chart{display:flex;align-items:end;gap:6px;height:104px;padding:4px 0 0}
+.group-chart span{flex:1;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:6px;height:100%;min-width:0}
+.group-chart i{display:block;width:100%;border-radius:8px 8px 4px 4px;background:color-mix(in srgb,var(--lav) 70%,var(--soft));min-height:4px}
+.group-chart em{font-style:normal;font-size:.72rem;color:var(--muted)}
 .group-subjects{display:grid;gap:8px}
 .group-subjects p{display:flex;justify-content:space-between;gap:12px;margin:0}
 @media(max-width:600px){.group-search{flex-direction:column;align-items:stretch}.group-stat-row{grid-template-columns:1fr}}

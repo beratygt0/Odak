@@ -1,6 +1,6 @@
 const groupIconPaths={
  default:'M12 3.2 19.2 7v10L12 20.8 4.8 17V7L12 3.2zM12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z',
- book:'M5 5.2h6.2A2.8 2.8 0 0 1 14 8v11.2H7.2A2.2 2.2 0 0 1 5 17V5.2zm14 0h-6.2A2.8 2.8 0 0 0 10 8v11.2h6.8A2.2 2.2 0 0 0 19 17V5.2z',
+ book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
  target:'M12 4.2a7.8 7.8 0 1 0 0 15.6 7.8 7.8 0 0 0 0-15.6zm0 3.4a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8zm0 3.2a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z',
  star:'M12 3.4 14.4 9l6 .5-4.6 3.9 1.5 5.8L12 16.4 6.7 19.2l1.5-5.8L3.6 9.5l6-.5L12 3.4z',
  mountain:'M3.4 18.6 9.2 8.4l3.1 5.1 2.2-3.3 6.1 8.4H3.4z',
@@ -186,7 +186,10 @@ function groupsMemberProfileView(){
  const badges=(profile.achievements||[]).map(item=>'<span class="pill">'+esc(item.name)+'</span>').join('')
  return '<section class="card group-profile-card"><div class="group-hero">'+renderAvatar(profile.avatarKey)+'<div class="grow"><h2>'+esc(profile.nickname||'Üye')+'</h2><p>Grup içi çalışma özeti</p></div></div>'+
   '<div class="group-stat-row"><div><small>Bugün</small><b>'+duration(stats.today||0)+'</b></div><div><small>Haftalık</small><b>'+duration(stats.week||0)+'</b></div><div><small>Aylık</small><b>'+duration(stats.month||0)+'</b></div></div>'+
-  '<div class="group-chart" aria-label="Son 7 gün">'+last7.map(day=>'<span style="height:'+Math.max(8,Math.round((day.ms||0)*100/max))+'%" title="'+esc(day.day)+'"></span>').join('')+'</div>'+
+  '<div class="group-chart-wrap"><small>Son 7 gün</small><div class="group-chart" aria-label="Son 7 gün">'+last7.map(day=>{
+   const pct=day.ms?Math.max(14,Math.round((day.ms||0)*100/max)):0
+   return '<span title="'+esc(day.day)+'"><i style="height:'+pct+'%"></i><em>'+esc(String(+day.day.slice(8)))+'</em></span>'
+  }).join('')+'</div></div>'+
   (subjects.length?'<div class="group-subjects">'+subjects.map(([id,ms])=>'<p><span>'+esc(groupLessonName(+id)||'Ders')+'</span><b>'+duration(ms)+'</b></p>').join('')+'</div>':'<p class="muted">Bu dönemde ders dağılımı yok.</p>')+
   (badges?'<div class="group-badges">'+badges+'</div>':'')+
   '<div class="group-actions">'+btn('groups-member-close','Gruba dön')+(groupState.detail?.me?.memberId!==data.memberId?btn('groups-report-member:'+data.memberId,'Bildir')+btn('groups-block:'+data.memberId,'Engelle'):'')+'</div></section>'
