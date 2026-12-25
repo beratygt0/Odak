@@ -72,7 +72,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.1.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.1.1), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Özel canlı bağlantı Workerı
 
@@ -115,7 +115,9 @@ Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmak
 
 8.8.4 (24 Aralık 2026): [70f9bf2](https://github.com/beratygt0/Odak/commit/70f9bf2a01e610ef88c30e39936be0de2d6e3c7d), [Actions 51648174807](https://github.com/beratygt0/Odak/actions/runs/51648174807). 117/117 test, üretim yayını ve canlı varlık doğrulaması başarılı; gerçek iPhone testi bekliyor. 8.8.5 için ürün sahibinin talebiyle yerel test çalıştırılmadı.
 
-Son doğrulanmış yayın, 25 Aralık 2026: [900c578](https://github.com/beratygt0/Odak/commit/900c5782478bf33a2732c0c4a35b4ea32346e35e), [Actions 51815746616](https://github.com/beratygt0/Odak/actions/runs/51815746616). 169/169 otomatik test, üretim Pages dağıtımı ve API 9.0.0 sağlık doğrulaması başarılı; `odak-groups` odası ve `GROUPS` bağlantısı bu yayından önce kuruldu. Canlıda gerçek hesapla grup denenmedi.
+Son doğrulanmış yayın, 25 Aralık 2026: [48d557d](https://github.com/beratygt0/Odak/commit/48d557d), [Actions 51830904405](https://github.com/beratygt0/Odak/actions/runs/51830904405). Otomatik testler, üretim Pages dağıtımı ve API 9.1.0 sağlık doğrulaması başarılı; gerçek telefonda denenmedi.
+
+Önceki doğrulanmış yayın, 25 Aralık 2026: [900c578](https://github.com/beratygt0/Odak/commit/900c5782478bf33a2732c0c4a35b4ea32346e35e), [Actions 51815746616](https://github.com/beratygt0/Odak/actions/runs/51815746616). 169/169 otomatik test, üretim Pages dağıtımı ve API 9.0.0 sağlık doğrulaması başarılı; `odak-groups` odası ve `GROUPS` bağlantısı bu yayından önce kuruldu. Canlıda gerçek hesapla grup denenmedi.
 
 Önceki doğrulanmış yayın, 25 Aralık 2026: [a1db4ee](https://github.com/beratygt0/Odak/commit/a1db4ee534a759ec7303361deba3d2208c91125e), [Actions 51791597429](https://github.com/beratygt0/Odak/actions/runs/51791597429). 128/128 otomatik test, üretim Pages dağıtımı ve API 8.9.0 sağlık doğrulaması başarılı. iPhone’da Google girişini ve yeni Denemeler’i önizlemede Berat denedi.
 
