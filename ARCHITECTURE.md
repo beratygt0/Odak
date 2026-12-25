@@ -32,7 +32,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `resources.js` | Kaynak oluşturma/düzenleme, hiyerarşi, normalizeBook/recalc, işaretler ve sayfalama |
 | `sessions.js` | Görev ve rutin düzenleme, rutinlerin tarih bazlı görünümü ve eski yinelemelerin geçişi, kronometre bitirme, çoklu kaynak süreleri, ortak konu alanı/tekrar takvimi |
 | `analytics.js` | Günlük özet, seri, hedef, motivasyon ve hafta/ay/gün istatistikleri |
-| `exams.js` | Sınav türleri, soru şemaları, eski TYT uyumu, netler ve deneme trendi |
+| `exams.js` | Sınav türleri, soru şemaları, eski TYT ve branş denemesi uyumu, net grafiği, deneme formu, konu işaretleme ve hedef netler |
 | `theme.js` | Gezegen renkleri, ikon, tema meta ve dinamik kronometre sahnesi |
 | `firebase-config.js`, `firebase.json` | Herkese açık istemci yapılandırması ve proje şablonu; sır içermez |
 | `auth.js` | Google/e-posta, Firebase SDK, kalıcılık, doğrulama, token, çıkış |

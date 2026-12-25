@@ -237,9 +237,10 @@ function mergeBook(b,l,r){
  return book
 }
 function mergeTest(b,l,r){
- // Exam kind, language and scores are one consistent unit. Different tests
- // can always merge, but two incompatible score edits choose cloud.
- return mergeObject(b,l,r,['type','lang','rows'])
+ // Exam kind, language, scores and the topics marked for them are one
+ // consistent unit. Different tests can always merge, but two incompatible
+ // score edits choose cloud.
+ return mergeObject(b,l,r,['type','lang','rows','part','miss'])
 }
 function timerIdentity(t){
  const started=t?.parts?.[0]?.[0]||t?.start||0
@@ -304,6 +305,8 @@ function mergeSnapshots(base,local,remote){
  result.sessions=uniqueLinked(mergeRows(base.sessions,local.sessions,remote.sessions),
   s=>s.timerRun?s.timerRun+':'+s.d:'',(cloud)=>cloud)
  result.tests=mergeRows(base.tests,local.tests,remote.tests,mergeTest)
+ // Targets of different papers are independent.
+ if(result.examGoals)result.examGoals=mergeObject(base.examGoals,local.examGoals,remote.examGoals)
  result.books=mergeRows(base.books,local.books,remote.books,mergeBook)
  mergeTaskMarks(base.tasks,result)
  result.goalLog=mergeRows(base.goalLog||[],local.goalLog||[],remote.goalLog||[],mergeValue,g=>g.d).sort((a,b)=>a.d.localeCompare(b.d))

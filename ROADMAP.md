@@ -32,7 +32,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 3 | Kaynak sistemi | Akademik takip | Geliştiriliyor; ilk paket canlı |
 | 4 | Konu listelemesi | Akademik takip | İlk katalog güncellemesi canlı; kaynak ve ders uyumu gözden geçirilecek |
 | 5 | Tekrar sistemi | Akademik takip | Geliştiriliyor; tek konu alanı ve serbest tarih seçimi canlı |
-| 6 | Deneme takip sistemi | Akademik takip | Mevcut sistem var; kapsamlı geliştirme sırada |
+| 6 | Deneme takip sistemi | Akademik takip | Yeni sistem önizlemede; üretim yayını onay bekliyor |
 | 7 | Kronometre | Günlük çalışma | Bitir ekranında ders seçimi uygulandı |
 | 8 | Günlük çalışma hedefi | Günlük çalışma | Saat-dakika seçici canlı; entegre geliştirme sırada |
 | 9 | Çalışma serisi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
@@ -66,7 +66,7 @@ Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sist
 - [x] Takvimden kullanıcının istediği sayıda ve tarihte tekrar seçebilmesi; eski kayıt uyumluluğu.
 - [ ] Gerçek kitap ve çalışma akışlarıyla kaynak/tekrar ekleme, düzenleme, işaretleme, geri alma ve büyük kaynak listelerini iyileştirme.
 - [ ] Kaynak, konu ve tekrar ilişkilerini sadeleştirme; tekrarlı veri girişi olmadan farklı çalışma biçimlerini destekleme.
-- [ ] Denemeler: TYT/AYT/YDT türleri, ilgili dersler, net ve ilerleme akışını gözden geçirip geliştirme; önceki deneme kayıtları korunacak.
+- [ ] Denemeler: net grafiği, hedef net, branş denemesi, konu işaretleme ve tekrar planlama hazır; önizlemede gerçek cihaz denemesi ve üretim onayı bekliyor. Önceki kayıtlar korunur.
 
 Önerilen kabul testleri (henüz doğrulanmış sayılmaz): bölümlü ve bölümsüz kaynak oluşturma, test işaretleme ve geri alma, kaynak düzenlemesinde ilerlemeyi koruma, serbest konu ve çoklu tekrar tarihi, iki cihazda bağımsız işaretlerin birleşmesi, çevrimdışı değişikliğin yeniden bağlanınca korunması.
 

@@ -51,6 +51,14 @@ TYT 120, AYT ilgili puan türü 80, YDT 80 soru. Doğru + yanlış ders soru say
 
 Eski dört alanlı TYT kayıtları kendi şemasıyla okunur. AYT sekmesi görünürde AYT, tür kodu içeride ayrı; eski eksik konu alanı yeni formda gösterilmek zorunda değildir.
 
+- Ekran TYT, AYT, YDT (alana göre) ve Branş sekmelerinden oluşur. Net geçmişi derslerin üst üste bindiği bir sıradağ olarak çizilir; hedef net gezegenin yüksekliğidir. Derse dokununca grafik, konular ve liste o derse iner; denemeye dokununca o günün neti, öncekine göre farkı ve arada çalışılan süre görünür.
+- Hedef net isteğe bağlıdır ve her sınav türü için ayrıdır.
+- **Branş denemesi** tek dersin ya da Sosyal, Fen gibi bir bölümün denemesidir. Kendi grafiği vardır; TYT ve AYT ortalamasına, en iyi nete ve grafiğe girmez.
+- Ekleme formunda kutular dolunca imleç sıradaki kutuya geçer. Boş ad “TYT denemesi 9” gibi otomatik doldurulur. Net, kaydetmeden önce canlı hesaplanır.
+- Kayıttan sonra yanlış ve boş soruların konuları isteğe bağlı işaretlenir. Bir derste kaybedilen sorudan fazla işaret konamaz; sonuç düzeltilince fazla işaretler azalır. Geometri matematik satırının içindedir.
+- “Soru kaybettiğin konular” son üç işaretli denemeyi toplar. “Tekrar planla” tekrar formunu ders ve konu dolu açar; günü yine öğrenci seçer. Bekleyen tekrarı olan konuda tarih gösterilir.
+- Seçili alanın dışındaki denemeler silinmez, sayfanın altında ayrı kutuda durur.
+
 ## Günlük çalışma
 
 - Geçici canlı bağlantı beklemesi profil simgesindeki küçük noktayla gösterilir. Durum metni Hesabım içinde güncellenir. Kayıt hataları görünür kalır.
