@@ -45,7 +45,7 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 ## Gruplar
 
 - Grup ekranının başı bir gökyüzüdür: ortada hesabın gezegeni, çevresinde o an çalışan en çok sekiz üye, küçük noktalar olarak diğerleri. Gezegen kronometredekiyle aynıdır ve haftalık hedefle 0–8 seviyelerinde büyür. Hareket CSS ile yapılır; hareket azaltma tercihinde üyeler sabit durur.
-- Üyenin rengi kimliğinden gelir; gezegende, sıralamada ve özetinde aynıdır. Çalışan üye renkli çerçeve, ders adı ve akan saatle ayrılır. Satır dolgusu birinciye göre süredir.
+- Üyenin rengi kimliğinden gelir; gezegende, sıralamada ve özetinde aynıdır. Sekiz kişiye kadar grupta iki üye aynı rengi almaz. Çalışan üye renkli çerçeve, ders adı ve akan saatle ayrılır. Satır dolgusu birinciye göre süredir.
 - Tek amblem yalnız renk değiştirir. Ayrıntılar ve yönetim işlemleri aynı tür açılır pencerededir; ayrı yönetim ekranı yoktur.
 - Canlı değişiklik ekranı topluca yeniler; süren dokunuşu ve klavye odağını bozmaz.
 

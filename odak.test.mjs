@@ -2950,6 +2950,12 @@ test('Grup sayfaları her durumu açıklar ve kullanıcı metnini kod olarak ça
  for(const name of ['name','nickname','access','description'])assert.match(form,new RegExp('name="'+name+'"'))
  assert.doesNotMatch(form,/<select|capacity|category|icon/)
 })
+test('Küçük grupta iki üye aynı rengi almaz, renk herkeste aynıdır',async t=>{
+ const c=await groupClient(t),tints=list=>c.run('JSON.stringify([...spreadTints('+JSON.stringify(list)+')].sort())')
+ const people=Array.from({length:8},()=>({memberId:crypto.randomUUID()}))
+ assert.equal(new Set(JSON.parse(tints(people)).map(([,tint])=>tint)).size,8)
+ assert.equal(tints(people),tints([...people].reverse()))
+})
 test('Davet bağlantısı kod veya bağlantı olarak okunur ve hesap açarken kaybolmaz',async t=>{
  const c=await groupClient(t),groupId=await c.w.group('kurucu',{access:'private',name:'Tıp Yolu'}),{code}=await c.w.call('kurucu','invite',{groupId})
  assert.equal(c.run(`readCode(' https://odak-yks.pages.dev/#gruplar/${code} ')`),code)

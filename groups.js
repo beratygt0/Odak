@@ -5,12 +5,22 @@ Object.assign(paths,{
  globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18'})
 const groupMaxSession=12*3600000
 const groupPeriods=['day','week','month']
-const emptyGroups=()=>({view:'home',list:'home',id:'',home:null,homeAt:0,discover:null,query:'',detail:null,period:'day',limit:50,error:'',offline:false,descOpen:false,code:'',order:''})
+const emptyGroups=()=>({view:'home',list:'home',id:'',home:null,homeAt:0,discover:null,query:'',detail:null,period:'day',limit:50,error:'',offline:false,descOpen:false,code:'',order:'',tints:new Map()})
 const groupState={...emptyGroups(),seq:0}
 const monoNow=()=>performance.now()
 const personPath='M12 12.2a4.3 4.3 0 1 0 0-8.6 4.3 4.3 0 0 0 0 8.6M4 21.2c.5-4.6 3.6-7.2 8-7.2s7.5 2.6 8 7.2z'
 const memberTints=['#bba6ff','#7edcf5','#ff9db0','#ffc179','#8fe3b0','#9db4ff','#efa6f5','#f2dc8c']
-function memberTint(seed=''){let n=0;for(const c of String(seed))n=(n*31+c.charCodeAt(0))>>>0;return memberTints[n%memberTints.length]}
+const tintIndex=seed=>{let n=0;for(const c of String(seed))n=(n*31+c.charCodeAt(0))>>>0;return n%memberTints.length}
+const memberTint=(seed='')=>groupState.tints.get(seed)||memberTints[tintIndex(seed)]
+// The id picks the colour. In a group whose members are all known, those who share
+// one pass to the least used colour, so few people never look alike.
+function spreadTints(members){
+ const used=memberTints.map(()=>0),tints=new Map(),ids=members.map(member=>member.memberId).sort()
+ const give=(id,index)=>{used[index]++;tints.set(id,memberTints[index])}
+ for(const id of ids)if(!used[tintIndex(id)])give(id,tintIndex(id))
+ for(const id of ids)if(!tints.has(id))give(id,used.map((_,i)=>(tintIndex(id)+i)%used.length).reduce((a,b)=>used[b]<used[a]?b:a))
+ return tints
+}
 // Everyone gets the silhouette until Odak characters exist.
 function renderAvatar(seed='',extra=''){
  return '<span class="social-avatar '+extra+'" style="--tint:'+memberTint(seed)+'" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="'+personPath+'"/></svg></span>'
@@ -330,6 +340,7 @@ function acceptDetail(detail){
  const seen=monoNow()
  for(const member of detail.members)if(member.live)member.live.seen=seen
  groupState.detail=Object.assign(detail,{day:now()})
+ groupState.tints=detail.members.length<detail.total?new Map():spreadTints(detail.members)
  // Approved while studying: the room does not know about the running timer yet.
  if(active()&&myMember()?.status==='idle'&&Date.now()-groupLive.sentAt>10000)groupsPresenceChanged()
 }
