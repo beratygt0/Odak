@@ -1,102 +1,42 @@
-/* The night sky behind Gruplar and the Moon that stands for every member.
-   Both are painted once on the device; afterwards only CSS moves them. */
+/* The night behind Gruplar and the companion that stands for a member.
+   Everything is flat SVG drawn from the numbers below; nothing is loaded. */
 const fullTurn=Math.PI*2,hourMs=3600000
 const randomFrom=seed=>()=>{seed=(seed+0x6D2B79F5)>>>0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
-const mix=(a,b,k)=>a+(b-a)*k,smooth=(a,b,x)=>{const k=Math.min(1,Math.max(0,(x-a)/(b-a)));return k*k*(3-2*k)}
+const mixTone=(a,b,k)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-k)+parseInt(b.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('')
 
 /* Sky */
-const skySize=1000
 function skyScene(){
  const random=randomFrom(5)
- const stars=(n,alive)=>Array.from({length:n},(_,i)=>'<i style="left:'+(random()*100).toFixed(1)+'%;top:'+(random()*100).toFixed(1)+'%;--s:'+(.9+1.5*random()**5).toFixed(1)+'px;opacity:'+(.15+.6*random()**2).toFixed(2)+(alive?';animation-delay:-'+(i*.9).toFixed(1)+'s':'')+'"'+(alive?' class="alive"':'')+'></i>').join('')
- const layer=name=>'<canvas class="'+name+'" width="'+skySize+'" height="'+skySize+'"></canvas>'
- return '<div class="sky-stars">'+stars(110)+stars(14,true)+'</div><div class="sky-galaxy">'+layer('sky-outer')+layer('sky-inner')+'</div><b class="sky-comet"></b>'
-}
-// A spiral made of thousands of fine points: warm in the middle, cool at the rim.
-function paintGalaxy(canvas,{seed,points,from,to,spread}){
- const pen=canvas.getContext?.('2d')
- if(!pen)return
- const haze=document.createElement('canvas'),soft=haze.getContext('2d'),small=.1
- haze.width=haze.height=skySize*small
- const random=randomFrom(seed),middle=skySize/2,bell=()=>(random()+random()+random()-1.5)/1.5
- pen.globalCompositeOperation=soft.globalCompositeOperation='lighter'
- soft.scale(small,small)
- for(let i=0;i<points;i++){
-  const k=random()**.8,r=mix(from,to,k),arm=Math.floor(random()*2)*Math.PI+(random()<.2?Math.PI/2:0),a=arm+5.2*r**.62+bell()*spread*(1.2-.5*k),x=middle+(r+bell()*.03)*Math.cos(a)*middle,y=middle+(r+bell()*.03)*Math.sin(a)*middle
-  const warm=1-smooth(.05,.55,r),fade=1-smooth(.62,.98,r)
-  const tone=[mix(136,255,warm),mix(156,218,warm),mix(226,186,warm)].map(Math.round)
-  // Every tenth point is a wide, faint one. Together they make the haze, drawn small
-  // and stretched, which softens it.
-  const wide=i%10===0,brush=wide?soft:pen
-  brush.fillStyle='rgb('+tone+')';brush.globalAlpha=wide?.035*fade:(.1+.6*random()**3)*fade
-  brush.beginPath();brush.arc(x,y,wide?14+34*random():.45+1.1*random()**5,0,fullTurn);brush.fill()
- }
- pen.globalAlpha=.8;pen.drawImage(haze,0,0,skySize,skySize)
- if(from<.1){
-  const glow=pen.createRadialGradient(middle,middle,0,middle,middle,middle*.34)
-  ;[[0,'.7'],[.1,'.36'],[.35,'.12'],[1,'0']].forEach(([at,alpha])=>glow.addColorStop(at,'rgba(255,222,190,'+alpha+')'))
-  pen.globalAlpha=1;pen.fillStyle=glow;pen.fillRect(0,0,skySize,skySize)
- }
+ return Array.from({length:64},(_,i)=>'<i style="left:'+(random()*100).toFixed(1)+'%;top:'+(random()*100).toFixed(1)+'%;--s:'+(1.2+1.8*random()**3).toFixed(1)+'px;opacity:'+(.15+.45*random()).toFixed(2)+(i%6?'"':';animation-delay:-'+(i*.4).toFixed(1)+'s" class="alive"')+'></i>').join('')
 }
 function paintSky(){
  const sky=$('#sky')
- if(!sky||sky.innerHTML)return
- sky.innerHTML=skyScene()
- const [outer,inner]=sky.querySelectorAll?.('canvas')||[]
- if(!inner)return
- paintGalaxy(outer,{seed:3,points:9000,from:.16,to:1,spread:.62})
- paintGalaxy(inner,{seed:8,points:6500,from:.02,to:.6,spread:.75})
- paintMoon()
+ if(sky&&!sky.innerHTML)sky.innerHTML=skyScene()
 }
 
-/* Moon */
-// The brightness of one point of the near side, 0 to 1. x and y run from -1 to 1.
-function moonSurface(seed){
- const random=randomFrom(seed),grid=Array.from({length:4096},random),cell=(x,y,z)=>grid[(x&15)<<8|(y&15)<<4|z&15]
- const noise=(x,y,z)=>{
-  const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),u=smooth(0,1,x-i),v=smooth(0,1,y-j),w=smooth(0,1,z-k)
-  const side=n=>mix(mix(cell(i,j,n),cell(i+1,j,n),u),mix(cell(i,j+1,n),cell(i+1,j+1,n),u),v)
-  return mix(side(k),side(k+1),w)
- }
- const layers=(p,scale,n)=>{let value=0,weight=.5,total=0;for(let i=0;i<n;i++){value+=weight*noise(p[0]*scale+7*i,p[1]*scale+3,p[2]*scale+5);total+=weight;weight/=2;scale*=2.1}return value/total}
- const craters=Array.from({length:30},()=>{
-  const r=.96*Math.sqrt(random()),a=random()*fullTurn,x=r*Math.cos(a),y=r*Math.sin(a)
-  return [x,y,Math.sqrt(1-r*r),.03+.1*random()**3]
- })
- return (x,y)=>{
-  if(x*x+y*y>1.03)return 0
-  const z=Math.sqrt(Math.max(0,1-x*x-y*y)),p=[x,y,z]
-  let ground=.86-.34*smooth(.47,.66,layers(p,1.7,3))+.16*(layers(p,8,3)-.5)
-  for(const [u,v,w,size] of craters){
-   const dx=x-u,dy=y-v,reach=size*1.35
-   if(dx>reach||dx<-reach||dy>reach||dy<-reach)continue
-   const far=Math.hypot(dx,dy,z-w)/size
-   if(far<1.35)ground+=(far<1?-.05-.16*(dx+dy)/size*far:.09*(1.35-far)/.35)*(1-smooth(1.1,1.35,far))
-  }
-  // Light from the upper left, with a soft edge towards the night side.
-  return Math.min(1,Math.max(0,ground*(.2+.95*Math.max(0,-.42*x-.46*y+.78*z)**.7)))
- }
+/* Companions */
+// Each hour studied today takes the companion one step further, up to ten. Another
+// companion needs a name and a draw(step, resting) of its own.
+const lastStep=10,stepOf=ms=>Math.min(lastStep,Math.floor(ms/hourMs))
+const starShape='M0-5Q.8-.8 5 0Q.8.8 0 5Q-.8.8-5 0Q-.8-.8 0-5'
+const spokes=(n,draw)=>Array.from({length:n},(_,i)=>'<path transform="rotate('+i*360/n+')" d="'+draw(i)+'"/>').join('')
+// The Moon: a pale disc at first. Its colour warms up, then stars, a halo, a small
+// satellite, rays and at the tenth hour a whole burst of light join in.
+const moonStars=[[37,-30,1],[-40,-21,.75],[-34,33,.95],[42,24,.7],[4,-49,.8],[-8,50,.65]]
+function drawMoon(step,resting){
+ const tone=step<6?mixTone('#7d81a3','#ebe6e6',step/6):mixTone('#ebe6e6','#fff2b8',(step-6)/4),shade=mixTone(tone,'#5b5487',.26)
+ const back=(step>8?'<g class="mate-spin" fill="#ffe18a" opacity="'+(step>9?.85:.45)+'">'+spokes(step>9?16:12,i=>step>9&&i%2===0?'M-5.5-36L0-61L5.5-36Z':'M-4.5-36L0-51L4.5-36Z')+'</g>':'')+
+  (step>5?'<circle r="44" fill="'+tone+'" opacity=".16"/>':'')+(step>2?'<circle r="37.5" fill="'+tone+'" opacity="'+(step>9?.55:.22)+'"/>':'')+
+  (step>6&&step<9?'<g class="mate-spin" stroke="'+tone+'" stroke-width="3" stroke-linecap="round">'+spokes(step>7?16:8,i=>'M0-43V'+(step>7&&i%2?-46:-49))+'</g>':'')+
+  (step>4&&step<9?'<g class="mate-orbit"><circle r="50" fill="none" stroke="#ffffff30" stroke-width="1.2" stroke-dasharray="2 5" stroke-linecap="round"/><circle cx="50" r="4" fill="#a9c8ff"/></g>':'')
+ const stars=moonStars.slice(0,step>9?6:Math.floor(step/2)).map(([x,y,size],i)=>'<path class="mate-star" style="animation-delay:-'+(i*1.3).toFixed(1)+'s" d="'+starShape+'" transform="translate('+x+' '+y+') scale('+size*1.35+')"/>').join('')
+ const body=resting?'<path fill="'+tone+'" d="M9-28.6A30 30 0 1 0 28.6 9A24 24 0 0 1 9-28.6Z"/><g fill="'+shade+'"><circle cx="-16" cy="-6" r="5"/><circle cx="-5" cy="13" r="6.5"/><circle cx="-18" cy="10" r="2.6"/></g>'
+  :'<circle r="30" fill="'+tone+'"/><path fill="'+shade+'" opacity=".55" d="M23-19.3A30 30 0 0 1-15 26A33 33 0 0 0 23-19.3Z"/><g fill="'+shade+'"><circle cx="-11" cy="-10" r="7.5"/><circle cx="9" cy="-17" r="3.6"/><circle cx="7" cy="7" r="5.4"/><circle cx="-15" cy="11" r="3.4"/><circle cx="-3" cy="20" r="2.4"/></g>'
+ return back+'<g class="mate-body">'+body+'</g><g fill="#fff3cf">'+stars+'</g>'
 }
-function paintMoon(size=320){
- const canvas=document.createElement('canvas'),pen=canvas.getContext?.('2d')
- if(!pen)return
- canvas.width=canvas.height=size
- const image=pen.createImageData(size,size),light=moonSurface(21)
- for(let i=0;i<size*size;i++){
-  const value=255*light((i%size+.5)/size*2-1,(Math.floor(i/size)+.5)/size*2-1)
-  image.data.set([value,value*.985,value*.955,255],i*4)
- }
- pen.putImageData(image,0,0)
- document.documentElement.style.setProperty('--moon','url('+canvas.toDataURL('image/jpeg',.9)+')')
-}
-// Everybody has the same Moon. Each hour studied today takes it one step further:
-// from pale (0) to dazzling (10). What a step adds is listed here; the light itself
-// follows --l in groups.css. Another body or picture can take the place of the face.
-const moonSteps=10,moonParts=[[2,'halo'],[4,'ring'],[6,'dust'],[7,'rays'],[9,'flare']]
-const moonLevel=ms=>Math.min(moonSteps,Math.floor(ms/hourMs))
-const moon=(ms=0,status='idle',{round=false,risen=0}={})=>{
- const level=moonLevel(ms)
- return '<span class="moon '+status+'" data-level="'+level+'" style="--l:'+level+';--t:-'+(Date.now()/1000%720).toFixed(1)+'s">'+
-  moonParts.filter(([from])=>level>=from).map(([,name])=>'<i class="moon-'+name+'"></i>').join('')+'<i class="moon-face"></i>'+
-  (round?'<svg class="moon-round" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48"/><circle r="48" pathLength="1"/></svg>':'')+(risen?'<i class="moon-rise" style="animation-delay:-'+(Date.now()-risen)+'ms"></i>':'')+'</span>'
+const companions={moon:{name:'Ay',draw:drawMoon}}
+const companion=(ms=0,status='idle',{round=false,risen=0,kind='moon'}={})=>{
+ const step=stepOf(ms)
+ return '<span class="mate '+status+'" data-step="'+step+'" style="--t:-'+(Date.now()/1000%720).toFixed(1)+'s"><svg viewBox="-43 -43 86 86" aria-hidden="true">'+companions[kind].draw(step,status==='break')+
+  (round?'<g class="mate-round"><circle r="53"/><circle r="53" pathLength="1"/></g>':'')+'</svg>'+(risen?'<i class="mate-rise" style="animation-delay:-'+(Date.now()-risen)+'ms"></i>':'')+'</span>'
 }

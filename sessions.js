@@ -517,7 +517,6 @@ function finishCourses(){
  function suggest(s){
   if(s!==19&&available.includes(s)&&quick.size<3)quick.add(s)
  }
- suggest(db.timer.s)
  for(const t of [...db.tasks.filter(regularTask),...routineDays(today)])if(!t.done&&t.d===today)suggest(t.s)
  for(const r of db.sessions){
   if(quick.size===3)break

@@ -45,10 +45,10 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 
 ## Gruplar
 
-- Üst çubuk gizlenir, arka planda `galaxy.js` ile çizilen düz renkli bir galaksi döner. Fotoğraf veya üretilmiş görsel yoktur. Grup bugün ne kadar çalıştıysa galaksi o kadar parlar.
-- Her üyenin görseli aynı aydır (`moon()`): cihazda bir kez çizilen sade yüzey ve `--l` (0–10) ile artan CSS ışığı. Yüz, eşya, taç, baloncuk gibi çizgi film öğesi eklenmez. Aynı ay kapakta, grupta ve üye özetinde kullanılır. Hareket CSS iledir, hareket azaltma tercihinde durur.
-- Kronometre grubun altında sabit durur. Olaylar üstündeki tek satırda, gelen söz ayın altında kısa süre görünür.
-- Gruplarda iki vurgu vardır: sıcak ay ışığı çalışanı, soğuk mavi ortak turu gösterir. Üyeye göre renk yoktur.
+- Üst çubuk gizlenir; arka plan düz koyu bir gece ve birkaç yıldızdır. Fotoğraf, dönen sahne veya üretilmiş görsel yoktur. Telefonda belge sabittir, yalnız içerik kayar; alt çubuk yerinden oynamaz.
+- Yoldaş (`companion()`) düz SVG’dir: iki boyutlu, az tonlu, birkaç basit şekil. Üç boyutlu gölge, doku, fotoğraf, yüz ve eşya kullanılmaz. Aşamalar `drawMoon(step)` içindedir; yalnız çalışan üyede hareket eder. Aynı yoldaş kapakta, Keşfet’te, grupta ve üye özetinde kullanılır.
+- Kronometre grubun altında sabit durur. Olaylar üstündeki küçük balonda, gelen söz yoldaşın altında kısa süre görünür. Grup ekranında ad, süre ve mola dışında yazı yoktur.
+- Gruplarda iki vurgu vardır: sıcak sarı çalışanı, soğuk mavi ortak turu gösterir. Üyeye göre renk yoktur.
 - Ayrıntılar ve yönetim işlemleri aynı tür açılır pencerededir; ayrı yönetim ekranı yoktur.
 - Canlı değişiklik ekranı topluca yeniler; süren dokunuşu ve klavye odağını bozmaz.
 

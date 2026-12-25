@@ -4,23 +4,25 @@ Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Ara
 
 ## Ürün kararları
 
-- Amaç, öğrencilerin birlikte çalıştığı sade ve canlı bir alandır. Gruplar sekmesinde üst çubuk görünmez, yalnız alt menü kalır; arka plan cihazda çizilen, yavaşça dönen ince taneli bir galaksidir. Tarayıcı varsayılanı form öğesi, teknik etiket, gereksiz kutu ve ayar yoktur.
+- Amaç, öğrencilerin birlikte çalıştığı sade ve canlı bir alandır. Gruplar sekmesinde üst çubuk görünmez, yalnız alt menü kalır; arka plan birkaç yıldızlı düz, koyu bir gecedir. Tarayıcı varsayılanı form öğesi, teknik etiket, gereksiz kutu ve ayar yoktur.
 - Kişi, kurdukları dahil en fazla üç gruba üye olur. Grup başına üye sınırı, kategori ve filtre yoktur.
-- Keşfet bütün grupları son 7 gündeki toplam çalışma süresine göre çoktan aza listeler, ada göre arar ve sayfalar. Her kapakta son 7 günün toplamı ve günleri görünür.
+- Keşfet bütün grupları son 7 gündeki toplam çalışma süresine göre çoktan aza listeler, ada göre arar ve sayfalar. Satırda sıra, ad, açıklamanın başı, son 7 günün toplamı, üye sayısı ve katılım türü yazar. Yanındaki yoldaş, listenin birincisine göre ne kadar çalışıldığını gösterir. Sütun grafiği yoktur.
 - Herkese açık ve onaylı grubun içi; sıralama, süreler ve üye özetleriyle giriş yapmış herkese açıktır. Duyurular, başvurular ve yönetim üyelere kalır. Özel grubun yalnız kapağı görünür, açıklaması gösterilmez ve davetle girilir.
 - Katılım herkese açık, onaylı veya özeldir. Çıkarılan veya başvurusu reddedilen kişi, açık gruba bile yalnız yönetici onayıyla döner. Kendi ayrılan serbestçe döner.
 - Takma ad gruba özeldir; katılırken seçilir, sonra değiştirilebilir. E-posta ve hesap kimliği hiçbir yanıtta yer almaz.
 - Çalışma istatistiklerinin görünürlük ayarı yoktur; süreleri kimin göreceği katılmadan önce yazılır.
 - Üyeye dokununca gruba özel özeti açılır. Bağımsız sosyal profil ve sohbet yoktur.
 - Bugün’de oturum başlayınca veya moladan devam edilince son bakılan grup hemen açılır. Kendi grubu olmayan kişide en son baktığı grup açılır, hiç grup açmamış olan Bugün’de kalır. Geri tuşu Bugün’e döner.
-- Grubun içinde herkes yan yana, o günkü süresiyle görünür ve herkesin görseli aynı sade aydır. Ay, o gün çalışılan her saatte bir basamak gelişir: başta soluktur, 10 saatte göz kamaştırır. Molada gölgelenir, çalışmayan üyede sönükleşir. Çalışanlar öndedir.
+- Grubun içinde herkes yan yana, o günkü süresiyle görünür. Dizilim sayıya bağlıdır: üç kişiye kadar tek sıra, dört kişi iki iki, beş-yedi kişi üç sütun, sekiz ve üstü dört sütun; eksik son satır soldan başlar. Çalışanlar öndedir.
+- Üyenin görseline yoldaş denir. Şimdilik herkesinki aynı aydır: iki boyutlu, düz ve eğlenceli. O gün çalışılan her saatte bir basamak gelişir, 10 saatte ışık saçar. Molada hilal olur, çalışmayan üyede sönükleşir.
+- Gruplarım ve Keşfet’in yanındaki Yoldaş sekmesinde yoldaşlar durur; dokununca 1–10 saat aşamaları açılır.
+- Ekranda gereksiz yazı olmaz: sıra yazısı, ders seçimi, grup toplamı ve açıklama grup ekranından çıkarıldı. Açıklamayı üye Ayarlar’da, ziyaretçi grubun üstünde görür.
 - Hedef kitle 18 yaş civarıdır: yüzlü karakter, baloncuk, taç gibi çocuksu öğe kullanılmaz.
-- Sonraya bırakıldı (Berat): kullanıcı profil resmi olarak dünya, satürn, güneş gibi gökcisimleri seçebilecek ve bunlar da çalıştıkça gelişecek. `moon()` bu yüzden yüzü ve ışık basamaklarını ayrı tutar.
-- Ortak tur: bir üye 25, 50 veya 75 dakikalık tur başlatır, diğerleri tek dokunuşla katılır; katılanın kronometresi de başlar. Kalan süre katılanların ayının çevresinde birlikte dolar. Grupta aynı anda tek tur olur, son kişi ayrılınca kapanır. Kronometreyi durdurmaz.
-- Kronometrenin üstündeki tek satır, az önce olanı ve ona verilecek yanıtı gösterir (başladı, saatini doldurdu, tur başlattı, sana söz gönderdi). Olay yokken kişinin bugünkü sırasını ve üstündekiyle farkını yazar.
-- Çalışan kişi dersini grup ekranında seçebilir; gruptakiler görür, oturum bitince ilk sırada önerilir.
-- Çalışan veya moladaki üyeye dört hazır sözden biri gönderilebilir. Söz açık ekranlarda ayın altında kısa süre görünür, saklanmaz; serbest yazı yoktur.
-- Grupların simgesi yoktur; kapakta o an çalışanların ayları görünür. Üç kapak telefonda tek ekrana sığar. Gerçek fotoğraf, grup başına galaksi ve üyeye göre değişen gezegen Berat’ın isteğiyle kaldırıldı. Açık tema ertelendi.
+- Sonraya bırakıldı (Berat): yoldaş olarak dünya, satürn, güneş gibi gökcisimleri de seçilebilecek ve onlar da çalıştıkça gelişecek. Yenisi `galaxy.js` içindeki `companions` listesine bir ad ve çizim olarak eklenir; seçimin sunucuda saklanması o zaman yapılacaktır.
+- Ortak tur: bir üye 25, 50 veya 75 dakikalık tur başlatır, diğerleri tek dokunuşla katılır; katılanın kronometresi de başlar. Kalan süre katılanların yoldaşının çevresinde birlikte dolar. Grupta aynı anda tek tur olur, son kişi ayrılınca kapanır. Kronometreyi durdurmaz.
+- Az önce olan şey kronometrenin üstünde, yanıtıyla birlikte 11 saniye görünür: biri çalışmaya başladı, saatini doldurdu, sana söz gönderdi, tur bitti.
+- Çalışan veya moladaki üyeye dört hazır sözden biri gönderilebilir. Söz açık ekranlarda yoldaşın altında kısa süre görünür, saklanmaz; serbest yazı yoktur.
+- Grupların simgesi yoktur; kapakta o an çalışanların yoldaşları görünür. Üç kapak telefonda tek ekrana sığar. Gerçek fotoğraf, dönen galaksi, grup başına galaksi, üç boyutlu ay ve üyeye göre değişen gezegen Berat’ın isteğiyle kaldırıldı. Açık tema ertelendi.
 - Roller kurucu, yönetici ve üyedir; her işlem sunucuda denetlenir. Kurucu ayrılmadan önce kuruculuğu devreder veya grubu siler. Hesabını silerse grup sırasıyla devir önerilen kişiye, en eski yöneticiye, en eski üyeye geçer; kimse yoksa kapanır.
 - Sıralama bugün, son 7 gün ve son 30 gündür; gün Türkiye saatiyle 06.00’da başlar, 05.59’da biter. Bu, kişisel istatistikler dahil bütün uygulamada aynıdır. Yalnız kronometreyle kaydedilen süre, gruba katılınan günden itibaren sayılır.
 - Haftalık hedef ve ona bağlı başarımlar Berat’ın kararıyla şimdilik kaldırıldı. Aşırı çalışmayı veya uykusuzluğu özendiren ödül eklenmez.
