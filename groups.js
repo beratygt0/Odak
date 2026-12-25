@@ -4,8 +4,7 @@ Object.assign(paths,{
  copy:'M8 8h12v12H8zM4 16V4h12',share:'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',medal:'M8 4h8v5a4 4 0 0 1-8 0zM8 5H4v1a4 4 0 0 0 4 4M16 5h4v1a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4v3h-4z',ban:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M6 6l12 12',crown:'M4 18h16M4 15l-1-8 5 4 4-6 4 6 5-4-1 8z',
  globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18'})
 const groupMaxSession=12*3600000
-const groupPeriods=['day','week','month']
-const emptyGroups=()=>({view:'home',list:'home',id:'',home:null,homeAt:0,discover:null,query:'',detail:null,period:'day',limit:50,error:'',offline:false,descOpen:false,code:'',order:'',opening:'',says:new Map(),rises:new Map(),event:null})
+const emptyGroups=()=>({view:'home',list:'home',id:'',home:null,homeAt:0,discover:null,query:'',detail:null,limit:50,error:'',offline:false,descOpen:false,code:'',order:'',opening:'',says:new Map(),rises:new Map(),event:null})
 const groupState={...emptyGroups(),seq:0}
 const monoNow=()=>performance.now()
 async function groupsApi(payload){
@@ -39,9 +38,9 @@ const groupsFull=()=>(groupState.home?.groups.length||0)>=3
 // The running session on top of the credited totals. Only its part after six in the morning counts for today.
 const liveMs=member=>member.live?member.live.elapsed+(member.status==='studying'?monoNow()-member.live.seen:0):0
 const sinceDayStart=()=>Date.now()-new Date(now()+'T06:00')
-const liveIn=(member,period)=>period==='day'?Math.min(liveMs(member),sinceDayStart()):liveMs(member)
-const memberMs=(member,period=groupState.period)=>member.totals[groupPeriods.indexOf(period)]+liveIn(member,period)
-const memberClock=member=>member.status==='studying'?digital(memberMs(member)):memberMs(member)?duration(memberMs(member)):'–'
+const liveToday=member=>Math.min(liveMs(member),sinceDayStart())
+const memberMs=member=>member.totals[0]+liveToday(member)
+const memberClock=member=>digital(memberMs(member))
 
 /* Pages */
 function renderGroupsPage(){
@@ -64,13 +63,13 @@ const coverLive=group=>group.studyingCount?group.liveMs+group.studyingCount*(Dat
 function groupHomeView(){
  if(!groupState.home)return groupWait(2)
  const {groups,pending}=groupState.home,code=btn('groups-code',ic('invite')+'Davet kodun mu var?','text')
- if(!groups.length&&!pending.length)return '<section class="group-welcome"><div class="group-crew">'+companion(1*hourMs)+companion(10*hourMs,'studying')+companion(4*hourMs,'break')+'</div><h2>Birlikte çalışın</h2><p>Arkadaşlarınla bir grup kur ya da Keşfet’ten bir gruba katıl. Çalışmaya başlayınca kimin çalıştığını burada canlı görürsün.</p><div class="pair">'+
+ if(!groups.length&&!pending.length)return '<section class="group-welcome"><div class="group-crew">'+companion(2*hourMs,'still')+companion(8*hourMs,'studying')+companion(5*hourMs,'still')+'</div><h2>Birlikte çalışın</h2><p>Arkadaşlarınla bir grup kur ya da Keşfet’ten bir gruba katıl. Çalışmaya başlayınca kimin çalıştığını burada canlı görürsün.</p><div class="pair">'+
   btn('groups-create','Grup kur','primary')+btn('groups-view:discover','Grupları keşfet')+'</div>'+code+'</section>'
  const away=Date.now()-groupState.homeAt
  const card=(group,crew,note,days)=>'<button type="button" class="group-card" data-act="groups-open:'+esc(group.id)+'"><span class="group-crew">'+crew+'</span><span class="group-card-text"><b>'+esc(group.name)+(group.requests?'<i class="group-badge" aria-label="'+group.requests+' başvuru">'+group.requests+'</i>':'')+'</b><span class="group-people">'+note+'</span></span>'+groupTotal(sum(days))+'</button>'
  const cards=[...groups.map(group=>{
   // Whoever studies now is on the card. If nobody does, the own companion waits there.
-  const crew=(group.studying||[]).slice(0,5).map(([,ms])=>companion(ms+away,'studying')).join('')||companion(ownDayMs(),active()?'break':'idle')
+  const crew=(group.studying||[]).slice(0,5).map(([,ms])=>companion(ms+away,'studying')).join('')||companion(ownDayMs())
   return card(group,crew,groupPeople(group.studyingCount,group.memberCount),[...group.days.slice(0,6),group.days[6]+coverLive(group)])
  }),...pending.map(group=>card(group,companion(),'Onay bekleniyor',group.days))]
  return '<div class="group-cards" data-n="'+cards.length+'">'+cards.join('')+'</div><div class="group-foot">'+(groupsFull()?'<p class="group-hint">En fazla üç gruba katılabilirsin.</p>':code)+'</div>'
@@ -111,8 +110,8 @@ function groupRoomView(){
  const notes=!detail?'':(detail.transfer?.mine?'<section class="group-offer"><p>Kurucu, grubu sana devretmek istiyor.</p>'+btn('groups-transfer-accept','Kabul et','primary')+'</section>':'')+groupNews(detail)
  const about=visitor&&group.description.trim()?'<button type="button" class="group-desc '+(groupState.descOpen?'open':'')+'" data-act="groups-desc" aria-expanded="'+groupState.descOpen+'">'+esc(group.description.trim())+'</button>':''
  return '<div class="group-room"><div class="group-top">'+icon('groups-back','back','Gruplara dön')+'<div class="group-name"><h1>'+esc(group?.name)+'</h1><p class="group-people">'+(group?groupPeople(detail?.studyingCount,group.memberCount):'')+'</p></div><div class="left">'+tools+'</div></div>'+
-  '<div class="group-bar"><div class="group-periods">'+[['day','Bugün'],['week','7 gün'],['month','30 gün']].map(([key,label])=>'<button type="button" data-act="groups-period:'+key+'" aria-pressed="'+(groupState.period===key)+'" class="'+(groupState.period===key?'chosen':'')+'">'+label+'</button>').join('')+'</div>'+(detail&&!visitor&&detail.total>1&&!openRound(detail)?btn('groups-round-new',ic('clock')+'Ortak tur','text'):'')+'</div>'+
-  '<div class="group-notes">'+notes+about+'</div>'+(detail?groupRound(detail)+groupCrew(detail):groupWait(6,'crew'))+
+  (detail?groupRound(detail):'')+
+  '<div class="group-notes">'+notes+about+'</div>'+(detail?groupCrew(detail):groupWait(6,'crew'))+
   '<div class="group-now"><div class="group-pulse" role="status">'+groupPulse()+'</div><div class="group-dock">'+(visitor?groupDoor(detail)+(active()?groupTimer():''):groupTimer())+'</div></div></div>'
 }
 const groupTimer=()=>(active()?'<div class="digits group-clock">'+digital(timerTotal())+'</div>':'')+'<div class="pair">'+btn('start',ic(db.timer.start?'pause':'play')+(db.timer.start?'Duraklat':active()?'Devam et':'Çalışmaya başla'),'primary')+(active()?btn('finish',ic('stop')+'Bitir'):'')+'</div>'
@@ -120,12 +119,15 @@ const groupTimer=()=>(active()?'<div class="digits group-clock">'+digital(timerT
 const roundLeft=round=>round.left-(monoNow()-round.seen)
 const inRound=(round,memberId)=>!!round&&round.members.includes(memberId)
 const openRound=detail=>detail?.round&&roundLeft(detail.round)>0?detail.round:null
+const roundRuns=round=>!!round&&!round.waiting
+// A shared round waits until the one who opened it starts it; the others join meanwhile.
 function groupRound(detail){
  const round=openRound(detail),me=detail.me.memberId
- if(!round)return ''
- const inside=inRound(round,me),names=round.members.filter(id=>id!==me).map(id=>detail.members.find(row=>row.memberId===id&&!row.blocked)?.nickname).filter(Boolean)
+ if(!round)return me&&detail.total>1?'<div class="group-bar">'+btn('groups-round-new',ic('clock')+'Ortak tur','soft')+'</div>':''
+ const inside=inRound(round,me),minutes=round.ms/60000,names=round.members.filter(id=>id!==me).map(id=>detail.members.find(row=>row.memberId===id&&!row.blocked)?.nickname).filter(Boolean)
  const who=[...(inside?['Sen']:[]),...names],list=who.slice(0,3).join(', ')+(who.length>3?' ve '+(who.length-3)+' kişi':'')
- return '<div class="group-round on"><span class="grow"><b>'+round.ms/60000+' dakikalık ortak tur</b><small>'+esc(list)+'</small></span><span class="group-round-left">'+roundClock(round)+'</span>'+(me?inside?btn('groups-round:0','Ayrıl','text'):btn('groups-round:'+round.ms/60000,'Katıl','primary'):'')+'</div>'
+ return '<div class="group-bar"><div class="group-round"><span class="grow"><b>'+minutes+' dakikalık ortak tur</b><small>'+esc(list)+'</small></span>'+(round.waiting?'':'<span class="group-round-left">'+roundClock(round)+'</span>')+
+  (me?(inside?btn('groups-round:0','Ayrıl','text'):btn('groups-round:'+minutes,'Katıl','primary'))+(round.waiting&&round.by===me?btn('groups-round:'+minutes+':start','Başlat','primary'):''):'')+'</div></div>'
 }
 const roundClock=round=>{const s=Math.max(0,Math.ceil(roundLeft(round)/1000));return pad(Math.floor(s/60))+':'+pad(s%60)}
 /* What just happened, with an answer to it, shows for a moment above the timer. */
@@ -145,15 +147,16 @@ function groupNews({announcements:list}){
  return list.length?'<button type="button" class="group-news" data-act="groups-news">'+ic('horn')+'<span class="grow"><p>'+esc(list[0].body)+'</p><small>'+groupAgo(list[0].created)+(list.length>1?' · '+list.length+' duyuru':'')+'</small></span></button>':''
 }
 // Whoever studies now stands in front, the own companion first; the others follow by their time.
-const groupOrder=detail=>[...detail.members].sort((a,b)=>(a.blocked?1:0)-(b.blocked?1:0)||(b.live?1:0)-(a.live?1:0)||(a.live?(b.memberId===detail.me.memberId?1:0)-(a.memberId===detail.me.memberId?1:0):0)||(a.blocked?0:memberMs(b)-memberMs(a))||a.memberId.localeCompare(b.memberId))
+const groupOrder=detail=>{
+ const place=member=>member.blocked?3:member.status!=='studying'?2:member.memberId===detail.me.memberId?0:1
+ return [...detail.members].sort((a,b)=>place(a)-place(b)||(a.blocked?0:memberMs(b)-memberMs(a))||a.memberId.localeCompare(b.memberId))
+}
 const orderKey=members=>members.map(member=>member.memberId).join()
 // Up to three stand in one row, four in two pairs, then three and from eight on four.
 const crewColumns=n=>n<4?n:n===4?2:n<8?3:4
 function groupCrew(detail){
- // With every member at hand, switching the period needs no request.
  const complete=detail.members.length>=detail.total
  groupState.order=''
- if(!complete&&detail.period!==groupState.period)return groupWait(6,'crew')
  const members=groupOrder(detail),round=openRound(detail)
  groupState.order=orderKey(members)
  const invite=isStaff()&&detail.total===1,cells=members.length+(invite?1:0)
@@ -161,13 +164,13 @@ function groupCrew(detail){
   const {memberId}=member
   if(member.blocked)return '<li><button type="button" class="group-member off" '+(member.blockedByMe?'data-act="groups-unblock:'+esc(memberId)+'"':'disabled')+'>'+companion()+'<b>Engellenen üye</b>'+(member.blockedByMe?'<small>Engeli kaldır</small>':'')+'</button></li>'
   const self=memberId===detail.me.memberId,said=groupState.says.get(memberId),say=said&&Date.now()-said.at<sayMs?said:null,risen=groupState.rises.get(memberId)
-  const note=say?say.text:member.status==='break'?'Mola':''
-  return '<li><button type="button" class="group-member '+member.status+(self?' self':'')+'" data-act="groups-member:'+esc(memberId)+'">'+companion(memberMs(member,'day'),member.status,{round:member.status==='studying'&&inRound(round,memberId),risen:risen&&Date.now()-risen<riseMs?risen:0})+
+  const note=say?say.text:''
+  return '<li><button type="button" class="group-member '+member.status+(self?' self':'')+'" data-act="groups-member:'+esc(memberId)+'">'+companion(memberMs(member),member.status,{round:member.status==='studying'&&roundRuns(round)&&inRound(round,memberId),risen:risen&&Date.now()-risen<riseMs?risen:0})+
    '<b>'+(self?'Sen':esc(member.nickname))+'</b><span class="group-time" data-member="'+esc(memberId)+'">'+memberClock(member)+'</span>'+(note?'<small'+(say?' class="said"':'')+'>'+esc(note)+'</small>':'')+'</button></li>'
  }).join('')+(invite?'<li><button type="button" class="group-member group-seat" data-act="groups-invite"><span class="mate">'+ic('plus')+'</span><b>Davet et</b></button></li>':'')+'</ol>'+
   (complete||groupState.limit>=500?'':'<div class="group-more">'+btn('groups-members-more','Daha fazla göster')+'</div>')
 }
-const roundShare=round=>round?(1-roundLeft(round)/round.ms).toFixed(4):0
+const roundShare=round=>roundRuns(round)?(1-roundLeft(round)/round.ms).toFixed(4):0
 function groupAgo(created){
  const hours=Math.floor((Date.now()/1000-created)/3600)
  return hours<1?'Az önce':hours<24?hours+' saat önce':hours<48?'Dün':fmt(day(new Date(created*1000)))
@@ -226,18 +229,30 @@ function groupForm(run,fallback){
 }
 const groupError='<p id="error" class="red" role="alert" hidden></p>'
 const nicknameField=(value=groupStore('groupName',''))=>'<label>Bu gruptaki takma adın<input name="nickname" maxlength="24" required autocomplete="off" value="'+esc(value)+'"></label>'
-const groupShareNote=access=>'<p class="group-hint">'+(access==='private'?'Takma adını ve çalışma sürelerini gruptaki herkes görür.':access?'Takma adını ve çalışma sürelerini Odak’taki herkes görebilir.':'Grubun içini gören herkes takma adını ve çalışma sürelerini de görür.')+'</p>'
+const groupShareNote=access=>'<p class="group-hint">'+(access==='private'?'Takma adını, çalışma saatlerini ve sürelerini gruptaki herkes görür.':access?'Takma adını, çalışma saatlerini ve sürelerini Odak’taki herkes görebilir.':'Grubun içini gören herkes takma adını, çalışma saatlerini ve sürelerini de görür.')+'</p>'
+// Three choices side by side; the line below explains the one that is chosen.
 function accessPicker(selected='open'){
- return '<fieldset class="group-options"><legend>Kimler katılabilir?</legend>'+Object.entries(groupAccess).map(([value,[label,text,key]])=>'<label><input type="radio" name="access" value="'+value+'" '+(value===selected?'checked':'')+'>'+ic(key)+'<span><b>'+label+'</b><small>'+text+'</small></span></label>').join('')+'</fieldset>'
+ return '<fieldset class="group-access"><legend>Kimler katılabilir?</legend>'+Object.entries(groupAccess).map(([value,[label,,key]])=>'<label><input type="radio" name="access" value="'+value+'" '+(value===selected?'checked':'')+'>'+ic(key)+'<b>'+label+'</b></label>').join('')+'<p class="group-hint">'+groupAccess[selected][1]+'</p></fieldset>'
+}
+// The card on top is the one others will see in Keşfet; it follows the typing.
+const groupPreview=({name='',description='',access='open'}={})=>companion(lastStep*hourMs,'still')+'<span class="group-card-text"><b>'+(esc(name.trim())||'Grubunun adı')+'</b>'+(description.trim()?'<span class="group-line">'+esc(description.trim())+'</span>':'')+'<small>'+groupAccess[access][0]+'</small></span>'
+function bindGroupPreview(){
+ const form=dlg.querySelector('form')
+ form.oninput=()=>{
+  const fields=Object.fromEntries(new FormData(form))
+  form.querySelector('.group-card').innerHTML=groupPreview(fields)
+  form.querySelector('.group-access .group-hint').textContent=groupAccess[fields.access][1]
+ }
 }
 function groupsCreateForm(group=null){
- return '<form>'+'<label>Grup adı<input name="name" maxlength="40" required autocomplete="off" value="'+esc(group?.name)+'"></label>'+(group?'':nicknameField())+accessPicker(group?.access)+
-  '<label>Açıklama (isteğe bağlı)<textarea name="description" rows="3" maxlength="8000">'+esc(group?.description)+'</textarea></label>'+(group?'':groupShareNote())+groupError+'<button class="primary">'+(group?'Kaydet':'Grubu oluştur')+'</button></form>'
+ return '<form><div class="group-ranks"><div class="group-card first">'+groupPreview(group||{})+'</div></div><label>Grup adı<input name="name" maxlength="40" required autocomplete="off" value="'+esc(group?.name)+'"></label><label>Açıklama (isteğe bağlı)<textarea name="description" rows="2" maxlength="8000">'+esc(group?.description)+'</textarea></label>'+
+  accessPicker(group?.access)+(group?'':nicknameField()+groupShareNote())+groupError+'<button class="primary">'+(group?'Kaydet':'Grubu oluştur')+'</button></form>'
 }
 // The id is chosen here, so sending the form twice cannot create two groups.
 function openGroupCreate(){
  const groupId=id()
  groupSheet('Yeni grup',groupsCreateForm())
+ bindGroupPreview()
  groupForm(async f=>{
   await groupsApi({action:'create',groupId,name:f.name,description:f.description,nickname:f.nickname,access:f.access})
   await enterGroup(groupId,f.nickname)
@@ -316,11 +331,13 @@ function openGroupNews(back='',editing=null){
   (announcements.map(item=>'<article class="group-post"><p>'+esc(item.body)+'</p><div class="row"><small>'+groupAgo(item.created)+'</small><div class="left">'+(isStaff()?icon('groups-news-edit:'+item.id,'edit','Düzenle')+icon('groups-news-delete:'+item.id,'trash','Sil'):icon('groups-report:announcement:'+item.id,'flag','Duyuruyu bildir'))+'</div></div></article>').join('')||empty('Duyuru yok.')),back)
  if(isStaff())groupForm(async(f,open)=>{await groupsApi({action:'announceSet',groupId:groupState.id,id:editing?.id,body:f.body});await refreshGroups();if(open())openGroupNews(back)},'Duyuru kaydedilemedi.')
 }
+// One study day from six to six. Every session is a block at its own time.
+const groupDayLine=spans=>'<div class="group-day"><div>'+spans.filter(([a,b])=>b>a).map(([a,b])=>'<i style="left:'+(a/14.4).toFixed(2)+'%;width:'+((b-a)/14.4).toFixed(2)+'%"></i>').join('')+'</div>'+['06','12','18','00','06'].map(hour=>'<small>'+hour+'</small>').join('')+'</div>'
 async function openGroupMember(memberId){
  const member=groupState.detail.members.find(row=>row.memberId===memberId)
  if(!member)return
  const {me}=groupState.detail,self=memberId===me.memberId
- const head='<div class="group-person">'+companion(memberMs(member,'day'),member.status)+'<b>'+esc(member.nickname)+'</b>'+(member.role==='member'?'':'<small>'+roleName(member.role)+'</small>')+'</div>'
+ const head='<div class="group-person">'+companion(memberMs(member),member.status)+'<b>'+esc(member.nickname)+'</b>'+(member.role==='member'?'':'<small>'+roleName(member.role)+'</small>')+'</div>'
  const show=html=>groupSheet('',head+html,'',member.nickname)
  show(groupWait(3,'rows'))
  const open=sheetWatch()
@@ -328,17 +345,16 @@ async function openGroupMember(memberId){
  try{profile=await groupsApi({action:'memberProfile',groupId:groupState.id,memberId})}
  catch(err){if(open())show('<p>'+esc(groupFail(err,'Üye bilgileri açılamadı.'))+'</p>');return}
  if(!open())return
- // The sheet shows the same totals as the ranking, including the running session.
- const {last7}=profile,[today,week,month]=profile.totals.map((ms,i)=>ms+liveIn(member,groupPeriods[i])),live=liveMs(member)
- last7.at(-1).ms+=liveIn(member,'day')
+ // The own day at a glance: the same total as in the room, when it was and with what.
+ const live=liveToday(member),spans=[...profile.spans],minute=Math.floor(sinceDayStart()/60000)
+ if(member.status==='studying')spans.push([Math.max(0,minute-Math.floor(live/60000)),minute])
  if(live)profile.subjects[member.live.lesson]=(profile.subjects[member.live.lesson]||0)+live
- const high=Math.max(1,...last7.map(row=>row.ms)),lessons=Object.entries(profile.subjects).filter(([key,ms])=>ms>0&&subjects[key]).sort((a,b)=>b[1]-a[1]),all=sum(lessons.map(row=>row[1]))
+ const lessons=Object.entries(profile.subjects).filter(([key,ms])=>ms>0&&subjects[key]).sort((a,b)=>b[1]-a[1])
  const manage=(me.role==='founder'&&member.role!=='founder'?settingsRow('groups-role:'+memberId+':'+(member.role==='admin'?'member':'admin'),'medal',member.role==='admin'?'Yöneticilikten al':'Yönetici yap')+settingsRow('groups-transfer:'+memberId,'crown','Kuruculuğu devret'):'')+
   (isStaff()&&(me.role==='founder'||member.role==='member')?settingsRow('groups-kick:'+memberId,'door','Gruptan çıkar','','red'):'')
  const cheer=!self&&me.memberId&&member.live?'<div class="group-cheers">'+cheers.map((text,i)=>btn('groups-cheer:'+memberId+':'+i,text)).join('')+'</div>':''
- show(cheer+'<div class="group-stats"><div><b>'+duration(today)+'</b><small>Bugün</small></div><div><b>'+duration(week)+'</b><small>Son 7 gün</small></div><div><b>'+duration(month)+'</b><small>Son 30 gün</small></div></div>'+
-  '<div class="group-days">'+last7.map(row=>'<div title="'+esc(fmt(row.day)+' · '+duration(row.ms))+'"><span>'+(row.ms?(row.ms/3600000).toLocaleString('tr-TR',{maximumFractionDigits:1}):'')+'</span><i style="--r:'+(row.ms/high).toFixed(3)+'"></i><small>'+esc(fmt(row.day,{weekday:'short'}))+'</small></div>').join('')+'</div>'+
-  (lessons.length?'<h3 class="group-sub">Son 30 günün dersleri</h3><div class="group-split">'+lessons.map(([key,ms])=>'<i style="--c:'+colors[key]+';flex:'+ms+'"></i>').join('')+'</div>'+lessons.map(([key,ms])=>'<div class="row group-lesson"><span>'+dot(key)+esc(subjects[key])+'</span><span>'+duration(ms)+' · %'+Math.round(ms*100/all)+'</span></div>').join(''):'')+
+ show('<div class="group-today">'+digital(profile.ms+live)+'</div>'+cheer+groupDayLine(spans)+
+  lessons.map(([key,ms])=>'<div class="row group-lesson"><span>'+dot(key)+esc(subjects[key])+'</span><span>'+duration(ms)+'</span></div>').join('')+
   (self?'':'<div class="group-setting-end">'+groupError+manage+settingsRow('groups-report:member:'+memberId,'flag','Bildir')+(me.memberId?settingsRow('groups-block:'+memberId,'ban','Engelle'):'')+'</div>'))
 }
 function groupConfirm(heading,text,label,run,fallback){
@@ -380,7 +396,7 @@ async function refreshGroups(more=false,quiet=false){
  if(groupState.offline)return render()
  try{
   if(view==='detail'){
-   const detail=await groupsApi({action:'get',groupId:groupState.id,period:groupState.period,limit:groupState.limit})
+   const detail=await groupsApi({action:'get',groupId:groupState.id,limit:groupState.limit})
    if(seq!==groupState.seq)return
    acceptDetail(detail)
   }else{
@@ -406,7 +422,7 @@ function openGroup(groupId){
  if(history.state?.group!==groupId)history.pushState({group:groupId},'')
  return showGroup(groupId)
 }
-const roomOf=groupId=>({view:'detail',id:groupId,detail:null,period:'day',limit:50,error:'',descOpen:false})
+const roomOf=groupId=>({view:'detail',id:groupId,detail:null,limit:50,error:'',descOpen:false})
 const toTop=()=>{main.scrollTop=0;window.scrollTo(0,0)}
 function showGroup(groupId){
  Object.assign(groupState,roomOf(groupId))
@@ -560,7 +576,10 @@ function applyPresence({member:memberId,status,elapsed,lesson,totals,who},own=fa
 function applyRound({round}){
  const {detail}=groupState
  if(!detail)return
+ const waited=openRound(detail)?.waiting
  detail.round=round&&{...round,seen:monoNow()}
+ // Whoever joined agreed to this start; the others only see it.
+ if(waited&&roundRuns(round)&&inRound(round,detail.me.memberId)){groupEvent('Ortak tur başladı');if(!db.timer.start)act('start')}
  drawRoom()
 }
 // Hours that are completed and rounds that end are noticed here, without a request.
@@ -568,7 +587,7 @@ function watchRoom(detail){
  const me=detail.me.memberId
  for(const member of detail.members){
   if(member.blocked)continue
-  const level=stepOf(memberMs(member,'day')),before=member.level
+  const level=stepOf(memberMs(member)),before=member.level
   member.level=level
   if(before===undefined||level<=before||member.status!=='studying')continue
   groupState.rises.set(member.memberId,Date.now())
@@ -580,8 +599,8 @@ function watchRoom(detail){
  if(round&&roundLeft(round)<=0){
   detail.round=null
   const stayed=detail.members.filter(member=>member.status==='studying'&&inRound(round,member.memberId))
-  for(const {memberId} of stayed)groupState.rises.set(memberId,Date.now())
-  if(stayed.length)groupEvent(round.ms/60000+' dakikalık turu '+(stayed.length>1?stayed.length+' kişi birlikte tamamladınız.':stayed[0].memberId===me?'tamamladın.':stayed[0].nickname+' tamamladı.'))
+  if(roundRuns(round))for(const {memberId} of stayed)groupState.rises.set(memberId,Date.now())
+  if(roundRuns(round)&&stayed.length)groupEvent(round.ms/60000+' dakikalık turu '+(stayed.length>1?stayed.length+' kişi birlikte tamamladınız.':stayed[0].memberId===me?'tamamladın.':stayed[0].nickname+' tamamladı.'))
   drawRoom()
  }
 }
@@ -658,7 +677,7 @@ function tickGroupRoom(){
  if(clock)clock.textContent=digital(timerTotal())
  watchRoom(detail)
  const round=openRound(detail)
- if(round){main.querySelector('.group-crew-list')?.style?.setProperty('--round',roundShare(round));const left=main.querySelector('.group-round-left');if(left)left.textContent=roundClock(round)}
+ if(roundRuns(round)){main.querySelector('.group-crew-list')?.style?.setProperty('--round',roundShare(round));const left=main.querySelector('.group-round-left');if(left)left.textContent=roundClock(round)}
  // The line is replaced only when it changed and nobody is touching the screen.
  const pulse=main.querySelector('.group-pulse'),line=groupPulse()
  if(pulse&&groupState.pulse!==line&&Date.now()-groupLive.pressedAt>800){groupState.pulse=line;pulse.innerHTML=line}
@@ -708,22 +727,22 @@ async function groupAction(payload,after,fallback){
  catch(err){showGroupError(err,fallback)}
 }
 // The own tap shows at once; the room confirms it to everybody.
-async function joinRound(minutes){
+async function joinRound(minutes,start=false){
  const groupId=groupState.id
  if(groupState.roundBusy)return
  groupState.roundBusy=true
  try{
-  const {round}=await groupsApi({action:'round',groupId,minutes})
+  const {round}=await groupsApi({action:'round',groupId,minutes,start})
   if(groupState.detail&&groupState.id===groupId)groupState.detail.round=round&&{...round,seen:monoNow()}
   groupState.event=null
   if(dlg.open)dlg.close()
-  if(minutes&&!db.timer.start)act('start')
+  if(minutes&&roundRuns(round)&&!db.timer.start)act('start')
   if(page==='gruplar')render()
  }catch(err){showGroupError(err,'Ortak tura ulaşılamadı. Yeniden dene.')}
  finally{groupState.roundBusy=false}
 }
 function openGroupRound(){
- groupSheet('Ortak tur','<p class="group-hint">Birlikte başlayın, birlikte bitirin.</p><div class="group-lengths">'+[25,50,75].map(n=>btn('groups-round:'+n,'<b>'+n+'</b> dakika')).join('')+'</div>'+groupError)
+ groupSheet('Ortak tur','<p class="group-hint">Süreyi seç, arkadaşların katılsın, hazır olunca başlat.</p><div class="group-lengths">'+[25,50,75].map(n=>btn('groups-round:'+n,'<b>'+n+'</b> dakika')).join('')+'</div>'+groupError)
 }
 async function groupsAct(a,k,j){
  const detail=groupState.detail,name=detail?.members.find(row=>row.memberId===k)?.nickname||'Bu üye'
@@ -741,13 +760,12 @@ async function groupsAct(a,k,j){
   case'groups-join':return openGroupJoin(detail.group)
   case'groups-locked':{const group=groupState.discover?.groups.find(row=>row.id===k);return group&&openGroupJoin(group)}
   case'groups-cheer':return groupAction({action:'cheer',memberId:k,kind:+j},open=>{groupState.event=null;if(open())dlg.close()},'Gönderilemedi. Biraz sonra yeniden dene.')
-  case'groups-round':return joinRound(+k)
+  case'groups-round':return joinRound(+k,j==='start')
   case'groups-round-new':return openGroupRound()
   case'groups-mate':return openCompanion(k)
   case'groups-more':return refreshGroups(true)
   case'groups-search-clear':groupState.query='';groupState.discover=null;render();return refreshGroups()
   case'groups-members-more':groupState.limit+=50;return refreshGroups()
-  case'groups-period':groupState.period=k;render();return detail.members.length<detail.total?refreshGroups():undefined
   case'groups-desc':groupState.descOpen=!groupState.descOpen;return render()
   case'groups-member':return openGroupMember(k)
   case'groups-settings':return openGroupSettings()
@@ -758,6 +776,7 @@ async function groupsAct(a,k,j){
   case'groups-report':return openGroupReport(k,j)
   case'groups-info':
    groupSheet('Grup bilgileri',groupsCreateForm(detail.group),'groups-settings')
+   bindGroupPreview()
    return groupForm(async f=>{
     await groupsApi({action:'updateGroup',groupId:groupState.id,name:f.name,description:f.description,access:f.access})
     dlg.close();toast('Grup bilgileri kaydedildi');groupState.home=null;await refreshGroups()

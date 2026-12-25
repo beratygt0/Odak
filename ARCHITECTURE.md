@@ -48,7 +48,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `icon.svg`, `mars.svg`, `neptune.svg`, `favicon.svg`, `night.svg` | Yerel marka ve sahne varlıkları |
 | `_worker.js`, `_headers`, `_routes.json` | Sağlık, bulut ve WebSocket API'leri, Firebase giriş yardımcıları, HTTP başlıkları ve Worker yönlendirme kapsamı |
 | `realtime/worker.mjs`, `realtime/wrangler.jsonc` | Özel revizyon bildirimi Worker'ı, SyncRoom Durable Object ve bağımsız Wrangler yapılandırması |
-| `galaxy.js` | Gruplar’ın gecesi ve üyeleri temsil eden yoldaşlar (düz SVG) |
+| `galaxy.js` | Gruplar’ın manzarası ve üyeleri temsil eden yoldaşlar (düz SVG) |
 | `groups.js` | Gruplar ekranları, kronometre olaylarının gruplara iletilmesi, canlı oda bağlantısı |
 | `groups/worker.mjs`, `groups/wrangler.jsonc` | Grup odası (`GroupRoom` Durable Object): canlı durum, hazır sıralama ve açık ekranlara bildirim. Önizleme Worker’ı `odak-groups-preview`; üretim binding’i yok |
 | `odak.test.mjs`, `package.json` | Node 24 testleri, geçici SQLite, sentetik JWT, istemci/pwa maketleri |

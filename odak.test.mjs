@@ -2748,7 +2748,8 @@ test('Gün Türkiye saatiyle 06.00’da değişir, dönemler kayar; katılmadan 
  const mine=await w.member(groupId,'ada')
  assert.deepEqual(mine.totals,[hour,2.5*hour,2.5*hour])
  const profile=await w.call('ada','memberProfile',{groupId,memberId:mine.memberId})
- assert.deepEqual([profile.totals,profile.last7.at(-1),profile.last7.at(-2),profile.last7.length,profile.subjects],[[hour,2.5*hour,2.5*hour],{day:'2026-12-28',ms:hour},{day:'2026-12-27',ms:1.5*hour},7,{4:hour,7:1.5*hour}])
+ // The summary of a member shows only the current study day, from its first minute on.
+ assert.deepEqual([profile.ms,profile.subjects,profile.spans],[hour,{7:hour},[[0,60]]])
  const later=await w.group('efe')
  await w.join(later,'ada')
  assert.deepEqual((await w.member(later,'ada')).totals,[hour,hour,hour])
@@ -2823,7 +2824,7 @@ test('Üye olmayan açık grubun içini görür, özel grubun yalnız kapağın�
  assert.deepEqual([seen.me,seen.members.length,ada.nickname,ada.totals],[{memberId:null,role:null,asked:false},1,'ada',[1000,1000,1000]])
  assert.deepEqual([seen.announcements,seen.requests,seen.transfer],[[],[],null])
  assert.equal((await w.call('cem','get',{groupId})).me.asked,true)
- assert.deepEqual((await w.call('efe','memberProfile',{groupId,memberId:ada.memberId})).totals,[1000,1000,1000])
+ assert.deepEqual((await w.call('efe','memberProfile',{groupId,memberId:ada.memberId})).ms,1000)
  assert.equal((await w.screen('efe',groupId)).status,101)
  assert.equal((await w.call('efe','report',{groupId,kind:'member',memberId:ada.memberId,reason:'x'})).http,200)
  const inside=(await w.call('ada','get',{groupId:secret})).me.memberId
@@ -3242,42 +3243,64 @@ test('Grup ekranları küçük ekranı ve azaltılmış hareketi destekler, yold
  // On a phone the document stands still, so the bottom bar cannot be dragged along.
  assert.match(css,/\[data-page=gruplar\]:has\(#inside:not\(\[hidden\]\)\)\{position:fixed;inset:0;overflow:hidden/)
  assert.doesNotMatch(css+c.run('skyScene()'),/url\((?!#)|<img|NaN|undefined/)
- assert.deepEqual(JSON.parse(c.run('JSON.stringify([0,hourMs-1,hourMs,9.9*hourMs,10*hourMs,30*hourMs].map(stepOf))')),[0,0,1,9,10,10])
- const views=JSON.parse(c.run('JSON.stringify(Array.from({length:11},(_,step)=>drawMoon(step,false)))'))
- assert.equal(new Set(views).size,11)
+ assert.deepEqual(JSON.parse(c.run('JSON.stringify([0,hourMs-1,hourMs,7.9*hourMs,8*hourMs,30*hourMs].map(stepOf))')),[0,0,1,7,8,8])
+ const views=JSON.parse(c.run('JSON.stringify(Array.from({length:9},(_,step)=>drawMoon(step)))'))
+ assert.equal(new Set(views).size,9)
  assert.doesNotMatch(views.join(),/NaN|undefined/)
+ // Two pieces hold together at first; every hour brings one back until it is whole.
+ assert.deepEqual(views.map(view=>view.split('mate-bit').length-1),[4,3,2,1,0,0,0,0,0])
+ // A break looks the same as being away.
+ const look=status=>c.run(`companion(3*hourMs,'${status}')`).replace(/--t:[^"]*/,'')
+ assert.equal(look('break'),look('idle'));assert.notEqual(look('studying'),look('idle'))
+ assert.deepEqual(JSON.parse(c.run('JSON.stringify([5,6,12,18,23].map(hour=>dayPart(hour)))')),['night','morning','day','evening','night'])
  // The companion page needs no answer from the server and shows every hour.
  c.run("page='gruplar';groupState.view='mate'")
  assert.match(c.run('groupsPage()'),/groups-mate:moon.*<b>Ay<\/b>/s)
  c.run("openCompanion('moon')")
- assert.deepEqual([...c.run('dlg.innerHTML').matchAll(/<b>(\d+) saat<\/b>/g)].map(row=>+row[1]),[1,2,3,4,5,6,7,8,9,10])
+ assert.deepEqual([...c.run('dlg.innerHTML').matchAll(/<b>(\d+) saat<\/b>/g)].map(row=>+row[1]),[1,2,3,4,5,6,7,8])
  assert.equal(c.sent.length,0)
 })
 test('Üyeler sayılarına göre dizilir: dört kişi iki iki, sekizden sonra dört sütun',async t=>{
  const c=await client(t)
  assert.deepEqual(JSON.parse(c.run('JSON.stringify([1,2,3,4,5,6,7,8,9,40].map(crewColumns))')),[1,2,3,2,3,3,3,4,4,4])
 })
-test('Ortak tur odada yaşar: katılan aynı sona çalışır, son kişi ayrılınca kapanır',async t=>{
+test('Ortak tur odada yaşar: biri açar, diğerleri katılır, açan başlatır',async t=>{
  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-23T09:00:00Z')})
  const w=await groupWorld(t),groupId=await w.group('ada');await w.join(groupId,'efe')
  const {socket}=await w.screen('efe',groupId),ada=(await w.member(groupId,'ada')).memberId,efe=(await w.member(groupId,'efe')).memberId
- const round=(uid,minutes)=>w.call(uid,'round',{groupId,minutes})
+ const round=(uid,minutes,start)=>w.call(uid,'round',{groupId,minutes,start})
  assert.deepEqual([(await round('ada',10)).http,(await round('yabancı',25)).http],[400,403])
  assert.equal((await w.call('ada','get',{groupId})).round,null)
  w.log.length=0
- assert.deepEqual((await round('ada',50)).round.members,[ada])
+ assert.deepEqual((await round('ada',50)).round,{by:ada,ms:3000000,left:1800000,members:[ada],waiting:true})
  assert.equal(w.log.some(sql=>/^(INSERT|UPDATE|DELETE)/.test(sql)),false)
- const told=socket.sent.at(-1)
- assert.deepEqual([told.type,told.member,told.joined,told.round.by,told.round.ms],['round',ada,true,ada,3000000])
+ assert.deepEqual([socket.sent.at(-1).type,socket.sent.at(-1).round.by],['round',ada])
  t.mock.timers.tick(600000)
- // Another length does not open a second round; whoever comes later shares the end.
- const joined=(await round('efe',25)).round
- assert.deepEqual([joined.members,joined.ms,joined.left],[[ada,efe],3000000,2400000])
- assert.deepEqual((await w.call('efe','get',{groupId})).round,joined)
- assert.deepEqual((await round('ada',0)).round.members,[efe])
- assert.equal((await round('efe',0)).round,null)
- await round('ada',25);t.mock.timers.tick(25*60000)
+ // Another length opens no second round, and only the opener starts it.
+ assert.deepEqual((await round('efe',25,true)).round,{by:ada,ms:3000000,left:1200000,members:[ada,efe],waiting:true})
+ const started=(await round('ada',50,true)).round
+ assert.deepEqual([started.waiting,started.left,started.members.length,started.by],[undefined,3000000,2,ada])
+ assert.deepEqual((await w.call('efe','get',{groupId})).round,started)
+ t.mock.timers.tick(50*60000)
  assert.equal((await w.call('ada','get',{groupId})).round,null)
+ // The opener leaves: the next member can start. The last one closes it.
+ await round('ada',25);await round('efe',25)
+ assert.equal((await round('ada',0)).round.by,efe)
+ assert.equal((await round('efe',25,true)).round.waiting,undefined)
+ assert.equal((await round('efe',0)).round,null)
+ // A round that nobody starts goes away after half an hour.
+ await round('ada',25);t.mock.timers.tick(30*60000)
+ assert.equal((await w.call('ada','get',{groupId})).round,null)
+})
+test('Ortak tur başlayınca katılanın kronometresi başlar, katılmayanınki başlamaz',async t=>{
+ const c=await groupClient(t)
+ c.run("groupsPresenceChanged=()=>{};page='gruplar';Object.assign(groupState,{view:'detail',id:'g',detail:{me:{memberId:'ben',role:'member'},members:[],total:2}})")
+ const round=(members,waiting)=>c.run('applyRound({round:'+JSON.stringify({by:'ece',ms:1500000,left:1500000,members,...(waiting?{waiting}:{})})+'})')
+ round(['ece'],true);round(['ece']);assert.equal(c.run('db.timer.start'),0)
+ round(['ece','ben'],true);assert.equal(c.run('db.timer.start'),0)
+ round(['ece','ben']);assert.ok(c.run('db.timer.start')>0)
+ // The confirmation of the same start changes nothing.
+ round(['ece','ben']);assert.ok(c.run('db.timer.start')>0)
 })
 test('Grup ekranı dolan saati ve biten turu istek göndermeden söyler',async t=>{
  const c=await groupClient(t)

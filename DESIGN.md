@@ -45,9 +45,9 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 
 ## Gruplar
 
-- Üst çubuk gizlenir; arka plan düz koyu bir gece ve birkaç yıldızdır. Fotoğraf, dönen sahne veya üretilmiş görsel yoktur. Telefonda belge sabittir, yalnız içerik kayar; alt çubuk yerinden oynamaz.
-- Yoldaş (`companion()`) düz SVG’dir: iki boyutlu, az tonlu, birkaç basit şekil. Üç boyutlu gölge, doku, fotoğraf, yüz ve eşya kullanılmaz. Aşamalar `drawMoon(step)` içindedir; yalnız çalışan üyede hareket eder. Aynı yoldaş kapakta, Keşfet’te, grupta ve üye özetinde kullanılır.
-- Kronometre grubun altında sabit durur. Olaylar üstündeki küçük balonda, gelen söz yoldaşın altında kısa süre görünür. Grup ekranında ad, süre ve mola dışında yazı yoktur.
+- Üst çubuk gizlenir; arka plan saate göre renklenen düz bir gökyüzü ve yavaşça akan üç tepe katmanıdır (`paintSky`, renkler `groups.css` içindeki `data-sky`). Fotoğraf veya üretilmiş görsel yoktur. Kartlar yarı saydam koyudur, böylece dört renkte de okunur. Telefonda belge sabittir, yalnız içerik kayar; alt çubuk yerinden oynamaz.
+- Yoldaş (`companion()`) düz SVG’dir: iki boyutlu, az tonlu, birkaç basit şekil. Üç boyutlu gölge, doku ve fotoğraf kullanılmaz; ay güneş gibi ışın saçmaz. Aşamalar `drawMoon(step)` içindedir; yalnız çalışan üyede hareket eder. Aynı yoldaş kapakta, Keşfet’te, grupta ve üye özetinde kullanılır.
+- Kronometre grubun altında sabit durur. Olaylar üstündeki küçük balonda, gelen söz yoldaşın altında kısa süre görünür. Grup ekranında ad ve süre dışında yazı yoktur.
 - Gruplarda iki vurgu vardır: sıcak sarı çalışanı, soğuk mavi ortak turu gösterir. Üyeye göre renk yoktur.
 - Ayrıntılar ve yönetim işlemleri aynı tür açılır pencerededir; ayrı yönetim ekranı yoktur.
 - Canlı değişiklik ekranı topluca yeniler; süren dokunuşu ve klavye odağını bozmaz.

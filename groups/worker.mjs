@@ -2,7 +2,7 @@
 // ranking that is ready to read. D1 stays the source; anything here can be rebuilt.
 import { DurableObject } from 'cloudflare:workers'
 const protocol='odak-groups-v1'
-const dayMs=86400000,maxOpenPerMember=8,maxRefreshedScreens=50
+const dayMs=86400000,maxOpenPerMember=8,maxRefreshedScreens=50,roundWaitMs=1800000
 const empty=(status=204)=>new Response(null,{status})
 const validId=id=>typeof id==='string'&&/^[0-9a-f-]{36}$/.test(id)
 export class GroupRoom extends DurableObject {
@@ -62,7 +62,7 @@ export class GroupRoom extends DurableObject {
     if(!hidden.includes(member)&&!hidden.includes(message.to))this.send(socket,{type:'cheer',from:member,to:message.to,kind:message.kind})
    }
   }
-  else if(path==='/round'){this.setRound(member,message.minutes);return Response.json({round:this.openRound()})}
+  else if(path==='/round'){this.setRound(member,message.minutes,message.start);return Response.json({round:this.openRound()})}
   else if(path==='/changed')this.changed(message.by)
   else if(path==='/reconnect')for(const id of message.members||[])this.closeSockets(id,4002,'reconnect')
   else if(path==='/close'){
@@ -99,18 +99,23 @@ export class GroupRoom extends DurableObject {
  // One shared round at a time. Clocks differ between devices, so screens hear how
  // much of it is left. It ends by itself or when the last one leaves.
  openRound(){
-  const left=this.round?this.round.at+this.round.ms-Date.now():0
-  return left>0?{by:this.round.by,ms:this.round.ms,left,members:this.round.members}:null
+  if(!this.round)return null
+  const {by,ms,members,at,opened}=this.round,left=(at?at+ms:opened+roundWaitMs)-Date.now()
+  return left>0?{by,ms,left,members,...(at?{}:{waiting:true})}:null
  }
- setRound(member,minutes){
+ // It waits for the others until the one who opened it starts it. If that member
+ // leaves, the next in line can start it.
+ setRound(member,minutes,start){
   const open=this.openRound(),members=open?.members.filter(id=>id!==member)||[]
   if(!open&&!minutes)return
   if(minutes)members.push(member)
-  this.round=!members.length?null:open?{...this.round,members}:{by:member,at:Date.now(),ms:minutes*60000,members}
+  const by=members.includes(open?.by)?open.by:members[0]
+  this.round=!members.length?null:open?{...this.round,by,members}:{by,at:0,opened:Date.now(),ms:minutes*60000,members}
+  if(start&&open?.waiting&&minutes&&by===member)this.round.at=Date.now()
   if(this.round)this.sql.exec('INSERT OR REPLACE INTO board(id,body) VALUES(2,?)',JSON.stringify(this.round))
   else this.sql.exec('DELETE FROM board WHERE id=2')
   this.version=crypto.randomUUID()
-  for(const socket of this.room.getWebSockets())this.send(socket,{type:'round',round:this.openRound(),member,joined:!!minutes})
+  for(const socket of this.room.getWebSockets())this.send(socket,{type:'round',round:this.openRound()})
  }
  forget(member){
   this.live.delete(member)

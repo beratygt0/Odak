@@ -863,11 +863,14 @@ const groupActions={
   if(!isId(body.groupId)||!isId(body.memberId))return json({},400)
   const target=await query(db,"SELECT m.account_id,m.joined FROM group_members m JOIN groups g ON g.id=m.group_id LEFT JOIN group_members v ON v.group_id=m.group_id AND v.account_id=? WHERE m.member_id=? AND m.group_id=? AND (v.member_id IS NOT NULL OR g.visibility<>'private') AND NOT EXISTS (SELECT 1 FROM group_blocks WHERE blocker_account_id=? AND blocked_account_id=m.account_id OR blocker_account_id=m.account_id AND blocked_account_id=?)",accountId,body.memberId,body.groupId,accountId,accountId).first()
   if(!target)return json({},403)
-  const starts=periodStarts(Date.now()),joined=studyDay(target.joined*1000)
-  const daily=(await query(db,'SELECT day,ms,subjects FROM social_daily WHERE account_id=? AND day>=?',target.account_id,starts[2]>joined?starts[2]:joined).all()).results
-  const total=start=>daily.reduce((sum,row)=>row.day>=start?sum+row.ms:sum,0),subjects={}
-  for(const row of daily)for(const [lesson,ms] of Object.entries(JSON.parse(row.subjects)))subjects[lesson]=(subjects[lesson]||0)+ms
-  return json({totals:starts.map(total),last7:Array.from({length:7},(_,i)=>addDays(starts[1],i)).map(day=>({day,ms:daily.find(row=>row.day===day)?.ms||0})),subjects})
+  // Only the current study day: its total, its lessons and when they were studied.
+  const today=studyDay(Date.now()),from=dayStart(today)
+  const [[daily],spans]=await readAll(db,[
+   query(db,'SELECT ms,subjects FROM social_daily WHERE account_id=? AND day=?',target.account_id,today),
+   query(db,'SELECT parts FROM social_spans WHERE account_id=? AND ended_at>? ORDER BY ended_at',target.account_id,from)
+  ])
+  const minute=at=>Math.min(1440,Math.max(0,Math.floor((at-from)/60000)))
+  return json({ms:daily?.ms||0,subjects:JSON.parse(daily?.subjects||'{}'),spans:spans.flatMap(row=>JSON.parse(row.parts)).filter(span=>span[2]!==0&&span[1]>from).map(([a,b])=>[minute(a),Math.max(minute(a)+1,minute(b))])})
  },
  kick:onMember('staff',async({env,db,groupId,me,target})=>{
   if(target.role==='founder'||me.role==='admin'&&target.role!=='member')return json({},403)
@@ -905,10 +908,10 @@ const groupActions={
   if(!isId(memberId)||memberId===me.member_id||![0,1,2,3].includes(kind))return json({},400)
   return await roomCall(env,groupId,'/cheer',{member:me.member_id,to:memberId,kind})?json({}):json({},429)
  }),
- // A shared round: whoever joins studies towards the same end. It lives in the room.
- round:inGroup('member',async({env,groupId,me,body:{minutes}})=>{
+ // A shared round: one opens it, the others join, the opener starts it. It lives in the room.
+ round:inGroup('member',async({env,groupId,me,body:{minutes,start}})=>{
   if(![0,25,50,75].includes(minutes))return json({},400)
-  const answer=await roomCall(env,groupId,'/round',{member:me.member_id,minutes})
+  const answer=await roomCall(env,groupId,'/round',{member:me.member_id,minutes,start:start===true})
   return answer?json({round:answer.round}):json({},503)
  }),
  announceSet:inGroup('staff',async context=>{
