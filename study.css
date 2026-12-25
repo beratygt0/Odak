@@ -190,6 +190,7 @@ dialog:has(.exam-entry){width:min(94%,560px);padding:0;overflow:hidden auto}
 .exam-parts .exam-new{border-style:dashed;color:var(--lav);gap:6px}.exam-new .ic{width:16px;height:16px}
 .exam-choice+.exam-parts{margin-top:14px}.exam-kit{margin-top:8px;gap:10px}.exam-kit small{margin:0;min-width:0;overflow-wrap:anywhere}
 .kit-title{gap:6px}.kit-title .ghost{width:44px;min-height:44px;padding:0;margin-left:-14px;font-size:1.7rem}.exam-meta.kit-name{grid-template-columns:minmax(0,1fr)}
+.kit-course+.kit-course{margin-top:14px;padding-top:6px;border-top:1px solid var(--border)}.kit-scope{gap:10px;min-height:44px}.kit-scope small{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}.kit-scope .text{flex:none;padding:0 4px}.kit-course .exam-parts[hidden]{display:none}.kit-course .exam-parts{margin:4px 0 8px}.kit-course .exam-parts button{max-width:100%;white-space:normal;text-align:left}
 .kit-group{margin:0 0 7px}.exam-parts+.kit-group{margin-top:14px}
 .exam-count input{height:46px;padding:0;text-align:center;font-size:1.13rem;font-weight:600;font-variant-numeric:tabular-nums}.exam-count button{height:46px;min-height:0;padding:0;font-size:1.25rem;font-weight:400}
 #examKind>small{margin:14px 0 7px}#examKind .exam-fixed{margin:0;font-size:.92rem}

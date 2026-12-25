@@ -1028,6 +1028,24 @@ test('Öğrencinin oluşturduğu deneme türü ayrı izlenir, tür değişse de 
  for(const bad of [[],{x:{name:'A',parts:[[0,5]]}},{'11111111-1111-4111-8111-111111111111':{name:'',parts:[[0,5]]}},{'11111111-1111-4111-8111-111111111111':null}])
   assert.equal(c.run('valid({...db,examKits:'+JSON.stringify(bad)+'})'),false,JSON.stringify(bad))
 })
+test('Konusu sınırlanan deneme yalnız seçilen konuları sorar',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.track='SAY';const kid='11111111-1111-4111-8111-111111111111'
+  db.examKits={[kid]:{name:'Karma',parts:[[0,15],[24,7]],topics:{0:topicList(0).slice(0,3)}}}
+  const mk=(topics,rows=[[9,4],[5,1]])=>({id:crypto.randomUUID(),name:'D',d:'2026-12-01',type:'TYT',rows:exams.TYT.map(()=>[0,0]),weak:'',lang:null,own:{id:kid,name:'Karma',parts:[[0,15],[24,7]],rows,...(topics?{topics}:{})}})
+  db.tests=[mk(db.examKits[kid].topics),mk({24:['Optik']}),mk()]`)
+ assert.equal(c.run('valid(db)'),true)
+ // Limited mathematics no longer brings the geometry topics along.
+ assert.equal(c.run('db.tests.map(t=>rowCourses(t,0).join()).join("|")'),'0|0,2|0,2')
+ assert.equal(c.run("examSeries('Branş').length"),1)
+ assert.equal(c.run("markSingles({...db.tests[1],miss:[{s:0,name:'Olasılık',n:1},{s:24,name:'Optik',n:9}]}).map(m=>m.s+m.name+m.n).join()"),'0Olasılık1,24Optik2')
+ assert.equal(c.run('markSingles(mk({24:["Optik"]},[[9,4],[7,0]])).length+markSingles(db.tests[0]).length'),0)
+ for(const bad of [[],{0:[]},{0:['']},{0:['A','A']},{1:['A']},{0:'A'},{0:[5]}]){
+  const text=JSON.stringify(bad)
+  assert.equal(c.run('valid({...db,tests:[mk('+text+')]})'),false,text)
+  assert.equal(c.run('valid({...db,examKits:{[kid]:{...db.examKits[kid],topics:'+text+'}}})'),false,text)
+ }
+})
 test('İki cihazda ayrı oluşturulan ve silinen deneme türleri birleşir',async t=>{
  const c=await client(t)
  const kits=c.run(`(()=>{const b=seed();b.examKits={a:{name:'A',parts:[[0,5]]},b:{name:'B',parts:[[1,5]]}}
