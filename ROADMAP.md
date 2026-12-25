@@ -9,6 +9,7 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Altyapı, Firebase hesap akışı, otomatik bulut eşitlemesi, cihazda çevrimdışı açılış ve beş ana menü canlıda.
 - Kaynaklar, konu listesi ve tekrarlar için ilk geliştirme uygulandı; **bu sistemler henüz bitmiş değil**.
 - **Aktif durum: Görev/rutin düzenlemeleri tamamlandı; ürün sahibinin günlük kullanım geri bildirimi bekleniyor.** Kaynak ve tekrar akışlarının olgunlaştırılması, diğer açık işler ve yeni öncelikler ürün sahibiyle belirlenir. Kronometre ve Planlayıcı zaten çalışır durumdadır; eski geliştirme sırası mevcut işlevleri geri alma talimatı değildir.
+- 9.0.0 ile çalışma grupları açıldı ve çalışma günü 06.00’da başlar oldu.
 - 8.9.0 ile Denemeler yenilendi, bölünmüş konular ortak listede birleştirildi ve iPhone Google girişi düzeltildi.
 - 8.8.9 ile tekrarlar Çalışma’dan Planlayıcı’ya taşındı; günlük hedef düzenlemesi görev süresindeki saat-dakika seçicisini kullanır.
 - 8.8.8 ile mobil kaydırma çubuğu gizlenir; günlük hedef daireden saat ve dakika olarak düzenlenir.
@@ -43,7 +44,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |
 | 14 | Gezegen temaları | Deneyim | Üç tema mevcut; geliştirme sırada |
 | 15 | Geri bildirim sistemi | Deneyim | Henüz yok |
-| 16 | Çalışma grupları | Gruplar | Yeniden yazıldı, önizlemede; üretim yayını onay bekliyor |
+| 16 | Çalışma grupları | Gruplar | Yeniden yazıldı, 9.0.0 ile yayında |
 
 Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sistemin kapsamı korunmuştur.
 
@@ -53,7 +54,7 @@ Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sist
 
 - Google/e-posta, otomatik oturum geri yükleme, sade giriş ve mobil kurulum.
 - Çevrimdışı çalışma ek izin gerektirmez; kalıcı oturumda otomatik hazırlanır. Tek bulut kaydı, otomatik eşitleme ve sessiz güvenli güncelleme.
-- Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar ayrı menüler. Gruplar önizlemededir, üretimde henüz açılmamıştır.
+- Bugün, Çalışma, İstatistik, Planlayıcı, Gruplar ayrı menüler. Gruplar 9.0.0 ile yayındadır.
 - Kalan kabul testleri: uzun süre kapalı iOS PWA, Android kurulum, ağ kesilip geri gelmesi, Safari–standalone ve iki ayrı cihazda hesap/çalışma eşitlemesi; giriş ekranı veya güncelleme uyarısının gereksiz görünmemesi.
 - Hata çıkarsa mevcut aşamayı gereksiz durdurmadan hedefli düzelt.
 
@@ -91,7 +92,7 @@ Profil, tema, ayarlar, navigasyon ayrıntıları, boş durumlar, erişilebilirli
 
 ### 7 — Gruplar
 
-Uygulama `cursor/groups-g1-prototype-8216` dalında (PR #5) ve önizlemededir. Kararlar, ölçümler ve kalan işler [GROUPS_PLAN.md](GROUPS_PLAN.md) içindedir. Sırada Berat’ın gerçek cihazda denemesi ve üretim onayı var.
+9.0.0 ile yayındadır. Kararlar, ölçümler, kapasite ve kalan işler [GROUPS_PLAN.md](GROUPS_PLAN.md) içindedir.
 
 ### 8 — Erken erişime hazırlık
 

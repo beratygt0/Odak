@@ -4,7 +4,7 @@ Object.assign(paths,{
  dots:'M5 12h.01M12 12h.01M19 12h.01',copy:'M8 8h12v12H8zM4 16V4h12',share:'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',medal:'M8 4h8v5a4 4 0 0 1-8 0zM8 5H4v1a4 4 0 0 0 4 4M16 5h4v1a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4v3h-4z',ban:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M6 6l12 12',crown:'M4 18h16M4 15l-1-8 5 4 4-6 4 6 5-4-1 8z',
  globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18'})
 const groupMaxSession=12*3600000
-const emptyGroups=()=>({view:'home',list:'home',id:'',home:null,homeAt:0,discover:null,query:'',detail:null,limit:50,error:'',offline:false,descOpen:false,code:'',order:'',opening:'',person:null,says:new Map(),rises:new Map(),event:null})
+const emptyGroups=()=>({cheeredAt:0,view:'home',list:'home',id:'',home:null,homeAt:0,discover:null,query:'',detail:null,limit:50,error:'',offline:false,descOpen:false,code:'',order:'',opening:'',person:null,says:new Map(),rises:new Map(),event:null})
 const groupState={...emptyGroups(),seq:0}
 const monoNow=()=>performance.now()
 async function groupsApi(payload){
@@ -134,7 +134,7 @@ const eventMs=11000
 function groupEvent(text,act='',label=''){groupState.event={text,act,label,at:Date.now()}}
 function groupPulse(){
  const {event}=groupState
- return event&&Date.now()-event.at<eventMs?'<span>'+esc(event.text)+'</span>'+(event.act?btn(event.act,event.label,'text'):''):''
+ return event&&Date.now()-event.at<eventMs?'<span>'+esc(event.text)+'</span>'+(event.act&&canCheer()?btn(event.act,event.label,'text'):''):''
 }
 // A visitor sees the group like a member and finds the way in where the timer would be.
 function groupDoor({group,me}){
@@ -173,7 +173,8 @@ function groupAgo(created){
 }
 
 /* Short words between members: they show for a moment and nothing is stored. */
-const sayMs=6000,riseMs=2600,cheers=['Kolay gelsin','Tebrikler','Az kaldı','Biraz mola ver']
+const sayMs=6000,riseMs=2600,cheerMs=60000,cheers=['Kolay gelsin','Biraz mola ver']
+const canCheer=()=>Date.now()-(groupState.cheeredAt||0)>=cheerMs
 function groupSay(memberId,text){groupState.says.set(memberId,{text,at:Date.now()});setTimeout(drawRoom,sayMs)}
 // A light travels from one companion to the other and the word appears under it.
 function showCheer({from,to,kind}){
@@ -382,7 +383,7 @@ function groupPersonView(){
  if(!detail)return '<div class="group-room">'+top(groupBrief()?.name||'')+groupWait(3,'rows')+'</div>'
  if(!member)return '<div class="group-room">'+top('')+groupNotice('Bu üyeyi göremiyorsun')+'</div>'
  const {me}=detail,self=person.id===me.memberId,{from,end}=personRange(person),page=person.pages.get(from+end)
- const cheer=!self&&me.memberId&&member.live?'<div class="group-cheers">'+cheers.map((text,i)=>btn('groups-cheer:'+person.id+':'+i,text)).join('')+'</div>':''
+ const cheer=!self&&me.memberId&&member.live?'<div class="group-cheers">'+cheers.map((text,i)=>'<button type="button" class="soft" data-act="groups-cheer:'+person.id+':'+i+'"'+(canCheer()?'':' disabled')+'>'+text+'</button>').join('')+(canCheer()?'':'<small>Dakikada bir gönderebilirsin.</small>')+'</div>':''
  // The facts stay while another week is looked at.
  if(page&&from<=now()&&end>=now())person.facts=page
  return '<div class="group-room group-person">'+top(member.nickname,self?'':icon('groups-person-menu:'+person.id,'dots','Seçenekler'))+
@@ -639,7 +640,7 @@ function watchRoom(detail){
   if(before===undefined||level<=before||member.status!=='studying')continue
   groupState.rises.set(member.memberId,Date.now())
   if(member.memberId===me)groupEvent('Bugünkü '+level+'. saatini doldurdun.')
-  else groupEvent(member.nickname+' bugünkü '+level+'. saatini doldurdu',...(me?['groups-cheer:'+member.memberId+':1','Tebrik et']:[]))
+  else groupEvent(member.nickname+' bugünkü '+level+'. saatini doldurdu',...(me?['groups-cheer:'+member.memberId+':0','Kolay gelsin de']:[]))
   drawRoom()
  }
  const {round}=detail
@@ -790,6 +791,20 @@ async function joinRound(minutes,start=false){
  }catch(err){showGroupError(err,'Ortak tura ulaşılamadı. Yeniden dene.')}
  finally{groupState.roundBusy=false}
 }
+// The buttons rest for a minute after a greeting; the room keeps the same rule.
+async function sendCheer(memberId,kind){
+ if(!canCheer())return
+ const before=groupState.cheeredAt
+ groupState.cheeredAt=Date.now();groupState.event=null;drawRoom()
+ try{
+  await groupsApi({action:'cheer',groupId:groupState.id,memberId,kind})
+  if(groupState.person)toast(cheers[kind]+' gönderildi')
+  setTimeout(drawRoom,cheerMs)
+ }catch(err){
+  if(err.status!==429)groupState.cheeredAt=before
+  drawRoom();showGroupError(err,err.status===429?'Dakikada bir gönderebilirsin.':'Gönderilemedi. Yeniden dene.')
+ }
+}
 function openGroupRound(){
  groupSheet('Ortak tur','<p class="group-hint">Süreyi seç, arkadaşların katılsın, hazır olunca başlat.</p><div class="group-lengths">'+[25,50,75].map(n=>btn('groups-round:'+n,'<b>'+n+'</b> dakika')).join('')+'</div>'+groupError)
 }
@@ -808,7 +823,7 @@ async function groupsAct(a,k,j){
   case'groups-withdraw':return groupAction({action:'withdraw',groupId:k},()=>{groupState.home=null;return refreshGroups()},'Başvuru geri çekilemedi.')
   case'groups-join':return openGroupJoin(detail.group)
   case'groups-locked':{const group=groupState.discover?.groups.find(row=>row.id===k);return group&&openGroupJoin(group)}
-  case'groups-cheer':return groupAction({action:'cheer',memberId:k,kind:+j},open=>{groupState.event=null;if(open())dlg.close()},'Gönderilemedi. Biraz sonra yeniden dene.')
+  case'groups-cheer':return sendCheer(k,+j)
   case'groups-round':return joinRound(+k,j==='start')
   case'groups-round-new':return openGroupRound()
   case'groups-mate':return openCompanion(k)

@@ -2,7 +2,7 @@
 // ranking that is ready to read. D1 stays the source; anything here can be rebuilt.
 import { DurableObject } from 'cloudflare:workers'
 const protocol='odak-groups-v1'
-const dayMs=86400000,maxOpenPerMember=8,maxRefreshedScreens=50,roundWaitMs=1800000
+const dayMs=86400000,maxOpenPerMember=8,maxRefreshedScreens=50,roundWaitMs=1800000,cheerMs=60000
 const empty=(status=204)=>new Response(null,{status})
 const validId=id=>typeof id==='string'&&/^[0-9a-f-]{36}$/.test(id)
 export class GroupRoom extends DurableObject {
@@ -54,9 +54,12 @@ export class GroupRoom extends DurableObject {
    this.saveBoard()
   }
   else if(path==='/cheer'){
-   // Only for whoever studies or rests now, and not more often than every four seconds.
-   if(!this.live.has(message.to)||Date.now()-(this.cheered.get(member)||0)<4000)return empty(429)
-   this.cheered.set(member,Date.now())
+   // Only for whoever studies or rests now, and once a minute. The sender's open
+   // connection remembers it while the room sleeps, so nothing is written.
+   const now=Date.now(),own=this.room.getWebSockets(member),last=Math.max(this.cheered.get(member)||0,...own.map(socket=>socket.deserializeAttachment()?.cheered||0))
+   if(!this.live.has(message.to)||now-last<cheerMs)return empty(429)
+   this.cheered.set(member,now)
+   for(const socket of own)socket.serializeAttachment({...socket.deserializeAttachment(),cheered:now})
    for(const socket of this.room.getWebSockets()){
     const hidden=socket.deserializeAttachment()?.hidden||[]
     if(!hidden.includes(member)&&!hidden.includes(message.to))this.send(socket,{type:'cheer',from:member,to:message.to,kind:message.kind})

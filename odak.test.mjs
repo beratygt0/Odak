@@ -2873,17 +2873,25 @@ test('Sıralama hazır okunur; istek başına sorgu üye sayısıyla artmaz',asy
  await w.call('ada','get',{groupId})
  assert.equal(w.log.filter(sql=>/social_daily/.test(sql)).length,1)
 })
-test('Selam yalnız çalışan üyeye gider, sık gönderilemez ve hiçbir yere yazılmaz',async t=>{
+test('Söz yalnız çalışan üyeye gider, dakikada bir gönderilir ve hiçbir yere yazılmaz',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-23T09:00:00Z')})
  const w=await groupWorld(t),groupId=await w.group('ada');await w.join(groupId,'efe')
  const {socket}=await w.screen('efe',groupId),ada=await w.member(groupId,'ada'),efe=await w.member(groupId,'efe')
  const cheer=(uid,memberId,kind=0)=>w.call(uid,'cheer',{groupId,memberId,kind}).then(answer=>answer.http)
  assert.equal(await cheer('ada',efe.memberId),429)
  await w.call('efe','timer',{status:'studying',elapsed:0,lesson:3,now:Date.now()})
  w.log.length=0
- assert.equal(await cheer('ada',efe.memberId,2),200)
- assert.deepEqual(socket.sent.at(-1),{type:'cheer',from:ada.memberId,to:efe.memberId,kind:2})
+ assert.equal(await cheer('ada',efe.memberId,1),200)
+ assert.deepEqual(socket.sent.at(-1),{type:'cheer',from:ada.memberId,to:efe.memberId,kind:1})
  assert.equal(w.log.some(sql=>/^(INSERT|UPDATE|DELETE)/.test(sql)),false)
+ t.mock.timers.tick(59000);assert.equal(await cheer('ada',efe.memberId),429)
+ t.mock.timers.tick(1000);assert.equal(await cheer('ada',efe.memberId),200)
+ assert.equal(await cheer('ada',efe.memberId,2),400)
+ // The room may sleep in between; the sender's open screen still remembers.
+ await w.screen('ada',groupId);t.mock.timers.tick(60000);assert.equal(await cheer('ada',efe.memberId),200)
+ const room=w.roomOf(groupId);room.object=new GroupRoom(room.ctx,{})
  assert.equal(await cheer('ada',efe.memberId),429)
+ t.mock.timers.tick(60000);assert.equal(await cheer('ada',efe.memberId),200)
  assert.deepEqual([await cheer('efe',efe.memberId),await cheer('ada',efe.memberId,'<b>'),await cheer('yabancı',efe.memberId)],[400,400,403])
 })
 test('Engellenen üyeler birbirini görmez, engel kalkınca yeniden görür',async t=>{
@@ -3359,7 +3367,7 @@ test('Grup ekranı dolan saati ve biten turu istek göndermeden söyler',async t
  const line=()=>c.run('groupPulse()')
  assert.equal(line(),'')
  c.run('watchRoom(groupState.detail);groupState.detail.members[1].totals[0]+=60000;watchRoom(groupState.detail)')
- assert.match(line(),/Ece bugünkü 2\. saatini doldurdu.*groups-cheer:Ece:1/)
+ assert.match(line(),/Ece bugünkü 2\. saatini doldurdu.*groups-cheer:Ece:0/)
  c.run('groupState.detail.round.left=0;watchRoom(groupState.detail)')
  assert.match(line(),/25 dakikalık turu 2 kişi birlikte tamamladınız/)
  assert.equal(c.run('groupState.detail.round'),null)

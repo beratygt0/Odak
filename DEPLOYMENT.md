@@ -9,6 +9,7 @@
 | Cloudflare Pages | odak-yks, Direct Upload |
 | D1 | odak-yks-db, binding DB |
 | Realtime | odak-realtime, private Durable Object SyncRoom, Pages üretim binding REALTIME |
+| Grup odaları | odak-groups, private Durable Object GroupRoom, Pages üretim binding GROUPS |
 | Kimlik | Mevcut Firebase Authentication projesi, Google ve e-posta |
 | CI | .github/workflows/deploy.yml (Odak Pages), Node 24, Wrangler 4.92.0 |
 
@@ -71,7 +72,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 8.9.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.0.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Özel canlı bağlantı Workerı
 
@@ -79,11 +80,11 @@ Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınl
 
 Kurulum/güncelleme için `Odak Realtime` manuel workflow (`.github/workflows/realtime.yml`) kullanılır. Worker yayınlamak için Pages tokenından ayrı Workers Scripts düzenleme yetkili kısa süreli `ODAK_REALTIME_API_TOKEN` Secret gerekebilir. Rutin Pages yayınları bu tokenı kullanmaz. Cloudflare Pages Settings → Bindings → Production altında `REALTIME` Durable Object namespace'i olarak `odak-realtime` / `SyncRoom` eklenir. Mevcut DB binding ve Secret'lar değiştirilmez. Preview'a üretim bağlantısı eklenmez. Main Pages yayını ancak bu Worker hazır ve binding eklenmişse yapılır; sağlık kontrolü gerçek DO'dan yanıt bekler. Sonrasında geçici Worker dağıtım tokenı kaldırılır.
 
-## Gruplar (yalnız önizleme)
+## Grup odası Worker’ı
 
-- Dal `cursor/groups-g1-prototype-8216`, adres https://cursor-groups-g1-prototype-8.odak-yks.pages.dev. Pages preview `DB`=`odak-yks-preview-db`, `GROUPS`=`odak-groups-preview` / `GroupRoom` ve üretimden ayrı bir `ODAK_DATA_KEY_1` kullanır. Firebase Authentication üretimle ortaktır.
-- Oda Worker’ı Pages ile birlikte yayımlanmaz. `groups/worker.mjs` değişince ayrıca dağıtılır: `npx --yes wrangler@4.92.0 deploy --config groups/wrangler.jsonc`.
-- Üretime geçiş Berat’ın açık onayını ister. Sıra: oda Worker’ını üretim adıyla ve `workers_dev: false` ile yayımla, Pages Production’a `GROUPS` binding’ini ekle, sonra paket sürümünü yükseltip dalı main’e al. Grup tabloları ilk grup isteğinde mevcut D1’e eklenir. Bildirimleri inceleyecek hesaplar `ODAK_GROUP_REVIEWERS` değişkeniyle tanımlanır.
+- Üretim: `odak-groups` / `GroupRoom`, dışarıya kapalı; Pages Production’a `GROUPS` adıyla bağlıdır. Önizleme: Pages preview `DB`=`odak-yks-preview-db`, `GROUPS`=`odak-groups-preview` / `GroupRoom` ve üretimden ayrı bir `ODAK_DATA_KEY_1` kullanır. Firebase Authentication üretimle ortaktır.
+- Oda Worker’ı Pages ile birlikte yayımlanmaz. `groups/worker.mjs` değişince ayrıca dağıtılır: önizleme için `npx --yes wrangler@4.92.0 deploy --config groups/wrangler.jsonc`, üretim için aynı komutun sonuna `--env production`. Üretimde önce oda, sonra site yayımlanır.
+- Grup tabloları ilk grup isteğinde mevcut D1’e eklenir. Bildirimleri inceleyecek hesaplar `ODAK_GROUP_REVIEWERS` değişkeniyle tanımlanır.
 - Pages uyumluluk tarihi `2026-12-17` olduğu için Firebase hesap sorgusu `redirect: "error"` kullanmaz; `manual` ile yönlendirmeyi izlemez.
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)

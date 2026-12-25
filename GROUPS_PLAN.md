@@ -1,6 +1,6 @@
 # Odak — Gruplar
 
-Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Aralık 2026 planına ve aynı günkü düzeltmelerine dayanır; önceki G0–G15 planlarının yerine geçer. Üretim yayını Berat’ın ayrı onayını ister.
+Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Aralık 2026 planına ve aynı günkü düzeltmelerine dayanır; önceki G0–G15 planlarının yerine geçer.
 
 ## Ürün kararları
 
@@ -21,7 +21,7 @@ Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Ara
 - Sonraya bırakıldı (Berat): yoldaş olarak dünya, satürn, güneş gibi gökcisimleri de seçilebilecek ve onlar da çalıştıkça gelişecek. Yenisi `galaxy.js` içindeki `companions` listesine bir ad ve çizim olarak eklenir; seçimin sunucuda saklanması o zaman yapılacaktır.
 - Ortak tur: bir üye 25, 50 veya 75 dakikalık tur açar. Tur sağ üstte herkese görünür, katılanların adı yazar. Açan istediği zaman başlatır; o an grubu açık olan katılımcıların kronometresi de başlar. Başlamış tura sonradan katılınabilir. Açan ayrılırsa başlatma sıradaki kişiye geçer, son kişi ayrılınca veya yarım saat başlatılmayınca kapanır. Kronometreyi durdurmaz.
 - Az önce olan şey kronometrenin üstünde, yanıtıyla birlikte 11 saniye görünür: biri çalışmaya başladı, saatini doldurdu, sana söz gönderdi, tur bitti.
-- Çalışan veya moladaki üyeye dört hazır sözden biri gönderilebilir. Söz açık ekranlarda yoldaşın altında kısa süre görünür, saklanmaz; serbest yazı yoktur.
+- Çalışan veya moladaki üyeye iki hazır sözden biri gönderilebilir: “Kolay gelsin” ve “Biraz mola ver”. Her üye dakikada bir söz gönderir; sınırı oda korur. Söz açık ekranlarda yoldaşın altında kısa süre görünür, saklanmaz; serbest yazı yoktur.
 - Grupların simgesi yoktur; kapakta o an çalışanların yoldaşları görünür. Üç kapak telefonda tek ekrana sığar. Gerçek fotoğraf, dönen galaksi, grup başına galaksi, üç boyutlu ay ve üyeye göre değişen gezegen Berat’ın isteğiyle kaldırıldı. Açık tema ertelendi.
 - Roller kurucu, yönetici ve üyedir; her işlem sunucuda denetlenir. Kurucu ayrılmadan önce kuruculuğu devreder veya grubu siler. Hesabını silerse grup sırasıyla devir önerilen kişiye, en eski yöneticiye, en eski üyeye geçer; kimse yoksa kapanır.
 - Grup ekranı YPT düzenindedir: ortada ad, altında duyuru, kaç kişinin çalıştığı, sonra üyeler. Yalnız o gün görünür, dönem seçimi yoktur. Üyeler o günün süresine göre dizilir; çalışanın adı ve süresi parlak, çalışmayanınki soluktur, kişinin kendi yeri çerçevelidir. Süreler her zaman saat, dakika ve saniyedir. Gün Türkiye saatiyle 06.00’da başlar, 05.59’da biter. Bu, kişisel istatistikler dahil bütün uygulamada aynıdır. Yalnız kronometreyle kaydedilen süre, gruba katılınan günden itibaren sayılır.
@@ -65,13 +65,29 @@ Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Ara
 
 Günün ilk açılışında her üyenin son 30 günde çalıştığı günler okunur; 1.000 üyede bu yaklaşık 27.000 satırdır ve grup başına günde bir kezdir.
 
-Ücretsiz planın günlük sınırları 5 milyon okunan ve 100.000 yazılan D1 satırı, 100.000 Worker ve 100.000 oda isteğidir. Gruplar kişisel kayıtla aynı D1’i kullanır: sınır aşılırsa kişisel eşitleme de gün sonuna kadar durur. Yayından sonra kullanım izlenmelidir.
+### Kapasite
+
+Ücretsiz planın günlük sınırları 100.000 Worker isteği, 100.000 Durable Object isteği (oda ve kişisel canlı bağlantı birlikte), 5 milyon okunan ve 100.000 yazılan D1 satırıdır; her gün 03.00’te sıfırlanır. Veritabanı en çok 500 MB olabilir.
+
+Bir öğrencinin günü, yukarıdaki işlemler ve kişisel kayıt birlikte, iki gruba üye kişi için:
+
+| Gün | Worker | Durable Object | Yazılan satır |
+| --- | --- | --- | --- |
+| Hafif: 2 oturum | 40 | 55 | 25 |
+| Normal: 4 oturum | 80 | 110 | 50 |
+| Yoğun: 8 oturum | 165 | 225 | 100 |
+
+İlk dolan sınır Durable Object isteğidir. Karışık bir kitlede (yarısı hafif, üçte biri normal, kalanı yoğun) aynı gün yaklaşık 1.000 aktif öğrenci taşınır. İşlem başına sayılar ölçümdür, günlük alışkanlıklar varsayımdır; yayından sonra gerçek kullanımla karşılaştırılır.
+
+Bir yıl düzenli çalışan öğrencinin kaydı sentetik veride 150–230 KB sıkıştırılmıştır; grup geçmişiyle 200–300 KB sayılır. 500 MB, bir yılını doldurmuş yaklaşık 2.000 öğrenciye yeter.
+
+Worker veya D1 sınırı dolunca site açılır ve kronometre çalışır; kayıtlar cihazda bekler, sınır sıfırlanınca eşitlenir. Gruplar kişisel kayıtla aynı D1’i kullandığı için ikisi birlikte durur.
 
 ## Durum ve kalanlar
 
-`cursor/groups-g1-prototype-8216` dalında (PR #5) ve önizlemededir. Üretimde `main`, `odak-yks-db` ve canlı site değişmedi.
+9.0.0 ile canlıdadır. Berat 25 Aralık 2026’da önizlemede inceleyip yayını onayladı.
 
-- [ ] Berat’ın önizlemede ve gerçek telefonda denemesi
+- [ ] Gerçek telefonlarda kullanım denemesi
+- [ ] İlk haftalarda günlük Cloudflare kullanımını izleme
 - [ ] Bildirimleri inceleme ekranı (sunucu hazır, ekran yok)
-- [ ] Üretime geçiş onayı; adımlar [DEPLOYMENT.md](DEPLOYMENT.md) içinde
 - Sonraki sürümler için: silüet yerine Odak karakterleri, açık tema

@@ -50,7 +50,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `realtime/worker.mjs`, `realtime/wrangler.jsonc` | Özel revizyon bildirimi Worker'ı, SyncRoom Durable Object ve bağımsız Wrangler yapılandırması |
 | `galaxy.js` | Gruplar’ın manzarası ve üyeleri temsil eden yoldaşlar (düz SVG) |
 | `groups.js` | Gruplar ekranları, kronometre olaylarının gruplara iletilmesi, canlı oda bağlantısı |
-| `groups/worker.mjs`, `groups/wrangler.jsonc` | Grup odası (`GroupRoom` Durable Object): canlı durum, hazır sıralama ve açık ekranlara bildirim. Önizleme Worker’ı `odak-groups-preview`; üretim binding’i yok |
+| `groups/worker.mjs`, `groups/wrangler.jsonc` | Grup odası (`GroupRoom` Durable Object): canlı durum, hazır sıralama ve açık ekranlara bildirim. Üretim Worker’ı `odak-groups`, önizleme Worker’ı `odak-groups-preview` |
 | `odak.test.mjs`, `package.json` | Node 24 testleri, geçici SQLite, sentetik JWT, istemci/pwa maketleri |
 | `.github/workflows/deploy.yml` | Test ve mevcut Pages projesine dağıtım |
 | `.github/workflows/realtime.yml` | Özel realtime Worker'ın ayrı, manuel dağıtımı |

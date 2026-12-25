@@ -907,7 +907,7 @@ const groupActions={
  }),
  // A short greeting between members. It lives only on the open screens.
  cheer:inGroup('member',async({env,groupId,me,body:{memberId,kind}})=>{
-  if(!isId(memberId)||memberId===me.member_id||![0,1,2,3].includes(kind))return json({},400)
+  if(!isId(memberId)||memberId===me.member_id||![0,1].includes(kind))return json({},400)
   return await roomCall(env,groupId,'/cheer',{member:me.member_id,to:memberId,kind})?json({}):json({},429)
  }),
  // A shared round: one opens it, the others join, the opener starts it. It lives in the room.
@@ -1032,7 +1032,7 @@ async function apiHandler(r,env,deps={}){
   const resetAt=await storageEpoch(env.DB)
   try{await vaultReady(env)}catch{return json({ready:false,error:'storage_unavailable'},503)}
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'8.9.0',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'9.0.0',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)
