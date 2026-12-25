@@ -6,7 +6,7 @@
 | --- | --- |
 | Firebase Authentication | Google/e-posta kimliği, UID, doğrulama ve oturum |
 | Cloudflare D1 (`odak-yks-db`, binding `DB`) | Hesabın sıkıştırılmış ve AES-GCM ile şifrelenmiş çalışma durumu, revizyonu |
-| Aynı D1, grup tabloları (üretimde yok) | `groups`, `group_members`, `group_join_requests`, `group_invites`, `group_invite_attempts`, `group_blocks`, `group_founder_transfers`, `group_announcements`, `group_reports`, `group_report_attempts`, `social_daily` (hesap ve gün başına süre), `social_spans` (son 8 günün sayılmış aralıkları), `groups_schema_meta`. Şema `_worker.js` içindeki `groupMigrations` listesindedir, eklemelidir ve ilk grup isteğinde bir kez uygulanır. Sıralama için gereken takma ad, gün ve ders toplamları şifresizdir; davet kodunun yalnız özeti durur. `study` satırına dokunulmaz |
+| Aynı D1, grup tabloları (üretimde yok) | `groups`, `group_members`, `group_join_requests`, `group_invites`, `group_invite_attempts`, `group_blocks`, `group_founder_transfers`, `group_announcements`, `feedback` (geri bildirim formu; hesap silinince silinir), `group_reports`, `group_report_attempts`, `social_daily` (hesap ve gün başına süre), `social_spans` (son 8 günün sayılmış aralıkları), `groups_schema_meta`. Şema `_worker.js` içindeki `groupMigrations` listesindedir, eklemelidir ve ilk grup isteğinde bir kez uygulanır. Sıralama için gereken takma ad, gün ve ders toplamları şifresizdir; davet kodunun yalnız özeti durur. `study` satırına dokunulmaz |
 | Tarayıcı/PWA IndexedDB | Güvenilen cihazda son onaylı sıkıştırılmış kayıt ve revizyon |
 | localStorage | Cihaz erişim işareti, sıkıştırılmış bekleyen taslaklar, yerel tercihler |
 | Cache Storage | Yalnız sürümlü statik uygulama kabuğu |
@@ -42,7 +42,7 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 
 | İstek | Sonuç |
 | --- | --- |
-| GET /api/health | ready, version 9.1.1, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
+| GET /api/health | ready, version 9.2.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
 | GET /api/live | Doğrulanmış aynı kökenli WebSocket, ready/change revizyon bildirimi; kullanıcı verisi taşımaz |
 | POST /api/groups | Bütün grup işlemleri, gövdedeki `action` ile. Firebase Bearer, üyelik ve rol her istekte denetlenir ([GROUPS_PLAN.md](GROUPS_PLAN.md)). Üretimde yok |
 | GET /api/groups/live | Üyeye açık, yalnız dinlenen WebSocket; canlı durum ve “ekranı yenile” bildirimi. Binding yoksa 503 |

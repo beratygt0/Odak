@@ -90,7 +90,7 @@ Günlük, haftalık ve aylık gerçek çalışma süreleri, ders/kaynak dağıl�
 
 ### 6 — Deneyim, profil ve geri bildirim
 
-Profil, tema, ayarlar, navigasyon ayrıntıları, boş durumlar, erişilebilirlik ve geri bildirim sistemi. Ürünün kimliğini koru. İsim konusu kesinleşmediği için şimdilik Odak adıyla devam et; isim veya alan adı değişikliği ayrı ürün kararıdır.
+Profil, tema, ayarlar, navigasyon ayrıntıları, boş durumlar, erişilebilirlik. Geri bildirim formu 9.2.0 ile Hesabım içinde; gelen geri bildirimleri okuyan ekran sırada. Ürünün kimliğini koru. İsim konusu kesinleşmediği için şimdilik Odak adıyla devam et; isim veya alan adı değişikliği ayrı ürün kararıdır.
 
 ### 7 — Gruplar
 

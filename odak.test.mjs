@@ -2478,6 +2478,29 @@ test('Bitirilen konular katlanır, açılan konu yerinde kalır',async t=>{
  c.run('openedParts.set(2,true)')
  assert.equal(draw(),'<p>1</p><p>2</p><p>3</p><p>4</p>')
 })
+test('Geri bildirim giriş yapmış hesaba bağlı kaydolur, günde beş kez sınırlanır ve hesapla silinir',async t=>{
+ const {env,jwks,sign}=await fixture(t)
+ const tokenA=await sign(baseClaims('uid-student-a')),tokenB=await sign(baseClaims('uid-student-b'))
+ const send=(text,{token=tokenA,origin=null,place='kaynaklar'}={})=>apiHandler(new Request(host+'/api/feedback',{method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json',...(origin?{origin}:{})},body:JSON.stringify({text,place})}),env,{jwks})
+ assert.equal((await send('  ')).status,400)
+ assert.equal((await send('x'.repeat(1001))).status,400)
+ assert.equal((await send('Kaynak sayfası güzel',{origin:'https://evil.example'})).status,403)
+ assert.equal((await send('Kaynak sayfası güzel',{token:'bad.token.here'})).status,401)
+ for(let i=0;i<5;i++)assert.equal((await send('Geri bildirim '+i)).status,200)
+ assert.equal((await send('Altıncı')).status,429)
+ assert.equal((await send('Başka hesap',{token:tokenB})).status,200)
+ const all=env.DB.prepare('SELECT account_id,place,body FROM feedback ORDER BY body').all(),rows=Array.isArray(all)?all:all.results
+ assert.equal(rows.length,6)
+ assert.equal(rows.some(row=>row.account_id===accountOf('uid-student-a')),true)
+ assert.equal(rows.some(row=>/uid-student/.test(row.account_id)),false)
+ assert.equal(rows[0].place,'kaynaklar')
+ // Deleting the account removes its feedback as well; the other account keeps its own.
+ const removed=await apiHandler(new Request(host+'/api/cloud',{method:'POST',headers:{Authorization:'Bearer '+tokenA,'content-type':'application/json','x-odak-format':'packed-v2'},body:JSON.stringify({action:'remove',revision:0,format:'packed-v2'})}),env,{jwks,firebaseFetch:fakeFirebase(env.DB)})
+ assert.equal(removed.status,200)
+ const left=env.DB.prepare('SELECT account_id FROM feedback').all(),remaining=Array.isArray(left)?left:left.results
+ assert.equal(remaining.length,1)
+ assert.equal(remaining[0].account_id===accountOf('uid-student-b'),true)
+})
 test('Kaynağın içeriği bütün bölüm ve konular kapalı açılır, açılanlar yerinde kalır',async t=>{
  const c=await client(t)
  c.run("db=seed();db.books=[{id:'k',name:'Kitap',unit:'test',s:0,n:0,total:6,outline:[{id:'a',name:'Üslü',chapter:'Sayılar',n:0,total:2},{id:'b',name:'Köklü',chapter:'Sayılar',n:0,total:2},{id:'c',name:'Kümeler',chapter:'',n:0,total:2}]}]")
@@ -2594,7 +2617,7 @@ test('Grup sunucusu kimlik ister, hesap bilgisi sızdırmaz ve şemayı bir kez 
  const personal=w.DB.prepare('SELECT * FROM study').first(),before=w.log.length
  assert.equal((await post(auth,undefined,{...w.env,DB:{...w.env.DB}})).status,200)
  assert.equal(w.log.slice(before).some(sql=>/CREATE TABLE IF NOT EXISTS group/.test(sql)),false)
- assert.deepEqual(w.DB.prepare('SELECT epoch FROM groups_schema_meta ORDER BY epoch').all().results.map(row=>row.epoch),['groups-v12','groups-v13','rolled'])
+ assert.deepEqual(w.DB.prepare('SELECT epoch FROM groups_schema_meta ORDER BY epoch').all().results.map(row=>row.epoch),['feedback-v1','groups-v12','groups-v13','rolled'])
  assert.deepEqual(w.DB.prepare('SELECT * FROM study').first(),personal)
 })
 test('Grup üyeliği üç grupla sınırlıdır; tekrarlanan istek, başvuru ve onay tek kayıt bırakır',async t=>{

@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 25 Aralık 2026 — 9.2.0 Geri bildirim
+
+- Hesabım içinde “Geri bildir” eklendi: düz metin, en fazla 1.000 karakter, günde beş gönderim. Metin yalnız sunucuya gider; hesap silinince o da silinir. Sunucuda `feedback` tablosu oluşur.
+
 ## 25 Aralık 2026 — 9.1.1 Kaynak içeriği
 
 - Kaynağın içindekiler listesi bütün bölüm ve konular kapalı açılır; ilk konu artık kendiliğinden açılmaz.
