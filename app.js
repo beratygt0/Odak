@@ -193,7 +193,7 @@ function render(){if(!db)return
  if(page==='denemeler')bindExams()
  if(page==='planlayici')bindPlannerDrag()
  if(page==='gruplar'&&typeof bindGroupForms==='function')bindGroupForms()
- if(page==='gruplar'&&previous!==page&&typeof refreshGroups==='function')refreshGroups()
+ if(page==='gruplar'&&previous!==page&&typeof enterGroups==='function')enterGroups()
  if(typeof syncGroupRoom==='function')syncGroupRoom()
 }
 const field=(l,k,v='',t='text',extra='required')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" maxlength="100" ${extra}></label>`,num=(l,k,v,min,max)=>field(l,k,v,'number',`required min="${min}" max="${max}" step="1" inputmode="numeric"`),when=(v,max=true)=>field('Tarih','d',v||now(),'date','required min="2020-01-01" max="'+(max?now():'2099-12-31')+'"'),subject=(v=db.timer.s)=>`<label>Ders<select name="s">${courseOptions(v)}</select></label>`,duo=(a,b)=>'<div class="two">'+a+b+'</div>'

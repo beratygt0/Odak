@@ -4,21 +4,23 @@ Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Ara
 
 ## Ürün kararları
 
-- Amaç, öğrencilerin birlikte çalıştığı sade ve canlı bir alandır. Odak’ın renkleri, yazı tipi ve menüsü kullanılır. Tarayıcı varsayılanı form öğesi, teknik etiket, gereksiz kutu ve ayar yoktur.
+- Amaç, öğrencilerin birlikte çalıştığı sade ve canlı bir alandır. Gruplar sekmesinde üst çubuk görünmez, yalnız alt menü kalır; arka plan Samanyolu’dur. Tarayıcı varsayılanı form öğesi, teknik etiket, gereksiz kutu ve ayar yoktur.
 - Kişi, kurdukları dahil en fazla üç gruba üye olur. Grup başına üye sınırı, kategori ve filtre yoktur.
-- Keşfet bütün grupları üye sayısına göre çoktan aza listeler, ada göre arar ve sayfalar. Özel grup da görünür; açıklaması gösterilmez ve yalnız davetle girilir.
+- Keşfet bütün grupları son 7 gündeki toplam çalışma süresine göre çoktan aza listeler, ada göre arar ve sayfalar. Her kapakta son 7 günün toplamı ve günleri görünür.
+- Herkese açık ve onaylı grubun içi; sıralama, süreler ve üye özetleriyle giriş yapmış herkese açıktır. Duyurular, başvurular ve yönetim üyelere kalır. Özel grubun yalnız kapağı görünür, açıklaması gösterilmez ve davetle girilir.
 - Katılım herkese açık, onaylı veya özeldir. Çıkarılan veya başvurusu reddedilen kişi, açık gruba bile yalnız yönetici onayıyla döner. Kendi ayrılan serbestçe döner.
 - Takma ad gruba özeldir; katılırken seçilir, sonra değiştirilebilir. E-posta ve hesap kimliği hiçbir yanıtta yer almaz.
-- Çalışma istatistikleri gruptaki herkese açıktır, görünürlük ayarı yoktur. Bu, katılmadan önce yazılır. Grup dışından yalnız grup kartı görünür.
+- Çalışma istatistiklerinin görünürlük ayarı yoktur; süreleri kimin göreceği katılmadan önce yazılır.
 - Üyeye dokununca gruba özel özeti açılır. Bağımsız sosyal profil ve sohbet yoktur.
-- Bütün gruplar tek Odak amblemini kullanır; simge seçimi Berat’ın isteğiyle kaldırıldı. Açık tema ertelendi.
+- Bugün’de yeni bir oturum başlayınca son açılan grup kendiliğinden açılır. Moladan dönmek kimseyi taşımaz, grubu olmayan Bugün’de kalır. Geri tuşu Bugün’e döner.
+- Her grup gerçek bir galaksi fotoğrafındadır; hangisi olduğu grubun kimliğinden gelir ve seçilmez. Simge seçimi Berat’ın isteğiyle kaldırıldı. Açık tema ertelendi.
 - Roller kurucu, yönetici ve üyedir; her işlem sunucuda denetlenir. Kurucu ayrılmadan önce kuruculuğu devreder veya grubu siler. Hesabını silerse grup sırasıyla devir önerilen kişiye, en eski yöneticiye, en eski üyeye geçer; kimse yoksa kapanır.
-- Sıralama bugün, pazartesi başlayan hafta ve takvim ayıdır; günler Türkiye saatiyle değişir. Yalnız kronometreyle kaydedilen süre, gruba katılınan günden itibaren sayılır.
-- Haftalık hedef ortaktır, her pazartesi kendiliğinden yeniden başlar ve o haftanın toplamından yüksek seçilir. Başarımlar İlk Adım, Birlikte Başardık, Düzenli Takım ve Takım Ruhu’dur. Aşırı çalışmayı veya uykusuzluğu özendiren ödül eklenmez.
+- Sıralama bugün, son 7 gün ve son 30 gündür; günler Türkiye saatiyle değişir. Yalnız kronometreyle kaydedilen süre, gruba katılınan günden itibaren sayılır.
+- Haftalık hedef ve ona bağlı başarımlar Berat’ın kararıyla şimdilik kaldırıldı. Aşırı çalışmayı veya uykusuzluğu özendiren ödül eklenmez.
 
 ## Süre nasıl sayılır?
 
-- İkinci bir kronometre yoktur. Uygulama başlatma, duraklatma, sürdürme ve bitirmede tek `timer` isteği gönderir; sunucu bunu kişinin gruplarına dağıtır. Akan süre ekranda, cihazda hesaplanır. Süre akarken istek gitmez.
+- İkinci bir kronometre yoktur. Uygulama başlatma, duraklatma, sürdürme ve bitirmede tek `timer` isteği gönderir; sunucu bunu kişinin gruplarına dağıtır. Akan süre ekranda, cihazda hesaplanır. Süre akarken istek gitmez. Grubu açan başlatma isteğinin yanıtı odayı da taşır, ayrı okuma yapılmaz.
 - Gitmeyen olay beş dakika sonra, süren oturum da en çok saatte bir, yalnız uygulama kullanılırken yeniden bildirilir. Dört saat haber alınmayan kişi çalışıyor görünmez. Grubu olmayan hesap günde en çok bir kez sorar.
 - Çevrimdışı biten oturum cihazda sırada bekler ve bağlantı gelince eklenir. Gruba başka cihazda katılan kişinin bu cihazda bekleyen oturumu da böyle eklenir.
 - Sunucu gerçek zaman aralıklarını saklar. Aynı dakika bir hesap için yalnız bir kez sayılır; tekrarlanan istek, ikinci cihaz veya uydurma oturum süreyi artıramaz. 12 saatten uzun, 7 günden eski veya ileri tarihli oturum sıralamaya girmez, kişisel kayıtta kalır.
@@ -27,21 +29,26 @@ Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Ara
 ## Teknik sözleşme
 
 - D1 esas kaynaktır. Tablolar `_worker.js` içindeki `groupMigrations` listesindedir; eklemelidir ve bir kez uygulanır. Eski kayıtlar silinmez, `study` tablosuna dokunulmaz.
-- Her grubun bir odası vardır (`groups/worker.mjs`, `GroupRoom`). Oda kimin çalıştığını ve okunmaya hazır sıralamayı tutar, silinse bile D1’den yeniden kurulur. Sıralama 24 saat sonra yenilenir.
-- WebSocket yalnız grup ekranı açıkken kuruludur, bir dakikadan uzun arka planda kalınca kapanır. İstemci yalnız dinler. İletiler: `version` (oda sürümü), `presence` (durum, süre, toplamlar, hedef), `changed` (ekranı yeniden oku), `left` (üyelik bitti). 50’den fazla ekran açıksa `changed` gönderilmez.
+- Her grubun bir odası vardır (`groups/worker.mjs`, `GroupRoom`). Oda kimin çalıştığını ve okunmaya hazır sıralamayı tutar, silinse bile D1’den yeniden kurulur. Yeni günde sıralama ilk açılışta bir kez okunur.
+- Grubun son 7 günü `groups.days` ve `groups.week_ms` sütunlarındadır. Biten oturum, katılma ve ayrılma bunları değiştirir; süresi geçen günler günde bir kez düşülür. Keşfet bu yüzden üye kayıtlarını okumaz.
+- WebSocket yalnız grup ekranı açıkken kuruludur, bir dakikadan uzun arka planda kalınca kapanır. İstemci yalnız dinler. İletiler: `version` (oda sürümü), `presence` (durum, süre, toplamlar, kişinin sıralama satırı), `changed` (ekranı yeniden oku), `left` (üyelik bitti). 50’den fazla ekran açıksa `changed` gönderilmez. Üye olmayan kişi bağlantıyı beş saniye sonra kurar.
 - Açık grup tarayıcı geçmişinde bir adımdır: geri tuşu listeye döner, sayfa yenilenince grup açık kalır. Hesaptan çıkınca grup bilgisi, canlı bağlantı ve bu adım temizlenir; hesap değişirken gelen yanıt yok sayılır.
 - Davet kodu sunucu anahtarından türetilir, D1’de yalnız özeti durur. Yanlış kod 15 dakikada 8 kez denenebilir.
 - Engellenen kişiler birbirinin adını, süresini ve canlı durumunu alamaz.
 
-Ölçüm (25 Aralık 2026, yerel Cloudflare çalışma ortamı, 1.000 üyeli grup):
+Ölçüm (25 Aralık 2026, yerel Cloudflare çalışma ortamı, 11 üyeli grup, üç gruba üye kişi). Her satır tek Worker isteğidir:
 
 | İşlem | D1 sorgusu | Okunan satır | Yazılan satır | Oda isteği |
 | --- | --- | --- | --- | --- |
-| Başlat veya duraklat | 1 | 1–2 | 0 | grup başına 1 |
-| Bitir | 7 | 8–10 | 2–3 | grup başına 1 |
-| Gruplarım | 2 | 4–5 | 0 | grup başına 1 |
-| Grup ekranı | 7 | 5–6 | 0 | 1 |
-| Grup ekranı, sıralama hazır değilken | 8 | yaklaşık 27.000 (40 üyede 1.060) | 0 | 2 |
+| Başlat ve grubu aç | 6 | 16 | 0 | 4, ardından canlı bağlantı 1 |
+| Duraklat veya sürdür | 1 | 7 | 0 | grup başına 1 |
+| Bitir | 9 | 21 (tek grupta 14) | 8 (tek grupta 4) | grup başına 1 |
+| Gruplarım | 2 | 13 | 0 | grup başına 1 |
+| Keşfet | 1 | grup başına 1 | 0 | 0 |
+| Grup ekranı | 5 | 9 (ziyaretçide 4) | 0 | 1 |
+| Grup ekranı, günün ilk açılışı | 6 | 85 | 0 | 2 |
+
+Günün ilk açılışında her üyenin son 30 günde çalıştığı günler okunur; 1.000 üyede bu yaklaşık 27.000 satırdır ve grup başına günde bir kezdir. Fotoğraflar durağan dosyadır, Worker kotası harcamaz ve tarayıcıda saklanır.
 
 Ücretsiz planın günlük sınırları 5 milyon okunan ve 100.000 yazılan D1 satırı, 100.000 Worker ve 100.000 oda isteğidir. Gruplar kişisel kayıtla aynı D1’i kullanır: sınır aşılırsa kişisel eşitleme de gün sonuna kadar durur. Yayından sonra kullanım izlenmelidir.
 

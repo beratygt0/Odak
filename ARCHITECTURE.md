@@ -39,6 +39,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `offline.js` | Cihaz erişim işareti, IndexedDB sıkıştırılmış kopya, iptal ve okuma süresi sınırı |
 | `sync.js` | Oturum ekranları, yerel-öncelikli açılış, API, GZIP/ham paket, revizyon, taslak, 409 birleştirme |
 | `app.css`, `study.css` | Tema, form, responsive düzen, kaynak/çalışma ekranları, navigasyon ve safe-area |
+| `groups.css` | Gruplar sekmesinin bütün görünümü |
 | `pwa.js` | Kurulum, standalone algılama, worker kaydı ve güvenli otomatik sürüm geçişi |
 | `service-worker.js` | Statik kabuk allowlist, bütünlük ve cache; API bypass |
 | `build.mjs`, `build.test.mjs` | Tarayıcı paketi, izin verilen yayın dosyaları ve üretim önbelleği kontrolleri |
@@ -47,6 +48,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `icon.svg`, `mars.svg`, `neptune.svg`, `favicon.svg`, `night.svg` | Yerel marka ve sahne varlıkları |
 | `_worker.js`, `_headers`, `_routes.json` | Sağlık, bulut ve WebSocket API'leri, Firebase giriş yardımcıları, HTTP başlıkları ve Worker yönlendirme kapsamı |
 | `realtime/worker.mjs`, `realtime/wrangler.jsonc` | Özel revizyon bildirimi Worker'ı, SyncRoom Durable Object ve bağımsız Wrangler yapılandırması |
+| `galaxy.js`, `galaxies/` | Grup galaksileri: fotoğraf listesi ve sahipleri, kapaklar, canlı sahne. Fotoğraflar çevrimdışı kabukta değildir ve bir yıl saklanır; değişen fotoğraf yeni ad alır |
 | `groups.js` | Gruplar ekranları, kronometre olaylarının gruplara iletilmesi, canlı oda bağlantısı |
 | `groups/worker.mjs`, `groups/wrangler.jsonc` | Grup odası (`GroupRoom` Durable Object): canlı durum, hazır sıralama ve açık ekranlara bildirim. Önizleme Worker’ı `odak-groups-preview`; üretim binding’i yok |
 | `odak.test.mjs`, `package.json` | Node 24 testleri, geçici SQLite, sentetik JWT, istemci/pwa maketleri |
@@ -56,7 +58,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 
 ## İstemci akışı
 
-Geliştirmede klasik betikler ortak yardımcıları kullanır. Yayın öncesi esbuild bunları aynı sırayla tek bir kapalı fonksiyonda birleştirir. CSS tek dosyaya iner. Kaynak haritaları üretilmez. `prepare-pwa.mjs --dist` yayın dosyalarının parmak izlerini hesaplar. index.html yükleme sırası: startup → app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → firebase-config → offline → auth → sync → groups. Betik sırası değişikliğinde bu bağımlılıkları denetle.
+Geliştirmede klasik betikler ortak yardımcıları kullanır. Yayın öncesi esbuild bunları aynı sırayla tek bir kapalı fonksiyonda birleştirir. CSS tek dosyaya iner. Kaynak haritaları üretilmez. `prepare-pwa.mjs --dist` yayın dosyalarının parmak izlerini hesaplar. index.html yükleme sırası: startup → app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → firebase-config → offline → auth → sync → galaxy → groups. Betik sırası değişikliğinde bu bağımlılıkları denetle.
 
 ### İlk açılış
 

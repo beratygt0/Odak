@@ -82,11 +82,12 @@ Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptü
 
 Üretimde henüz kapalıdır. Kararlar, süre kuralları ve teknik sözleşme [GROUPS_PLAN.md](GROUPS_PLAN.md) içindedir.
 
-- Gruplarım, üye olunan grupları ve yanıt bekleyen başvuruları; Keşfet, bütün grupları üye sayısına göre gösterir.
-- Grup ekranında o an çalışanlar gezegenin çevresinde döner, haftalık hedef doldukça gezegen büyür. Kronometre buradan da başlatılır, duraklatılır ve bitirilir.
-- Sıralama bugün, hafta ve ay içindir. Çalışan üyenin süresi saniye saniye ilerler, sırası canlı değişir.
+- Gruplarım, üye olunan grupları ve yanıt bekleyen başvuruları; Keşfet, bütün grupları son 7 gündeki toplam çalışma süresine göre gösterir. Kapaklarda haftalık süre, günler ve o an çalışanlar vardır.
+- Bugün’de oturum başlayınca grup kendiliğinden açılır. O an çalışan herkes galaksinin çevresinde kendi yörüngesinde ilerler; bir tur bir saattir. Son 7 günde çalışılan her saat, çalışan kişinin renginde bir yıldızdır. Kronometre buradan da başlatılır, duraklatılır ve bitirilir.
+- Herkese açık ve onaylı grupların içini üye olmayan da görür; kronometrenin yerinde katılma düğmesi bulunur.
+- Sıralama bugün, son 7 gün ve son 30 gün içindir. Çalışan üyenin süresi saniye saniye ilerler, sırası canlı değişir.
 - Davet kod veya bağlantıyla yapılır. Bağlantı, yeni hesap açan kişide de girişten sonra grubu açar.
-- Başvuru, davet, hedef, duyuru, takma ad, ad ve gizlilik, bildirme, ayrılma ve silme Ayarlar’dadır. Rol, kuruculuk devri, çıkarma ve engelleme üyenin özetindedir.
+- Başvuru, davet, duyuru, takma ad, ad ve gizlilik, bildirme, ayrılma ve silme Ayarlar’dadır. Rol, kuruculuk devri, çıkarma ve engelleme üyenin özetindedir.
 
 ## PWA ve eşitleme deneyimi
 

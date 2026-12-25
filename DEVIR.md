@@ -27,7 +27,7 @@
 | Profil ve görünüm | profile.js, theme.js, app.css, study.css |
 | Hesap ve çevrimdışı | auth.js, offline.js, sync.js, _worker.js |
 | Eşitleme | sync.js, _worker.js, realtime/worker.mjs |
-| Gruplar | GROUPS_PLAN.md, groups.js, _worker.js, groups/worker.mjs, study.css |
+| Gruplar | GROUPS_PLAN.md, groups.js, galaxy.js, groups.css, _worker.js, groups/worker.mjs |
 | PWA | index.html, pwa.js, service-worker.js, prepare-pwa.mjs |
 | Test ve yayın | odak.test.mjs, package.json, .github/workflows/deploy.yml |
 

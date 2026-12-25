@@ -5,8 +5,10 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 ## 25 Aralık 2026 — Gruplar yeniden yazıldı (önizleme, yayımlanmadı)
 
 - Düzeltilen hatalar: Kronometre sayfa yenilenince sıfırlanıyor, ekran açık kaldıkça sunucuya sürekli istek gidiyor, aynı süre birden çok kez veya uydurma olarak eklenebiliyordu. Çalışan üyenin saati ilerlemiyor, çıkarılan üye bir daha katılamıyor, engel kaldırılamıyor, davet kodu bir kez görünüp kayboluyor, davet bağlantısı yeni hesap açanda işe yaramıyordu.
-- Gruplarım, Keşfet, grup ekranı ve bütün pencereler yeniden tasarlandı. Çalışanlar gezegenin çevresinde döner, haftalık hedef doldukça gezegen büyür, sıralama canlı değişir.
-- Kronometre grup ekranından da kullanılır. Haftalık hedef her pazartesi kendiliğinden yenilenir. Başvuru izlenir ve geri çekilir, takma ad sonradan değişir, davet kodu yeniden açılır. Geçmişten silinen oturum sıralamadan da düşer. Geri tuşu gruptan listeye döner.
+- Gruplar sekmesi gerçek galaksi fotoğraflarıyla baştan tasarlandı, üst çubuk bu sekmede gizlendi. Çalışanlar galaksinin çevresinde canlı ilerler, çalışılan her saat bir yıldız olur.
+- Bugün’de oturum başlayınca grup kendiliğinden açılır; oda aynı isteğin yanıtıyla gelir. Kronometre grup ekranından da kullanılır.
+- Keşfet son 7 günün toplamına göre sıralanır, kapaklarda haftalık süre görünür. Herkese açık ve onaylı grupların içi üye olmadan da görülür. Haftalık hedef ve başarımlar kaldırıldı.
+- Başvuru izlenir ve geri çekilir, takma ad sonradan değişir, davet kodu yeniden açılır. Geçmişten silinen oturum sıralamadan da düşer. Geri tuşu gruptan listeye döner.
 - Kurucusu hesabını silen grup kapanmaz, başka bir üyeye geçer. Çıkarılan veya reddedilen kişi yalnız onayla döner. 12 saatten uzun oturum sıralamaya girmez.
 - Sunucu, istek başına okuma üye sayısıyla artmayacak biçimde yeniden yazıldı; ölçümler [GROUPS_PLAN.md](GROUPS_PLAN.md) içinde. Grup testleri gerçek sunucu ve oda koduyla baştan yazıldı.
 - Kişisel kayıt, şifreleme, hesaplar ve canlı site değişmedi.

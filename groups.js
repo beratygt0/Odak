@@ -356,12 +356,14 @@ async function loadHome(){
 function acceptDetail(detail){
  const seen=monoNow()
  for(const member of detail.members)if(member.live)member.live.seen=seen
- groupState.detail=Object.assign(detail,{day:now()})
+ groupState.detail=Object.assign(detail,{day:now(),at:Date.now()})
  if(detail.members.length>=detail.total)for(const [memberId,tint] of spreadTints(detail.members))groupState.tints.set(memberId,tint)
  if(detail.me.memberId)setGroupStore('groupLast',{id:detail.group.id,name:detail.group.name,memberCount:detail.group.memberCount})
  // Approved while studying: the room does not know about the running timer yet.
  if(active()&&myMember()?.status==='idle'&&Date.now()-groupLive.sentAt>10000)groupsPresenceChanged()
 }
+// A room that has just come with the start of a session is not read again.
+const enterGroups=()=>{if(!(groupState.detail&&Date.now()-groupState.detail.at<5000))return refreshGroups()}
 // A quiet refresh follows a live change. If it fails, the screen stays as it is.
 async function refreshGroups(more=false,quiet=false){
  // The answer to the start of a session brings its room along.

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import {DatabaseSync} from 'node:sqlite'
@@ -2663,7 +2663,7 @@ test('Kronometre olayı odaya tek istekle ulaşır, çalışan süre veritabanı
  assert.deepEqual(await event('studying',5000),{groups:2,credit:null,http:200})
  assert.equal(w.log.some(sql=>/^(INSERT|UPDATE|DELETE)/.test(sql)),false)
  assert.deepEqual([w.roomOf(groupId).calls,w.roomOf(second).calls],[['/presence'],['/presence']])
- assert.deepEqual(socket.sent.at(-1),{type:'presence',member:memberId,status:'studying',elapsed:5000,lesson:3,updatedAt:Date.now()})
+ assert.deepEqual(socket.sent.at(-1),{type:'presence',member:memberId,status:'studying',elapsed:5000,lesson:3,updatedAt:Date.now(),who:['ada','founder',0,0,0]})
  t.mock.timers.tick(60000)
  const seen=await w.member(groupId,'ada','efe')
  assert.deepEqual([seen.status,seen.live,seen.totals],['studying',{elapsed:65000,lesson:3},[0,0,0]])
@@ -3126,23 +3126,31 @@ test('Grup sayfaları her durumu açıklar ve kullanıcı metnini kod olarak ça
  const c=await groupClient(t),page=()=>c.run('renderGroupsPage()'),evil='<img src=x onerror=alert(1)>'
  assert.match(page(),/aria-label="Yükleniyor"/)
  c.run('groupState.home={groups:[],pending:[]}')
- assert.match(page(),/0 \/ 3 grup/);assert.match(page(),/Birlikte çalışın/);assert.match(page(),/Davet kodun mu var\?/)
- c.run(`groupState.home={groups:[{id:'g1',name:'${evil}',memberCount:1234,studyingCount:2,requests:3},{id:'g2',name:'İki',memberCount:1,studyingCount:0,requests:0},{id:'g3',name:'Üç',memberCount:1,studyingCount:0,requests:0}],pending:[{id:'g4',name:'Bekleyen',memberCount:9}]}`)
- assert.doesNotMatch(page(),/<img/);assert.match(page(),/2 kişi çalışıyor/);assert.match(page(),/1\.234<small>üye/);assert.match(page(),/3 başvuru/);assert.match(page(),/Onay bekleniyor/)
+ assert.match(page(),/Birlikte çalışın/);assert.match(page(),/Davet kodun mu var\?/)
+ const days='[0,0,0,0,0,3600000,5400000]',quiet=`days:${days},studying:[],studyingCount:0,liveMs:0,requests:0`
+ c.run(`groupState.homeAt=Date.now();groupState.home={groups:[{id:'g1',name:'${evil}',memberCount:1234,days:${days},studying:[['m2',1800000],['m3',900000]],studyingCount:2,liveMs:2700000,requests:3},{id:'g2',name:'İki',memberCount:1,${quiet}},{id:'g3',name:'Üç',memberCount:1,${quiet}}],pending:[{id:'g4',name:'Bekleyen',memberCount:9,days:${days}}]}`)
+ // A cover tells who studies now and what the group did in seven days, running sessions included.
+ assert.doesNotMatch(page(),/<img src=x/)
+ for(const text of [/2 kişi çalışıyor/,/1\.234 üye/,/aria-label="3 başvuru"/,/Onay bekleniyor/,/3 sa 15 dk<\/b><small>son 7 gün/,/2 sa 30 dk<\/b><small>son 7 gün/])assert.match(page(),text)
  assert.match(page(),/Üç grup hakkının hepsi dolu/);assert.doesNotMatch(page(),/groups-create/)
- c.run(`groupState.view='discover';groupState.discover={groups:[{id:'g1',name:'A',access:'open',memberCount:3},{id:'g4',name:'B',access:'approval',memberCount:2},{id:'g5',name:'C',access:'private',memberCount:1}],hasMore:true}`)
- for(const text of [/Üyesin/,/Başvuruldu/,/Özel/,/Daha fazla göster/])assert.match(page(),text)
+ c.run(`groupState.view='discover';groupState.discover={groups:[{id:'g1',name:'A',access:'open',memberCount:3,days:${days}},{id:'g4',name:'B',access:'approval',memberCount:2,days:${days}},{id:'g5',name:'C',access:'private',memberCount:1,days:${days}}],hasMore:true}`)
+ for(const text of [/Üyesin/,/Başvuruldu/,/Özel/,/<strong>2 sa 30 dk/,/groups-open:g4/,/groups-locked:g5/,/Daha fazla göster/])assert.match(page(),text)
  // Withdrawing an application clears the own list while Discover is on the screen.
  c.run('var own=groupState.home;groupState.home=null');assert.match(page(),/aria-label="Yükleniyor"/);c.run('groupState.home=own')
- c.run(`groupState.view='detail';groupState.id='g1';groupState.detail={group:{id:'g1',name:'${evil}',description:'${evil}',access:'open',memberCount:2},me:{memberId:'m1',role:'founder'},period:'day',total:2,studyingCount:1,studying:[{memberId:'m2',nickname:'Efe'}],
+ c.run(`groupState.view='detail';groupState.id='g1';groupState.detail={group:{id:'g1',name:'${evil}',description:'${evil}',access:'open',memberCount:2,days:${days}},me:{memberId:'m1',role:'founder'},period:'day',total:2,studyingCount:1,
   members:[{memberId:'m1',nickname:'${evil}',role:'founder',status:'idle',totals:[7200000,7200000,7200000],live:null,rank:1},{memberId:'m2',nickname:'Efe',role:'member',status:'studying',totals:[0,0,0],live:{elapsed:3723000,lesson:0,seen:monoNow()},rank:2}],
-  goal:{targetMs:36000000,progressMs:12600000,done:false},weekMs:12600000,achievements:[],announcements:[{id:'a1',body:'${evil}',created:0}],requests:[{requestId:'r1',nickname:'${evil}'}],transfer:null}`)
+  announcements:[{id:'a1',body:'${evil}',created:0}],requests:[{requestId:'r1',nickname:'${evil}'}],transfer:null}`)
  const room=page()
- assert.doesNotMatch(room,/<img/)
- for(const text of [/1 kişi çalışıyor/,/01:02:03|01:02:04/,/3,5 \/ 10 sa/,/TYT Matematik/,/Çalışmaya başla/,/Ayarlar, 1 başvuru bekliyor/,/<em>Sen<\/em>/])assert.match(room,text)
- c.run('openGroupRequests()');assert.doesNotMatch(c.run('dlg.innerHTML'),/<img/)
- c.run('openGroupNews()');assert.doesNotMatch(c.run('dlg.innerHTML'),/<img/)
+ assert.doesNotMatch(room,/<img src=x/)
+ for(const text of [/1 kişi çalışıyor/,/01:02:03|01:02:04/,/3 sa 32 dk<\/b><small>son 7 gün/,/TYT Matematik/,/Çalışmaya başla/,/Ayarlar, 1 başvuru bekliyor/,/<em>Sen<\/em>/])assert.match(room,text)
+ c.run('openGroupRequests()');assert.doesNotMatch(c.run('dlg.innerHTML'),/<img src=x/)
+ c.run('openGroupNews()');assert.doesNotMatch(c.run('dlg.innerHTML'),/<img src=x/)
  c.run("groupState.detail.me.role='member'");assert.doesNotMatch(page(),/groups-invite/)
+ // A visitor sees the same page, with the way in instead of the timer.
+ c.run("groupState.detail.me={memberId:null,role:null};groupState.home.groups=[]")
+ assert.match(page(),/Gruba katıl/);assert.match(page(),/TYT Matematik/);assert.doesNotMatch(page(),/Çalışmaya başla|groups-settings|groups-invite|<em>Sen/)
+ c.run("groupState.detail.group.access='approval'");assert.match(page(),/Katılmak için başvur/)
+ c.run("groupState.detail.me.asked=true");assert.match(page(),/Başvurun yöneticilerin onayını bekliyor/)
  // A failed background refresh keeps the room; a failed first load says so.
  c.failServer(true);c.run('page="gruplar"')
  await c.run('refreshGroups(false,true)')
@@ -3176,13 +3184,48 @@ test('Davet bağlantısı kod veya bağlantı olarak okunur ve hesap açarken ka
  c.run('authScreen()')
  assert.doesNotMatch(c.run('gate.innerHTML'),/Davet edildiğin gruba/)
 })
-test('Grup ekranları tema renklerini, küçük ekranı ve azaltılmış hareketi destekler',()=>{
- const css=readFileSync(new URL('./study.css',import.meta.url),'utf8'),groups=css.slice(css.indexOf('/* Groups */'))
- assert.match(groups,/@media\(min-width:801px\)\{\.group-list/)
- assert.match(groups,/@media\(max-width:370px\)/)
- assert.match(groups,/@media\(prefers-reduced-motion:reduce\)/)
- // Colours come from the theme; only the text on filled buttons and the red of destructive ones are fixed.
- assert.deepEqual([...new Set(groups.match(/#[0-9a-f]{6}\b/g))].sort(),['#121120','#ff9fa7','#ffb9bf'])
+test('Bugün’de başlayan oturum grubu açar, oda aynı yanıtla gelir',async t=>{
+ const c=await groupClient(t),shown=()=>c.run('[page,groupState.view,groupState.id,!!groupState.detail,groupState.error].join()')
+ c.run('history={state:null,pushState(state,_,url){this.state=state;location.hash=url||location.hash},replaceState(state){this.state=state}};render=()=>{page=routePage(location.hash)}')
+ const start=async()=>{
+  c.sent.length=0
+  c.run('db.timer=zero();location.hash="#bugun";render();Object.assign(groupState,emptyGroups());act("start")')
+  const opened=c.run('page')
+  await c.settle()
+  return [opened,...c.sent.map(body=>body.action+(body.open?':'+body.open:''))]
+ }
+ // Without a group the session stays in Bugün, and the question is not repeated.
+ assert.deepEqual(await start(),['bugun','timer:any']);assert.equal(shown(),'bugun,home,,false,')
+ assert.deepEqual(await start(),['bugun'])
+ // A device that does not know the group yet learns it from the answer.
+ const groupId=await c.w.group('uid-student-a',{nickname:'Ada'});c.run('rememberGroups(1)')
+ assert.deepEqual(await start(),['bugun','timer:any']);assert.equal(shown(),'gruplar,detail,'+groupId+',true,')
+ // From then on the group opens at once, still with a single request.
+ assert.deepEqual(await start(),['gruplar','timer:'+groupId]);assert.equal(shown(),'gruplar,detail,'+groupId+',true,')
+ assert.equal(c.run('history.state.session'),true)
+ // Going on after a break moves nobody.
+ c.run('location.hash="#bugun";render();act("start");act("start")');await c.settle()
+ assert.equal(c.run('page'),'bugun')
+ // The remembered group is gone: another own one takes its place.
+ const other=await c.w.group('uid-student-a',{nickname:'Ada'});await c.w.call('uid-student-a','deleteGroup',{groupId})
+ assert.deepEqual(await start(),['gruplar','timer:'+groupId]);assert.equal(shown(),'gruplar,detail,'+other+',true,')
+ // The timer runs even if the server does not answer or there is no connection.
+ c.failServer(true)
+ assert.deepEqual(await start(),['gruplar','timer:'+other,'get']);assert.equal(shown(),'gruplar,detail,'+other+',false,Gruplar yüklenemedi.')
+ assert.ok(c.run('db.timer.start')>0)
+ c.navigator.onLine=false
+ assert.deepEqual(await start(),['bugun'])
+})
+test('Grup ekranları küçük ekranı ve azaltılmış hareketi destekler, her fotoğrafın sahibini söyler',async t=>{
+ const css=readFileSync(new URL('./groups.css',import.meta.url),'utf8'),c=await client(t)
+ for(const rule of ['@media(max-width:800px)','@media(max-width:370px)','@media(prefers-reduced-motion:reduce)','[data-page=gruplar] #inside>header{display:none}'])assert.ok(css.includes(rule),rule)
+ const photos=JSON.parse(c.run('JSON.stringify([...galaxyPhotos,skyPhoto])'))
+ assert.deepEqual(readdirSync(new URL('./galaxies/',import.meta.url)).sort(),photos.flatMap(([file])=>file==='sky'?['sky.webp']:[file+'.webp',file+'-s.webp']).sort())
+ c.run('openGroupPhotos()')
+ for(const [,photo,name,,credit] of photos)for(const text of [photo,name,credit])assert.ok(c.run('dlg.innerHTML').includes(text.replaceAll('&','&amp;')),text)
+ // Everyone sees a group in the same galaxy.
+ const id=crypto.randomUUID()
+ assert.equal(c.run(`JSON.stringify(galaxyOf('${id}'))`),(await client(t)).run(`JSON.stringify(galaxyOf('${id}'))`))
 })
 
 test('İlk kayıt Firebase lookup yönlendirmesini izlemez ve manual kullanır',async t=>{

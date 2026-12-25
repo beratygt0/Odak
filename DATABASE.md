@@ -6,7 +6,7 @@
 | --- | --- |
 | Firebase Authentication | Google/e-posta kimliği, UID, doğrulama ve oturum |
 | Cloudflare D1 (`odak-yks-db`, binding `DB`) | Hesabın sıkıştırılmış ve AES-GCM ile şifrelenmiş çalışma durumu, revizyonu |
-| Aynı D1, grup tabloları (üretimde yok) | `groups`, `group_members`, `group_join_requests`, `group_invites`, `group_invite_attempts`, `group_blocks`, `group_founder_transfers`, `group_announcements`, `group_weeks`, `group_achievements`, `group_reports`, `group_report_attempts`, `social_daily` (hesap ve gün başına süre), `social_spans` (son 8 günün sayılmış aralıkları), `groups_schema_meta`. Şema `_worker.js` içindeki `groupMigrations` listesindedir, eklemelidir ve ilk grup isteğinde bir kez uygulanır. Sıralama için gereken takma ad, gün ve ders toplamları şifresizdir; davet kodunun yalnız özeti durur. `study` satırına dokunulmaz |
+| Aynı D1, grup tabloları (üretimde yok) | `groups`, `group_members`, `group_join_requests`, `group_invites`, `group_invite_attempts`, `group_blocks`, `group_founder_transfers`, `group_announcements`, `group_reports`, `group_report_attempts`, `social_daily` (hesap ve gün başına süre), `social_spans` (son 8 günün sayılmış aralıkları), `groups_schema_meta`. Şema `_worker.js` içindeki `groupMigrations` listesindedir, eklemelidir ve ilk grup isteğinde bir kez uygulanır. Sıralama için gereken takma ad, gün ve ders toplamları şifresizdir; davet kodunun yalnız özeti durur. `study` satırına dokunulmaz |
 | Tarayıcı/PWA IndexedDB | Güvenilen cihazda son onaylı sıkıştırılmış kayıt ve revizyon |
 | localStorage | Cihaz erişim işareti, sıkıştırılmış bekleyen taslaklar, yerel tercihler |
 | Cache Storage | Yalnız sürümlü statik uygulama kabuğu |
