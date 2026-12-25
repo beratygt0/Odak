@@ -6,6 +6,7 @@ let installPrompt=null,installContinue=()=>{},workerRegistration=null,waitingWor
 const pageRelease=document.querySelector('meta[name="odak-release"]')?.getAttribute?.('content')||''
 const isStandalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches
 const isMobileInstallTarget=()=>/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+const ownPlatform=()=>/Android/i.test(navigator.userAgent)?'android':isMobileInstallTarget()?'ios':''
 function installDismissed(){
  if(dismissedInMemory)return true
  try{if(localStorage.getItem(installDismissedKey)==='1')return true}catch{}
@@ -58,13 +59,13 @@ function bindInstallGuide(root,platform,render,onAccepted){
   refreshAndroidInstall(root)
  }
 }
-function renderInstallScreen(platform=''){
+function renderInstallScreen(platform=ownPlatform()){
  const gate=document.querySelector('#gate')
  gate.hidden=false
  gate.innerHTML=`<section class="install-screen" aria-labelledby="installTitle">
   <div class="install-brand"><img src="/odak-pwa.svg" alt=""><span>Odak · YKS Takip</span></div>
   <h1 id="installTitle">Odak hep yanında.</h1>
-  <p>Telefonuna yüklemek için cihazını seç.</p>
+  <p>Telefonuna yükle, uygulama gibi açılsın.</p>
   ${installGuideMarkup(platform)}
   <button id="continueBrowser" class="text" type="button">Şimdilik tarayıcıdan devam et</button>
  </section>`
@@ -82,7 +83,7 @@ function maybeShowInstallScreen(continueAction){
  renderInstallScreen()
  return true
 }
-function openInstallGuide(platform=''){
+function openInstallGuide(platform=ownPlatform()){
  dlg.innerHTML=`<section id="installGuideDialog" aria-labelledby="installGuideTitle">
   <h2 id="installGuideTitle">Odak’ı yükle</h2>
   ${installGuideMarkup(platform)}

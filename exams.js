@@ -228,7 +228,7 @@ function topicPanel(list,courses){
   const plan=nextReview(x.s,x.name)
   const pips=shown.map(t=>{const n=x.by.get(t.id)||0;return `<i class="${n?'':t.miss?.length?'none':'blank'}" style="height:${n?Math.min(34,5+n*5):4}px"></i>`}).join('')
   return `<div class="miss-row" style="--c:${colors[x.s]}"><span class="miss-pips" aria-hidden="true">${pips}</span><span class="grow"><b>${esc(x.name)}</b><small>${subjects[x.s]} · ${x.lost} soru${plan?' · Tekrar '+(plan.d===now()?'bugün':fmt(plan.d,{day:'numeric',month:'short'})):''}</small></span>${
-   plan?btn('topic:'+plan.id,ic('check')+'<span>Planlandı</span>','miss-plan planned',x.name+' tekrarını düzenle'):btn('exam-review:'+i,ic('tekrarlar')+'<span>Tekrar planla</span>','miss-plan soft',x.name+' için tekrar planla')}</div>`
+   plan?btn('topic:'+plan.id,ic('check')+'<span>Planlandı</span>','miss-plan planned',x.name+' tekrarını düzenle'):btn('exam-review:'+i,ic('tekrarlar')+'<span><i>Tekrar </i>planla</span>','miss-plan soft',x.name+' için tekrar planla')}</div>`
  }).join('')+(rows.length>6?btn('exam-moretopics',examView.topics?'Daha az göster':'Diğer konular ('+(rows.length-6)+')','text'):''))
 }
 function tests(){
@@ -364,7 +364,7 @@ function editTest(o,put,remove,start={}){
  const rowsOf=(type,part)=>{const rows=schema(shape());return (part||rows.map((_,i)=>i)).map(i=>[...rows[i],i])}
  const variants=tab=>examOrder().filter(type=>paperName(type)===tab)
  const drafts=new Map(),slot=()=>own?kitKey(own.id,own.parts):type+'|'+(part||'')
- let moved=0,tab=fixed?'':state.tab,type,part=null,own=o.own||null,d=start.d||o.d||now(),month=periodStart(1,d)
+ let moved=0,tab=fixed?'':state.tab,type,part=null,own=o.own||null,d=start.d||o.d||now()
  function choose(name){
   tab=name
   if(tab===branchTab){
@@ -379,8 +379,7 @@ function editTest(o,put,remove,start={}){
  dlg.innerHTML=`<form class="exam-entry" novalidate>${title(remove?'Denemeyi düzenle':'Yeni deneme',icon('close','close','Kapat'))}
   <div id="examKind"></div>
   <div class="exam-meta"><label>Deneme adı<input name="name" maxlength="100" autocomplete="off" value="${esc(start.name||o.name||'')}"></label>
-  <div class="exam-date"><span id="examDateLabel">Tarih</span><div><button type="button" data-day="-1" aria-label="Önceki gün">‹</button><button type="button" id="examDate" aria-expanded="false" aria-describedby="examDateLabel"></button><button type="button" data-day="1" aria-label="Sonraki gün">›</button></div></div></div>
-  <div id="examCalendar" hidden></div>
+  ${dateField('Tarih','d',d,{max:now(),steps:true})}</div>
   <div id="examRows"></div><p id="error" class="red" role="alert" hidden></p>
   <div class="exam-dock"><div class="grow" aria-live="polite"><strong id="live-net"></strong><small id="exam-info"></small></div>${remove?btn('del:'+remove,'Sil','red'):''}<button class="primary">Kaydet</button></div></form>`
  const form=dlg.querySelector('form'),name=form.elements.name
@@ -406,17 +405,6 @@ function editTest(o,put,remove,start={}){
    draw()
    holder.querySelector('[data-'+attr+'="'+CSS.escape(value)+'"]')?.focus({preventScroll:true})
   }
- }
- function drawDate(){
-  $('#examDate').textContent=fmt(d,{day:'numeric',month:'long',weekday:'short',...(date(d).getFullYear()===date(now()).getFullYear()?{}:{year:'numeric'})})
-  form.querySelector('[data-day="1"]').disabled=d>=now()
-  form.querySelector('[data-day="-1"]').disabled=d<='2020-01-01'
-  const box=$('#examCalendar')
-  if(box.hidden)return
-  const cal=calendar(1,month)
-  box.innerHTML=`<div class="calendar-nav"><button type="button" class="soft" data-month="-1" aria-label="Önceki ay" ${cal.from<='2020-01-01'?'disabled':''}>‹</button><b>${esc(cal.label)}</b><button type="button" class="soft" data-month="1" aria-label="Sonraki ay" ${cal.next>now()?'disabled':''}>›</button></div><div class="planner-days review-days">${['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(x=>'<span class="planner-weekday">'+x+'</span>').join('')}${'<span aria-hidden="true"></span>'.repeat((date(cal.from).getDay()+6)%7)}${cal.dates.map(x=>`<button type="button" class="review-day planner-day ${x===d?'selected':''} ${x===now()?'today':''}" data-date="${x}" aria-pressed="${x===d}" aria-label="${esc(fmt(x,{day:'numeric',month:'long',year:'numeric'}))}" ${x>now()?'disabled':''}>${date(x).getDate()}</button>`).join('')}</div>`
-  for(const b of box.querySelectorAll('[data-month]'))b.onclick=()=>{month=periodStart(1,month,+b.dataset.month);drawDate()}
-  for(const b of box.querySelectorAll('[data-date]'))b.onclick=()=>{d=b.dataset.date;box.hidden=true;$('#examDate').setAttribute('aria-expanded','false');drawDate();$('#examDate').focus()}
  }
  function refresh(){
   const rows=rowsOf(type,part)
@@ -468,11 +456,6 @@ function editTest(o,put,remove,start={}){
   }
   refresh()
  }
- for(const b of form.querySelectorAll('[data-day]'))b.onclick=()=>{d=add(d,+b.dataset.day);month=periodStart(1,d);drawDate();refresh()}
- $('#examDate').onclick=()=>{
-  const box=$('#examCalendar');box.hidden=!box.hidden;month=periodStart(1,d)
-  $('#examDate').setAttribute('aria-expanded',String(!box.hidden));drawDate()
- }
  form.onsubmit=e=>{
   e.preventDefault()
   const picked=rowsOf(type,part),rows=schema(shape()).map((_,i)=>picked.some(r=>r[3]===i)?read(i):[0,0])
@@ -490,7 +473,8 @@ function editTest(o,put,remove,start={}){
   if(!remove&&partOf(saved).some(i=>lostIn(saved,i)>0&&!singleTopic(saved,i)))return markTopics(saved.id,true)
   dlg.close()
  }
- draw();drawDate()
+ draw()
+ bindDate(form,'d',value=>{d=value;refresh()})
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }

@@ -58,8 +58,6 @@ function groupNotice(heading,text=''){
 }
 const groupWait=(n,rows='')=>'<div class="group-wait '+rows+'" role="status" aria-label="Yükleniyor">'+'<i></i>'.repeat(n)+'</div>'
 const sumDays=group=>sum(group.days)
-// Running sessions count too: what the list brought plus the time since then.
-const coverLive=group=>group.studyingCount?group.liveMs+group.studyingCount*(Date.now()-groupState.homeAt):group.liveMs||0
 function groupHomeView(){
  if(!groupState.home)return groupWait(2)
  const {groups,pending}=groupState.home,code=btn('groups-code',ic('invite')+'Davet kodun mu var?','text')
@@ -70,7 +68,7 @@ function groupHomeView(){
  const cards=[...groups.map(group=>{
   // Whoever studies now is on the card. If nobody does, the own companion waits there.
   const crew=(group.studying||[]).slice(0,5).map(([,ms])=>companion(ms+away,'studying')).join('')||companion(ownDayMs())
-  return card(group,crew,groupPeople(group.studyingCount,group.memberCount),[...group.days.slice(0,6),group.days[6]+coverLive(group)])
+  return card(group,crew,groupPeople(group.studyingCount,group.memberCount),group.days)
  }),...pending.map(group=>card(group,companion(),'Onay bekleniyor',group.days))]
  return '<div class="group-cards" data-n="'+cards.length+'">'+cards.join('')+'</div><div class="group-foot">'+(groupsFull()?'<p class="group-hint">En fazla üç gruba katılabilirsin.</p>':code)+'</div>'
 }

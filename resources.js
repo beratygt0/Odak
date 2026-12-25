@@ -13,7 +13,7 @@ function outlineValid(b){
  const positive=n=>Number.isInteger(n)&&n>=0&&n<=99999
  return b.outline.every(x=>x&&typeof x.id==='string'&&/^[\da-f-]{36}$/.test(x.id)&&typeof x.chapter==='string'&&x.chapter.length<=100&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=100&&positive(x.total)&&x.total>0&&positive(x.n)&&x.n<=x.total&&(!x.marks||(Array.isArray(x.marks)&&new Set(x.marks).size===x.n&&x.marks.length===x.n&&x.marks.every(n=>positive(n)&&n>0&&n<=x.total))))&&new Set(b.outline.map(x=>x.id)).size===b.outline.length&&topicCount(b,'n')<=b.n&&topicCount(b,'total')<=b.total
 }
-let pendingBook=null
+let pendingBook=null,openedParts=new Map()
 function normalizeBook(b){
  const rows=b.outline||[]
  const left=b.total-topicCount(b,'total'),n=b.n-topicCount(b,'n')
@@ -61,7 +61,9 @@ function editBook(o,put,remove,after,addLine=false){
   <div class="build-actions"><button type="button" id="newDirect" class="soft">${ic('plus')}Konu ekle</button><button type="button" id="newSection" class="soft">${ic('plus')}Bölüm ekle</button></div>
   <details id="bulkTopics" class="bulk-topics" hidden><summary>Ders konularından seç</summary>
   <label>Konu ara<input id="bulkFilter" type="search" placeholder="Örn. denklemler" autocomplete="off"></label>
+  <button id="bulkAll" type="button" class="text">Tümünü seç</button>
   <div id="bulkList" class="bulk-list"></div><button id="bulkAdd" type="button" class="soft full" disabled>Konu ekle</button></details>
+  <label id="sameCount" class="same-count" hidden><span></span><input type="number" min="1" max="99999" inputmode="numeric" placeholder="Yok"></label>
   <div id="directTopics" class="topic-rows"></div><div id="sections"></div></details>`,f=>{
    const outline=[],names=new Set()
    function push(old,chapter,name,count,flags={}){
@@ -104,24 +106,34 @@ function editBook(o,put,remove,after,addLine=false){
   },remove,remove?'Kaydet':'Kaynağı ekle')
  const list=$('#sections'),direct=$('#directTopics'),els=dlg.querySelector('form').elements,flatLabel=$('#flatLabel')
  const bulk=$('#bulkTopics'),bulkSearch=$('#bulkFilter'),bulkList=$('#bulkList'),bulkAdd=$('#bulkAdd'),selectedTopics=new Set()
- let lastCourse
+ const same=$('#sameCount'),sameInput=same.querySelector('input'),all=$('#bulkAll')
+ let lastCourse,matches=[]
  function drawBulk(){
   const names=[...dlg.querySelectorAll('.topic-title')].map(input=>input.value)
   const options=availableResourceTopics(+els.s.value,names)
   const allowed=new Set(options)
   for(const name of selectedTopics)if(!allowed.has(name))selectedTopics.delete(name)
-  const matches=options.filter(name=>topicMatches(name,bulkSearch.value))
+  matches=options.filter(name=>topicMatches(name,bulkSearch.value))
+  all.hidden=!matches.length
   bulk.hidden=!topicList(+els.s.value).length
   bulkList.innerHTML=matches.map(name=>`<label class="bulk-option"><input type="checkbox" value="${esc(name)}" ${selectedTopics.has(name)?'checked':''}><span>${esc(name)}</span></label>`).join('')||'<small>Eklenebilecek eşleşen konu yok.</small>'
+  countBulk()
+ }
+ function countBulk(){
   bulkAdd.disabled=!selectedTopics.size
   bulkAdd.textContent=selectedTopics.size?selectedTopics.size+' konuyu ekle':'Konu ekle'
+  all.textContent=matches.every(name=>selectedTopics.has(name))?'Seçimi kaldır':'Tümünü seç'
+ }
+ all.onclick=()=>{
+  const every=matches.every(name=>selectedTopics.has(name))
+  for(const name of matches)if(every)selectedTopics.delete(name);else selectedTopics.add(name)
+  drawBulk()
  }
  bulkList.onchange=e=>{
   const input=e.target
   if(input.type!=='checkbox')return
   if(input.checked)selectedTopics.add(input.value);else selectedTopics.delete(input.value)
-  bulkAdd.disabled=!selectedTopics.size
-  bulkAdd.textContent=selectedTopics.size?selectedTopics.size+' konuyu ekle':'Konu ekle'
+  countBulk()
  }
  bulkSearch.oninput=drawBulk
  bulkAdd.onclick=()=>{
@@ -150,8 +162,15 @@ function editBook(o,put,remove,after,addLine=false){
     input.previousElementSibling.textContent=unit[0].toLocaleUpperCase('tr')+unit.slice(1)+' sayısı'
    })
   }
+  same.hidden=topics<2
+  same.firstElementChild.textContent='Her konunun '+unit+' sayısı'
   $('#builderCount').textContent=count?[list.children.length?list.children.length+' bölüm':'',topics?topics+' konu':'',total?total+' '+unit:''].filter(Boolean).join(' · '):''
   drawBulk()
+ }
+ // One count for every topic. A count typed by hand stays as it is.
+ sameInput.oninput=()=>{
+  for(const input of dlg.querySelectorAll('.topic-count'))if(!input.value||input.dataset.same){input.value=sameInput.value;input.dataset.same='1'}
+  update()
  }
  function removeRow(el,button){
   button.onclick=()=>{
@@ -171,6 +190,9 @@ function editBook(o,put,remove,after,addLine=false){
   <label><span></span><input class="topic-count" type="number" inputmode="numeric" min="1" max="99999" placeholder="Yok" value="${t?.single?'':t?.total||''}"></label>
   <button type="button" class="icon" aria-label="Konuyu kaldır">${ic('close')}</button>`
   removeRow(row,row.querySelector('button'))
+  const total=row.querySelector('.topic-count')
+  if(!t?.id&&sameInput.value){total.value=sameInput.value;total.dataset.same='1'}
+  total.addEventListener('input',()=>{delete total.dataset.same})
   const target=el===direct?direct:el.querySelector('.topic-rows')
   target.append(row)
   if(focus){update();row.querySelector('input').focus()}
@@ -291,17 +313,25 @@ function lineView(b,x,auto){
  <summary><span class="grow">${esc(x.name)}</span>${status(finished(x),x.single?'Bekliyor':x.n+' / '+x.total+' '+esc(b.unit))}</summary>
  ${choices(b,x)}<div class="row line-tools">${plus('lineTask:'+b.id+':'+x.id,'Görev oluştur','text')}</div></details>`
 }
+// Finished parts step aside into one line, so the next one stands first. A part that is still open stays in place.
+function tidy(items,key,done,draw,word){
+ const aside=items.filter(done)
+ if(aside.length<2)return items.map(draw).join('')
+ return items.filter(x=>!aside.includes(x)).map(draw).join('')+`<details class="done-parts" data-part="d-${key}"><summary>${ic('check')}<span class="grow">${aside.length} ${word} bitti</span></summary>${aside.map(draw).join('')}</details>`
+}
 function contents(b,groups,focus){
  const flat=b.outline.find(x=>x.flat)
  const current=groups.find(([,rows])=>rows.some(x=>x.id===focus))||groups.find(([,rows])=>!rows.every(finished))||groups[0]
- const sections=groups.map(([name,rows],i)=>{
+ const settled=x=>finished(x)&&x.id!==focus&&!openedParts.has(x.id)
+ const sections=tidy(groups,'s'+b.id,([name,rows])=>name&&rows.every(settled)&&!openedParts.has('c-'+rows[0].id),([name,rows])=>{
   const done=rows.filter(finished).length,alone=rows[0].alone,auto=rows===current[1]
   const picked=rows.find(x=>x.id===focus)||rows.find(x=>!finished(x))||rows[0]
-  if(!name)return rows.map(x=>lineView(b,x,auto&&x===picked)).join('')
+  const lines=()=>tidy(rows,rows[0].id,settled,x=>lineView(b,x,auto&&x===picked),'konu')
+  if(!name)return lines()
   return `<details data-part="c-${rows[0].id}" class="read-section" ${auto?'open':''}>
-  <summary><span class="chapter-no">${i+1-(groups[0][0]?0:1)}</span><b class="grow">${esc(name)}</b>${status(done===rows.length,alone?'Bekliyor':done+'/'+rows.length+' konu')}</summary>
-  ${alone?choices(b,rows[0]):rows.map(x=>lineView(b,x,auto&&x===picked)).join('')}</details>`
- }).join('')
+  <summary><span class="chapter-no">${groups.findIndex(([key])=>key===name)+1-(groups[0][0]?0:1)}</span><b class="grow">${esc(name)}</b>${status(done===rows.length,alone?'Bekliyor':done+'/'+rows.length+' konu')}</summary>
+  ${alone?choices(b,rows[0]):lines()}</details>`
+ },'bölüm')
  return `<div class="reader">${b.legacyOrder?'<small>Numarası kayıtlı olmayan eski ilerlemeler ilk sıralardan başlar. İşaretleri değiştirebilirsin.</small>':''}${sections}
  ${flat?`<div class="read-flat">${groups.length?'<b>Bölüm dışı</b>':''}${choices(b,flat)}</div>`:''}
  <div class="build-actions">${plus('addTopic:'+b.id,'Konu ekle','text')}${plus('addLine:'+b.id,'Bölüm ekle','text')}</div></div>`
@@ -325,7 +355,7 @@ function bookCard(b){
 
 function resources(){
  const books=db.books.filter(b=>relevant(b.s)),old=db.books.filter(b=>!relevant(b.s))
- return heading('Kaynaklar','Bir kaynağı açıp tamamladıklarını işaretle.',books.length?plus('book','Kaynak ekle'):'')+
+ return heading('Kaynaklar','',books.length?plus('book','Kaynak ekle'):'')+
   (books.length?'<div class="two library">'+books.map(bookCard).join('')+'</div>':'<section class="card no-books"><span class="tile">'+ic('kaynaklar')+'</span><h2>İlk kaynağını ekle</h2><p class="sub">Kitap, kamp veya soru bankası ekleyerek ilerlemeni takip et.</p>'+plus('book','Kaynak ekle')+'</section>')+
   (old.length?'<details class="mt" data-part="archived"><summary>Diğer derslerdeki kaynaklar ('+old.length+')</summary><div class="two mt library">'+old.map(bookCard).join('')+'</div></details>':'')
 }

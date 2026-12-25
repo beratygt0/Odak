@@ -1,6 +1,6 @@
 # Odak — geliştirme yol haritası
 
-**Durum: 25 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (8.9.0) farklı kavramlardır.
+**Durum: 25 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (9.1.0) farklı kavramlardır.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
@@ -9,6 +9,7 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Altyapı, Firebase hesap akışı, otomatik bulut eşitlemesi, cihazda çevrimdışı açılış ve beş ana menü canlıda.
 - Kaynaklar, konu listesi ve tekrarlar için ilk geliştirme uygulandı; **bu sistemler henüz bitmiş değil**.
 - **Aktif durum: Görev/rutin düzenlemeleri tamamlandı; ürün sahibinin günlük kullanım geri bildirimi bekleniyor.** Kaynak ve tekrar akışlarının olgunlaştırılması, diğer açık işler ve yeni öncelikler ürün sahibiyle belirlenir. Kronometre ve Planlayıcı zaten çalışır durumdadır; eski geliştirme sırası mevcut işlevleri geri alma talimatı değildir.
+- 9.1.0 ile 9.0.1 incelemesindeki hatalar düzeltildi, Planlayıcı, formlar, kaynaklar ve istatistik sadeleşti; unutulan kronometre süresi kısaltılabilir veya silinebilir.
 - 9.0.0 ile çalışma grupları açıldı ve çalışma günü 06.00’da başlar oldu.
 - 8.9.0 ile Denemeler yenilendi, bölünmüş konular ortak listede birleştirildi ve iPhone Google girişi düzeltildi.
 - 8.8.9 ile tekrarlar Çalışma’dan Planlayıcı’ya taşındı; günlük hedef düzenlemesi görev süresindeki saat-dakika seçicisini kullanır.
@@ -35,12 +36,12 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 4 | Konu listelemesi | Akademik takip | İlk katalog güncellemesi canlı; kaynak ve ders uyumu gözden geçirilecek |
 | 5 | Tekrar sistemi | Akademik takip | Geliştiriliyor; tek konu alanı ve serbest tarih seçimi canlı |
 | 6 | Deneme takip sistemi | Akademik takip | Yeni sistem 8.9.0 ile yayında |
-| 7 | Kronometre | Günlük çalışma | Bitir ekranında ders seçimi uygulandı |
+| 7 | Kronometre | Günlük çalışma | Bitir ekranında ders seçimi, süre kısaltma ve kaydetmeden silme uygulandı |
 | 8 | Günlük çalışma hedefi | Günlük çalışma | Saat-dakika seçici canlı; entegre geliştirme sırada |
 | 9 | Çalışma serisi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
 | 10 | Görev sistemi | Uygulandı | Ortak görev baloncuğu, ders sırası, kaydırmalı süre, test ilerlemesi ve ayrı rutin sistemi canlı; gerçek kullanım geri bildirimi bekliyor |
 | 11 | YKS'ye kalan süre | Planlama | Mevcut; sınav tarihi ve planlayıcı uyumu sırada |
-| 12 | İstatistik | Analiz | Mevcut sistem var; kapsamlı geliştirme sırada |
+| 12 | İstatistik | Analiz | Dönem karşılaştırması ve TYT/AYT dağılımı 9.1.0 ile eklendi; kapsamlı geliştirme sırada |
 | 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |
 | 14 | Gezegen temaları | Deneyim | Üç tema mevcut; geliştirme sırada |
 | 15 | Geri bildirim sistemi | Deneyim | Henüz yok |
@@ -66,6 +67,7 @@ Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sist
 - [x] Kaynak formunda isteğe bağlı içindekiler, toplu konu seçme, bölüm/konu/test yapısı.
 - [x] Tekrar eklemede tek aranabilir konu alanı; ayrı yöntem menülerinin kaldırılması.
 - [x] Takvimden kullanıcının istediği sayıda ve tarihte tekrar seçebilmesi; eski kayıt uyumluluğu.
+- [x] Biten konuları toplama, bütün konuları seçme ve hepsine tek test sayısı verme (9.1.0).
 - [ ] Gerçek kitap ve çalışma akışlarıyla kaynak/tekrar ekleme, düzenleme, işaretleme, geri alma ve büyük kaynak listelerini iyileştirme.
 - [ ] Kaynak, konu ve tekrar ilişkilerini sadeleştirme; tekrarlı veri girişi olmadan farklı çalışma biçimlerini destekleme.
 - [x] Denemeler: net grafiği, hedef net, branş denemesi, kendi deneme türü, konu işaretleme ve tekrar planlama 8.9.0 ile yayında. Önceki kayıtlar korunur.

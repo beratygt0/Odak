@@ -1338,6 +1338,24 @@ test('Planlayıcı mevcut görevleri tarihe göre gösterir ve yeni görev seçi
  c.run('render=()=>{};act("plan-shift","1")')
  assert.equal(c.run('planDate'),'2027-01-01')
 })
+test('Planlayıcı telefonda haftayla açılır, ay istenince görünür',async t=>{
+ const c=await client(t)
+ c.run('db=seed();render=()=>{};planDate="2026-12-31";matchMedia=()=>({matches:true})')
+ const week=c.run('planner()')
+ assert.match(week,/planner-days one-week/)
+ assert.match(week,/aria-expanded="false"/)
+ assert.match(week,/aria-label="Sonraki hafta"/)
+ // The week that crosses into January is complete.
+ assert.deepEqual([...week.matchAll(/in-week [^"]*" data-act="plan-day:([\d-]+)/g)].map(x=>x[1]),['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'])
+ c.run('act("plan-shift","1")')
+ assert.equal(c.run('planDate'),'2027-01-07')
+ c.run('act("plan-month")')
+ assert.doesNotMatch(c.run('planner()'),/one-week/)
+ c.run('act("plan-shift","1")')
+ assert.equal(c.run('planDate'),'2027-02-01')
+ c.run('planDate="";planMonth=false')
+ assert.doesNotMatch(c.run('planner()'),/Bugüne dön/)
+})
 test('Çevrimdışı çıkış cihaz erişimini iptal eder, bekleyen sıkıştırılmış düzenlemeyi silmez',async t=>{
  const server=await fixture(t),storage=new Map(),offlineRecords=new Map()
  const a=await client(t,{server,storage,offlineRecords})
@@ -1545,9 +1563,9 @@ test('Kurulum ekranı bir kez görünür, tarayıcı yeniden açıldığında ha
  const p=pwaClient()
  assert.equal(p.run('maybeShowInstallScreen(()=>{})'),true)
  assert.match(p.gate.innerHTML,/Odak hep yanında\./)
- assert.match(p.gate.innerHTML,/Android/);assert.match(p.gate.innerHTML,/iOS/)
- assert.doesNotMatch(p.gate.innerHTML,/Paylaş/)
- p.nodes.get('#gate #installIos').onclick()
+ assert.match(p.gate.innerHTML,/Android/)
+ // The own device is chosen already, the other one stays a tap away.
+ assert.match(p.gate.innerHTML,/id="installIos" class="primary" aria-pressed="true"/)
  assert.match(p.gate.innerHTML,/Paylaş/)
  assert.match(p.gate.innerHTML,/Ana Ekrana Ekle/)
  assert.equal(p.storage.get('odak-install-dismissed'),'1')
@@ -1981,6 +1999,27 @@ test('Bitir süreyi duraklatır, yalnız ders seçimi oturumu kaydeder',async t=
  assert.equal(c.run('db.sessions[0].s'),1)
  assert.ok(c.run('db.sessions[0].ms')>=120000)
 })
+test('Unutulan süre kaydedilirken sondan kısalır, kaydetmeden silinen süre iz bırakmaz',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();render=()=>{};save=()=>{};var morning=date(now()).setHours(9,0,0,0)
+ db.timer={s:19,start:0,parts:[[morning,morning+3600000,19],[morning+7200000,morning+7200000+10800000,19]]}
+ var full=JSON.stringify(db.timer);finishTimer()`)
+ const html=c.run('dlg.innerHTML')
+ assert.match(html,/id="finishTime">04:00:00/)
+ assert.match(html,/Süreyi kısalt/);assert.match(html,/Kaydetmeden sil/)
+ // The timer keeps its full time until a course is chosen.
+ assert.equal(c.run('JSON.stringify(db.timer)'),c.run('full'))
+ assert.equal(c.run('JSON.stringify(firstPart(db.timer.parts,5400000).map(([a,b])=>[a-morning,b-morning]))'),'[[0,3600000],[7200000,9000000]]')
+ assert.equal(c.run('recordTimer(timerIdentity(db.timer),1,5400000)'),true)
+ assert.equal(c.run('sum(db.sessions.map(r=>r.ms))'),5400000)
+ assert.equal(c.run('active()')||0,0)
+ // Discarding asks first and leaves neither a session nor a timer.
+ c.run(`db.sessions=[];db.timer=JSON.parse(full);finishTimer();var ask;modal=(heading,html,submit)=>{ask=[heading,html,submit]};$('#finishDrop').onclick()`)
+ assert.match(c.run('ask[1]'),/04:00:00 kaydedilmeden silinecek/)
+ assert.equal(c.run('active()>0'),true)
+ assert.equal(c.run('ask[2]()'),'Süre silindi')
+ assert.deepEqual([c.run('active()')||0,c.run('db.sessions.length')],[0,0])
+})
 test('Oturum seçicisi bugünkü planı ve son dersleri öne çıkarır, alan dışı dersleri gizler',async t=>{
  const c=await client(t)
  const html=c.run(`db=seed();db.track='EA'
@@ -2021,7 +2060,7 @@ test('Testli görevin açıklaması formda, listede, ayrıntıda ve yinelemede k
  db.tasks=[entry]
  let submitTask
  modal=(title,html,submit)=>{submitTask=submit}
- bindTaskDuration=()=>{};sourceWire=()=>{}
+ bindDate=bindDuration=()=>{};sourceWire=()=>{}
  const fieldStub={value:bookId,options:[{}],addEventListener(){}}
  const formStub=dlg.querySelector('form')
  formStub.elements={bookId:fieldStub,s:{...fieldStub,value:'0'},description:{disabled:false}}
@@ -2107,7 +2146,7 @@ test('Görev baloncuğu iki ekranda aynı içeriği gösterir',async t=>{
  assert.match(html,/1 saat 15 dk/)
  assert.match(html,/Her hafta/)
  assert.equal(c.run("page='bugun';task(db.tasks[0])").match(/<span class="grow">.*<\/span>/)[0],html.match(/<span class="grow">.*<\/span>/)[0])
- assert.match(c.run('moveTask(db.tasks[0].id);dlg.innerHTML'),/move-task-date/)
+ assert.match(c.run('bindDate=()=>()=>{};moveTask(db.tasks[0].id);dlg.innerHTML'),/move-task-date.*name="d"/s)
 })
 test('Ayrıntıdaki Tamamla kalan testleri ve kaynağı tek işlemde tamamlar',async t=>{
  const c=await client(t)
@@ -2115,7 +2154,7 @@ test('Ayrıntıdaki Tamamla kalan testleri ve kaynağı tek işlemde tamamlar',a
  db.books=[{id:b,s:0,name:'Kitap',unit:'test',n:1,total:6,outline:[{id:l,name:'Temel',chapter:'',n:1,total:6,marks:[1]}]}]
  db.tasks=[{id:taskKey,s:0,src:'Kitap',name:'Kitap',bookId:b,d:now(),min:0,done:false,repeat:'day',picks:[{lineId:l,marks:[1,2,4]}]}]
  setTaskTest(db.tasks[0],0,2);openTask(taskKey)`)
- assert.match(c.run('dlg.innerHTML'),/data-act="close" class="soft task-close" >Tamam/)
+ assert.match(c.run('dlg.innerHTML'),/data-act="close" class="soft task-close" >Kapat/)
  assert.match(c.run('dlg.innerHTML'),/data-act="task-toggle:[^"]+" class="primary task-complete"/)
  assert.equal(c.run('completeTaskTests(db.tasks[0])'),true)
  assert.equal(c.run('db.tasks[0].done'),true)
@@ -2125,7 +2164,7 @@ test('Ayrıntıdaki Tamamla kalan testleri ve kaynağı tek işlemde tamamlar',a
  assert.equal(c.run('taskProgress(db.tasks[1]).count'),0)
  assert.equal(c.run('completeTaskTests(db.tasks[0])'),false)
  c.run('openTask(taskKey)')
- assert.match(c.run('dlg.innerHTML'),/task-close" >Tamam/)
+ assert.match(c.run('dlg.innerHTML'),/task-close" >Kapat/)
  c.run('setTaskTest(db.tasks[0],0,1)')
  assert.equal(c.run('db.tasks[0].done'),false)
  assert.equal(c.run('db.books[0].outline[0].marks.join()'),'1,2,4')
@@ -2147,7 +2186,13 @@ test('Rutinler tamamlanmadan gelecekteki günlerde görünür, görev sayısın�
  assert.match(html,/Rutinler/)
  assert.doesNotMatch(html,/class="planner-count/)
  assert.ok(html.indexOf('Rutinler')<html.indexOf('Bu gün için görev yok.'))
- assert.ok(html.indexOf('Bu gün için görev yok.')<html.indexOf('Tekrarlar'))
+ // A card without content does not stand in the way.
+ assert.doesNotMatch(html,/<h2>Tekrarlar/)
+ c.run("db.topics=[{id:id(),s:0,name:'Türev',reviewDates:[now()],checks:[false]}]")
+ const full=c.run('planner()')
+ assert.ok(full.indexOf('Bu gün için görev yok.')<full.indexOf('<h2>Tekrarlar'))
+ assert.doesNotMatch(c.run('db.tasks=[];planner()'),/<h2>Rutinler/)
+ c.run('db.topics=[];db.tasks=[r,weekly]')
  assert.doesNotMatch(c.run('home()'),/plan-routine/)
  assert.match(c.run('home()'),/TYT Matematik/)
  c.run(`const keyForDay=routineDays(now())[0].id
@@ -2296,8 +2341,8 @@ test('Bugünün planı görevlerle yalnız bugünkü tekrarları birlikte sayar'
  home()`)
  assert.match(html,/Bugünün planı/)
  assert.match(html,/1 \/ 2/)
- assert.match(html,/TYT Matematik<\/b><span class="task-part"> · Denklem çöz/)
- assert.equal((html.match(/ · Paragraf<\/span>/g)||[]).length,1)
+ assert.match(html,/TYT Matematik<\/b><span class="task-part"><i> · <\/i>Denklem çöz/)
+ assert.equal((html.match(/<\/i>Paragraf<\/span>/g)||[]).length,1)
  assert.match(html,/data-act="streak"/)
  assert.doesNotMatch(html,/id="weekly"|Sıradaki tekrar|Bekleyen tekrarlar|Yarın çalış/)
 })
@@ -2402,15 +2447,55 @@ test('Ayrı cihazlarda işaretlenen görev testleri birleşir ve tek yineleme ol
  assert.equal(c.run('taskProgress(db.tasks[1]).count'),0)
 })
 
+test('İstatistik geçen dönemin aynı günleriyle karşılaştırır, eski oturumları katlar',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.track='EA';Date.now=()=>new Date(2026,11,24,20).getTime()
+ const add1=(d,s,min)=>db.sessions.push({id:id(),d,s,ms:min*60000})
+ for(const [d,min] of [['2026-12-21',90],['2026-12-24',60],['2026-12-14',30],['2026-12-17',45],['2026-12-19',500]])add1(d,0,min)
+ add1('2026-12-22',3,40);add1('2026-12-22',19,20)`)
+ const html=c.run("period=0;anchor='';selectedDay='';stats()")
+ // Saturday of last week lies after today, so it stays out of the comparison.
+ assert.match(html,/<strong>3 sa 30 dk<\/strong><small><b class="up">\+2 sa 15 dk<\/b> geçen haftanın aynı günlerine göre/)
+ assert.match(html,/exam-shares/)
+ assert.match(html,/<span>TYT <b>2 sa 30 dk<\/b><\/span><span>AYT <b>40 dk<\/b><\/span><span>Diğer <b>20 dk<\/b>/)
+ assert.doesNotMatch(html,/more-sessions/)
+ const past=c.run("anchor='2026-12-14';stats()")
+ assert.doesNotMatch(past,/göre<\/small>/)
+ c.run("anchor='';for(let i=0;i<9;i++)add1('2026-12-'+(21+i%3),0,10)")
+ const long=c.run('stats()'),[open,folded]=long.split('<details class="more-sessions">')
+ assert.match(folded,/Önceki oturumlar \(\d+\)/)
+ assert.equal((long.match(/class="session-row"/g)||[]).length,13)
+ // A day is never torn apart: the fold begins with a new day.
+ const days=text=>new Set([...text.matchAll(/<small>(\d+ Ara[^·]*) ·/g)].map(x=>x[1]))
+ for(const d of days(folded))assert.equal(days(open).has(d),false)
+ // A member's page has no comparison and no exam split.
+ assert.doesNotMatch(c.run("studyStats({data:dailyData(),sessions:db.sessions,period:0,anchor:'',selected:'',own:false})"),/göre<\/small>|exam-shares/)
+})
+test('Bitirilen konular katlanır, açılan konu yerinde kalır',async t=>{
+ const c=await client(t)
+ const draw=()=>c.run("tidy([1,2,3,4],'k',x=>x<3&&!openedParts.has(x),x=>'<p>'+x+'</p>','konu')")
+ assert.match(draw(),/^<p>3<\/p><p>4<\/p><details class="done-parts" data-part="d-k"><summary>.*2 konu bitti<\/span><\/summary><p>1<\/p><p>2<\/p><\/details>$/s)
+ c.run('openedParts.set(2,true)')
+ assert.equal(draw(),'<p>1</p><p>2</p><p>3</p><p>4</p>')
+})
+test('Yalnız HTML kabuğu dönüştürmeye kapalıdır, betik ve stil sıkıştırılabilir',()=>{
+ const rules=readFileSync(new URL('./_headers',import.meta.url),'utf8').split(/\n\s*\n/).map(block=>block.trim().split('\n').map(line=>line.trim()))
+ const closed=rules.filter(block=>block.some(line=>/no-transform/.test(line))).map(block=>block[0])
+ assert.deepEqual(closed,['/','/odak-shell.bin'])
+})
+
 test('Günlük hedef düzenlemesi saat-dakika seçicisini açar',async t=>{
  const c=await client(t)
  c.run('db=seed();db.goal=150')
  assert.match(c.run('home()'),/data-act="goals"/)
+ c.run('var wheelLimit;bindWheels=(box,change,limit)=>(wheelLimit=limit,{set(){},read(){}});dlg.querySelector("form").elements={goal:{value:"150"}}')
  c.run('openDailyGoal()')
  const html=c.run('dlg.innerHTML')
  assert.match(html,/role="spinbutton"/)
- assert.match(html,/name="h" value="2"/)
- assert.match(html,/name="m" value="30"/)
+ assert.match(html,/name="goal" value="150"/)
+ // Bugün is the one place for the daily goal after the first setup.
+ assert.doesNotMatch(c.run('goalFields(db,true)'),/name="goal"/)
+ assert.match(c.run('goalFields(db)'),/name="goal" value="150"/)
  assert.doesNotMatch(html,/goalOrb|goal-orb|Alanım|Hedef sıralama|Hedef bölüm/)
 })
 
@@ -2672,6 +2757,10 @@ test('Kronometre olayı odaya tek istekle ulaşır, çalışan süre veritabanı
  assert.deepEqual([room.studyingCount,room.members.filter(row=>row.live).map(row=>row.memberId)],[1,[memberId]])
  const {groups:[card]}=await w.call('efe','list')
  assert.deepEqual([card.studyingCount,card.studying,card.liveMs],[1,[[memberId,65000]],65000])
+ // The companion on the cover shows the whole day, the finished sessions of today included.
+ w.DB.prepare('INSERT INTO social_daily(account_id,day,ms) VALUES(?,?,?)').bind(accountOf('ada'),'2026-12-23',2*hour).run()
+ assert.deepEqual((await w.call('efe','list')).groups[0].studying,[[memberId,2*hour+65000]])
+ w.DB.prepare('DELETE FROM social_daily').run()
  await event('break',65000);t.mock.timers.tick(60000)
  assert.deepEqual((await w.member(groupId,'ada','efe')).live,{elapsed:65000,lesson:3})
  assert.equal((await w.call('efe','list')).groups[0].studyingCount,0)
@@ -3158,9 +3247,10 @@ test('Grup sayfaları her durumu açıklar ve kullanıcı metnini kod olarak ça
  assert.match(page(),/Birlikte çalışın/);assert.match(page(),/Davet kodun mu var\?/)
  const days='[0,0,0,0,0,3600000,5400000]',quiet=`days:${days},studying:[],studyingCount:0,liveMs:0,requests:0`
  c.run(`groupState.homeAt=Date.now();groupState.home={groups:[{id:'g1',name:'${evil}',memberCount:1234,days:${days},studying:[['m2',1800000],['m3',900000]],studyingCount:2,liveMs:2700000,requests:3},{id:'g2',name:'İki',memberCount:1,${quiet}},{id:'g3',name:'Üç',memberCount:1,${quiet}}],pending:[{id:'g4',name:'Bekleyen',memberCount:9,days:${days}}]}`)
- // A cover tells who studies now and what the group did in seven days, running sessions included.
+ // A cover tells who studies now and what the group finished in seven days, the same sum as in Discover.
  assert.doesNotMatch(page(),/<img src=x/)
- for(const text of [/2 kişi çalışıyor/,/1\.234 üye/,/aria-label="3 başvuru"/,/Onay bekleniyor/,/3 sa 15 dk<\/b><small>son 7 gün/,/2 sa 30 dk<\/b><small>son 7 gün/])assert.match(page(),text)
+ for(const text of [/2 kişi çalışıyor/,/1\.234 üye/,/aria-label="3 başvuru"/,/Onay bekleniyor/,/2 sa 30 dk<\/b><small>son 7 gün/])assert.match(page(),text)
+ assert.doesNotMatch(page(),/3 sa 15 dk/)
  assert.match(page(),/En fazla üç gruba katılabilirsin/);assert.doesNotMatch(page(),/groups-create/)
  c.run(`groupState.view='discover';groupState.discover={groups:[{id:'g1',name:'A',description:'${evil}',access:'open',memberCount:3,days:${days}},{id:'g4',name:'B',description:'',access:'approval',memberCount:2,days:${days}},{id:'g5',name:'C',description:'',access:'private',memberCount:1,days:${days}}],hasMore:true}`)
  assert.doesNotMatch(c.run('groupDiscoverView()'),/<em>|<b>\d/)
@@ -3295,7 +3385,7 @@ test('Üyenin sayfası kendi istatistik ekranıdır: hafta, ay, gün ve oturumla
  const page=()=>c.run('groupsPage()')
  // Two hours today, the running third one and an hour of yesterday.
  assert.match(page(),/<b class="group-today">03:00:00<\/b>/)
- assert.match(page(),/Toplam · 4 sa</)
+ assert.match(page(),/<strong>4 sa<\/strong><\/div>/)
  assert.match(page(),/<dd>Çalışıyor<\/dd>.*<dd>2 sa<\/dd>/s)
  assert.match(page(),/Şu an çalışıyor/)
  assert.doesNotMatch(page(),/del:session|data-act="(day|period|shift):|manual|groups-kick/)
