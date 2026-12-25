@@ -109,7 +109,7 @@ Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmak
 
 ## Sıkıştırma ve başlıklar
 
-`_headers` içindeki `no-transform` yalnız `/` ve `/odak-shell.bin` için geçerlidir: Pages HTML’e analiz betiği eklerse service worker’ın bütünlük denetimi bozulur. Betik, stil ve SVG dosyalarında bu başlık bulunmaz, çünkü Cloudflare onları ancak o zaman sıkıştırır. Bütün dosyalara yeniden eklenirse ilk açılış yaklaşık 150 KB yerine 490 KB indirir.
+`_headers` içindeki `no-transform` yalnız `/` ve `/odak-shell.bin` için geçerlidir. Pages buna rağmen `/` yanıtına analiz betiği ekler; çevrimdışı kabuk bu yüzden değişmeyen `/odak-shell.bin` kopyasından okunur ve bütünlüğü onunla denetlenir. Betik, stil ve SVG dosyalarında bu başlık bulunmaz, çünkü Cloudflare onları ancak o zaman sıkıştırır. Bütün dosyalara yeniden eklenirse ilk açılış yaklaşık 150 KB yerine 490 KB indirir.
 
 ## Yayın kanıtı ve sorun çözme
 
