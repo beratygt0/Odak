@@ -10,6 +10,9 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 - Gruplarım yinelenen Keşfet/Davet düğmelerini bırakır. Ayarlar kısa bölümlere ayrılır. Boş profil grafiği sakin boş durum gösterir. Mobil listeler alt menünün üstünde kalır.
 - Yeni kronometre, önceki açık grup oturumunu kapatıp canlı durumu yeniden başlatır. Gizlilik seçenekleri formun üstündedir.
 - Grup oluşturma, profil ve ayar formlarının son düğmeleri alt menünün üstüne kaydırılabilir.
+- Grup simgesi seçimi kalktı; her yerde aynı çalışma grubu amblemi kullanılır. Gizlilikte yalnız seçilen seçenek işaretli kalır. Oluştur düğmesi istek bitene kadar kilitlenir.
+- Çevrimdışı kronometre süresi eşitlemeden sonra grup istatistiğine yazılır. Elle eklenen süre yazılmaz. Saat oynatmak süreyi şişirmez.
+- Giriş yapılmış hesapta Gruplar yenilemesi giriş hatası göstermez.
 
 ## 25 Aralık 2026 — Gruplar arayüz düzeltmesi (yayın yok)
 

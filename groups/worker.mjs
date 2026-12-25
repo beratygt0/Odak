@@ -9,15 +9,16 @@ export class GroupRoom extends DurableObject {
   this.room=ctx
   this.presence=new Map()
   try{
-   this.room.storage?.sql?.exec('CREATE TABLE IF NOT EXISTS presence (member_id TEXT PRIMARY KEY, status TEXT NOT NULL, started_at INTEGER NOT NULL, lesson INTEGER, updated_at INTEGER NOT NULL, event_id TEXT NOT NULL)')
-   for(const row of this.room.storage?.sql?.exec('SELECT member_id,status,started_at,lesson,updated_at,event_id FROM presence')||[]){
-    this.presence.set(row.member_id,{status:row.status,start:row.started_at,lesson:row.lesson,updatedAt:row.updated_at,eventId:row.event_id})
+   this.room.storage?.sql?.exec('CREATE TABLE IF NOT EXISTS presence (member_id TEXT PRIMARY KEY, status TEXT NOT NULL, started_at INTEGER NOT NULL, elapsed INTEGER NOT NULL DEFAULT 0, lesson INTEGER, updated_at INTEGER NOT NULL, event_id TEXT NOT NULL)')
+   try{this.room.storage?.sql?.exec('ALTER TABLE presence ADD COLUMN elapsed INTEGER NOT NULL DEFAULT 0')}catch{}
+   for(const row of this.room.storage?.sql?.exec('SELECT member_id,status,started_at,elapsed,lesson,updated_at,event_id FROM presence')||[]){
+    this.presence.set(row.member_id,{status:row.status,start:row.started_at,elapsed:row.elapsed||0,lesson:row.lesson,updatedAt:row.updated_at,eventId:row.event_id})
    }
   }catch{}
  }
  persist(member,row){
   this.presence.set(member,row)
-  try{this.room.storage?.sql?.exec('INSERT OR REPLACE INTO presence(member_id,status,started_at,lesson,updated_at,event_id) VALUES(?,?,?,?,?,?)',member,row.status,row.start,row.lesson,row.updatedAt,row.eventId)}catch{}
+  try{this.room.storage?.sql?.exec('INSERT OR REPLACE INTO presence(member_id,status,started_at,elapsed,lesson,updated_at,event_id) VALUES(?,?,?,?,?,?,?)',member,row.status,row.start,row.elapsed||0,row.lesson,row.updatedAt,row.eventId)}catch{}
  }
  async fetch(request){
   const path=new URL(request.url).pathname
@@ -44,11 +45,12 @@ export class GroupRoom extends DurableObject {
    try{message=await request.json()}catch{return empty(400)}
    if(!validId(message?.member)||!['studying','break','idle'].includes(message.status)||!Number.isSafeInteger(message.updatedAt)||typeof message.eventId!=='string')return empty(400)
    const start=Number.isSafeInteger(message.start)?message.start:0
+   const elapsed=Number.isSafeInteger(message.elapsed)&&message.elapsed>=0?message.elapsed:0
    const lesson=Number.isSafeInteger(message.lesson)?message.lesson:null
    const prev=this.presence.get(message.member)
    if(prev&&prev.eventId===message.eventId)return Response.json({presence:Object.fromEntries(this.presence),duplicate:true})
    if(prev&&prev.updatedAt>message.updatedAt)return Response.json({presence:Object.fromEntries(this.presence),stale:true})
-   this.persist(message.member,{status:message.status,start,lesson,updatedAt:message.updatedAt,eventId:message.eventId})
+   this.persist(message.member,{status:message.status,start,elapsed,lesson,updatedAt:message.updatedAt,eventId:message.eventId})
    return Response.json({presence:Object.fromEntries(this.presence)})
   }
   if(path==='/deliver'&&request.method==='POST'){

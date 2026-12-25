@@ -610,7 +610,7 @@ function applyLivePresence(snapshot,rows,presence,viewerAccountId,now=Date.now()
   if(!liveRow||liveRow.status==='idle')status='idle'
   else if(now-liveRow.updatedAt>groupLiveTtlMs)status='stale'
   else status=liveRow.status==='break'?'break':'studying'
-  if(liveRow&&status!=='idle')live={start:liveRow.start||0,updatedAt:liveRow.updatedAt,lesson:liveRow.lesson??null}
+  if(liveRow&&status!=='idle')live={start:liveRow.start||0,elapsed:Number.isSafeInteger(liveRow.elapsed)?liveRow.elapsed:0,seen:now,updatedAt:liveRow.updatedAt,lesson:liveRow.lesson??null}
   return {...member,status,live}
  })
  return snapshot
@@ -635,6 +635,7 @@ async function publishPresence(env,accountId,body){
  const status=body.status==='break'||body.status==='idle'||body.status==='studying'?body.status:null
  const eventId=typeof body.eventId==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(body.eventId)?body.eventId:null
  const start=Number.isSafeInteger(body.start)?body.start:0
+ const elapsed=Number.isSafeInteger(body.elapsed)&&body.elapsed>=0?body.elapsed:0
  const lesson=Number.isSafeInteger(body.lesson)?body.lesson:null
  if(!status||!eventId)return json({},400)
  const profile=await ensureProfile(env.DB,accountId)
@@ -643,7 +644,7 @@ async function publishPresence(env,accountId,body){
  for(const row of groups){
   if(!env.GROUPS)continue
   const room=groupRoomFor(env,row.group_id)
-  const wrote=await room.fetch('https://odak.internal/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:row.member_id,status,start,lesson,updatedAt,eventId})})
+  const wrote=await room.fetch('https://odak.internal/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({member:row.member_id,status,start,elapsed,lesson,updatedAt,eventId})})
   if(!wrote.ok)return json({error:'presence_unavailable'},503)
   const members=await groupRows(env.DB,'SELECT account_id,member_id FROM group_members WHERE group_id=?',[row.group_id])
   const presence=await readRoomPresence(env,row.group_id)
@@ -945,11 +946,31 @@ async function groupsApi(r,env,deps){
   const endedAt=Date.now()
   let paused=row.paused_ms||0
   if(row.status==='paused'&&row.pause_started)paused+=endedAt-row.pause_started
-  const activeMs=Math.max(0,endedAt-row.started_at-paused)
-  if(activeMs>12*3600000)return json({error:'session_too_long'},400)
-  await addVerifiedDaily(db,accountId,row.started_at,row.started_at+activeMs,row.lesson)
+  const serverMs=Math.max(0,endedAt-row.started_at-paused)
+  const claimed=Number.isSafeInteger(body.elapsedMs)?body.elapsedMs:serverMs
+  if(claimed<=0||claimed>12*3600000)return json({error:'session_too_long'},400)
+  if(claimed>serverMs+120000&&serverMs>=120000)return json({error:'session_impossible'},400)
+  const activeMs=claimed
+  await addVerifiedDaily(db,accountId,endedAt-activeMs,endedAt,row.lesson)
   noteGroupMeta(await db.prepare('UPDATE social_timer_sessions SET status=\'done\',ended_at=?,paused_ms=?,pause_started=NULL,verified=1 WHERE session_id=? AND verified=0').bind(endedAt,paused,row.session_id).run())
   return json({sessionId:row.session_id,verified:true,ms:activeMs,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+ }
+ if(body.action==='timerCredit'){
+  const timerRun=typeof body.timerRun==='string'&&body.timerRun.length>=8&&body.timerRun.length<=80?body.timerRun:null
+  const elapsedMs=Number.isSafeInteger(body.elapsedMs)?body.elapsedMs:0
+  if(!timerRun||elapsedMs<=0||elapsedMs>12*3600000)return json({error:'session_impossible'},400)
+  const existing=(await groupRows(db,'SELECT session_id,verified FROM social_timer_sessions WHERE account_id=? AND timer_run=?',[accountId,timerRun]))[0]
+  if(existing?.verified)return json({sessionId:existing.session_id,verified:true,duplicate:true,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  const endedAt=Date.now(),lesson=Number.isSafeInteger(body.lesson)?body.lesson:null
+  if(existing){
+   await addVerifiedDaily(db,accountId,endedAt-elapsedMs,endedAt,lesson)
+   noteGroupMeta(await db.prepare('UPDATE social_timer_sessions SET status=\'done\',ended_at=?,verified=1 WHERE session_id=? AND verified=0').bind(endedAt,existing.session_id).run())
+   return json({sessionId:existing.session_id,verified:true,ms:elapsedMs,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  }
+  const sessionId=crypto.randomUUID()
+  await addVerifiedDaily(db,accountId,endedAt-elapsedMs,endedAt,lesson)
+  noteGroupMeta(await db.prepare('INSERT INTO social_timer_sessions(session_id,account_id,timer_run,started_at,ended_at,status,lesson,verified,created) VALUES(?,?,?,?,?,\'done\',?,1,?)').bind(sessionId,accountId,timerRun,endedAt-elapsedMs,endedAt,lesson,Math.floor(endedAt/1000)).run())
+  return json({sessionId,verified:true,ms:elapsedMs,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
  }
  if(body.action==='rank'){
   if(typeof body.groupId!=='string'||!/^[0-9a-f-]{36}$/.test(body.groupId))return json({},400)

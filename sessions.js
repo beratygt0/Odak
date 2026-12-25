@@ -539,6 +539,7 @@ function finishTimer(){
  dlg.scrollTop=0
  for(const button of dlg.querySelectorAll('[data-course]'))button.onclick=()=>{
   if(!recordTimer(run,+button.dataset.course))return dlg.close()
+  if(typeof queueGroupCredit==='function')queueGroupCredit(run,sum(db.sessions.filter(row=>row.timerRun===run).map(row=>row.ms)),+button.dataset.course)
   dlg.close();save();render();pwaTimerStateChanged();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
   toast('Oturum kaydedildi')
  }

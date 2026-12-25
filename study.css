@@ -650,7 +650,7 @@ dialog:has(.finish-choices) .pill{display:block;font-variant-numeric:tabular-num
 .group-icon-pick .group-icon{width:40px;height:40px;background:transparent}
 .group-icon-pick,.group-choice{position:relative}
 .group-icon-pick input,.group-choice input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;min-height:0;padding:0;margin:0;border:0}
-.group-icon-pick.chosen,.group-choice.chosen,.group-icon-pick:has(input:checked),.group-choice:has(input:checked){border-color:var(--lav);background:color-mix(in srgb,var(--lav) 16%,var(--card))}
+.group-choice:has(input:checked){border-color:var(--lav);background:color-mix(in srgb,var(--lav) 16%,var(--card))}
 .group-member{display:flex;gap:12px;align-items:center;justify-content:flex-start}
 .group-member>.grow{display:grid;gap:2px;min-width:0;flex:1}
 #group-create,#group-join,#group-settings,#group-announce,#group-goal{display:grid;gap:14px}
