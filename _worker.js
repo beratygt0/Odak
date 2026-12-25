@@ -404,6 +404,10 @@ const groupMigrations=[['groups-v12',[
  'DROP INDEX IF EXISTS groups_member_count',
  'CREATE INDEX groups_week ON groups(week_ms, member_count, id)',
  "UPDATE groups SET (days,week_ms)=(SELECT json_group_object(day,ms),COALESCE(SUM(ms),0) FROM (SELECT d.day AS day,SUM(d.ms) AS ms FROM group_members m JOIN social_daily d ON d.account_id=m.account_id WHERE m.group_id=groups.id AND d.day>=date('now','+3 hours','-6 days') AND d.day>=date(m.joined-10800,'unixepoch') GROUP BY d.day))"
+]],['feedback-v1',[
+ // The app's feedback form. The hashed account id and the text only; rows are removed with the account.
+ "CREATE TABLE IF NOT EXISTS feedback (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, place TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, created INTEGER NOT NULL) WITHOUT ROWID",
+ 'CREATE INDEX IF NOT EXISTS feedback_account ON feedback(account_id, created)'
 ]]]
 async function groupsSchema(db){
  let promise=groupsSchemaCache.get(db)
@@ -656,7 +660,8 @@ async function purgeAccountGroups(env,accountId){
   query(db,'DELETE FROM group_blocks WHERE blocker_account_id=? OR blocked_account_id=?',accountId,accountId),
   query(db,"UPDATE group_announcements SET created_by='' WHERE created_by=?",accountId),
   ...['group_join_requests','group_invite_attempts','group_report_attempts','social_spans','social_daily'].map(table=>query(db,'DELETE FROM '+table+' WHERE account_id=?',accountId)),
-  query(db,'DELETE FROM group_reports WHERE reporter_account_id=?',accountId)
+  query(db,'DELETE FROM group_reports WHERE reporter_account_id=?',accountId),
+  query(db,'DELETE FROM feedback WHERE account_id=?',accountId)
  ])
 }
 
@@ -1010,6 +1015,23 @@ async function groupsApi(r,env,deps){
  if(typeof body?.action!=='string'||!Object.hasOwn(groupActions,body.action))return json({},400)
  return groupActions[body.action]({env,db:env.DB,accountId,body})
 }
+// The feedback form: plain text the student writes, five a day per account.
+const maxFeedbackBody=3000,maxFeedbackPerDay=5,feedbackWindowSec=86400
+async function feedbackApi(r,env,deps){
+ if(r.method!=='POST')return json({},405)
+ if(r.headers.get('content-type')!=='application/json')return json({},403)
+ const {accountId,error}=await groupsAuth(r,env,deps)
+ if(error)return error
+ let body
+ try{body=await readLimited(r,maxFeedbackBody)}catch(e){return json({},e instanceof RangeError?413:400)}
+ const text=cleanText(body?.text,1000,true),place=cleanText(body?.place,40)||''
+ if(!text||text.length<3)return json({error:'feedback_invalid'},400)
+ await groupsSchema(env.DB)
+ const recent=await query(env.DB,'SELECT COUNT(*) AS n FROM feedback WHERE account_id=? AND created>?',accountId,unixNow()-feedbackWindowSec).first()
+ if(recent.n>=maxFeedbackPerDay)return json({error:'feedback_limited'},429)
+ await query(env.DB,'INSERT INTO feedback(id,account_id,place,body,created) VALUES(?,?,?,?,?)',crypto.randomUUID(),accountId,place,text,unixNow()).run()
+ return json({ok:true})
+}
 async function groupsSocket(r,env,deps){
  const u=new URL(r.url),groupId=u.searchParams.get('group')
  if(r.method!=='GET'||r.headers.get('upgrade')?.toLowerCase()!=='websocket')return json({},426)
@@ -1035,11 +1057,12 @@ async function apiHandler(r,env,deps={}){
  if(u.pathname==='/api/live')return socketConnect(r,env,deps)
  if(u.pathname==='/api/groups/live')return groupsSocket(r,env,deps)
  if(u.pathname==='/api/groups')return groupsApi(r,env,deps)
+ if(u.pathname==='/api/feedback')return feedbackApi(r,env,deps)
  if(u.pathname==='/api/health'&&r.method==='GET'){
   const resetAt=await storageEpoch(env.DB)
   try{await vaultReady(env)}catch{return json({ready:false,error:'storage_unavailable'},503)}
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'9.1.1',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'9.2.0',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)

@@ -12,6 +12,18 @@ const sameState=(a,b)=>{
 const sessionCurrent=(sid,uid)=>sid===sessionId&&(!uid||(
  offlineOnly?offlineAccessMatches(uid)&&(!currentFirebaseUser()||currentFirebaseUser()?.uid===uid):currentFirebaseUser()?.uid===uid))
 const offlineNow=()=>offlineOnly||networkOffline()
+// Plain text to the developer. It leaves the device only when the student sends it.
+function feedbackSheet(){
+ groupSheet('Geri bildir','<form><label>Ne düşünüyorsun?<textarea name="text" rows="6" maxlength="1000" required placeholder="Neyi beğendin, neyi değiştirmeliyiz?"></textarea></label><p class="group-hint">Yazdığın metin yalnız bize ulaşır. Hesabını silersen o da silinir.</p><p id="error" class="red" role="alert" hidden></p><button class="primary full" type="submit">Gönder</button></form>','','Geri bildir')
+ groupForm(async (f,open)=>{
+  if(offlineNow())return error('İnternet bağlantısı gerekiyor.')
+  const r=await fetch('/api/feedback',{method:'POST',cache:'no-store',headers:await buildHeaders(false),body:JSON.stringify({text:f.text,place:String(page||'')})})
+  if(!open())return
+  if(r.status===429)return error('Bugün beş geri bildirim gönderdin. Yarın yeniden dene.')
+  if(!r.ok)return error('Gönderilemedi. Yeniden dene.')
+  groupSheet('Teşekkürler','<p class="group-hint">Geri bildirimin bize ulaştı. Okuyup değerlendireceğiz.</p>','','Geri bildir')
+ },'Gönderilemedi. Yeniden dene.')
+}
 async function accountDraftPrefix(uid){
  return 'odak.pending.v2.'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',utf.encode('firebase:'+uid))))+'.'
 }
@@ -928,11 +940,13 @@ function account(){
   <div class="left"><span class="pill">${provider}</span>${user?.emailVerified?'<span class="pill ok-pill">Doğrulandı</span>':''}</div>
   <small id="accountSync" role="status">${esc(syncStatus())}</small></div>
   ${accessEnabled?`<small class="install-note">${offlineCacheReady?'Bu cihazda çevrimdışı erişim hazır.':'Çevrimdışı cihaz kaydı henüz hazır değil.'}</small>`:''}
+  <button class="text full" id="feedback">Geri bildir</button>
   <button class="text full" id="exit">Çıkış yap</button>
   <button class="red full" id="erase" ${offlineNow()?'disabled':''}>Hesabı sil</button>
   <p class="red erase-error" id="eraseError" role="status" aria-live="polite"></p>`
  if(!dlg.open)dlg.showModal()
- $('#exit').onclick=()=>{
+ $('#feedback').onclick=()=>feedbackSheet()
+$('#exit').onclick=()=>{
   if(writing||deleting||reading||dirty&&durableVersion!==draftVersion){$('#exit').textContent='Önce kaydı güvene al';return}
   if(confirm(dirty?'Buluta ulaşmayan değişiklikler bu tarayıcıda saklanıyor. Tarayıcı verilerini silmeden aynı hesapla yeniden giriş yaparak eşitleyebilirsin. Çıkış yapılsın mı?':'Çıkış yapmak istiyor musun? Tekrar giriş yaparak verilerine ulaşabilirsin.'))logout('Güvenli çıkış yapıldı.')
  }
