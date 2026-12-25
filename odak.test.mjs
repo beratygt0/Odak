@@ -1040,6 +1040,10 @@ test('Konusu sınırlanan deneme yalnız seçilen konuları sorar',async t=>{
  assert.equal(c.run("examSeries('Branş').length"),1)
  assert.equal(c.run("markSingles({...db.tests[1],miss:[{s:0,name:'Olasılık',n:1},{s:24,name:'Optik',n:9}]}).map(m=>m.s+m.name+m.n).join()"),'0Olasılık1,24Optik2')
  assert.equal(c.run('markSingles(mk({24:["Optik"]},[[9,4],[7,0]])).length+markSingles(db.tests[0]).length'),0)
+ // Question counts belong to the listed topics and add up to the subject.
+ c.run("const counted=(list,topics={0:['A','B']})=>{const t=mk(topics);t.own.counts=list;return valid({...db,tests:[t],examKits:{[kid]:{name:'K',parts:t.own.parts,topics,counts:list}}})}")
+ assert.equal(c.run('counted({0:[10,5]})'),true)
+ for(const bad of ['{0:[10,4]}','{0:[15]}','{0:[15,0]}','{24:[7]}','{0:15}','[]'])assert.equal(c.run('counted('+bad+')'),false,bad)
  for(const bad of [[],{0:[]},{0:['']},{0:['A','A']},{1:['A']},{0:'A'},{0:[5]}]){
   const text=JSON.stringify(bad)
   assert.equal(c.run('valid({...db,tests:[mk('+text+')]})'),false,text)
@@ -1808,17 +1812,28 @@ test('Firebase istemci yapılandırması ve Türkçe hata eşlemeleri',async t=>
  assert.equal(c.run('authErrorMessage({code:"auth/requires-recent-login"})'),'Güvenlik için hesabını silmeden önce çıkış yapıp yeniden giriş yapman gerekiyor.')
 })
 
-test('Konu kataloğu kitap odaklı ayrıntıları içerir ve ders kimlikleri değişmez',async t=>{
+test('Konu kataloğu gereksiz bölünmez, eski adlar yeni konuyla eşleşir ve ders kimlikleri değişmez',async t=>{
  const c=await client(t)
  assert.equal(c.run('subjects[0]'),'TYT Matematik')
  assert.equal(c.run('subjects[2]'),'TYT/AYT Geometri')
  assert.equal(c.run('subjects[27]'),'TYT/AYT Geometri')
- for(const [s,names] of [[0,['Tek ve Çift Sayılar','Ardışık Sayılar','Faktöriyel','Kesir Problemleri']],[1,['Zamirler','Zarflar','Ek Fiil']],[2,['Yamuk','Dik Üçgen','Paralelkenar','Kare']],[3,['Permütasyon','Kombinasyon','Limit','Süreklilik']],[29,['Hidrokarbonlar','Alkoller ve Eterler']]]){
+ for(const [s,names] of [[0,['Temel Kavramlar','Permütasyon ve Kombinasyon','Faktöriyel','Kesir Problemleri']],[1,['Zamirler','Zarflar','Ek Fiil']],[2,['Yamuk','Dik Üçgen','Paralelkenar','Kare']],[3,['Permütasyon ve Kombinasyon','Limit ve Süreklilik','Türev','İntegral']],[29,['Organik Bileşikler']]]){
   const list=c.run('topicList('+s+')')
   for(const name of names)assert.ok(list.includes(name),name)
   assert.equal(new Set(list).size,list.length)
  }
  assert.equal(c.run('topicMatches("Birinci Dereceden Eşitsizlikler","basit esitsizlik")'),true)
+ // Retired names stay searchable, never return to the lists, and lead to a listed topic.
+ const lists=c.run('subjects.flatMap((_,s)=>topicList(s))')
+ for(const [old,name] of Object.entries(c.run('joinedTopics'))){
+  assert.ok(lists.includes(name)&&!lists.includes(old),old)
+  assert.equal(c.run('topicMatches('+JSON.stringify(name)+','+JSON.stringify(old)+')'),true,old)
+ }
+ // The exam form takes its subject names from the same list as every other screen.
+ assert.equal(c.run("Object.values(exams).flat().filter(r=>r[2]!==12).every(r=>r[0]===courseName(r[2]))"),true)
+ c.run(`db=seed();db.topics=[{id:id(),s:3,name:'Belirli İntegral',d:now(),reviewDates:[add(now(),2)],checks:[false]}]`)
+ assert.equal(c.run("nextReview(3,'İntegral')?.d===add(now(),2)"),true)
+ assert.equal(c.run("missTopics([{id:'a',miss:[{s:3,name:'Belirli İntegral',n:2},{s:3,name:'Belirsiz İntegral',n:1},{s:3,name:'İntegral',n:1}]}]).rows.map(x=>x.name+x.lost+x.by.get('a')).join()"),'İntegral44')
 })
 test('Tek konu alanı kaynaktaki konuları ve katalog eşleşmelerini birlikte bulur',async t=>{
  const c=await client(t)
@@ -1910,8 +1925,8 @@ test('Görev bitirme tekrar günlerini dayatmaz ve görev tamamlanmasını korur
 test('Kaynak toplu konu seçimi önceden eklenmişleri gizler ve Türkçe aramayı destekler',async t=>{
  const c=await client(t)
  const result=c.run('availableResourceTopics(0,["  ÜSLÜ SAYILAR ","Köklu Sayılar"],"sayilar")')
- assert.ok(result.includes('Tek ve Çift Sayılar'))
- assert.ok(result.includes('Ardışık Sayılar'))
+ assert.ok(result.includes('Temel Kavramlar'))
+ assert.ok(result.includes('Asal Sayılar ve Asal Çarpanlar'))
  assert.ok(!result.includes('Üslü Sayılar'))
  assert.ok(!result.includes('Köklü Sayılar'))
  assert.equal(new Set(result).size,result.length)

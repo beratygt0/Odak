@@ -1,18 +1,19 @@
 'use strict'
 const originalTYT=[['Türkçe',40,1],['Sosyal',20,20],['Matematik',40,0],['Fen',20,24]]
-const social1=[['Edebiyat',24,4],['Tarih-1',10,31],['Coğrafya-1',6,32]]
+const paper=rows=>rows.map(([s,max])=>[courseName(s),max,s])
+const social1=[[4,24],[31,10],[32,6]]
 const exams={
- TYT:[['Türkçe',40,1],['Tarih',5,20],['Coğrafya',5,21],['Felsefe',5,22],['Din / Ek Felsefe',5,23],['Temel Matematik',40,0],['Fizik',7,24],['Kimya',7,25],['Biyoloji',6,26]],
- 'AYT EA':[['Matematik',40,3],...social1],
- 'AYT SAY':[['Matematik',40,3],['Fizik',14,28],['Kimya',13,29],['Biyoloji',13,30]],
- 'AYT SÖZ':[...social1,['Tarih-2',11,33],['Coğrafya-2',11,34],['Felsefe Grubu',12,35],['Din / Ek Felsefe',6,36]],
+ TYT:paper([[1,40],[20,5],[21,5],[22,5],[23,5],[0,40],[24,7],[25,7],[26,6]]),
+ 'AYT EA':paper([[3,40],...social1]),
+ 'AYT SAY':paper([[3,40],[28,14],[29,13],[30,13]]),
+ 'AYT SÖZ':paper([...social1,[33,11],[34,11],[35,12],[36,6]]),
  YDT:[['Yabancı Dil',80,12]]
 }
 const legacyTYT=t=>t.type==='TYT'&&t.rows?.length===4
 function schema(t){
  if(t.own)return t.own.parts.map(([s,max])=>[ownLabel(s),max,s])
  if(legacyTYT(t))return originalTYT
- if(t.type==='YDT'&&langs.includes(t.lang))return [[subjects[t.lang].slice(4),80,t.lang]]
+ if(t.type==='YDT'&&langs.includes(t.lang))return [[courseName(t.lang),80,t.lang]]
  return exams[t.type]
 }
 function examOrder(){
@@ -23,7 +24,8 @@ const paperTabs=()=>[...new Set(examOrder().map(paperName))]
 // A ready subject ("branş") exam keeps the rows of its full paper and lists the
 // answered ones in `part`. An exam kind the student created (a "kit") carries its
 // own subjects, question counts, results and optional topic scope in `own`, and
-// leaves `rows` at zero. A subject without chosen topics covers all of them.
+// leaves `rows` at zero. `topics` lists a subject's topics and `counts` how many
+// questions each one has; a subject without them covers every topic.
 // Older clients ignore both fields and still read a valid record.
 const ownLabel=s=>s===geometryId?'Geometri':subjects[s]
 const ownTopics=(t,s)=>t.own?.topics?.[s]
@@ -62,12 +64,13 @@ const inPlan=t=>t.own?kitInPlan(t.own.parts):t.part?t.part.every(i=>relevant(exa
 const kitPartsValid=parts=>Array.isArray(parts)&&parts.length>0&&parts.length<=20&&new Set(parts.map(p=>p?.[0])).size===parts.length&&parts.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isSafeInteger)&&p[0]>=0&&p[0]<subjects.length&&p[1]>0&&p[1]<=120)
 const kitNameValid=name=>typeof name==='string'&&!!name.trim()&&name.length<500
 const kitTopicsValid=(topics,parts)=>topics==null||typeof topics==='object'&&!Array.isArray(topics)&&Object.entries(topics).every(([s,names])=>parts.some(p=>String(p[0])===s)&&Array.isArray(names)&&names.length>0&&names.length<=200&&new Set(names).size===names.length&&names.every(kitNameValid))
+const kitCountsValid=(counts,topics,parts)=>counts==null||typeof counts==='object'&&!Array.isArray(counts)&&Object.entries(counts).every(([s,list])=>Array.isArray(list)&&list.length===topics?.[s]?.length&&list.every(n=>Number.isSafeInteger(n)&&n>0)&&sum(list)===parts.find(p=>String(p[0])===s)?.[1])
 const kitIdValid=id=>typeof id==='string'&&/^[\da-f-]{36}$/.test(id)
 function examKitsValid(kits){
- return !!kits&&typeof kits==='object'&&!Array.isArray(kits)&&Object.entries(kits).every(([id,kit])=>kitIdValid(id)&&!!kit&&kitNameValid(kit.name)&&kitPartsValid(kit.parts)&&kitTopicsValid(kit.topics,kit.parts))
+ return !!kits&&typeof kits==='object'&&!Array.isArray(kits)&&Object.entries(kits).every(([id,kit])=>kitIdValid(id)&&!!kit&&kitNameValid(kit.name)&&kitPartsValid(kit.parts)&&kitTopicsValid(kit.topics,kit.parts)&&kitCountsValid(kit.counts,kit.topics,kit.parts))
 }
-function ownValid({id,name,parts,rows,topics}){
- return kitIdValid(id)&&kitNameValid(name)&&kitPartsValid(parts)&&kitTopicsValid(topics,parts)&&Array.isArray(rows)&&rows.length===parts.length&&
+function ownValid({id,name,parts,rows,topics,counts}){
+ return kitIdValid(id)&&kitNameValid(name)&&kitPartsValid(parts)&&kitTopicsValid(topics,parts)&&kitCountsValid(counts,topics,parts)&&Array.isArray(rows)&&rows.length===parts.length&&
   rows.every((row,i)=>Array.isArray(row)&&row.length===2&&row.every(n=>Number.isSafeInteger(n)&&n>=0)&&sum(row)<=parts[i][1])
 }
 function examValid(t){
@@ -140,18 +143,18 @@ function studiedBetween(before,t,courses){
 function missTopics(list,courses=null){
  const marked=list.filter(t=>t.miss?.length),recent=new Set(marked.slice(-3)),map=new Map()
  for(const t of marked)for(const m of t.miss){
-  const key=m.s+':'+m.name
+  const name=topicName(m.name),key=m.s+':'+name
   if(courses&&!courses.includes(m.s))continue
-  if(!map.has(key))map.set(key,{s:m.s,name:m.name,lost:0,all:0,by:new Map()})
+  if(!map.has(key))map.set(key,{s:m.s,name,lost:0,all:0,by:new Map()})
   const row=map.get(key)
-  row.by.set(t.id,m.n);row.all+=m.n
+  row.by.set(t.id,(row.by.get(t.id)||0)+m.n);row.all+=m.n
   if(recent.has(t))row.lost+=m.n
  }
  return {count:recent.size,rows:[...map.values()].filter(x=>x.lost).sort((a,b)=>b.lost-a.lost||b.all-a.all||a.name.localeCompare(b.name,'tr'))}
 }
 function nextReview(s,name){
- const wanted=simpleText(name)
- return db.topics.filter(t=>t.s===s&&simpleText(t.name)===wanted)
+ const wanted=simpleText(topicName(name))
+ return db.topics.filter(t=>t.s===s&&simpleText(topicName(t.name))===wanted)
   .flatMap(t=>reviewDates(t).map((d,i)=>({id:t.id,d,done:t.checks[i]})))
   .filter(x=>!x.done&&x.d>=now()).sort((a,b)=>a.d.localeCompare(b.d))[0]
 }
@@ -438,7 +441,7 @@ function editTest(o,put,remove,start={}){
   const rows=rowsOf(type,part)
   drawKind()
   name.placeholder=o.name||autoName()
-  const hints=[!own&&rows.some(([l])=>l.includes('Matematik'))&&(part?'Denemende geometri varsa matematiğe ekle.':'Geometriyi matematiğe ekle.'),rows.some(([l])=>l.startsWith('Din /'))&&'Din dersinden muafsan o satıra ek felsefe sonucunu yaz.'].filter(Boolean).join(' ')
+  const hints=[!own&&rows.some(([l])=>l.includes('Matematik'))&&(part?'Denemende geometri varsa matematiğe ekle.':'Geometriyi matematiğe ekle.'),rows.some(([,,s])=>s===23||s===36)&&'Din dersinden muafsan o satıra ek felsefe sonucunu yaz.'].filter(Boolean).join(' ')
   $('#examRows').innerHTML=`<div class="exam-line exam-head"><span>Ders</span><span>Doğru</span><span>Yanlış</span><span>Net</span></div>${rows.map(([label,max,s,i])=>{
    const input=(j,what)=>`<input data-cell="${i}:${j}" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="${Math.max(2,String(max).length)}" placeholder="0" aria-label="${esc(label+' '+what)}" value="${esc(values().get(i)?.[j]||'')}">`
    return `<div class="exam-entry-row" data-row="${i}" style="--c:${colors[s]}"><div class="exam-line"><span><b>${esc(label)}</b><small></small></span>${input(0,'doğru')}${input(1,'yanlış')}<strong></strong></div><div class="exam-bar" aria-hidden="true"><i></i><i></i></div></div>`
@@ -476,7 +479,7 @@ function editTest(o,put,remove,start={}){
   const bad=picked.find(([,max,,i])=>sum(rows[i])>max)
   if(bad){form.querySelector('[data-cell="'+bad[3]+':0"]').focus();return error('Doğru ve yanlış toplamı soru sayısını aşıyor.')}
   if(!rows.flat().some(Boolean))return error('En az bir dersin sonucunu gir.')
-  const data={type,rows:own?exams.TYT.map(()=>[0,0]):rows,name:name.value.trim()||o.name||autoName(),d,weak:o.weak||'',lang:type==='YDT'?lang:null,...(part?{part}:{}),...(own?{own:{id:own.id,name:kindName(),parts:own.parts,rows,...(own.topics?{topics:own.topics}:{})}}:{})}
+  const data={type,rows:own?exams.TYT.map(()=>[0,0]):rows,name:name.value.trim()||o.name||autoName(),d,weak:o.weak||'',lang:type==='YDT'?lang:null,...(part?{part}:{}),...(own?{own:{id:own.id,name:kindName(),parts:own.parts,rows,...(own.topics?{topics:own.topics}:{}),...(own.counts?{counts:own.counts}:{})}}:{})}
   if(o.miss)data.miss=trimMiss({...data,miss:o.miss})
   if(own){data.miss=markSingles(data);if(!data.miss.length)delete data.miss}
   if(!part&&!own&&examOrder().includes(type))kind=type
@@ -491,55 +494,78 @@ function editTest(o,put,remove,start={}){
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
-// An exam kind of the student's own: a name, its subjects, their question counts
-// and, when the exam covers only some of a subject, the chosen topics.
+// An exam kind of the student's own: a name, its subjects and their question
+// counts. A subject can also be built from topics, each with its own count.
 // Saved exams keep a copy, so editing or deleting the kind never changes them.
 function editKit(id,done){
  const old=id&&db.examKits?.[id],used=!!old&&db.tests.some(t=>t.own?.id===id),order=groups().flatMap(([,ids])=>ids)
  const usual=s=>s===geometryId?10:Object.values(exams).flat().find(r=>r[2]===s)?.[1]||20
- const parts=new Map(old?.parts),topics=new Map(Object.entries(old?.topics||{}).map(([s,names])=>[+s,new Set(names)])),open=new Set()
- // Keep a chosen topic visible even if the catalogue renames it later.
- const topicsFor=s=>[...new Set([...topicList(s),...(old?.topics?.[s]||[])])]
+ const parts=new Map(old?.parts),open=new Set()
+ const topics=new Map()
+ for(const [s,max] of old?.parts||[])for(const [i,name] of (old.topics?.[s]||[]).entries()){
+  const mine=topics.get(s)||new Map(),now=topicName(name)
+  topics.set(s,mine.set(now,(mine.get(now)||0)+(old.counts?.[s]?.[i]||Math.max(1,Math.floor(max/old.topics[s].length)))))
+ }
+ const chosen=s=>topics.get(s)||new Map(),asked=s=>chosen(s).size?sum([...chosen(s).values()]):parts.get(s)
+ // Keep a chosen topic visible even if the catalogue drops it later.
+ const kept=new Map([...topics].map(([s,mine])=>[s,[...mine.keys()]])),topicsFor=s=>[...new Set([...topicList(s),...(kept.get(s)||[])])]
  dlg.innerHTML=`<form class="exam-entry" novalidate><div class="row title kit-title"><button type="button" class="ghost" id="kitBack" aria-label="Denemeye dön">‹</button><h2 class="grow">${old?'Deneme türünü düzenle':'Kendi denemeni oluştur'}</h2></div>
   <div class="exam-meta kit-name"><label>Adı<input name="name" maxlength="40" autocomplete="off" placeholder="Sayılar, ilk 12 konu…" value="${esc(old?.name||'')}"></label></div>
-  ${used?'':`<div>${groups().map(([label,ids])=>`<small class="kit-group">${label==='TYT/AYT'?'TYT ve AYT':label}</small><div class="exam-parts">${ids.map(s=>`<button type="button" data-course="${s}">${dot(s)}${esc(subjects[s].replace(/^(TYT\/AYT|TYT|AYT|YDT) /,''))}</button>`).join('')}</div>`).join('')}</div>`}
+  ${used?'':`<div>${groups().map(([label,ids])=>`<small class="kit-group">${label==='TYT/AYT'?'TYT ve AYT':label}</small><div class="exam-parts">${ids.map(s=>`<button type="button" data-course="${s}">${dot(s)}${esc(courseName(s))}</button>`).join('')}</div>`).join('')}</div>`}
   <div id="kitCounts"></div><p id="error" class="red" role="alert" hidden></p>
   <div class="exam-dock"><div class="grow" aria-live="polite"><strong id="kitTotal"></strong><small>${used?'Değişiklik yeni denemelerde geçerli olur':'Her 4 yanlış 1 doğruyu götürür'}</small></div>${old?'<button type="button" class="red" id="kitDelete">Sil</button>':''}<button class="primary">${old?'Kaydet':'Oluştur'}</button></div></form>`
  const form=dlg.querySelector('form'),name=form.elements.name
- const total=()=>{$('#kitTotal').textContent=sum([...parts.values()])+' soru'}
+ // A stepper row; the subject has one until its topics carry the counts.
+ const stepper=(label,n,key,value)=>`<button type="button" class="soft" data-by="-1" aria-label="${esc(label)} azalt">−</button><input inputmode="numeric" maxlength="3" autocomplete="off" aria-label="${esc(label)} soru sayısı" data-${key}="${value}" value="${n}"><button type="button" class="soft" data-by="1" aria-label="${esc(label)} artır">+</button>`
  function draw(){
   for(const b of form.querySelectorAll('[data-course]'))b.setAttribute('aria-pressed',String(parts.has(+b.dataset.course)))
   const list=[...parts.keys()].sort((a,b)=>order.indexOf(a)-order.indexOf(b))
-  $('#kitCounts').innerHTML=list.length?`<small class="kit-group">Soru sayısı ve konular</small>${list.map(s=>`<section class="kit-course" data-s="${s}"><div class="exam-count"><span>${dot(s)}${esc(ownLabel(s))}</span><button type="button" class="soft" data-by="-1" aria-label="${esc(ownLabel(s))} azalt">−</button><input inputmode="numeric" maxlength="3" autocomplete="off" aria-label="${esc(ownLabel(s))} soru sayısı" value="${parts.get(s)}"><button type="button" class="soft" data-by="1" aria-label="${esc(ownLabel(s))} artır">+</button></div>${topicsFor(s).length?`<div class="row kit-scope"><small aria-live="polite"></small><button type="button" class="text" data-scope></button></div><div class="exam-parts" ${open.has(s)?'':'hidden'}>${topicsFor(s).map((x,i)=>`<button type="button" data-topic="${i}">${esc(x)}</button>`).join('')}</div>`:''}</section>`).join('')}`:'<small>Denemede hangi dersler varsa seç.</small>'
+  $('#kitCounts').innerHTML=list.length?`<small class="kit-group">Soru sayısı</small>${list.map(s=>{
+   const all=topicsFor(s),mine=chosen(s),label=ownLabel(s)
+   return `<section class="kit-course" data-s="${s}"><div class="exam-count"><span>${dot(s)}${esc(label)}</span>${mine.size?`<strong>${asked(s)} soru</strong>`:stepper(label,parts.get(s),'whole',s)}</div>${all.map((x,i)=>mine.has(x)?`<div class="exam-count kit-topic"><span>${esc(x)}</span>${stepper(x,mine.get(x),'topic',i)}</div>`:'').join('')}${all.length?`<button type="button" class="text kit-scope" data-scope aria-expanded="${open.has(s)}">${open.has(s)?'Konuları kapat':ic('plus')+'Konu ekle'}</button>${open.has(s)?`<div class="exam-parts">${all.map((x,i)=>`<button type="button" data-add="${i}" aria-pressed="${mine.has(x)}">${esc(x)}</button>`).join('')}</div>`:''}`:''}</section>`
+  }).join('')}`:'<small>Denemede hangi dersler varsa seç.</small>'
   for(const row of form.querySelectorAll('[data-s]')){
-   const s=+row.dataset.s,input=row.querySelector('input'),set=n=>{parts.set(s,Math.min(120,Math.max(1,n)));total()}
-   input.onfocus=()=>input.select()
-   input.oninput=()=>{input.value=input.value.replace(/\D/g,'');if(Number(input.value))set(Number(input.value))}
-   input.onblur=()=>{input.value=parts.get(s)}
-   for(const b of row.querySelectorAll('[data-by]'))b.onclick=()=>{set(parts.get(s)+Number(b.dataset.by));input.value=parts.get(s)}
+   const s=+row.dataset.s,all=topicsFor(s)
+   // A new topic row must not push the list away from the student's finger.
+   const again=query=>{
+    const find=()=>form.querySelector(`[data-s="${s}"] ${query}`),top=find()?.getBoundingClientRect().top
+    draw()
+    const button=find()
+    button?.focus({preventScroll:true})
+    if(button)dlg.scrollTop+=button.getBoundingClientRect().top-top
+   }
+   for(const input of row.querySelectorAll('.exam-count input')){
+    const name=all[input.dataset.topic],get=()=>name?chosen(s).get(name):parts.get(s)
+    const set=n=>{
+     if(name)chosen(s).set(name,Math.min(120,Math.max(1,n)));else parts.set(s,Math.min(120,Math.max(1,n)))
+     $('#error').hidden=true;total()
+    }
+    input.onfocus=()=>input.select()
+    input.oninput=()=>{input.value=input.value.replace(/\D/g,'');if(Number(input.value))set(Number(input.value))}
+    input.onblur=()=>{input.value=get()}
+    for(const b of input.parentElement.querySelectorAll('[data-by]'))b.onclick=()=>{
+     // One question less than one takes the topic out of the exam.
+     if(name&&b.dataset.by==='-1'&&get()===1){chosen(s).delete(name);return again('[data-scope]')}
+     set(get()+Number(b.dataset.by));input.value=get()
+    }
+   }
    const scope=row.querySelector('[data-scope]')
-   if(!scope)continue
-   const box=row.querySelector('.exam-parts'),all=topicsFor(s)
-   const mark=()=>{
-    const chosen=topics.get(s)
-    row.querySelector('small').textContent=chosen?.size?chosen.size===1?[...chosen][0]:chosen.size+' konu seçildi':'Tüm konular'
-    scope.textContent=open.has(s)?'Kapat':chosen?.size?'Konuları düzenle':'Konu seç'
-    scope.setAttribute('aria-expanded',String(open.has(s)))
-    for(const b of box.children)b.setAttribute('aria-pressed',String(!!chosen?.has(all[+b.dataset.topic])))
+   if(scope)scope.onclick=()=>{if(!open.delete(s))open.add(s);again('[data-scope]')}
+   for(const b of row.querySelectorAll('[data-add]'))b.onclick=()=>{
+    const mine=chosen(s),x=all[+b.dataset.add]
+    if(!mine.delete(x))mine.set(x,[...mine.values()].at(-1)||3)
+    topics.set(s,mine);$('#error').hidden=true;again('[data-add="'+b.dataset.add+'"]')
    }
-   scope.onclick=()=>{if(!open.delete(s))open.add(s);box.hidden=!open.has(s);mark()}
-   for(const b of box.children)b.onclick=()=>{
-    const chosen=topics.get(s)||new Set(),x=all[+b.dataset.topic]
-    if(!chosen.delete(x))chosen.add(x)
-    topics.set(s,chosen);mark()
-   }
-   mark()
   }
   total()
  }
+ function total(){
+  $('#kitTotal').textContent=sum([...parts.keys()].map(asked))+' soru'
+  for(const s of parts.keys())if(chosen(s).size)form.querySelector('[data-s="'+s+'"] strong').textContent=asked(s)+' soru'
+ }
  for(const b of form.querySelectorAll('[data-course]'))b.onclick=()=>{
   const s=+b.dataset.course
-  if(!parts.delete(s))parts.set(s,usual(s))
+  if(parts.delete(s)){topics.delete(s);open.delete(s)}else parts.set(s,usual(s))
   $('#error').hidden=true;draw()
  }
  name.oninput=()=>{$('#error').hidden=true}
@@ -557,9 +583,11 @@ function editKit(id,done){
   if([...readyParts.map(([x])=>x),...Object.entries(db.examKits||{}).filter(([k])=>k!==id).map(([,kit])=>kit.name)].some(same)){name.focus();return error('Bu adda bir deneme zaten var.')}
   if(!parts.size)return error('En az bir ders seç.')
   const key=id||crypto.randomUUID()
-  // Choosing every topic is the same as choosing none: the whole subject.
-  const scope=Object.fromEntries([...parts.keys()].map(s=>[s,topicsFor(s).filter(x=>topics.get(s)?.has(x))]).filter(([s,names])=>names.length&&names.length<topicsFor(s).length))
-  db.examKits={...db.examKits,[key]:{name:title,parts:[...parts].sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0])),...(Object.keys(scope).length?{topics:scope}:{})}}
+  const list=[...parts.keys()].sort((a,b)=>order.indexOf(a)-order.indexOf(b)).map(s=>[s,asked(s)])
+  if(list.some(([,n])=>n>120))return error('Bir derste en fazla 120 soru olabilir.')
+  const scoped=list.filter(([s])=>chosen(s).size).map(([s])=>[s,topicsFor(s).filter(x=>chosen(s).has(x))])
+  const scope=scoped.length?{topics:Object.fromEntries(scoped),counts:Object.fromEntries(scoped.map(([s,names])=>[s,names.map(x=>chosen(s).get(x))]))}:{}
+  db.examKits={...db.examKits,[key]:{name:title,parts:list,...scope}}
   save();render();toast(old?'Deneme türü güncellendi':title+' eklendi');done(key)
  }
  draw();dlg.scrollTop=0
@@ -573,7 +601,7 @@ function markTopics(id,justSaved=false){
  const seen=new Map()
  for(const x of db.tests)if(x!==t)for(const m of x.miss||[])seen.set(keyOf(m),(seen.get(keyOf(m))||0)+m.n)
  const groups=partOf(t).map(i=>{
-  const courses=rowCourses(t,i),chosen=ownTopics(t,schema(t)[i][2]),topics=courses.flatMap(s=>(chosen||topicList(s)).map(name=>({s,name})))
+  const courses=rowCourses(t,i),chosen=ownTopics(t,schema(t)[i][2]),counts=t.own?.counts?.[schema(t)[i][2]],topics=courses.flatMap(s=>(chosen||topicList(s)).map((name,n)=>({s,name,max:counts?.[n]})))
   // Keep a marked topic visible even if the catalogue renames it later.
   for(const m of t.miss||[])if(courses.includes(m.s)&&!topics.some(x=>keyOf(x)===keyOf(m)))topics.push({s:m.s,name:m.name})
   return {i,label:schema(t)[i][0],s:schema(t)[i][2],lost:lostIn(t,i),topics,brief:chosen?14:8}
@@ -588,7 +616,7 @@ function markTopics(id,justSaved=false){
   const first=new Set(ranked.slice(0,g.topics.length<=g.brief?g.brief:6)),shown=all?g.topics:[...ranked.filter(x=>first.has(x)),...g.topics.filter(x=>!first.has(x)&&counts.get(keyOf(x)))]
   const chip=x=>{
    const c=counts.get(keyOf(x))||0,at=g.topics.indexOf(x)
-   return `<span class="topic-chip ${c?'on':''}">${c?`<button type="button" data-less="${at}" aria-label="${esc(x.name)} bir azalt">−</button>`:''}<button type="button" data-more="${at}" ${used>=g.lost?'disabled':''} ${c?`aria-label="${esc(x.name)}, ${c} soru"`:''}>${esc(x.name)}${c?' <b>'+c+'</b>':''}</button></span>`
+   return `<span class="topic-chip ${c?'on':''}">${c?`<button type="button" data-less="${at}" aria-label="${esc(x.name)} bir azalt">−</button>`:''}<button type="button" data-more="${at}" ${used>=g.lost||c>=x.max?'disabled':''} ${c?`aria-label="${esc(x.name)}, ${c} soru"`:''}>${esc(x.name)}${c?' <b>'+c+(x.max?'/'+x.max:'')+'</b>':''}</button></span>`
   }
   const split=all&&g.topics.some(x=>x.s===geometryId)&&g.s!==geometryId
   dlg.querySelector('[data-group="'+n+'"]').innerHTML=`<div class="row"><h3><i class="dot"></i>${esc(g.label)}</h3><small aria-live="polite">${used} / ${g.lost} soru</small></div><div class="topic-chips">${split?shown.filter(x=>x.s!==geometryId).map(chip).join('')+'<small>Geometri</small>'+shown.filter(x=>x.s===geometryId).map(chip).join(''):shown.map(chip).join('')}${first.size<g.topics.length?`<button type="button" class="text" data-all>${all?'Daha az':'Tüm konular'}</button>`:''}</div>`

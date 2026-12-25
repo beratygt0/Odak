@@ -4,10 +4,10 @@ const examDate='2027-06-19'
 const geometryId=2,legacyGeometryId=27
 const geometry=['TYT/AYT Geometri','#ffb45f','triangle','Doğruda Açılar|Üçgende Açılar|Üçgende Açı ve Kenar Bağıntıları|Üçgende Eşlik ve Benzerlik|Dik Üçgen|İkizkenar ve Eşkenar Üçgen|Üçgende Açıortay|Üçgende Kenarortay|Üçgende Yükseklik|Üçgende Alan|Çokgenler|Dörtgenler|Yamuk|Paralelkenar|Eşkenar Dörtgen|Deltoid|Dikdörtgen|Kare|Çemberde Açı|Çemberde Uzunluk|Dairede Alan|Noktanın ve Doğrunun Analitiği|Çemberin Analitiği|Dönüşüm Geometrisi|Katı Cisimler']
 const courses=[
- ['TYT Matematik','#ae97ff','math','Temel Kavramlar|Tek ve Çift Sayılar|Pozitif ve Negatif Sayılar|Sayı Basamakları|Ardışık Sayılar|Faktöriyel|Asal Sayılar ve Asal Çarpanlar|Bölme ve Bölünebilme|EBOB ve EKOK|Rasyonel Sayılar ve Ondalık Gösterim|Birinci Dereceden Denklemler|Birinci Dereceden Eşitsizlikler|Mutlak Değer|Üslü Sayılar|Köklü Sayılar|Özdeşlikler ve Çarpanlara Ayırma|Oran ve Orantı|Sayı Problemleri|Kesir Problemleri|Yaş Problemleri|Yüzde, Kâr ve Zarar Problemleri|Karışım Problemleri|Hareket Problemleri|İşçi ve Havuz Problemleri|Grafik ve Tablo Problemleri|Sayısal ve Sözel Mantık Problemleri|Rutin Olmayan Problemler|Mantık|Kümeler ve Kartezyen Çarpım|Fonksiyonlar|Polinomlar|İkinci Dereceden Denklemler|Permütasyon|Kombinasyon|Binom Açılımı|Olasılık|Veri ve İstatistik'],
+ ['TYT Matematik','#ae97ff','math','Temel Kavramlar|Sayı Basamakları|Faktöriyel|Asal Sayılar ve Asal Çarpanlar|Bölme ve Bölünebilme|EBOB ve EKOK|Rasyonel Sayılar ve Ondalık Gösterim|Birinci Dereceden Denklemler|Birinci Dereceden Eşitsizlikler|Mutlak Değer|Üslü Sayılar|Köklü Sayılar|Özdeşlikler ve Çarpanlara Ayırma|Oran ve Orantı|Sayı Problemleri|Kesir Problemleri|Yaş Problemleri|Yüzde, Kâr ve Zarar Problemleri|Karışım Problemleri|Hareket Problemleri|İşçi ve Havuz Problemleri|Grafik ve Tablo Problemleri|Sayısal ve Sözel Mantık Problemleri|Rutin Olmayan Problemler|Mantık|Kümeler ve Kartezyen Çarpım|Fonksiyonlar|Polinomlar|İkinci Dereceden Denklemler|Permütasyon ve Kombinasyon|Binom Açılımı|Olasılık|Veri ve İstatistik'],
  ['TYT Türkçe','#4bd9bb','book','Sözcükte Anlam|Cümlede Anlam|Paragrafta Anlam ve Yapı|Anlatım Biçimleri ve Düşünceyi Geliştirme Yolları|Ses Bilgisi|Yazım Kuralları|Noktalama İşaretleri|Sözcükte Yapı|İsimler ve İsim Tamlamaları|Sıfatlar ve Sıfat Tamlamaları|Zamirler|Zarflar|Edat, Bağlaç ve Ünlem|Fiiller|Ek Fiil|Fiilimsiler|Fiilde Çatı|Cümlenin Ögeleri|Cümle Türleri|Anlatım Bozuklukları'],
  geometry,
- ['AYT Matematik','#6f9eff','math','Fonksiyonlar ve Uygulamaları|Polinomlar|İkinci Dereceden Denklemler|Karmaşık Sayılar|İkinci Dereceden Fonksiyonlar ve Parabol|İkinci Dereceden Denklem Sistemleri ve Eşitsizlikler|Permütasyon|Kombinasyon|Binom Açılımı|Olasılık ve Koşullu Olasılık|Trigonometri|Üstel ve Logaritmik Fonksiyonlar|Diziler|Limit|Süreklilik|Türev|Türev Uygulamaları|Belirsiz İntegral|Belirli İntegral|İntegral ile Alan Hesabı'],
+ ['AYT Matematik','#6f9eff','math','Fonksiyonlar ve Uygulamaları|Polinomlar|İkinci Dereceden Denklemler|Karmaşık Sayılar|İkinci Dereceden Fonksiyonlar ve Parabol|İkinci Dereceden Denklem Sistemleri ve Eşitsizlikler|Permütasyon ve Kombinasyon|Binom Açılımı|Olasılık ve Koşullu Olasılık|Trigonometri|Üstel ve Logaritmik Fonksiyonlar|Diziler|Limit ve Süreklilik|Türev|İntegral'],
  ['AYT Edebiyat','#ff83af','book','Anlam ve Yorum|Edebî Türler|Şiir Bilgisi|Edebî Sanatlar|İslamiyet Öncesi Türk Edebiyatı|Geçiş Dönemi Türk Edebiyatı|Halk Edebiyatı|Divan Edebiyatı|Geleneksel Türk Tiyatrosu|Tanzimat Edebiyatı|Servetifünun Edebiyatı|Fecriati Edebiyatı|Millî Edebiyat|Cumhuriyet Dönemi Şiiri|Cumhuriyet Dönemi Romanı ve Hikâyesi|Cumhuriyet Dönemi Tiyatrosu|Öğretici Metinler|Edebî Akımlar|Dünya Edebiyatı'],
  ['Tarih','#f7ca64'],['Coğrafya','#87db80'],['Fizik','#7dd6fb'],['Kimya','#f392de'],['Biyoloji','#96d894'],['Felsefe','#f6a982'],['Din Kültürü','#8ccfe0'],['YDT İngilizce','#80e3fd'],['Diğer','#bfc2d3'],['YDT Almanca','#ff97b9'],['YDT Fransızca','#7aafff'],['YDT Arapça','#9adb69'],['YDT Rusça','#eea8ff'],['Felsefe Grubu','#ffa698'],['Genel çalışma','#bbbcce','clock'],
  ['TYT Tarih','#ff887b','calendar','Tarih ve Zaman|İnsanlığın İlk Dönemleri|Orta Çağ’da Dünya|İlk ve Orta Çağlarda Türk Dünyası|İslam Medeniyetinin Doğuşu|Türklerin İslamiyet’i Kabulü ve İlk Türk İslam Devletleri|Selçuklu Türkiyesi|Osmanlı Devleti’nin Kuruluşu|Osmanlı Devleti’nin Dünya Gücü Olması|Osmanlı Kültür ve Medeniyeti|Osmanlı Devleti’nde Değişim ve Diplomasi|19. Yüzyılda Osmanlı Devleti|20. Yüzyıl Başlarında Osmanlı Devleti|Birinci Dünya Savaşı|Millî Mücadele|Atatürk İlke ve İnkılapları|Atatürk Dönemi Türk Dış Politikası'],
@@ -18,9 +18,9 @@ const courses=[
  ['TYT Kimya','#f999ce','science','Kimya Bilimi|Atom ve Periyodik Sistem|Kimyasal Türler Arası Etkileşimler|Maddenin Hâlleri|Doğa ve Kimya|Kimyanın Temel Kanunları|Mol Kavramı ve Kimyasal Hesaplamalar|Karışımlar|Asitler, Bazlar ve Tuzlar|Kimya Her Yerde'],
  ['TYT Biyoloji','#49c985','science','Canlıların Ortak Özellikleri|Canlıların Temel Bileşenleri|Hücre ve Organeller|Hücre Zarından Madde Geçişleri|Canlıların Sınıflandırılması|Hücre Bölünmeleri ve Üreme|Kalıtım|Biyolojik Çeşitlilik|Ekosistem Ekolojisi|Güncel Çevre Sorunları'],
  geometry,
- ['AYT Fizik','#ff83af','science','Vektörler|Bağıl Hareket|Newton’un Hareket Yasaları|Bir ve İki Boyutta Hareket|İş ve Enerji|İtme ve Çizgisel Momentum|Tork ve Denge|Kütle ve Ağırlık Merkezi|Basit Makineler|Elektriksel Kuvvet ve Elektrik Alan|Elektriksel Potansiyel|Düzgün Elektrik Alan ve Sığa|Manyetizma ve Elektromanyetik İndüksiyon|Alternatif Akım ve Transformatörler|Düzgün Çembersel Hareket|Dönme ve Açısal Momentum|Kütle Çekimi ve Kepler Yasaları|Basit Harmonik Hareket|Dalga Mekaniği|Atom Fiziği ve Radyoaktivite|Modern Fizik|Modern Fiziğin Teknolojideki Uygulamaları'],
- ['AYT Kimya','#a6cefc','science','Modern Atom Teorisi|Gazlar|Sıvı Çözeltiler ve Çözünürlük|Kimyasal Tepkimelerde Enerji|Kimyasal Tepkimelerde Hız|Kimyasal Denge|Asit ve Baz Dengesi|Çözünürlük Dengesi|Kimya ve Elektrik|Karbon Kimyasına Giriş|Hidrokarbonlar|Alkoller ve Eterler|Aldehitler ve Ketonlar|Karboksilik Asitler ve Esterler|Enerji Kaynakları ve Bilimsel Gelişmeler'],
- ['AYT Biyoloji','#bfd955','science','Sinir Sistemi|Endokrin Sistem|Duyu Organları|Destek ve Hareket Sistemi|Sindirim Sistemi|Dolaşım ve Bağışıklık Sistemleri|Solunum Sistemi|Üriner Sistem|Üreme Sistemi ve Embriyonik Gelişim|Komünite ve Popülasyon Ekolojisi|Nükleik Asitler|Genetik Şifre ve Protein Sentezi|Genetik Mühendisliği ve Biyoteknoloji|Fotosentez|Kemosentez|Hücresel Solunum ve Fermantasyon|Bitki Biyolojisi|Canlılar ve Çevre'],
+ ['AYT Fizik','#ff83af','science','Vektörler|Bağıl Hareket|Newton’un Hareket Yasaları|Bir ve İki Boyutta Hareket|İş ve Enerji|İtme ve Çizgisel Momentum|Tork ve Denge|Kütle ve Ağırlık Merkezi|Basit Makineler|Elektriksel Kuvvet ve Elektrik Alan|Elektriksel Potansiyel|Düzgün Elektrik Alan ve Sığa|Manyetizma ve Elektromanyetik İndüksiyon|Alternatif Akım ve Transformatörler|Düzgün Çembersel Hareket|Dönme ve Açısal Momentum|Kütle Çekimi ve Kepler Yasaları|Basit Harmonik Hareket|Dalga Mekaniği|Atom Fiziği ve Radyoaktivite|Modern Fizik'],
+ ['AYT Kimya','#a6cefc','science','Modern Atom Teorisi|Gazlar|Sıvı Çözeltiler ve Çözünürlük|Kimyasal Tepkimelerde Enerji|Kimyasal Tepkimelerde Hız|Kimyasal Denge|Asit ve Baz Dengesi|Çözünürlük Dengesi|Kimya ve Elektrik|Karbon Kimyasına Giriş|Organik Bileşikler|Enerji Kaynakları ve Bilimsel Gelişmeler'],
+ ['AYT Biyoloji','#bfd955','science','Sinir Sistemi|Endokrin Sistem|Duyu Organları|Destek ve Hareket Sistemi|Sindirim Sistemi|Dolaşım ve Bağışıklık Sistemleri|Solunum Sistemi|Üriner Sistem|Üreme Sistemi ve Embriyonik Gelişim|Komünite ve Popülasyon Ekolojisi|Nükleik Asitler|Genetik Şifre ve Protein Sentezi|Genetik Mühendisliği ve Biyoteknoloji|Fotosentez ve Kemosentez|Hücresel Solunum ve Fermantasyon|Bitki Biyolojisi|Canlılar ve Çevre'],
  ['AYT Tarih-1','#a6cefc','calendar','Tarih ve Zaman|İnsanlığın İlk Dönemleri|Orta Çağ’da Dünya|İlk ve Orta Çağlarda Türk Dünyası|İslam Medeniyetinin Doğuşu|Türklerin İslamiyet’i Kabulü ve İlk Türk İslam Devletleri|Selçuklu Türkiyesi|Osmanlı Devleti’nin Kuruluşu|Osmanlı Devleti’nin Dünya Gücü Olması|Osmanlı Kültür ve Medeniyeti|Osmanlı Devleti’nde Değişim ve Diplomasi|19. Yüzyılda Osmanlı Devleti|20. Yüzyıl Başlarında Osmanlı Devleti|Birinci Dünya Savaşı|Millî Mücadele|Atatürk İlke ve İnkılapları|Atatürk Dönemi Türk Dış Politikası|İki Dünya Savaşı Arasındaki Dönem|İkinci Dünya Savaşı|Soğuk Savaş Dönemi|Yumuşama Dönemi|Küreselleşen Dünya'],
  ['AYT Coğrafya-1','#bfd955','goal','Ekosistemler ve Biyoçeşitlilik|Ekstrem Doğa Olayları|Nüfus Politikaları|Şehirler ve Kırsal Yerleşmeler|Ekonomik Faaliyetler ve Doğal Kaynaklar|Türkiye’de Tarım ve Hayvancılık|Türkiye’de Madenler, Enerji ve Sanayi|Türkiye’de Hizmet Sektörü|Bölgesel Kalkınma Projeleri|Ulaşım ve Ticaret|Kültür Bölgeleri|Ülkeler ve Jeopolitik Konum|Uluslararası Örgütler|Çevre Sorunları ve Sürdürülebilirlik'],
  ['AYT Tarih-2','#eb734c','calendar','Tarih ve Zaman|İnsanlığın İlk Dönemleri|Orta Çağ’da Dünya|İlk ve Orta Çağlarda Türk Dünyası|İslam Medeniyetinin Doğuşu|Türklerin İslamiyet’i Kabulü ve İlk Türk İslam Devletleri|Selçuklu Türkiyesi|Osmanlı Devleti’nin Kuruluşu|Osmanlı Devleti’nin Dünya Gücü Olması|Osmanlı Kültür ve Medeniyeti|Osmanlı Devleti’nde Değişim ve Diplomasi|19. Yüzyılda Osmanlı Devleti|20. Yüzyıl Başlarında Osmanlı Devleti|Birinci Dünya Savaşı|Millî Mücadele|Atatürk İlke ve İnkılapları|Atatürk Dönemi Türk Dış Politikası|İki Dünya Savaşı Arasındaki Dönem|İkinci Dünya Savaşı|Soğuk Savaş Dönemi|Yumuşama Dönemi|Küreselleşen Dünya'],
@@ -29,6 +29,22 @@ const courses=[
  ['AYT Din Kültürü','#f0bd81','book','Dünya ve Ahiret|Kur’an’a Göre Hz. Muhammed|Kur’an’da Bazı Kavramlar|İnanç ve Ahlak|İslam Düşüncesinde Yorumlar|İslam ve Bilim|Anadolu’da İslam|Tasavvuf|Güncel Dinî Meseleler|Yahudilik ve Hristiyanlık|Hint ve Çin Dinleri']
 ]
 const subjects=courses.map(c=>c[0]), colors=courses.map(c=>c[1])
+// Every screen takes its subjects and topics from this file.
+const courseName=s=>subjects[s].replace(/^(TYT\/AYT|TYT|AYT|YDT) /,'')
+// Earlier catalogues split these topics. Saved records keep their own wording
+// and are only grouped under the current name when read.
+const splitTopics={
+ 'Temel Kavramlar':'Tek ve Çift Sayılar|Pozitif ve Negatif Sayılar|Ardışık Sayılar',
+ 'Permütasyon ve Kombinasyon':'Permütasyon|Kombinasyon',
+ 'Limit ve Süreklilik':'Limit|Süreklilik',
+ 'Türev':'Türev Uygulamaları',
+ 'İntegral':'Belirsiz İntegral|Belirli İntegral|İntegral ile Alan Hesabı',
+ 'Modern Fizik':'Modern Fiziğin Teknolojideki Uygulamaları',
+ 'Organik Bileşikler':'Hidrokarbonlar|Alkoller ve Eterler|Aldehitler ve Ketonlar|Karboksilik Asitler ve Esterler',
+ 'Fotosentez ve Kemosentez':'Fotosentez|Kemosentez'
+}
+const joinedTopics=Object.fromEntries(Object.entries(splitTopics).flatMap(([name,old])=>old.split('|').map(x=>[x,name])))
+const topicName=name=>Object.hasOwn(joinedTopics,name)?joinedTopics[name]:name
 const tile=s=>`<span class="tile" style="--c:${colors[s]}">${ic(courses[s][2]||'book')}</span>`
 const dot=s=>`<i class="dot" style="--c:${colors[s]}"></i>`
 const langs=[12,14,15,16,17],common=[1,0,20,21,22,23,24,25,26]
@@ -102,8 +118,6 @@ function manual(){
 }
 // Subskills are search terms, not extra rows in the study plan.
 const aliases={
- 'Tek ve Çift Sayılar':'tek çift parite',
- 'Pozitif ve Negatif Sayılar':'işaret sayı çeşitleri',
  'Asal Sayılar ve Asal Çarpanlar':'aralarında asal bölen sayısı asal çarpanlara ayırma',
  'Rasyonel Sayılar ve Ondalık Gösterim':'kesir devirli ondalık',
  'Sayı Problemleri':'sayı kesir problemleri',
@@ -115,12 +129,8 @@ const aliases={
  'Zamirler':'adıl sözcük türleri',
  'Zarflar':'belirteç sözcük türleri',
  'Edat, Bağlaç ve Ünlem':'ilgeç sözcük türleri',
- 'Türev Uygulamaları':'teğet ekstremum maksimum minimum',
- 'Hidrokarbonlar':'organik bileşikler alkan alken alkin',
- 'Alkoller ve Eterler':'organik bileşikler',
- 'Aldehitler ve Ketonlar':'organik bileşikler karbonil',
- 'Karboksilik Asitler ve Esterler':'organik bileşikler',
- 'Temel Kavramlar':'tek çift ardışık asal doğal tam reel gerçek pozitif negatif sayılar faktöriyel sayı kümeleri işlem önceliği',
+ 'Türev':'teğet ekstremum maksimum minimum',
+ 'Temel Kavramlar':'parite işaret sayı çeşitleri asal doğal tam reel gerçek pozitif negatif sayılar faktöriyel sayı kümeleri işlem önceliği',
  'EBOB ve EKOK':'obeb okek ortak bölen ortak kat',
  'Kümeler ve Kartezyen Çarpım':'venn küme işlemleri sıralı ikili',
  'Üslü Sayılar':'üslü ifadeler kuvvetler',
@@ -137,7 +147,6 @@ const aliases={
  'Permütasyon ve Kombinasyon':'sayma sıralama seçme',
  'Veri ve İstatistik':'medyan mod ortalama standart sapma',
  'Fonksiyonlar ve Uygulamaları':'bileşke ters fonksiyon grafik',
- 'Türev ve Uygulamaları':'teğet ekstremum maksimum minimum',
  'Dörtgenler ve Özel Dörtgenler':'kare dikdörtgen yamuk paralelkenar eşkenar deltoid',
  'Noktanın ve Doğrunun Analitiği':'analitik geometri eğim',
  'Katı Cisimler':'prizma piramit küre silindir koni',
@@ -165,7 +174,7 @@ const aliases={
  'Sinir Sistemi':'nöron beyin refleks',
  'Nükleik Asitler':'dna rna',
  'Hücre Zarından Madde Geçişleri':'difüzyon ozmoz aktif taşıma',
- 'Organik Bileşikler':'organik kimya hidrokarbonlar alkol ester',
+ 'Organik Bileşikler':'organik kimya hidrokarbonlar alkan alken alkin karbonil',
  'Kimya ve Elektrik':'elektrokimya pil elektroliz redoks',
  'Optik':'ayna mercek kırılma yansıma ışık',
  'Bir ve İki Boyutta Hareket':'atışlar serbest düşme',
@@ -180,7 +189,7 @@ const aliases={
 }
 const simpleText=value=>String(value).toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i').replace(/[^a-z0-9]+/g,' ').trim()
 function topicMatches(title,query){
- const text=simpleText(title+' '+(aliases[title]||''))
+ const text=simpleText([title,aliases[title],splitTopics[title]].join(' '))
  return simpleText(query).split(' ').every(word=>text.includes(word))
 }
 function filterCatalog(field,select){

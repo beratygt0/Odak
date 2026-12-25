@@ -5,7 +5,8 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 ## 25 Aralık 2026 — Yeni Denemeler (önizleme, yayımlanmadı)
 
 - Net geçmişi derslere ayrılan sıradağ grafiğiyle gösterilir. Hedef net, ders ayrıntısı, denemeler arasında çalışılan süre ve önceki denemeye göre fark eklendi. Ortalama, en iyi net ve doğru/yanlış/boş ayrıntıları korunur.
-- Branş denemeleri TYT ve AYT ortalamasını etkilemeden ayrı tutulur. Türkçe, Matematik, Sosyal ve Fen hazırdır; öğrenci ad, ders, soru sayısı ve isterse konu seçerek kendi deneme türünü oluşturur.
+- Branş denemeleri TYT ve AYT ortalamasını etkilemeden ayrı tutulur. Türkçe, Matematik, Sosyal ve Fen hazırdır; öğrenci ad, ders, soru sayısı ve isterse konu başına soru sayısı seçerek kendi deneme türünü oluşturur.
+- Gereksiz bölünmüş konular birleştirildi (İntegral, Türev, Limit ve Süreklilik, Permütasyon ve Kombinasyon, Temel Kavramlar, Organik Bileşikler, Modern Fizik, Fotosentez ve Kemosentez). Kayıtlı kaynak, görev ve tekrarlar değişmez. Deneme formu ders adlarını da ortak listeden alır.
 - Kaybedilen soruların konuları işaretlenir; en çok kaybedilen konudan doğrudan tekrar planlanır.
 - Deneme formu yenilendi: kutular arasında kendiliğinden ilerler, tarih uygulamanın kendi takviminden seçilir.
 - Eski denemeler aynen okunur. `tests` kayıtlarına isteğe bağlı `part`, `own` ve `miss`, hesaba `examGoals` ve `examKits` eklendi; API, şifreleme ve sunucu şeması değişmedi. Yeni sunucu isteği yoktur.
