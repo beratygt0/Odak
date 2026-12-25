@@ -177,8 +177,7 @@ function home(){
  ${db.goal?`<div class="target"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="#323140" stroke-width="10" fill="none"/><g id="arcs"></g></svg><b id="pct"></b></div><div><div class="sub">Çalışılan süre</div><div id="studied" class="amount"></div><div class="sub" style="margin-top:12px">Hedef</div><div class="amount">${duration(db.goal*60000)}</div></div></div>
  <div id="ring-list"></div><div class="foot row"><span class="left">${ic('clock')}Kalan süre</span><b id="remain"></b></div>`:`<div class="daily-empty"><span class="tile">${ic('clock')}</span><div class="grow"><span id="studied" class="amount"></span><small>Çalışılan süre</small></div>${btn('goals','Süre hedefi belirle','text')}</div>`}</section></div></div>`
 }
-const net=([a,b])=>a-b/4,score=t=>sum(t.rows.map(net)),tr=n=>n.toLocaleString('tr-TR'),tabs=(a,list,v)=>'<div class="left tabs">'+list.map((name,i)=>btn(a+':'+i,name,i===v?'chosen':'')).join('')+'</div>'
-function chart(data){let high=Math.max(1,...data.map(x=>Math.abs(x[1])));return '<div class="plot">'+data.map(([d,n,label])=>`<div class="column"><span>${esc(label)}</span><div style="height:${Math.abs(n)*73/high}%;${n<0?'background:#ec8895':''}"></div>${esc(d)}</div>`).join('')+'</div>'}
+const net=([a,b])=>a-b/4,score=t=>sum((t.own?.rows||t.rows).map(net)),tr=n=>n.toLocaleString('tr-TR'),tabs=(a,list,v)=>'<div class="left tabs">'+list.map((name,i)=>btn(a+':'+i,name,i===v?'chosen':'')).join('')+'</div>'
 function render(){if(!db)return
  applyTheme(db.theme)
  const previous=page;page=routePage(location.hash)
@@ -187,6 +186,7 @@ function render(){if(!db)return
  $('#prefs').innerHTML='<button id="cloud" data-act="cloud">'+syncStatus()+'</button>'+icon('settings','settings','Ayarlar')+btn('account',esc(db.name[0].toLocaleUpperCase('tr')),'avatar','Hesabım')
  const opened=page==='kaynaklar'&&previous===page?openParts():new Map()
  main.innerHTML=(top==='calisma'?studyTabs(page):'')+({bugun:home,kaynaklar:resources,denemeler:tests,istatistik:stats,planlayici:planner,gruplar:groupsPage})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null; state(syncStatus());tick()
+ if(page==='denemeler')bindExams()
  if(page==='planlayici')bindPlannerDrag()
 }
 const field=(l,k,v='',t='text',extra='required')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" maxlength="100" ${extra}></label>`,num=(l,k,v,min,max)=>field(l,k,v,'number',`required min="${min}" max="${max}" step="1" inputmode="numeric"`),when=(v,max=true)=>field('Tarih','d',v||now(),'date','required min="2020-01-01" max="'+(max?now():'2099-12-31')+'"'),subject=(v=db.timer.s)=>`<label>Ders<select name="s">${courseOptions(v)}</select></label>`,duo=(a,b)=>'<div class="two">'+a+b+'</div>'
@@ -217,6 +217,7 @@ function valid(b){
  if(!(b.v>=2&&b.rank===null)&&!rank(b.rank)||!(b.v>=2&&b.goal===null)&&!goal(b.goal))return false
  if(b.archive&&(b.v<2||!Array.isArray(b.archive.books)||!Array.isArray(b.archive.tasks)||
   b.archive.rank!==undefined&&!rank(b.archive.rank)||b.archive.goal!==undefined&&!goal(b.archive.goal)))return false
+ if(b.examGoals!=null&&!examGoalsValid(b.examGoals)||b.examKits!=null&&!examKitsValid(b.examKits))return false
  if(b.goalLog!==undefined&&(!Array.isArray(b.goalLog)||!b.goalLog.every(g=>ok(g.d)&&(g.goal===null||goal(g.goal)))))return false
  if(b.lang!=null&&!langs.includes(b.lang))return false
  if(!pos(b.timer.s)||!pos(b.timer.start))return false
@@ -243,7 +244,7 @@ function valid(b){
     else if(!Array.isArray(o.reviewDates)||!o.reviewDates.length||o.reviewDates.length!==o.checks.length||!o.reviewDates.every((d,i)=>ok(d)&&(!i||d>o.reviewDates[i-1])))return false
    }
    if(list==='tests'&&(!str(o.type)||!Object.hasOwn(exams,o.type)||!str(o.weak)||!Array.isArray(o.rows)||
-     o.rows.length!==schema(o).length||!o.rows.every((row,i)=>Array.isArray(row)&&row.length===2&&row.every(pos)&&sum(row)<=schema(o)[i][1])))return false
+     o.rows.length!==schema({...o,own:null}).length||!o.rows.every((row,i)=>Array.isArray(row)&&row.length===2&&row.every(pos)&&sum(row)<=schema({...o,own:null})[i][1])||!examValid(o)))return false
   }
  }
  return true
@@ -429,10 +430,10 @@ function act(a,k,j,index){
   if(i<0)return
   x.checks[i]=!x.checks[i];toast(x.checks[i]?'Tekrar tamamlandı':'Tekrar geri alındı')
  }
+ if(a.startsWith('exam-'))return examAct(a,k)
  if(['testPage','testMark','addLine','addTopic','lineTask'].includes(a))return resourceAction(a,k,j,index)
  if(a==='period'){selectedDay='';anchor='';period=+k;render();return}
  if(a==='shift'){selectedDay='';anchor=k==='reset'?'':periodStart(period,anchor||now(),+k);render();return}
- if(a==='kind'){const name=paperTabs()[k];kind=examOrder().find(t=>paperName(t)===name);render();return}
  save();render();if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(...b.dataset.act.split(':'))})

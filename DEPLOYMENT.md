@@ -71,7 +71,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 8.8.9), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 8.9.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Özel canlı bağlantı Workerı
 
@@ -132,6 +132,6 @@ Güncel sağlayıcı yönergeleri:
 - https://developers.cloudflare.com/workers/platform/pricing/
 - https://docs.github.com/en/billing/concepts/product-billing/github-actions
 
-## iOS ana ekranından Google girişi
+## iPhone ve iPad’de Google girişi
 
-Google Cloud odak-1bfed projesindeki Firebase Web OAuth istemcisinde mevcut dönüş adreslerini koruyarak `https://odak-yks.pages.dev/__/auth/handler` adresini yetkilendir. Firebase izinli alanlarında odak-yks.pages.dev olmalı. Kurulu iPhone uygulamasında Google hesabı seçimi, uygulamaya dönüş, iptal ve tekrar açılışı kontrol et. Worker yalnızca Firebase giriş yardımcılarını sabit proje adresinden getirir. Bu yol D1 kullanmaz.
+Google Cloud odak-1bfed projesindeki Firebase Web OAuth istemcisinde mevcut dönüş adreslerini koruyarak `https://odak-yks.pages.dev/__/auth/handler` adresini yetkilendir. iPhone ve iPad’de Safari sekmesi ve kurulu uygulama aynı yolu kullanır; diğer cihazlarda açılır pencere sürer. Önizlemede denemek için dalın `https://<dal>.odak-yks.pages.dev/__/auth/handler` adresi de aynı listeye eklenmelidir, yoksa Google `redirect_uri_mismatch` gösterir. Firebase izinli alanlarında odak-yks.pages.dev olmalı. Kurulu iPhone uygulamasında Google hesabı seçimi, uygulamaya dönüş, iptal ve tekrar açılışı kontrol et. Worker yalnızca Firebase giriş yardımcılarını sabit proje adresinden getirir. Bu yol D1 kullanmaz.

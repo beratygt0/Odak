@@ -1,6 +1,6 @@
 # Odak — geliştirici devri
 
-24 Aralık 2026 itibarıyla başlangıç referansı: uygulama 8.8.9. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
+25 Aralık 2026 itibarıyla başlangıç referansı: uygulama 8.9.0. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
 
 ## İlk okumada
 
@@ -34,7 +34,7 @@ Bu liste başlangıç noktasıdır; çağrı ve veri bağımlılıklarını kodd
 
 ## Şimdi yapılacak iş
 
-8.8.9 ile tekrarlar Çalışma’dan Planlayıcı’ya taşındı. Planlayıcıda ekleme sırası Rutin ekle, Tekrar ekle, Görev ekle’dir; rutin ve görev kutularının altında Tekrarlar kutusu vardır. Günlük hedef düzenlemesi görev süresindeki saat-dakika seçicisini kullanır. 8.8.8 ile mobil kaydırma çubuğu gizlenir. Alan, bölüm ve sıralama Ayarlar’dadır. 8.8.7 ile Planlayıcı kalemi görev içeriğini açar. 8.8.6 ile sürükle-bırak silme ve satırdaki kalem eklendi. Tamamlanmamış normal görev başka güne sürüklenebilir. Son kullanıcı talebi buydu. Rutinler günlük bağımsız ilerler ve takvimdeki görev sayısını değiştirmez. Kaynak test işaretleriyle görev işaretleri arasındaki mevcut bağlantıyı ve güvenli geri almayı koru. Görev ayrıntısındaki Tamam yalnızca kapatır; Görev Tamamlandı ayrı eylemdir. Önce ürün sahibinin son geri bildirimini al; açık yol haritası maddelerini kendiliğinden tamamlanmış sayma. Gruplar en son, şimdilik boş.
+8.9.0 ile Denemeler yenilendi (hedef net, branş ve kendi deneme türleri, konu işaretleme), bölünmüş konular birleştirildi ve iPhone Google girişi düzeltildi. 8.8.9 ile tekrarlar Çalışma’dan Planlayıcı’ya taşındı. Planlayıcıda ekleme sırası Rutin ekle, Tekrar ekle, Görev ekle’dir; rutin ve görev kutularının altında Tekrarlar kutusu vardır. Günlük hedef düzenlemesi görev süresindeki saat-dakika seçicisini kullanır. 8.8.8 ile mobil kaydırma çubuğu gizlenir. Alan, bölüm ve sıralama Ayarlar’dadır. 8.8.7 ile Planlayıcı kalemi görev içeriğini açar. 8.8.6 ile sürükle-bırak silme ve satırdaki kalem eklendi. Tamamlanmamış normal görev başka güne sürüklenebilir. Son kullanıcı talebi buydu. Rutinler günlük bağımsız ilerler ve takvimdeki görev sayısını değiştirmez. Kaynak test işaretleriyle görev işaretleri arasındaki mevcut bağlantıyı ve güvenli geri almayı koru. Görev ayrıntısındaki Tamam yalnızca kapatır; Görev Tamamlandı ayrı eylemdir. Önce ürün sahibinin son geri bildirimini al; açık yol haritası maddelerini kendiliğinden tamamlanmış sayma. Gruplar en son, şimdilik boş.
 
 ## Korunacak altyapı
 

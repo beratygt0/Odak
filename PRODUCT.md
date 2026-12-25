@@ -31,7 +31,7 @@ Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gru
 
 ### Konu kataloğu ve tekrarlar
 
-- Öğrencinin aradığı soru bankası ve çalışma sitesi konu adlarına öncelik ver; ÖSYM/MEB sınav kapsamına uygunluğunu kontrol et. Yayınevine ait özgün test düzenini kopyalama. Ders kimlikleri sabittir, Türkçe konu araması ve eş anlamlılar desteklenir.
+- Öğrencinin aradığı soru bankası ve çalışma sitesi konu adlarına öncelik ver; ÖSYM/MEB sınav kapsamına uygunluğunu kontrol et. Yayınevine ait özgün test düzenini kopyalama. Her ekran ders ve konu adlarını `lessons.js` içindeki tek listeden alır. Bir konunun parçaları (belirli ve belirsiz integral gibi) ayrı konu yapılmaz; eski adlar aramada bulunur ve deneme özetinde yeni adla toplanır. Ders kimlikleri sabittir, Türkçe konu araması ve eş anlamlılar desteklenir.
 - Tek konu alanına elle yazılabilir veya ders/kayıtlı kaynak önerisinden seçim yapılabilir. Yöntem seçmek için ek alt menü yoktur. Kaynak bağlantısı isteğe bağlıdır.
 - Takvimden istenilen sayıda tarih seçilir, aylar arasında dolaşılabilir, tekrar dokunarak kaldırılır. En az bir tarih gerekir; yeni tarih bugün veya gelecektedir. Sabit tekrar sırası/aralığı dayatılmaz. Eski 1, 7, 14, 28 günlük planlar tarih ve işaretleriyle korunur.
 - Planlayıcıda seçilen günün tekrarları ayrı kutuda görünür; bugün seçiliyken geciken bekleyen tekrarlar da bu kutudadır. Yaklaşan tekrarlar takvimden ilgili güne geçilerek görülür. Her tarih ayrı tamamlanır; tamamlanmış tarihi kaldırmak için önce işaret geri alınır. Aynı konu farklı kaynaklardan tekrar planlanabilir.
@@ -50,6 +50,14 @@ TYT 120, AYT ilgili puan türü 80, YDT 80 soru. Doğru + yanlış ders soru say
 | YDT | Seçili dil 80 |
 
 Eski dört alanlı TYT kayıtları kendi şemasıyla okunur. AYT sekmesi görünürde AYT, tür kodu içeride ayrı; eski eksik konu alanı yeni formda gösterilmek zorunda değildir.
+
+- Ekran TYT, AYT, YDT (alana göre) ve Branş sekmelerinden oluşur. Net geçmişi derslerin üst üste bindiği bir sıradağ olarak çizilir; hedef net gezegenin yüksekliğidir. Derse dokununca grafik, konular ve liste o derse iner; denemeye dokununca o günün neti, öncekine göre farkı ve arada çalışılan süre görünür.
+- Hedef net isteğe bağlıdır ve her sınav türü için ayrıdır.
+- **Branş denemesi** için Türkçe, Matematik, Sosyal ve Fen hazırdır. Bunların dışındakileri öğrenci kendisi oluşturur: ad verir (Sayılar, ilk 12 konu gibi), TYT ve AYT derslerini ve soru sayılarını seçer, isterse derse konu ekleyip her konunun soru sayısını girer; ders toplamı kendiliğinden hesaplanır. Kaybedilen soru işaretlenirken yalnız bu konular, en fazla kendi soru sayıları kadar çıkar; tek konulu derste işaretleme kendiliğinden yapılır. Oluşturulan tür sonraki denemelerde hazır gelir, düzenlenebilir ve silinebilir; kayıtlı denemeler bundan etkilenmez, yalnız yeni ad onlarda da görünür. Her türün kendi grafiği vardır; TYT ve AYT ortalamasına, en iyi nete ve grafiğe girmez.
+- Ekleme formunda kutular dolunca imleç sıradaki kutuya geçer. Boş ad “TYT denemesi 9” gibi otomatik doldurulur. Net, kaydetmeden önce canlı hesaplanır.
+- Kayıttan sonra yanlış ve boş soruların konuları isteğe bağlı işaretlenir. Bir derste kaybedilen sorudan fazla işaret konamaz; sonuç düzeltilince fazla işaretler azalır. Geometri matematik satırının içindedir.
+- “Soru kaybettiğin konular” son üç işaretli denemeyi toplar. “Tekrar planla” tekrar formunu ders ve konu dolu açar; günü yine öğrenci seçer. Bekleyen tekrarı olan konuda tarih gösterilir.
+- Seçili alanın dışındaki denemeler silinmez, sayfanın altında ayrı kutuda durur.
 
 ## Günlük çalışma
 
