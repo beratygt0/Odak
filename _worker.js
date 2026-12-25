@@ -403,7 +403,7 @@ const groupMigrations=[['groups-v12',[
  'ALTER TABLE groups ADD COLUMN week_ms INTEGER NOT NULL DEFAULT 0',
  'DROP INDEX IF EXISTS groups_member_count',
  'CREATE INDEX groups_week ON groups(week_ms, member_count, id)',
- "UPDATE groups SET (days,week_ms)=(SELECT json_group_object(day,ms),COALESCE(SUM(ms),0) FROM (SELECT d.day AS day,SUM(d.ms) AS ms FROM group_members m JOIN social_daily d ON d.account_id=m.account_id WHERE m.group_id=groups.id AND d.day>=date('now','+3 hours','-6 days') AND d.day>=date(m.joined+10800,'unixepoch') GROUP BY d.day))"
+ "UPDATE groups SET (days,week_ms)=(SELECT json_group_object(day,ms),COALESCE(SUM(ms),0) FROM (SELECT d.day AS day,SUM(d.ms) AS ms FROM group_members m JOIN social_daily d ON d.account_id=m.account_id WHERE m.group_id=groups.id AND d.day>=date('now','+3 hours','-6 days') AND d.day>=date(m.joined-10800,'unixepoch') GROUP BY d.day))"
 ]]]
 async function groupsSchema(db){
  let promise=groupsSchemaCache.get(db)
@@ -430,13 +430,14 @@ const unixNow=()=>Math.floor(Date.now()/1000)
 const isId=value=>typeof value==='string'&&/^[0-9a-f-]{36}$/.test(value)
 const failedWith=(error,text)=>String(error?.message||error).includes(text)
 
-// Turkey keeps a fixed UTC+3 offset. joinedDay applies the same one in SQL.
-const istanbulMs=3*3600000,joinedDay="date(m.joined+10800,'unixepoch')"
-const istanbulDay=ms=>new Date(ms+istanbulMs).toISOString().slice(0,10)
+// A study day runs from 06.00 to 05.59 in Turkey, which keeps a fixed UTC+3:
+// that is 03.00 UTC. joinedDay applies the same shift in SQL.
+const dayShiftMs=-3*3600000,joinedDay="date(m.joined-10800,'unixepoch')"
+const studyDay=ms=>new Date(ms+dayShiftMs).toISOString().slice(0,10)
 const addDays=(day,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10)
-const dayStart=day=>Date.parse(day)-istanbulMs
+const dayStart=day=>Date.parse(day)-dayShiftMs
 // First days of the three ranking periods: today, the last 7 and the last 30 days.
-const periodStarts=now=>{const day=istanbulDay(now);return [day,addDays(day,-6),addDays(day,-29)]}
+const periodStarts=now=>{const day=studyDay(now);return [day,addDays(day,-6),addDays(day,-29)]}
 
 // Zero-width and direction characters could hide or reorder a name.
 function cleanText(value,max,lines=false){
@@ -457,7 +458,7 @@ const foldText=text=>text.replace(/[^\u0000-\u007F]/g,c=>foldLetters[c]||c).repl
 const foldedName='lower('+Object.entries(foldLetters).reduce((sql,[from,to])=>'replace('+sql+",'"+from+"','"+to+"')",'name')+')'
 const accessColumn="CASE WHEN visibility='private' THEN 'private' ELSE join_mode END AS access"
 // The last seven days of a group, oldest first.
-const lastDays=json=>{const days=JSON.parse(json),today=istanbulDay(Date.now());return Array.from({length:7},(_,i)=>days[addDays(today,i-6)]||0)}
+const lastDays=json=>{const days=JSON.parse(json),today=studyDay(Date.now());return Array.from({length:7},(_,i)=>days[addDays(today,i-6)]||0)}
 const groupCard=row=>({id:row.id,name:row.name,description:row.description,access:row.access,memberCount:row.member_count,days:lastDays(row.days)})
 
 /* Room */
@@ -505,7 +506,7 @@ function readSpans(credit,offset,now){
 function spanDays(spans){
  const days=new Map()
  for(let [a,b] of spans)while(a<b){
-  const day=istanbulDay(a),to=Math.min(b,dayStart(addDays(day,1)))
+  const day=studyDay(a),to=Math.min(b,dayStart(addDays(day,1)))
   days.set(day,(days.get(day)||0)+to-a);a=to
  }
  return days
@@ -519,7 +520,7 @@ function countDays(db,groupId,days,sign){
 // A new member brings the time already studied today, as in the ranking.
 const countJoin=(db,groupId,accountId,day)=>query(db,'UPDATE groups SET days=json_set(days,?,COALESCE(json_extract(days,?),0)+d.ms),week_ms=week_ms+d.ms FROM social_daily d WHERE groups.id=? AND d.account_id=? AND d.day=?',dayPath(day),dayPath(day),groupId,accountId,day)
 // Whoever leaves takes the own time along.
-const countLeave=(db,groupId,member)=>query(db,'UPDATE groups SET (days,week_ms)=(SELECT json_group_object(day,ms),COALESCE(SUM(ms),0) FROM (SELECT e.key AS day,MAX(0,e.value-COALESCE(d.ms,0)) AS ms FROM json_each(groups.days) e LEFT JOIN social_daily d ON d.account_id=? AND d.day=e.key AND d.day>=? WHERE e.key>=?)) WHERE id=?',member.account_id,istanbulDay(member.joined*1000),periodStarts(Date.now())[1],groupId)
+const countLeave=(db,groupId,member)=>query(db,'UPDATE groups SET (days,week_ms)=(SELECT json_group_object(day,ms),COALESCE(SUM(ms),0) FROM (SELECT e.key AS day,MAX(0,e.value-COALESCE(d.ms,0)) AS ms FROM json_each(groups.days) e LEFT JOIN social_daily d ON d.account_id=? AND d.day=e.key AND d.day>=? WHERE e.key>=?)) WHERE id=?',member.account_id,studyDay(member.joined*1000),periodStarts(Date.now())[1],groupId)
 // Midnight drops the oldest day from every total. The first visit to Discover does it for all groups.
 const rolledDays=new WeakMap()
 async function rollWeeks(db){
@@ -561,7 +562,7 @@ async function creditSession(db,accountId,groups,credit,offset,now){
    ?query(db,'UPDATE social_daily SET ms=MAX(0,ms-?),subjects=json_set(subjects,?,MAX(0,COALESCE(json_extract(subjects,?),0)-?)) WHERE account_id=? AND day=?',ms,path,path,ms,accountId,day)
    :query(db,'INSERT INTO social_daily(account_id,day,ms,subjects) VALUES(?,?,?,?) ON CONFLICT(account_id,day) DO UPDATE SET ms=ms+excluded.ms,subjects=json_set(subjects,?,COALESCE(json_extract(subjects,?),0)+excluded.ms)',accountId,day,ms,JSON.stringify({[credit.lesson]:ms}),path,path))
   for(const group of groups){
-   const joined=istanbulDay(group.joined*1000),counted=[...days].filter(([day])=>day>=joined&&day>=starts[1])
+   const joined=studyDay(group.joined*1000),counted=[...days].filter(([day])=>day>=joined&&day>=starts[1])
    if(counted.length)steps.push(countDays(db,group.group_id,counted,remove?-1:1))
   }
   steps.push(query(db,'DELETE FROM social_spans WHERE account_id=? AND ended_at<?',accountId,now-creditAgeMs-86400000))
@@ -569,7 +570,7 @@ async function creditSession(db,accountId,groups,credit,offset,now){
   try{
    const daily=(await readAll(db,steps)).at(-1)
    return {status:remove?'removed':'credited',room(group){
-    const joined=istanbulDay(group.joined*1000)
+    const joined=studyDay(group.joined*1000)
     return {starts,totals:starts.map(from=>daily.reduce((sum,row)=>row.day>=from&&row.day>=joined?sum+row.ms:sum,0))}
    }}
   }catch(error){if(attempt>1||!failedWith(error,'NOT NULL'))throw error}
@@ -774,7 +775,7 @@ const groupActions={
   try{await db.batch([
    query(db,'INSERT INTO groups(id,name,description,visibility,join_mode,capacity,member_count,founder_account_id,created,updated) VALUES(?,?,?,?,?,0,0,?,?,?)',body.groupId,fields.name,fields.description,fields.visibility,fields.joinMode,accountId,now,now),
    query(db,"INSERT INTO group_members(group_id,account_id,member_id,role,joined,nickname) VALUES(?,?,?,'founder',?,?)",body.groupId,accountId,crypto.randomUUID(),now,nickname),
-   countJoin(db,body.groupId,accountId,istanbulDay(now*1000))
+   countJoin(db,body.groupId,accountId,studyDay(now*1000))
   ])}catch(error){
    if(failedWith(error,'group_limit'))return json({error:'group_limit'},409)
    if(!failedWith(error,'UNIQUE'))throw error
@@ -862,7 +863,7 @@ const groupActions={
   if(!isId(body.groupId)||!isId(body.memberId))return json({},400)
   const target=await query(db,"SELECT m.account_id,m.joined FROM group_members m JOIN groups g ON g.id=m.group_id LEFT JOIN group_members v ON v.group_id=m.group_id AND v.account_id=? WHERE m.member_id=? AND m.group_id=? AND (v.member_id IS NOT NULL OR g.visibility<>'private') AND NOT EXISTS (SELECT 1 FROM group_blocks WHERE blocker_account_id=? AND blocked_account_id=m.account_id OR blocker_account_id=m.account_id AND blocked_account_id=?)",accountId,body.memberId,body.groupId,accountId,accountId).first()
   if(!target)return json({},403)
-  const starts=periodStarts(Date.now()),joined=istanbulDay(target.joined*1000)
+  const starts=periodStarts(Date.now()),joined=studyDay(target.joined*1000)
   const daily=(await query(db,'SELECT day,ms,subjects FROM social_daily WHERE account_id=? AND day>=?',target.account_id,starts[2]>joined?starts[2]:joined).all()).results
   const total=start=>daily.reduce((sum,row)=>row.day>=start?sum+row.ms:sum,0),subjects={}
   for(const row of daily)for(const [lesson,ms] of Object.entries(JSON.parse(row.subjects)))subjects[lesson]=(subjects[lesson]||0)+ms
@@ -898,6 +899,11 @@ const groupActions={
   if(!from)return json({},403)
   await makeFounder(env,db,groupId,from.member_id,me)
   return json({ok:true})
+ }),
+ // A short greeting between planets. It lives only on the open screens.
+ cheer:inGroup('member',async({env,groupId,me,body:{memberId,kind}})=>{
+  if(!isId(memberId)||memberId===me.member_id||![0,1,2,3].includes(kind))return json({},400)
+  return await roomCall(env,groupId,'/cheer',{member:me.member_id,to:memberId,kind})?json({}):json({},429)
  }),
  announceSet:inGroup('staff',async context=>{
   const {db,groupId,accountId,body}=context,text=cleanText(body.body,280,true),now=unixNow()

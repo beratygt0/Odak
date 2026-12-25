@@ -5,7 +5,7 @@ Object.assign(paths,{
  globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18'})
 const groupMaxSession=12*3600000
 const groupPeriods=['day','week','month']
-const emptyGroups=()=>({view:'home',list:'home',id:'',home:null,homeAt:0,discover:null,query:'',detail:null,period:'day',limit:50,error:'',offline:false,descOpen:false,code:'',order:'',opening:'',arrival:null,tints:new Map()})
+const emptyGroups=()=>({view:'home',list:'home',id:'',home:null,homeAt:0,discover:null,query:'',detail:null,period:'day',limit:50,error:'',offline:false,descOpen:false,code:'',order:'',opening:'',tints:new Map(),says:new Map()})
 const groupState={...emptyGroups(),seq:0}
 const monoNow=()=>performance.now()
 const memberTints=['#bba6ff','#7edcf5','#ff9db0','#ffc179','#8fe3b0','#9db4ff','#efa6f5','#f2dc8c']
@@ -20,9 +20,6 @@ function spreadTints(members){
  for(const id of ids)if(!tints.has(id))give(id,used.map((_,i)=>(tintIndex(id)+i)%used.length).reduce((a,b)=>used[b]<used[a]?b:a))
  return tints
 }
-// A member is a star in the own colour, on the stage and in every list.
-const memberStar='<span class="group-star" aria-hidden="true"></span>'
-
 async function groupsApi(payload){
  if(!navigator.onLine)throw Error('offline')
  const owner=workspaceUid
@@ -51,10 +48,10 @@ const isVisitor=()=>!!groupState.detail&&!groupState.detail.me.memberId
 const myMember=()=>groupState.detail?.members.find(row=>row.memberId===groupState.detail.me.memberId)
 const roleName=role=>role==='founder'?'Kurucu':role==='admin'?'Yönetici':'Üye'
 const groupsFull=()=>(groupState.home?.groups.length||0)>=3
-// The running session on top of the credited totals. Only its part after midnight counts for today.
+// The running session on top of the credited totals. Only its part after six in the morning counts for today.
 const liveMs=member=>member.live?member.live.elapsed+(member.status==='studying'?monoNow()-member.live.seen:0):0
-const sinceMidnight=()=>Date.now()-new Date().setHours(0,0,0,0)
-const liveIn=(member,period)=>period==='day'?Math.min(liveMs(member),sinceMidnight()):liveMs(member)
+const sinceDayStart=()=>Date.now()-new Date(now()+'T06:00')
+const liveIn=(member,period)=>period==='day'?Math.min(liveMs(member),sinceDayStart()):liveMs(member)
 const memberMs=(member,period=groupState.period)=>member.totals[groupPeriods.indexOf(period)]+liveIn(member,period)
 const memberClock=member=>member.status==='studying'?digital(memberMs(member)):memberMs(member)?duration(memberMs(member)):'–'
 
@@ -73,7 +70,6 @@ function groupNotice(heading,text=''){
  return '<section class="group-notice"><b>'+esc(heading)+'</b>'+(text?'<p>'+esc(text)+'</p>':'')+btn('groups-reload','Yeniden dene')+'</section>'
 }
 const groupWait=(n,rows='')=>'<div class="group-wait '+rows+'" role="status" aria-label="Yükleniyor">'+'<i></i>'.repeat(n)+'</div>'
-const groupCredit='<button type="button" class="group-credit" data-act="groups-photos">Galaksi fotoğrafları: ESA/Hubble, NASA, ESO</button>'
 const sumDays=group=>sum(group.days)
 const groupBars=days=>{const top=Math.max(1,...days);return '<span class="group-bars" aria-hidden="true">'+days.map(ms=>'<i style="--r:'+(ms/top).toFixed(2)+'"></i>').join('')+'</span>'}
 // Running sessions count too: what the list brought plus the time since then.
@@ -81,14 +77,16 @@ const coverLive=group=>group.studyingCount?group.liveMs+group.studyingCount*(Dat
 function groupHomeView(){
  if(!groupState.home)return groupWait(2)
  const {groups,pending}=groupState.home,code=btn('groups-code',ic('invite')+'Davet kodun mu var?','text')
- if(!groups.length&&!pending.length)return '<section class="group-welcome">'+galaxyCover('bos',4*hourMs)+'<h2>Birlikte çalışın</h2><p>Arkadaşlarınla bir grup kur ya da Keşfet’ten bir gruba katıl. Çalışmaya başlayınca aynı anda çalışan herkesi grubunun galaksisinde görürsün.</p><div class="pair">'+
-  btn('groups-create','Grup kur','primary')+btn('groups-view:discover','Grupları keşfet')+'</div>'+code+'</section><div class="group-foot">'+groupCredit+'</div>'
- const covers=[...groups.map(group=>{
-  const away=Date.now()-groupState.homeAt,people=(group.studying||[]).map(([memberId,ms])=>({tint:memberTint(memberId),ms:ms+away})),live=coverLive(group),days=[...group.days.slice(0,6),group.days[6]+live]
-  return '<button type="button" class="group-cover" data-act="groups-open:'+esc(group.id)+'">'+galaxyCover(group.id,sumDays(group)+live,false,people)+
-   '<span class="group-cover-text"><b>'+esc(group.name)+(group.requests?'<i class="group-badge" aria-label="'+group.requests+' başvuru">'+group.requests+'</i>':'')+'</b><span class="group-people">'+groupPeople(group.studyingCount,group.memberCount)+'</span>'+groupTotal(days,sumDays(group)+live)+'</span></button>'
- }),...pending.map(group=>'<button type="button" class="group-cover pending" data-act="groups-open:'+esc(group.id)+'">'+galaxyCover(group.id,sumDays(group))+'<span class="group-cover-text"><b>'+esc(group.name)+'</b><span class="group-people">Onay bekleniyor</span>'+groupTotal(group.days,sumDays(group))+'</span></button>')]
- return '<div class="group-covers" data-n="'+covers.length+'" style="--n:'+Math.min(3,covers.length)+'">'+covers.join('')+'</div><div class="group-foot">'+(groupsFull()?'<p class="group-hint">Üç grup hakkının hepsi dolu.</p>':code)+groupCredit+'</div>'
+ if(!groups.length&&!pending.length)return '<section class="group-welcome"><div class="group-crew">'+planet('mola-9',memberTints[3],'break')+planet('odak-4',memberTints[0],'studying',{ms:5*hourMs,crown:true})+planet('uyku-1',memberTints[1])+'</div><h2>Birlikte çalışın</h2><p>Arkadaşlarınla bir grup kur ya da Keşfet’ten bir gruba katıl. Çalışmaya başlayınca kimin çalıştığını burada canlı görürsün.</p><div class="pair">'+
+  btn('groups-create','Grup kur','primary')+btn('groups-view:discover','Grupları keşfet')+'</div>'+code+'</section>'
+ const away=Date.now()-groupState.homeAt
+ const card=(group,crew,note,days)=>'<button type="button" class="group-card" data-act="groups-open:'+esc(group.id)+'"><span class="group-crew">'+crew+'</span><span class="group-card-text"><b>'+esc(group.name)+(group.requests?'<i class="group-badge" aria-label="'+group.requests+' başvuru">'+group.requests+'</i>':'')+'</b><span class="group-people">'+note+'</span>'+groupTotal(days,sum(days))+'</span></button>'
+ const cards=[...groups.map(group=>{
+  // Whoever studies now sits on the card. If nobody does, the own planet sleeps there.
+  const crew=(group.studying||[]).slice(0,5).map(([memberId,ms])=>planet(memberId,memberTint(memberId),'studying',{ms:ms+away})).join('')||planet(group.memberId||group.id,memberTint(group.memberId||group.id))
+  return card(group,crew,groupPeople(group.studyingCount,group.memberCount),[...group.days.slice(0,6),group.days[6]+coverLive(group)])
+ }),...pending.map(group=>card(group,planet(group.id,'#8f8aa8'),'Onay bekleniyor',group.days))]
+ return '<div class="group-cards" data-n="'+cards.length+'">'+cards.join('')+'</div><div class="group-foot">'+(groupsFull()?'<p class="group-hint">Üç grup hakkının hepsi dolu.</p>':code)+'</div>'
 }
 const groupPeople=(studying,members)=>studying?'<span class="live">'+studying+' kişi çalışıyor</span> · '+tr(members)+' üye':tr(members)+' üye'
 const groupTotal=(days,ms)=>'<span class="group-total">'+groupBars(days)+'<span><b>'+duration(ms)+'</b><small>son 7 gün</small></span></span>'
@@ -96,12 +94,11 @@ const groupSearch=({query}=groupState)=>'<form id="group-search" class="group-se
 function groupDiscoverView(){
  const {discover:data,home,query}=groupState
  const list=!data||!home?groupWait(6,'rows'):!data.groups.length?'<section class="group-notice"><b>'+(query?'Bu ada uyan grup yok':'Henüz grup yok')+'</b></section>'
-  :(query?'':'<p class="group-hint">Son 7 günde en çok çalışan gruplar</p>')+'<div class="group-atlas">'+data.groups.map((group,i)=>{
+  :(query?'':'<p class="group-hint">Son 7 günde en çok çalışan gruplar</p>')+'<div class="group-ranks">'+data.groups.map((group,i)=>{
    const {access}=group,ms=sumDays(group),mine=home.groups.some(row=>row.id===group.id),asked=!mine&&home.pending.some(row=>row.id===group.id),locked=access==='private'&&!mine
-   // Size and light follow the study time.
-   return '<button type="button" class="group-cover" data-act="'+(locked?'groups-locked:':'groups-open:')+esc(group.id)+'" style="--size:'+(.62+.38*Math.min(1,Math.log10(1+ms/hourMs)/3)).toFixed(2)+'"><span class="group-sky">'+galaxyCover(group.id,ms,true)+'</span><span class="group-cover-text"><b>'+(query?'':'<em>'+(i+1)+'</em>')+esc(group.name)+'</b><strong>'+duration(ms)+'</strong><small>'+tr(group.memberCount)+' üye · '+(mine?'Üyesin':asked?'Başvuruldu':groupAccess[access][0])+'</small></span>'+groupBars(group.days)+'</button>'
+   return '<button type="button" class="group-card" data-act="'+(locked?'groups-locked:':'groups-open:')+esc(group.id)+'">'+(query?'':'<em>'+(i+1)+'</em>')+'<span class="group-card-text"><b>'+esc(group.name)+'</b><small>'+tr(group.memberCount)+' üye · '+(mine?'Üyesin':asked?'Başvuruldu':groupAccess[access][0])+'</small></span>'+groupTotal(group.days,ms)+'</button>'
   }).join('')+'</div>'
- return list+(data?.hasMore?'<div class="group-more">'+btn('groups-more','Daha fazla göster')+'</div>':'')+'<div class="group-foot">'+groupCredit+'</div>'
+ return list+(data?.hasMore?'<div class="group-more">'+btn('groups-more','Daha fazla göster')+'</div>':'')
 }
 // What is already known about a group before its page answers.
 function groupBrief(groupId=groupState.id){
@@ -109,16 +106,14 @@ function groupBrief(groupId=groupState.id){
  return [...home?.groups||[],...home?.pending||[],...discover?.groups||[]].find(row=>row.id===groupId)||(last?.id===groupId?last:null)
 }
 function groupRoomView(){
- const {detail}=groupState,group=detail?.group||groupBrief(),visitor=isVisitor(),pending=detail?.requests.length||0,galaxy=galaxyOf(groupState.id)
+ const {detail}=groupState,group=detail?.group||groupBrief(),visitor=isVisitor(),pending=detail?.requests.length||0
  const tools=!detail?'':visitor?icon('groups-report:group','flag','Grubu bildir'):(isStaff()?icon('groups-invite','adduser','Davet et'):'')+
   '<button type="button" class="icon" data-act="groups-settings" aria-label="'+(pending?'Ayarlar, '+pending+' başvuru bekliyor':'Ayarlar')+'" title="Ayarlar">'+ic('settings')+(pending?'<i class="group-badge">'+pending+'</i>':'')+'</button>'
- const top='<div class="group-top">'+icon('groups-back','back','Gruplara dön')+'<div class="group-name"><h1>'+esc(group?.name)+'</h1><p class="group-people">'+(group?groupPeople(detail?.studyingCount,group.memberCount):'')+'</p></div><div class="left">'+tools+'</div></div>'
  const notes=!detail?'':(detail.transfer?.mine?'<section class="group-offer"><p>Kurucu, grubu sana devretmek istiyor.</p>'+btn('groups-transfer-accept','Kabul et','primary')+'</section>':'')+groupNews(detail)+
   (group.description.trim()?'<button type="button" class="group-desc '+(groupState.descOpen?'open':'')+'" data-act="groups-desc" aria-expanded="'+groupState.descOpen+'">'+esc(group.description.trim())+'</button>':'')
- return '<div class="group-room">'+top+'<div class="group-stage" aria-hidden="true"></div><div class="group-now">'+(visitor?groupDoor(detail):groupTimer())+'</div>'+
-  '<div class="group-facts">'+(detail?groupFacts(detail):'')+'</div><div class="group-side"><div class="group-notes">'+notes+'</div>'+
-  '<section class="group-board"><div class="row"><h2>Sıralama</h2><div class="group-periods">'+[['day','Bugün'],['week','7 gün'],['month','30 gün']].map(([key,label])=>'<button type="button" data-act="groups-period:'+key+'" aria-pressed="'+(groupState.period===key)+'" class="'+(groupState.period===key?'chosen':'')+'">'+label+'</button>').join('')+'</div></div><div class="group-scroll">'+(detail?groupBoard(detail):groupWait(5,'rows'))+'</div></section>'+
-  '<button type="button" class="group-credit" data-act="groups-photos">'+galaxy.name+' · '+galaxy.distance+' milyon ışık yılı uzakta</button></div></div>'
+ return '<div class="group-room"><div class="group-top">'+icon('groups-back','back','Gruplara dön')+'<div class="group-name"><h1>'+esc(group?.name)+'</h1><p class="group-people">'+(group?groupPeople(detail?.studyingCount,group.memberCount):'')+'</p></div><div class="left">'+tools+'</div></div>'+
+  '<div class="group-bar"><div class="group-facts">'+(detail?groupFacts(detail):'')+'</div><div class="group-periods">'+[['day','Bugün'],['week','7 gün'],['month','30 gün']].map(([key,label])=>'<button type="button" data-act="groups-period:'+key+'" aria-pressed="'+(groupState.period===key)+'" class="'+(groupState.period===key?'chosen':'')+'">'+label+'</button>').join('')+'</div></div>'+
+  '<div class="group-notes">'+notes+'</div>'+(detail?groupCrew(detail):groupWait(6,'crew'))+'<div class="group-now">'+(visitor?groupDoor(detail):groupTimer())+'</div></div>'
 }
 const groupTimer=()=>(active()?'<div class="digits group-clock">'+digital(timerTotal())+'</div>':'')+'<div class="pair">'+btn('start',ic(db.timer.start?'pause':'play')+(db.timer.start?'Duraklat':active()?'Devam et':'Çalışmaya başla'),'primary')+(active()?btn('finish',ic('stop')+'Bitir'):'')+'</div>'
 // A visitor sees the group like a member and finds the way in where the timer would be.
@@ -136,53 +131,50 @@ function groupSums(detail){
  return {day:detail.group.days[6]+live('day'),week:sumDays(detail.group)+live('week')}
 }
 function groupFacts(detail){
- const {day,week}=groupSums(detail),hours=starHours(week/hourMs)
- return '<div class="group-total">'+groupBars([...detail.group.days.slice(0,6),day])+'<span><b>'+duration(week)+'</b><small>son 7 gün</small></span><span><b>'+duration(day)+'</b><small>bugün</small></span></div><p class="group-legend">'+(hours>1?'Her yıldız, son 7 günde çalışılan '+hours+' saat':'Her yıldız, son 7 günde çalışılan bir saat')+'</p>'
+ const {day,week}=groupSums(detail)
+ return groupBars([...detail.group.days.slice(0,6),day])+'<span><b>'+duration(day)+'</b><small>bugün</small></span><span><b>'+duration(week)+'</b><small>son 7 gün</small></span>'
 }
-const groupOrder=detail=>[...detail.members].sort((a,b)=>(a.blocked?1:0)-(b.blocked?1:0)||(a.blocked?0:memberMs(b)-memberMs(a))||a.memberId.localeCompare(b.memberId))
+// Whoever studies now stands in front, the own planet first; the others follow by their time.
+const groupOrder=detail=>[...detail.members].sort((a,b)=>(a.blocked?1:0)-(b.blocked?1:0)||(b.live?1:0)-(a.live?1:0)||(a.live?(b.memberId===detail.me.memberId?1:0)-(a.memberId===detail.me.memberId?1:0):0)||(a.blocked?0:memberMs(b)-memberMs(a))||a.memberId.localeCompare(b.memberId))
 const orderKey=members=>members.map(member=>member.memberId).join()
-function groupBoard(detail){
+function groupCrew(detail){
  // With every member at hand, switching the period needs no request.
  const complete=detail.members.length>=detail.total
  groupState.order=''
- if(!complete&&detail.period!==groupState.period)return groupWait(5,'rows')
- const members=groupOrder(detail)
+ if(!complete&&detail.period!==groupState.period)return groupWait(6,'crew')
+ const members=groupOrder(detail),leader=[...members].filter(member=>!member.blocked).sort((a,b)=>memberMs(b)-memberMs(a))[0],top=leader&&memberMs(leader)&&detail.total>1?leader:null
  groupState.order=orderKey(members)
- const top=Math.max(1,...members.filter(member=>!member.blocked).map(member=>memberMs(member)))
- return '<ol class="group-members">'+members.map((member,i)=>{
-  if(member.blocked)return '<li><button type="button" class="group-member off" '+(member.blockedByMe?'data-act="groups-unblock:'+esc(member.memberId)+'"':'disabled')+'><span class="group-rank"></span>'+memberStar+'<span class="grow">Engellenen üye</span>'+(member.blockedByMe?'<small>Engeli kaldır</small>':'')+'</button></li>'
-  const self=member.memberId===detail.me.memberId,lesson=member.live&&member.live.lesson!==19?subjects[member.live.lesson]:'',ms=memberMs(member)
-  const note=member.status==='studying'?lesson||'':member.status==='break'?'Mola':member.role==='member'?'':roleName(member.role)
-  // Beyond the loaded part only the own row and whoever studies are listed.
-  return '<li><button type="button" class="group-member '+member.status+(self?' self':'')+'" data-act="groups-member:'+esc(member.memberId)+'" style="--tint:'+memberTint(member.memberId)+';--part:'+(ms/top*100).toFixed(1)+'%">'+
-   '<span class="group-rank">'+(!ms?'':complete||i<groupState.limit?i+1:member.rank||'')+'</span>'+memberStar+'<span class="grow"><b>'+esc(member.nickname)+'</b>'+(self?'<em>Sen</em>':'')+(note?'<small>'+esc(note)+'</small>':'')+'</span><span class="group-time" data-member="'+esc(member.memberId)+'">'+memberClock(member)+'</span></button></li>'
- }).join('')+'</ol>'+(complete?detail.total===1&&isStaff()?'<button type="button" class="group-invite" data-act="groups-invite">'+ic('adduser')+'Arkadaşlarını davet et</button>':'':groupState.limit<500?'<div class="group-more">'+btn('groups-members-more','Daha fazla göster')+'</div>':'')
+ const invite=isStaff()&&detail.total<6
+ return '<ol class="group-crew-list" style="--n:'+(members.length+(invite?1:0))+'" data-size="'+(members.length<4?'big':members.length<9?'mid':'small')+'">'+members.map(member=>{
+  const {memberId}=member
+  if(member.blocked)return '<li><button type="button" class="group-member off" '+(member.blockedByMe?'data-act="groups-unblock:'+esc(memberId)+'"':'disabled')+'>'+planet(memberId,'#6d6885')+'<b>Engellenen üye</b>'+(member.blockedByMe?'<small>Engeli kaldır</small>':'')+'</button></li>'
+  const self=memberId===detail.me.memberId,lesson=member.live&&member.live.lesson!==19?subjects[member.live.lesson]:'',say=groupState.says.get(memberId)
+  const note=member.status==='studying'?lesson||'Çalışıyor':member.status==='break'?'Mola':member.role==='member'?'':roleName(member.role)
+  return '<li><button type="button" class="group-member '+member.status+(self?' self':'')+'" data-act="groups-member:'+esc(memberId)+'" style="--tint:'+memberTint(memberId)+'">'+planet(memberId,memberTint(memberId),member.status,{ms:memberMs(member,'day'),crown:member===top})+
+   (say&&Date.now()-say.at<sayMs?'<i class="group-say" style="animation-delay:-'+(Date.now()-say.at)+'ms">'+esc(say.text)+'</i>':'')+
+   '<b>'+(self?'Sen':esc(member.nickname))+'</b><span class="group-time" data-member="'+esc(memberId)+'">'+memberClock(member)+'</span>'+(note?'<small>'+esc(note)+'</small>':'')+'</button></li>'
+ }).join('')+(invite?'<li><button type="button" class="group-member group-seat" data-act="groups-invite"><span class="planet">'+ic('plus')+'</span><b>Davet et</b></button></li>':'')+'</ol>'+
+  (complete||groupState.limit>=500?'':'<div class="group-more">'+btn('groups-members-more','Daha fazla göster')+'</div>')+'<p class="group-hint group-legend">Günde her 2 saat, gezegenine bir uydu ekler. Gün 06.00’da başlar.</p>'
 }
 function groupAgo(created){
  const hours=Math.floor((Date.now()/1000-created)/3600)
  return hours<1?'Az önce':hours<24?hours+' saat önce':hours<48?'Dün':fmt(day(new Date(created*1000)))
 }
 
-/* Stage: one canvas outlives every redraw of the page. */
-let groupStage=null
-const stagePeople=({members,me})=>members.filter(member=>!member.blocked).map(member=>{
- const self=member.memberId===me.memberId,own=self&&active()
- return {id:member.memberId,name:member.nickname,tint:memberTint(member.memberId),me:self,week:member.totals[1],live:own?db.timer.start?'studying':'break':member.status==='idle'?'':member.status,ms:own?timerTotal:()=>liveMs(member)}
-})
-function mountStage(){
- const slot=main.querySelector('.group-stage')
- if(typeof slot?.append!=='function'||typeof ResizeObserver!=='function')return
- groupStage??=new GalaxyStage(memberId=>openGroupMember(memberId))
- groupStage.mount(slot,groupState.id,groupState.arrival)
- groupState.arrival=null
- if(groupState.detail)groupStage.show(stagePeople(groupState.detail))
-}
-// Where the tapped galaxy stands now; it flies to the middle from there.
-function coverPose(groupId){
- const node=main.querySelector('[data-act="groups-open:'+groupId+'"] .galaxy')
- if(typeof node?.getBoundingClientRect!=='function')return null
- const box=node.getBoundingClientRect(),{tilt,roll}=galaxyOf(groupId)
- return {x:box.left+box.width/2,y:box.top+box.height/2,R:box.width/2.24,tilt,roll:roll*Math.PI/180}
+/* Talk between planets: short bubbles, nothing is stored. */
+const sayMs=4200,cheers=['Kolay gelsin','Harikasın','Az kaldı, devam','Biraz mola ver']
+function groupSay(memberId,text){groupState.says.set(memberId,{text,at:Date.now()})}
+// A spark flies from one planet to the other and opens as a bubble.
+function showCheer({from,to,kind}){
+ const sender=groupState.detail?.members.find(row=>row.memberId===from),text=cheers[kind]
+ if(!text||page!=='gruplar'||groupState.view!=='detail')return
+ const land=()=>{groupSay(to,(from===groupState.detail?.me.memberId?'Sen':sender?.nickname||'Bir üye')+': '+text);drawRoom()}
+ const spot=memberId=>main.querySelector('[data-act="groups-member:'+memberId+'"] .planet')?.getBoundingClientRect?.(),a=spot(from),b=spot(to)
+ if(!a||!b||typeof document.body.animate!=='function'||matchMedia('(prefers-reduced-motion:reduce)').matches)return land()
+ const node=document.createElement('i'),at=box=>[box.left+box.width/2,box.top+box.height/2],[x,y]=at(a),[u,v]=at(b),bend=Math.min(y,v)-70
+ node.className='group-comet';node.style.setProperty('--tint',memberTint(from));document.body.append(node)
+ const steps=Array.from({length:13},(_,i)=>{const k=i/12,q=1-k;return {transform:'translate('+(q*q*x+2*q*k*(x+u)/2+k*k*u).toFixed(1)+'px,'+(q*q*y+2*q*k*bend+k*k*v).toFixed(1)+'px) scale('+(.6+.8*Math.sin(Math.PI*k)).toFixed(2)+')'}})
+ node.animate(steps,{duration:900,easing:'ease-in-out'}).onfinish=()=>{node.remove();land()}
 }
 // Pages blend into each other where the browser offers it.
 function glide(update,clock=false){
@@ -245,7 +237,7 @@ function enterGroup(groupId,nickname){
 const visiting=groupId=>groupState.view==='detail'&&groupState.id===groupId&&isVisitor()
 function openGroupJoin(group,code=''){
  const {access}=group,needsCode=access==='private'&&!code,inside=visiting(group.id)
- groupSheet(group.name,(inside?'':'<div class="group-preview"><span class="group-sky">'+galaxyCover(group.id,sumDays(group),true)+'</span><div><b>'+duration(sumDays(group))+'</b><small>son 7 gün</small><small>'+tr(group.memberCount)+' üye · '+groupAccess[access][0]+'</small></div></div>'+(group.description?'<p class="group-about">'+esc(group.description)+'</p>':''))+
+ groupSheet(group.name,(inside?'':'<div class="group-preview">'+groupTotal(group.days,sumDays(group))+'<small>'+tr(group.memberCount)+' üye · '+groupAccess[access][0]+'</small></div>'+(group.description?'<p class="group-about">'+esc(group.description)+'</p>':''))+
   (groupsFull()?'<p class="group-hint">Üç gruba üyesin. Katılmak için önce birinden ayrılman gerekir.</p>':'<form>'+(needsCode?codeField:'')+nicknameField()+groupShareNote(access)+groupError+'<button class="primary">'+(access==='approval'?'Başvur':'Katıl')+'</button></form>'))
  if(groupsFull())return
  groupForm(async f=>{
@@ -311,7 +303,7 @@ async function openGroupMember(memberId){
  const member=groupState.detail.members.find(row=>row.memberId===memberId)
  if(!member)return
  const {me}=groupState.detail,self=memberId===me.memberId,tint='style="--tint:'+memberTint(memberId)+'"'
- const head='<div class="group-person"><span class="'+member.status+'" '+tint+'>'+memberStar+'</span><b>'+esc(member.nickname)+'</b><small>'+roleName(member.role)+'</small></div>'
+ const head='<div class="group-person">'+planet(memberId,memberTint(memberId),member.status,{ms:memberMs(member,'day')})+'<b>'+esc(member.nickname)+'</b><small>'+roleName(member.role)+'</small></div>'
  const show=html=>groupSheet('',head+html,'',member.nickname)
  show(groupWait(3,'rows'))
  const open=sheetWatch()
@@ -326,7 +318,8 @@ async function openGroupMember(memberId){
  const high=Math.max(1,...last7.map(row=>row.ms)),lessons=Object.entries(profile.subjects).filter(([key,ms])=>ms>0&&subjects[key]).sort((a,b)=>b[1]-a[1]),all=sum(lessons.map(row=>row[1]))
  const manage=(me.role==='founder'&&member.role!=='founder'?settingsRow('groups-role:'+memberId+':'+(member.role==='admin'?'member':'admin'),'medal',member.role==='admin'?'Yöneticilikten al':'Yönetici yap')+settingsRow('groups-transfer:'+memberId,'crown','Kuruculuğu devret'):'')+
   (isStaff()&&(me.role==='founder'||member.role==='member')?settingsRow('groups-kick:'+memberId,'door','Gruptan çıkar','','red'):'')
- show('<div class="group-stats"><div><b>'+duration(today)+'</b><small>Bugün</small></div><div><b>'+duration(week)+'</b><small>Son 7 gün</small></div><div><b>'+duration(month)+'</b><small>Son 30 gün</small></div></div>'+
+ const cheer=!self&&me.memberId&&member.live?'<div class="group-cheers">'+cheers.map((text,i)=>btn('groups-cheer:'+memberId+':'+i,text)).join('')+'</div>':''
+ show(cheer+'<div class="group-stats"><div><b>'+duration(today)+'</b><small>Bugün</small></div><div><b>'+duration(week)+'</b><small>Son 7 gün</small></div><div><b>'+duration(month)+'</b><small>Son 30 gün</small></div></div>'+
   '<div class="group-days" '+tint+'>'+last7.map(row=>'<div title="'+esc(fmt(row.day)+' · '+duration(row.ms))+'"><span>'+(row.ms?(row.ms/3600000).toLocaleString('tr-TR',{maximumFractionDigits:1}):'')+'</span><i style="--r:'+(row.ms/high).toFixed(3)+'"></i><small>'+esc(fmt(row.day,{weekday:'short'}))+'</small></div>').join('')+'</div>'+
   (lessons.length?'<h3 class="group-sub">Son 30 günün dersleri</h3><div class="group-split">'+lessons.map(([key,ms])=>'<i style="--c:'+colors[key]+';flex:'+ms+'"></i>').join('')+'</div>'+lessons.map(([key,ms])=>'<div class="row group-lesson"><span>'+dot(key)+esc(subjects[key])+'</span><span>'+duration(ms)+' · %'+Math.round(ms*100/all)+'</span></div>').join(''):'')+
   (self?'':'<div class="group-setting-end">'+groupError+manage+settingsRow('groups-report:member:'+memberId,'flag','Bildir')+(me.memberId?settingsRow('groups-block:'+memberId,'ban','Engelle'):'')+'</div>'))
@@ -339,12 +332,6 @@ function openGroupReport(kind,target){
  const reasons=['Uygunsuz ad veya içerik','Rahatsız edici davranış','Gerçek olmayan süre','Diğer']
  groupSheet('Bildir','<form><fieldset class="group-options"><legend>Sorun nedir?</legend>'+reasons.map((reason,i)=>'<label><input type="radio" name="reason" value="'+reason+'" '+(i?'':'checked')+'><span><b>'+reason+'</b></span></label>').join('')+'</fieldset>'+groupError+'<button class="primary">Gönder</button></form>')
  groupForm(async f=>{await groupsApi({action:'report',groupId:groupState.id,kind,memberId:kind==='member'?target:undefined,announcementId:kind==='announcement'?target:undefined,reason:f.reason});dlg.close();toast('Bildirimin alındı')},'Bildirim gönderilemedi.')
-}
-
-// The licence of the photographs asks for their owners to be named.
-function openGroupPhotos(){
- groupSheet('Galaksi fotoğrafları','<p class="group-hint">Her grubun galaksisi gerçek bir teleskop fotoğrafıdır. Fotoğraflar CC BY 4.0 lisanslıdır; kırpıldı, düzleştirildi ve kenarları yumuşatıldı.</p><ul class="group-photos">'+
-  [...galaxyPhotos,skyPhoto].map(([,photo,name,,credit])=>'<li><a href="'+photoPage(photo)+'" target="_blank" rel="noopener">'+esc(name)+'</a><small>'+esc(credit)+'</small></li>').join('')+'</ul>')
 }
 
 /* Data */
@@ -396,7 +383,6 @@ async function refreshGroups(more=false,quiet=false){
 // An open group is a step in the browser history, so the back button and the back
 // swipe return to the list and a reload stays in the group.
 function openGroup(groupId){
- groupState.arrival=coverPose(groupId)
  if(history.state?.group!==groupId)history.pushState({group:groupId},'')
  return showGroup(groupId)
 }
@@ -456,7 +442,9 @@ function resetGroups(){
  if(history.state?.group)history.replaceState(null,'')
 }
 function bindGroupForms(){
- paintSky();mountStage()
+ paintSky()
+ // The more the open group has studied today, the brighter the galaxy.
+ if(groupState.detail)$('#sky')?.style?.setProperty('--glow',Math.min(1,.2+groupSums(groupState.detail).day/(20*hourMs)).toFixed(2))
  const search=$('#group-search')
  if(search)search.onsubmit=e=>{
   e.preventDefault()
@@ -484,8 +472,9 @@ function queueGroupCredit(timerRun,parts,lesson,remove=false){
 // A timer session deleted from the own history leaves the ranking too.
 function removeGroupCredit(session){
  if(!session?.timerRun||!session.spans?.length)return
- const start=new Date(session.d+'T00:00').getTime()
- queueGroupCredit('sil:'+session.id,session.spans.map(([a,b])=>[start+a,start+b]),session.s,true)
+ // Hours before six belong to the night after that day.
+ const start=new Date(session.d+'T00:00').getTime(),night=a=>start+(a<dayStartMs?86400000:0)
+ queueGroupCredit('sil:'+session.id,session.spans.map(([a,b])=>[night(a)+a,night(a)+b]),session.s,true)
  groupsPresenceChanged()
 }
 const timerTotal=()=>Math.min(groupMaxSession,Math.round(sum(capture().map(row=>row.ms))))
@@ -531,10 +520,11 @@ function applyPresence({member:memberId,status,elapsed,lesson,totals,who},own=fa
  }
  if(member&&!member.blocked){
   // The own finish shows at once; the room then sends the exact totals.
-  if(own&&status==='idle'&&member.live)totals=member.totals.map((ms,i)=>ms+(i?elapsed:Math.min(elapsed,sinceMidnight())))
+  if(own&&status==='idle'&&member.live)totals=member.totals.map((ms,i)=>ms+(i?elapsed:Math.min(elapsed,sinceDayStart())))
   if(totals){detail.group.days[6]=Math.max(0,detail.group.days[6]+totals[1]-member.totals[1]);member.totals=totals}
   member.live=status==='idle'?null:{elapsed,lesson,seen:monoNow()}
   detail.studyingCount+=(status==='studying')-(member.status==='studying')
+  if(!own&&status!==member.status)groupSay(memberId,status==='break'?'Mola verdim':status==='idle'?'Bitirdim':member.status==='break'?'Devam ediyorum':'Başladım')
   member.status=status
  }
  drawRoom()
@@ -581,6 +571,7 @@ async function connectGroupRoom(){
    if(groupLive.socket!==socket)return
    const message=JSON.parse(event.data)
    if(message.type==='presence')applyPresence(message)
+   else if(message.type==='cheer')showCheer(message)
    else if(message.type==='left'){stopGroupRoom();toast('Artık bu grubun üyesi değilsin');leaveRoom()}
    // A room that moved on before the socket opened is read again.
    else if(message.type==='changed'||message.version!==groupState.detail?.version){
@@ -611,7 +602,6 @@ function tickGroupRoom(){
  // The sums of the group move with the running sessions, once a minute is enough.
  const facts=main.querySelector('.group-facts'),minute=Math.floor(Date.now()/60000)
  if(facts&&detail.minute!==minute&&detail.studyingCount){detail.minute=minute;facts.innerHTML=groupFacts(detail)}
- groupStage?.tick()
  // Someone just overtook another member.
  if(groupState.order&&orderKey(groupOrder(detail))!==groupState.order)drawRoom()
 }
@@ -672,7 +662,7 @@ async function groupsAct(a,k,j){
   case'groups-withdraw':return groupAction({action:'withdraw',groupId:k},()=>{groupState.home=null;return refreshGroups()},'Başvuru geri çekilemedi.')
   case'groups-join':return openGroupJoin(detail.group)
   case'groups-locked':{const group=groupState.discover?.groups.find(row=>row.id===k);return group&&openGroupJoin(group)}
-  case'groups-photos':return openGroupPhotos()
+  case'groups-cheer':return groupAction({action:'cheer',memberId:k,kind:+j},open=>{if(open())dlg.close()},'Gönderilemedi. Biraz sonra yeniden dene.')
   case'groups-more':return refreshGroups(true)
   case'groups-search-clear':groupState.query='';groupState.discover=null;render();return refreshGroups()
   case'groups-members-more':groupState.limit+=50;return refreshGroups()
@@ -723,9 +713,4 @@ async function groupsAct(a,k,j){
 document.addEventListener('click',e=>{
  if(page!=='gruplar'||groupState.view!=='detail'||!e.target.closest?.('#primary-nav a[href="#gruplar"]'))return
  e.preventDefault();groupsAct('groups-back')
-})
-// Pointing at a row lights up that member's orbit and stars.
-for(const [event,on] of [['pointerover',true],['pointerout',false]])main.addEventListener(event,e=>{
- const row=e.pointerType==='mouse'&&e.target.closest?.('.group-member')
- if(row)groupStage?.highlight(on?row.querySelector('.group-time')?.dataset.member||'':'')
 })

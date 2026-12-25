@@ -5,7 +5,8 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 ## 25 Aralık 2026 — Gruplar yeniden yazıldı (önizleme, yayımlanmadı)
 
 - Düzeltilen hatalar: Kronometre sayfa yenilenince sıfırlanıyor, ekran açık kaldıkça sunucuya sürekli istek gidiyor, aynı süre birden çok kez veya uydurma olarak eklenebiliyordu. Çalışan üyenin saati ilerlemiyor, çıkarılan üye bir daha katılamıyor, engel kaldırılamıyor, davet kodu bir kez görünüp kayboluyor, davet bağlantısı yeni hesap açanda işe yaramıyordu.
-- Gruplar sekmesi gerçek galaksi fotoğraflarıyla baştan tasarlandı, üst çubuk bu sekmede gizlendi. Çalışanlar galaksinin çevresinde canlı ilerler, çalışılan her saat bir yıldız olur.
+- Gruplar sekmesi çizim bir galaksinin önünde baştan tasarlandı, üst çubuk bu sekmede gizlendi. Üyeler yan yana gezegen karakterleridir ve o günkü süreleriyle görünür; çalışana hazır söz gönderilir.
+- Çalışma günü bütün uygulamada 06.00’da başlar ve 05.59’da biter. Eski kayıtların günü değişmez.
 - Bugün’de oturum başlayınca grup kendiliğinden açılır; oda aynı isteğin yanıtıyla gelir. Kronometre grup ekranından da kullanılır.
 - Keşfet son 7 günün toplamına göre sıralanır, kapaklarda haftalık süre görünür. Herkese açık ve onaylı grupların içi üye olmadan da görülür. Haftalık hedef ve başarımlar kaldırıldı.
 - Başvuru izlenir ve geri çekilir, takma ad sonradan değişir, davet kodu yeniden açılır. Geçmişten silinen oturum sıralamadan da düşer. Geri tuşu gruptan listeye döner.

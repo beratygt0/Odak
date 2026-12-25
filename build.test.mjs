@@ -10,9 +10,8 @@ const read=file=>readFileSync(new URL(file,dist),'utf8')
 const html=read('index.html'),worker=read('service-worker.js')
 const links=[...html.matchAll(/(?:src|href)="\/(odak\.(?:js|css))\?v=(\w+)"/g)]
 test('Yayın paketinde yalnız uygulama varlıkları ve Pages çalışma dosyaları bulunur',()=>{
- const allowed=['index.html','odak-shell.bin','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png','galaxies']
+ const allowed=['index.html','odak-shell.bin','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png']
  assert.deepEqual(readdirSync(dist).sort(),allowed.sort())
- assert.deepEqual(readdirSync(new URL('galaxies/',dist)),readdirSync(new URL('./galaxies/',import.meta.url)))
  assert.equal(links.length,2)
  assert.equal(html.match(/<script\b/g)?.length,1)
  assert.match(html,/<meta name="description" content="[^"]+"/)

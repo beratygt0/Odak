@@ -1,7 +1,7 @@
 // Build only the static shell and the Cloudflare Pages runtime files.
 import {transform} from 'esbuild'
 import {execFileSync} from 'node:child_process'
-import {readFileSync,readdirSync,writeFileSync,mkdirSync,copyFileSync,rmSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdirSync,copyFileSync,rmSync} from 'node:fs'
 
 const root=new URL('./',import.meta.url),out=new URL('dist/',root)
 const read=name=>readFileSync(new URL(name,root),'utf8')
@@ -38,12 +38,6 @@ for(const path of statics){
  const name=path.slice(1).split('?')[0]
  if(!/^[\w-]+\.(?:svg|png|webmanifest)$/.test(name))throw Error('Beklenmeyen statik dosya: '+name)
  copyFileSync(new URL(name,root),new URL(name,out))
-}
-// The photographs of the groups are loaded when needed and stay out of the offline shell.
-mkdirSync(new URL('galaxies/',out))
-for(const name of readdirSync(new URL('galaxies/',root))){
- if(!/^[\w-]+\.webp$/.test(name))throw Error('Beklenmeyen fotoğraf: '+name)
- copyFileSync(new URL('galaxies/'+name,root),new URL('galaxies/'+name,out))
 }
 // Pages consumes _worker.js as server code. It is never a browser asset.
 for(const name of ['_worker.js','_headers','_routes.json'])copyFileSync(new URL(name,root),new URL(name,out))

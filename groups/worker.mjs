@@ -15,6 +15,7 @@ export class GroupRoom extends DurableObject {
   // Only running and paused timers are stored, so waking up reads few rows.
   this.live=new Map([...this.sql.exec('SELECT member_id,body FROM live')].map(row=>[row.member_id,JSON.parse(row.body)]))
   for(const [member,row] of this.live)if(row.updatedAt<Date.now()-dayMs)this.forget(member)
+  this.cheered=new Map()
   this.board=null
   for(const row of this.sql.exec('SELECT body FROM board'))this.board=JSON.parse(row.body)
   // Changes with the room, so an answer that was read before a change is noticed.
@@ -35,7 +36,7 @@ export class GroupRoom extends DurableObject {
   let message
   try{message=await request.json()}catch{return empty(400)}
   const {member}=message
-  if(['/presence','/member','/kick'].includes(path)&&!validId(member))return empty(400)
+  if(['/presence','/member','/kick','/cheer'].includes(path)&&!validId(member))return empty(400)
   if(path==='/presence')this.setPresence(message)
   else if(path==='/member'){this.patchBoard(message);this.changed(message.by)}
   else if(path==='/kick'){
@@ -49,6 +50,15 @@ export class GroupRoom extends DurableObject {
    if(message.version!==this.version)return empty(409)
    this.board={starts:message.starts,members:message.members}
    this.saveBoard()
+  }
+  else if(path==='/cheer'){
+   // Only for whoever studies or rests now, and not more often than every four seconds.
+   if(!this.live.has(message.to)||Date.now()-(this.cheered.get(member)||0)<4000)return empty(429)
+   this.cheered.set(member,Date.now())
+   for(const socket of this.room.getWebSockets()){
+    const hidden=socket.deserializeAttachment()?.hidden||[]
+    if(!hidden.includes(member)&&!hidden.includes(message.to))this.send(socket,{type:'cheer',from:member,to:message.to,kind:message.kind})
+   }
   }
   else if(path==='/changed')this.changed(message.by)
   else if(path==='/reconnect')for(const id of message.members||[])this.closeSockets(id,4002,'reconnect')

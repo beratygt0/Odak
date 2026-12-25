@@ -45,9 +45,10 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 
 ## Gruplar
 
-- Sekme bütünüyle uzaydır: üst çubuk gizlenir, yazılar kutusuz gökyüzünde durur, kutu yalnız açılır pencerelerdedir. Fotoğraflar gerçektir (ESA/Hubble, NASA ve ESO, CC BY 4.0); çizim veya üretilmiş görsel kullanılmaz. Lisans gereği sahipleri ekranda ve “Galaksi fotoğrafları” penceresinde yazar; `galaxy.js` içindeki listeye eklenmeden fotoğraf konmaz.
-- Galaksi bir saat kadranıdır: çalışan her üye kendi yörüngesinde ilerler, biten dakika üyenin yıldızına küçük bir ışık gönderir, biten oturum galaksiye düşer. Hareket yalnız bir şey değişirken 60, diğer zaman 20 kare hızındadır; ekran görünmezken durur, hareket azaltma tercihinde sabittir.
-- Üyenin rengi kimliğinden gelir; yörüngede, yıldızlarda, sıralamada ve özetinde aynıdır. Sekiz kişiye kadar grupta iki üye aynı rengi almaz.
+- Üst çubuk gizlenir, arka planda `galaxy.js` ile çizilen düz renkli bir galaksi döner. Fotoğraf veya üretilmiş görsel yoktur. Grup bugün ne kadar çalıştıysa galaksi o kadar parlar.
+- Üyeler gezegen karakterleridir: türü ve rengi kimlikten, hali kronometreden gelir. Aynı gezegen kapakta, grupta ve üye özetinde kullanılır. Hareket CSS iledir, hareket azaltma tercihinde durur.
+- Kronometre grubun altında sabit durur. Olaylar (başladı, mola verdi, bitirdi, söz) gezegenin üstünde kısa baloncuktur.
+- Üyenin rengi kimliğinden gelir; gezegeninde, süresinde ve özetinde aynıdır. Sekiz kişiye kadar grupta iki üye aynı rengi almaz.
 - Ayrıntılar ve yönetim işlemleri aynı tür açılır pencerededir; ayrı yönetim ekranı yoktur.
 - Canlı değişiklik ekranı topluca yeniler; süren dokunuşu ve klavye odağını bozmaz.
 

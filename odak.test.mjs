@@ -2414,9 +2414,9 @@ test('Günlük hedef düzenlemesi saat-dakika seçicisini açar',async t=>{
  assert.doesNotMatch(html,/goalOrb|goal-orb|Alanım|Hedef sıralama|Hedef bölüm/)
 })
 
-test('Gece yarısına taşan oturumda seçilen ders her iki güne de yazılır',async t=>{
+test('Saat 06.00’yı aşan oturumda seçilen ders her iki güne de yazılır',async t=>{
  const c=await client(t)
- c.run(`db=seed();const midnight=date(now()).setHours(0,0,0,0);db.timer.parts=[[midnight-60000,midnight+120000,19]]
+ c.run(`db=seed();const morning=date(now()).setHours(6,0,0,0);db.timer.parts=[[morning-60000,morning+120000,19]]
  recordTimer(timerIdentity(db.timer),0)`)
  assert.equal(c.run('db.sessions.length'),2)
  assert.equal(c.run('db.sessions.every(x=>x.s===0)'),true)
@@ -2687,7 +2687,7 @@ test('Kronometre olayı odaya tek istekle ulaşır, çalışan süre veritabanı
  assert.equal((await w.call('cem','timer',{status:'studying',elapsed:0,open:groupId})).room,undefined)
 })
 test('Biten süre hesap başına bir kez sayılır, ileri tarihli ve uydurma süre eklenmez',async t=>{
- const now=Date.parse('2026-12-23T09:00:00Z')
+ const now=Date.parse('2026-12-23T17:00:00Z')
  t.mock.timers.enable({apis:['Date'],now})
  const w=await groupWorld(t),groupId=await w.group('ada'),today=async()=>(await w.member(groupId,'ada')).totals[0]
  assert.equal(await w.credit('ada',[[now-2*hour,now-hour]]),'credited')
@@ -2717,7 +2717,7 @@ test('Biten süre hesap başına bir kez sayılır, ileri tarihli ve uydurma sü
  assert.equal(w.DB.prepare('SELECT COUNT(*) AS n FROM social_spans').first().n,1)
 })
 test('Geçmişten silinen oturum gruptan da düşer, geç gelen kopyası geri getirmez',async t=>{
- const now=Date.parse('2026-12-23T09:00:00Z')
+ const now=Date.parse('2026-12-23T17:00:00Z')
  t.mock.timers.enable({apis:['Date'],now})
  const w=await groupWorld(t),groupId=await w.group('ada'),night=[[now-10*hour,now-6*hour],[now-5*hour,now-hour]]
  const remove=(parts,lesson=4)=>w.credit('ada',null,{credit:{lesson,parts,remove:true}}),room=()=>w.call('ada','get',{groupId})
@@ -2736,14 +2736,14 @@ test('Geçmişten silinen oturum gruptan da düşer, geç gelen kopyası geri ge
  assert.equal((await w.member(groupId,'ada')).totals[0],hour)
  assert.equal(await remove([[now-8*24*hour,now-8*24*hour+hour]]),'rejected')
 })
-test('Gece yarısı Türkiye saatine göre ayrılır, dönemler kayar; katılmadan önceki günler gruba yazılmaz',async t=>{
- const midnight=Date.parse('2026-12-27T21:00:00Z')
- t.mock.timers.enable({apis:['Date'],now:midnight-30*60000})
+test('Gün Türkiye saatiyle 06.00’da değişir, dönemler kayar; katılmadan önceki günler gruba yazılmaz',async t=>{
+ const morning=Date.parse('2026-12-28T03:00:00Z')
+ t.mock.timers.enable({apis:['Date'],now:morning-30*60000})
  const w=await groupWorld(t),groupId=await w.group('ada')
- assert.equal(await w.credit('ada',[[midnight-2*hour,midnight-hour]]),'credited')
+ assert.equal(await w.credit('ada',[[morning-2*hour,morning-hour]]),'credited')
  // The session runs into the next day; the last 7 and 30 days keep both.
- t.mock.timers.setTime(midnight+90*60000)
- assert.equal(await w.credit('ada',[[midnight-30*60000,midnight+hour]],{credit:{lesson:7,parts:[[midnight-30*60000,midnight+hour]]}}),'credited')
+ t.mock.timers.setTime(morning+90*60000)
+ assert.equal(await w.credit('ada',[[morning-30*60000,morning+hour]],{credit:{lesson:7,parts:[[morning-30*60000,morning+hour]]}}),'credited')
  assert.deepEqual(w.DB.prepare('SELECT day,ms FROM social_daily ORDER BY day').all().results.map(row=>[row.day,row.ms]),[['2026-12-27',1.5*hour],['2026-12-28',hour]])
  const mine=await w.member(groupId,'ada')
  assert.deepEqual(mine.totals,[hour,2.5*hour,2.5*hour])
@@ -2860,12 +2860,25 @@ test('Sıralama hazır okunur; istek başına sorgu üye sayısıyla artmaz',asy
  // The finished session is already in the ready ranking; a new day reads the ranking once.
  w.log.length=0
  assert.deepEqual((await w.call('ada','get',{groupId})).members.at(-1).totals,[1000,1000,1000])
- t.mock.timers.tick(13*hour)
+ t.mock.timers.tick(19*hour)
  room=await w.call('ada','get',{groupId,limit:500})
  assert.deepEqual(room.members.find(row=>row.nickname==='ada').totals,[0,1000,1000])
  assert.deepEqual(room.members.find(row=>row.nickname==='Üye 120').totals,[0,120*60000+300000,120*60000+300000+hour])
  await w.call('ada','get',{groupId})
  assert.equal(w.log.filter(sql=>/social_daily/.test(sql)).length,1)
+})
+test('Selam yalnız çalışan üyeye gider, sık gönderilemez ve hiçbir yere yazılmaz',async t=>{
+ const w=await groupWorld(t),groupId=await w.group('ada');await w.join(groupId,'efe')
+ const {socket}=await w.screen('efe',groupId),ada=await w.member(groupId,'ada'),efe=await w.member(groupId,'efe')
+ const cheer=(uid,memberId,kind=0)=>w.call(uid,'cheer',{groupId,memberId,kind}).then(answer=>answer.http)
+ assert.equal(await cheer('ada',efe.memberId),429)
+ await w.call('efe','timer',{status:'studying',elapsed:0,lesson:3,now:Date.now()})
+ w.log.length=0
+ assert.equal(await cheer('ada',efe.memberId,2),200)
+ assert.deepEqual(socket.sent.at(-1),{type:'cheer',from:ada.memberId,to:efe.memberId,kind:2})
+ assert.equal(w.log.some(sql=>/^(INSERT|UPDATE|DELETE)/.test(sql)),false)
+ assert.equal(await cheer('ada',efe.memberId),429)
+ assert.deepEqual([await cheer('efe',efe.memberId),await cheer('ada',efe.memberId,'<b>'),await cheer('yabancı',efe.memberId)],[400,400,403])
 })
 test('Engellenen üyeler birbirini görmez, engel kalkınca yeniden görür',async t=>{
  const w=await groupWorld(t),groupId=await w.group('ada')
@@ -3134,7 +3147,7 @@ test('Grup sayfaları her durumu açıklar ve kullanıcı metnini kod olarak ça
  for(const text of [/2 kişi çalışıyor/,/1\.234 üye/,/aria-label="3 başvuru"/,/Onay bekleniyor/,/3 sa 15 dk<\/b><small>son 7 gün/,/2 sa 30 dk<\/b><small>son 7 gün/])assert.match(page(),text)
  assert.match(page(),/Üç grup hakkının hepsi dolu/);assert.doesNotMatch(page(),/groups-create/)
  c.run(`groupState.view='discover';groupState.discover={groups:[{id:'g1',name:'A',access:'open',memberCount:3,days:${days}},{id:'g4',name:'B',access:'approval',memberCount:2,days:${days}},{id:'g5',name:'C',access:'private',memberCount:1,days:${days}}],hasMore:true}`)
- for(const text of [/Üyesin/,/Başvuruldu/,/Özel/,/<strong>2 sa 30 dk/,/groups-open:g4/,/groups-locked:g5/,/Daha fazla göster/])assert.match(page(),text)
+ for(const text of [/Üyesin/,/Başvuruldu/,/Özel/,/<b>2 sa 30 dk/,/groups-open:g4/,/groups-locked:g5/,/Daha fazla göster/])assert.match(page(),text)
  // Withdrawing an application clears the own list while Discover is on the screen.
  c.run('var own=groupState.home;groupState.home=null');assert.match(page(),/aria-label="Yükleniyor"/);c.run('groupState.home=own')
  c.run(`groupState.view='detail';groupState.id='g1';groupState.detail={group:{id:'g1',name:'${evil}',description:'${evil}',access:'open',memberCount:2,days:${days}},me:{memberId:'m1',role:'founder'},period:'day',total:2,studyingCount:1,
@@ -3142,13 +3155,13 @@ test('Grup sayfaları her durumu açıklar ve kullanıcı metnini kod olarak ça
   announcements:[{id:'a1',body:'${evil}',created:0}],requests:[{requestId:'r1',nickname:'${evil}'}],transfer:null}`)
  const room=page()
  assert.doesNotMatch(room,/<img src=x/)
- for(const text of [/1 kişi çalışıyor/,/01:02:03|01:02:04/,/3 sa 32 dk<\/b><small>son 7 gün/,/TYT Matematik/,/Çalışmaya başla/,/Ayarlar, 1 başvuru bekliyor/,/<em>Sen<\/em>/])assert.match(room,text)
+ for(const text of [/1 kişi çalışıyor/,/01:02:03|01:02:04/,/3 sa 32 dk<\/b><small>son 7 gün/,/TYT Matematik/,/Çalışmaya başla/,/Ayarlar, 1 başvuru bekliyor/,/<b>Sen<\/b>/])assert.match(room,text)
  c.run('openGroupRequests()');assert.doesNotMatch(c.run('dlg.innerHTML'),/<img src=x/)
  c.run('openGroupNews()');assert.doesNotMatch(c.run('dlg.innerHTML'),/<img src=x/)
  c.run("groupState.detail.me.role='member'");assert.doesNotMatch(page(),/groups-invite/)
  // A visitor sees the same page, with the way in instead of the timer.
  c.run("groupState.detail.me={memberId:null,role:null};groupState.home.groups=[]")
- assert.match(page(),/Gruba katıl/);assert.match(page(),/TYT Matematik/);assert.doesNotMatch(page(),/Çalışmaya başla|groups-settings|groups-invite|<em>Sen/)
+ assert.match(page(),/Gruba katıl/);assert.match(page(),/TYT Matematik/);assert.doesNotMatch(page(),/Çalışmaya başla|groups-settings|groups-invite|<b>Sen/)
  c.run("groupState.detail.group.access='approval'");assert.match(page(),/Katılmak için başvur/)
  c.run("groupState.detail.me.asked=true");assert.match(page(),/Başvurun yöneticilerin onayını bekliyor/)
  // A failed background refresh keeps the room; a failed first load says so.
@@ -3216,16 +3229,24 @@ test('Bugün’de başlayan oturum grubu açar, oda aynı yanıtla gelir',async 
  c.navigator.onLine=false
  assert.deepEqual(await start(),['bugun'])
 })
-test('Grup ekranları küçük ekranı ve azaltılmış hareketi destekler, her fotoğrafın sahibini söyler',async t=>{
+test('Grup ekranları küçük ekranı ve azaltılmış hareketi destekler, üye herkeste aynı gezegendir',async t=>{
  const css=readFileSync(new URL('./groups.css',import.meta.url),'utf8'),c=await client(t)
  for(const rule of ['@media(max-width:800px)','@media(max-width:370px)','@media(prefers-reduced-motion:reduce)','[data-page=gruplar] #inside>header{display:none}'])assert.ok(css.includes(rule),rule)
- const photos=JSON.parse(c.run('JSON.stringify([...galaxyPhotos,skyPhoto])'))
- assert.deepEqual(readdirSync(new URL('./galaxies/',import.meta.url)).sort(),photos.flatMap(([file])=>file==='sky'?['sky.webp']:[file+'.webp',file+'-s.webp']).sort())
- c.run('openGroupPhotos()')
- for(const [,photo,name,,credit] of photos)for(const text of [photo,name,credit])assert.ok(c.run('dlg.innerHTML').includes(text.replaceAll('&','&amp;')),text)
- // Everyone sees a group in the same galaxy.
- const id=crypto.randomUUID()
- assert.equal(c.run(`JSON.stringify(galaxyOf('${id}'))`),(await client(t)).run(`JSON.stringify(galaxyOf('${id}'))`))
+ // The scene is drawn in the page itself, nothing is loaded.
+ assert.doesNotMatch(css+c.run('skyScene()'),/url\((?!#)|<img|NaN|undefined/)
+ const id=crypto.randomUUID(),body=client=>client.run(`planet('${id}','#bba6ff','studying',{ms:5*hourMs,crown:true})`).match(/planet-detail">(.*?)<\/g>/)[1]
+ assert.equal(body(c),body(await client(t)))
+ assert.deepEqual(JSON.parse(c.run('JSON.stringify([0,7199999,7200000,30*hourMs].map(planetMoons))')),[0,0,1,4])
+ for(const [status,part] of [['studying','planet-book'],['break','planet-steam'],['idle','planet-sleep']])assert.ok(c.run(`planet('${id}','#bba6ff','${status}')`).includes(part))
+})
+test('Çalışma günü 06.00’da başlar: gece çalışılan süre önceki güne yazılır',async t=>{
+ const c=await client(t),at=(d,h,m=0)=>+new Date(2026,11,d,h,m)
+ const parts=JSON.stringify([[at(24,23),at(25,2)],[at(25,5,30),at(25,6,30)]])
+ assert.deepEqual(JSON.parse(c.run(`JSON.stringify(capture({parts:${parts},start:0}))`)).map(({d,ms,spans})=>[d,ms,spans]),
+  [['2026-12-24',3.5*3600000,[[82800000,86400000],[0,7200000],[19800000,21600000]]],['2026-12-25',1800000,[[21600000,23400000]]]])
+ // Deleting the session points the group at the same real hours.
+ c.run("groupsPresenceChanged=()=>{};removeGroupCredit({id:'x',timerRun:'r',s:4,d:'2026-12-24',spans:[[82800000,86400000],[0,7200000]]})")
+ assert.deepEqual(JSON.parse(c.run('JSON.stringify(groupStore("groupCredits",[])[0].parts)')),[[at(24,23),at(25,0)],[at(25,0),at(25,2)]])
 })
 
 test('İlk kayıt Firebase lookup yönlendirmesini izlemez ve manual kullanır',async t=>{

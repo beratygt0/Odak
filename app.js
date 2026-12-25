@@ -22,7 +22,7 @@ trash:'M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13'}
 const ic=k=>`<svg aria-hidden="true" class="ic" viewBox="0 0 24 24" fill="${['play','pause','stop'].includes(k)?'currentColor':'none'}" stroke="currentColor" stroke-width="${k=='more'?3.5:1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const btn=(a,v,c='soft',label='')=>`<button type="button" data-act="${esc(a)}" class="${c}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${v}</button>`,icon=(a,k,l)=>btn(a,ic(k),'icon',l),plus=(a,l,c='primary')=>btn(a,ic('plus')+l,c)
-const pad=n=>String(n).padStart(2,'0'),day=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),now=()=>day(new Date()),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let t=date(d);t.setDate(t.getDate()+n);return day(t)},fmt=(d,op={day:'numeric',month:'long'})=>date(d).toLocaleDateString('tr-TR',op),id=()=>crypto.randomUUID(),legacyReviewDays=[1,7,14,28],zero=()=>({s:19,start:0,parts:[]})
+const pad=n=>String(n).padStart(2,'0'),day=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),dayStartMs=6*3600000,now=()=>day(new Date(Date.now()-dayStartMs)),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let t=date(d);t.setDate(t.getDate()+n);return day(t)},fmt=(d,op={day:'numeric',month:'long'})=>date(d).toLocaleDateString('tr-TR',op),id=()=>crypto.randomUUID(),legacyReviewDays=[1,7,14,28],zero=()=>({s:19,start:0,parts:[]})
 const seed=()=>({v:3,theme:'saturn',goalLog:[],lang:null,name:'Öğrenci',track:'',program:'',university:'',goal:null,examDay:examDate,rank:null,timer:zero(),sessions:[],tests:[],topics:[],books:[],tasks:[]})
 let db,page,period=0,kind='TYT',lastDay=now(),messageTimer
 const toast=t=>{clearTimeout(messageTimer);$('#msg').textContent=t;messageTimer=setTimeout(()=>$('#msg').textContent='',3100)}
@@ -89,13 +89,14 @@ function capture(t=db.timer){
  const ranges=[...t.parts.map(part=>[part[0],part[1],part[2]??t.s]),...(t.start?[[t.start,Date.now(),t.s]]:[])]
  for(let [a,b,s] of ranges){
   while(a<b){
-   const dt=new Date(a),d=day(dt),start=localClock(dt)
-   dt.setHours(24,0,0,0)
+   // A study day runs from 06.00 to 05.59. Spans keep the clock, so midnight splits them too.
+   const dt=new Date(a),d=day(new Date(a-dayStartMs)),start=localClock(dt)
+   dt.setHours(start<dayStartMs?6:24,0,0,0)
    const e=Math.min(b,+dt)
    if(e<=a)break
    if(!out.has(d))out.set(d,{d,ms:0,spans:[],subjects:new Map()})
    const row=out.get(d)
-   row.spans.push([start,e===+dt?86400000:localClock(new Date(e))])
+   row.spans.push([start,localClock(new Date(e))||86400000])
    row.ms+=e-a
    row.subjects.set(s,(row.subjects.get(s)||0)+(e-a))
    a=e

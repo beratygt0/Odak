@@ -50,7 +50,7 @@ function streakView(state,n){
  <p class="sub">${hint}</p>
  <div class="streak-help"><p><b>60 dakika</b> çalıştığın her gün serine eklenir. Günlük hedefin bu kuralı değiştirmez.</p>
  <p>Serin başladıktan sonra haftada <b>2 gün mola</b> verebilirsin. Mola günlerinde serin korunur. Üçüncü eksik günde sıfırlanır.</p>
- <p>Mola hakların pazartesi yenilenir.</p></div>`
+ <p>Mola hakların pazartesi yenilenir. Bir gün 06.00’da başlar, ertesi sabah 05.59’da biter.</p></div>`
 }
 function showStreak(){
  const data=dailyData()
