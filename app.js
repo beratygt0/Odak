@@ -177,7 +177,7 @@ function home(){
  ${db.goal?`<div class="target"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="#323140" stroke-width="10" fill="none"/><g id="arcs"></g></svg><b id="pct"></b></div><div><div class="sub">Çalışılan süre</div><div id="studied" class="amount"></div><div class="sub" style="margin-top:12px">Hedef</div><div class="amount">${duration(db.goal*60000)}</div></div></div>
  <div id="ring-list"></div><div class="foot row"><span class="left">${ic('clock')}Kalan süre</span><b id="remain"></b></div>`:`<div class="daily-empty"><span class="tile">${ic('clock')}</span><div class="grow"><span id="studied" class="amount"></span><small>Çalışılan süre</small></div>${btn('goals','Süre hedefi belirle','text')}</div>`}</section></div></div>`
 }
-const net=([a,b])=>a-b/4,score=t=>sum(t.rows.map(net)),tr=n=>n.toLocaleString('tr-TR'),tabs=(a,list,v)=>'<div class="left tabs">'+list.map((name,i)=>btn(a+':'+i,name,i===v?'chosen':'')).join('')+'</div>'
+const net=([a,b])=>a-b/4,score=t=>sum((t.own?.rows||t.rows).map(net)),tr=n=>n.toLocaleString('tr-TR'),tabs=(a,list,v)=>'<div class="left tabs">'+list.map((name,i)=>btn(a+':'+i,name,i===v?'chosen':'')).join('')+'</div>'
 function render(){if(!db)return
  applyTheme(db.theme)
  const previous=page;page=routePage(location.hash)
@@ -217,7 +217,7 @@ function valid(b){
  if(!(b.v>=2&&b.rank===null)&&!rank(b.rank)||!(b.v>=2&&b.goal===null)&&!goal(b.goal))return false
  if(b.archive&&(b.v<2||!Array.isArray(b.archive.books)||!Array.isArray(b.archive.tasks)||
   b.archive.rank!==undefined&&!rank(b.archive.rank)||b.archive.goal!==undefined&&!goal(b.archive.goal)))return false
- if(b.examGoals!=null&&!examGoalsValid(b.examGoals))return false
+ if(b.examGoals!=null&&!examGoalsValid(b.examGoals)||b.examKits!=null&&!examKitsValid(b.examKits))return false
  if(b.goalLog!==undefined&&(!Array.isArray(b.goalLog)||!b.goalLog.every(g=>ok(g.d)&&(g.goal===null||goal(g.goal)))))return false
  if(b.lang!=null&&!langs.includes(b.lang))return false
  if(!pos(b.timer.s)||!pos(b.timer.start))return false
@@ -244,7 +244,7 @@ function valid(b){
     else if(!Array.isArray(o.reviewDates)||!o.reviewDates.length||o.reviewDates.length!==o.checks.length||!o.reviewDates.every((d,i)=>ok(d)&&(!i||d>o.reviewDates[i-1])))return false
    }
    if(list==='tests'&&(!str(o.type)||!Object.hasOwn(exams,o.type)||!str(o.weak)||!Array.isArray(o.rows)||
-     o.rows.length!==schema(o).length||!o.rows.every((row,i)=>Array.isArray(row)&&row.length===2&&row.every(pos)&&sum(row)<=schema(o)[i][1])||!examValid(o)))return false
+     o.rows.length!==schema({...o,own:null}).length||!o.rows.every((row,i)=>Array.isArray(row)&&row.length===2&&row.every(pos)&&sum(row)<=schema({...o,own:null})[i][1])||!examValid(o)))return false
   }
  }
  return true

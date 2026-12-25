@@ -990,7 +990,7 @@ test('Branş denemesi tam deneme kaydıyla uyumlu kalır, ortalamayı etkilemez'
  assert.equal(c.run("examSeries('Branş').map(x=>x.name+':'+x.max).join()"),'TYT Matematik:40,TYT Fen:20')
  // An installed older version must still accept the record without its new fields.
  assert.equal(c.run('(()=>{const plain=cloneState(db);for(const t of plain.tests)delete t.part;return valid(plain)})()'),true)
- assert.equal(c.run("partChoices().find(x=>x.name==='TYT Fen').key"),c.run("partKey('TYT',[6,7,8])"))
+ assert.equal(c.run("partChoices().find(x=>x.name==='Fen').key"),c.run("partKey('TYT',[6,7,8])"))
  assert.equal(c.run("new Set(partChoices().map(x=>x.key)).size===partChoices().length"),true)
  c.run("examView.tab='TYT'")
  const page=c.run('tests()')
@@ -998,20 +998,42 @@ test('Branş denemesi tam deneme kaydıyla uyumlu kalır, ortalamayı etkilemez'
  c.run("showExam(db.tests[3])")
  assert.match(c.run('tests()'),/aria-label="Fen, 6 Aralık, 15 net"/)
 })
-test('Geometri branşı kendi soru sayısıyla matematikten ayrı tutulur',async t=>{
+test('Öğrencinin oluşturduğu deneme türü ayrı izlenir, tür değişse de eski sonuç bozulmaz',async t=>{
  const c=await client(t)
- c.run(`db=seed();db.track='SAY';const zero9=[0,1,2,3,4,5,6,7,8].map(()=>[0,0]),geoTest=(name,d,right,wrong,more)=>({id:crypto.randomUUID(),name,d,type:'TYT',rows:zero9.map((r,i)=>i===5?[right,wrong]:r),part:[5],weak:'',lang:null,...more})
-  db.tests=[geoTest('Mat','2026-12-01',30,4,{}),geoTest('Geo 1','2026-12-02',7,2,{geo:10}),geoTest('Geo 2','2026-12-03',12,0,{geo:15,miss:[{s:geometryId,name:'Üçgende Alan',n:3}]}),
-   {id:crypto.randomUUID(),name:'AYT Geo',d:'2026-12-04',type:'AYT SAY',rows:[[8,0],[0,0],[0,0],[0,0]],part:[0],geo:10,weak:'',lang:null}]`)
+ c.run(`db=seed();db.track='SAY';const kitId='11111111-1111-4111-8111-111111111111'
+  db.examKits={[kitId]:{name:'Sayılar <b>',parts:[[0,15]]}}
+  const own=(name,d,right,wrong,parts=[[0,15]])=>({id:crypto.randomUUID(),name,d,type:'TYT',rows:exams.TYT.map(()=>[0,0]),own:{id:kitId,name:'Sayılar <b>',parts,rows:parts.map((_,i)=>i?[0,0]:[right,wrong])},weak:'',lang:null})
+  db.tests=[own('İlk','2026-12-01',9,4),{...own('İkinci','2026-12-05',12,0),miss:[{s:0,name:'Olasılık',n:2}]},
+   {id:crypto.randomUUID(),name:'Mat','d':'2026-12-02',type:'TYT',rows:exams.TYT.map((_,i)=>i===5?[30,4]:[0,0]),part:[5],weak:'',lang:null}]`)
  assert.equal(c.run('valid(db)'),true)
- assert.equal(c.run("examSeries('Branş').map(x=>x.name+':'+x.list.map(t=>t.name)).join('|')"),'TYT Matematik:Mat|AYT Geometri:AYT Geo|TYT Geometri:Geo 1,Geo 2')
- assert.equal(c.run("partChoices().slice(0,3).map(x=>x.name).join()"),'TYT Türkçe,TYT Matematik,TYT Geometri')
- assert.equal(c.run('lostTotal(db.tests[1])+":"+rowCourses(db.tests[1],5)+":"+trimMiss(db.tests[2])[0].n'),'3:2:3')
- assert.equal(c.run('valid({...cloneState(db),tests:db.tests.map(({geo,part,...x})=>x)})'),true)
- for(const bad of [{geo:0},{geo:41},{geo:'10'},{geo:8},{part:[0]},{part:null}])assert.equal(c.run('valid({...db,tests:[{...db.tests[1],...'+JSON.stringify(bad)+'}]})'),false,JSON.stringify(bad))
- c.run('showExam(db.tests[2])')
- const page=c.run('tests()')
- assert.match(page,/TYT Geometri/);assert.match(page,/<small>\/ 15<\/small>/);assert.match(page,/Üçgende Alan/)
+ assert.equal(c.run("partChoices().map(x=>x.name).join()"),'Türkçe,Matematik,Sosyal,Fen,Sayılar <b>')
+ assert.equal(c.run("examSeries('Branş').map(x=>x.name+':'+x.max+':'+x.list.map(t=>score(t))).join('|')"),'TYT Matematik:40:29|Sayılar <b>:15:8,12')
+ assert.equal(c.run("examSeries('TYT').length"),0)
+ assert.equal(c.run('lostTotal(db.tests[1])+":"+rowCourses(db.tests[1],0)'),'3:0,2')
+ // Older versions ignore both new fields and must still accept the account.
+ assert.equal(c.run('valid({...cloneState(db),examKits:undefined,tests:db.tests.map(({own,part,...x})=>x)})'),true)
+ c.run('showExam(db.tests[1])')
+ let page=c.run('tests()')
+ assert.match(page,/Sayılar &lt;b&gt;/);assert.doesNotMatch(page,/Sayılar <b>|NaN|undefined/);assert.match(page,/Olasılık/)
+ // Renaming follows every exam; new question counts only shape later exams.
+ c.run("db.examKits={[kitId]:{name:'Temel',parts:[[0,20]]}}")
+ assert.equal(c.run("examSeries('Branş')[1].name+examSeries('Branş')[1].list.length+partChoices()[4].key===('Temel2'+seriesKey(db.tests[0]))"),true)
+ // Exams of a deleted kind stay, and other subjects never share its chart.
+ c.run("db.examKits={};db.tests.push(own('Fizikli','2026-12-07',5,0,[[0,15],[24,7]]))")
+ assert.equal(c.run('valid(db)'),true)
+ assert.equal(c.run("examSeries('Branş').length"),3)
+ page=c.run('tests()');assert.doesNotMatch(page,/NaN|undefined/)
+ for(const bad of [{id:'x'},{name:' '},{parts:[]},{parts:[[0,0]]},{parts:[[0,121]]},{parts:[[999,5]]},{parts:[[0,5],[0,5]]},{rows:[[16,0]]},{rows:[]},{rows:[[-1,0]]}])
+  assert.equal(c.run('(()=>{const b=cloneState(db);Object.assign(b.tests[0].own,'+JSON.stringify(bad)+');return valid(b)})()'),false,JSON.stringify(bad))
+ for(const bad of [[],{x:{name:'A',parts:[[0,5]]}},{'11111111-1111-4111-8111-111111111111':{name:'',parts:[[0,5]]}},{'11111111-1111-4111-8111-111111111111':null}])
+  assert.equal(c.run('valid({...db,examKits:'+JSON.stringify(bad)+'})'),false,JSON.stringify(bad))
+})
+test('İki cihazda ayrı oluşturulan ve silinen deneme türleri birleşir',async t=>{
+ const c=await client(t)
+ const kits=c.run(`(()=>{const b=seed();b.examKits={a:{name:'A',parts:[[0,5]]},b:{name:'B',parts:[[1,5]]}}
+  const l=cloneState(b),r=cloneState(b);l.examKits.c={name:'C',parts:[[0,9]]};delete r.examKits.a;r.examKits.d={name:'D',parts:[[1,9]]}
+  return Object.keys(mergeSnapshots(b,l,r).examKits).sort().join()})()`)
+ assert.equal(kits,'b,c,d')
 })
 test('Deneme konuları, branş bölümleri ve hedef netler bozuk veriyi kabul etmez',async t=>{
  const c=await client(t)
