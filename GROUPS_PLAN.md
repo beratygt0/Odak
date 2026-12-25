@@ -11,10 +11,10 @@ Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Ara
 - Katılım herkese açık, onaylı veya özeldir. Çıkarılan veya başvurusu reddedilen kişi, açık gruba bile yalnız yönetici onayıyla döner. Kendi ayrılan serbestçe döner.
 - Takma ad gruba özeldir; katılırken seçilir, sonra değiştirilebilir. E-posta ve hesap kimliği hiçbir yanıtta yer almaz.
 - Çalışma istatistiklerinin görünürlük ayarı yoktur; süreleri kimin göreceği katılmadan önce yazılır.
-- Üyeye dokununca gruba özel özeti açılır. Bağımsız sosyal profil ve sohbet yoktur.
+- Üyeye dokununca o gruptaki sayfası açılır. Bağımsız sosyal profil ve sohbet yoktur.
 - Bugün’de oturum başlayınca veya moladan devam edilince son bakılan grup hemen açılır. Kendi grubu olmayan kişide en son baktığı grup açılır, hiç grup açmamış olan Bugün’de kalır. Geri tuşu Bugün’e döner.
 - Grubun içinde herkes yan yana, o günkü süresiyle görünür. Dizilim sayıya bağlıdır: üç kişiye kadar tek sıra, dört kişi iki iki, beş-yedi kişi üç sütun, sekiz ve üstü dört sütun; eksik son satır soldan başlar. Çalışanlar öndedir.
-- Üyenin görseline yoldaş denir. Şimdilik herkesinki aydır: düz, iki boyutlu ve eğlenceli. Güne parçalanmış başlar, çalışılan her saatte bir parçası yerine döner; 4. saatte birleşir, 5. saatten sonra parlar ve çevresine uydu, roket, bayrak, uzaylı ve uçan daire gelir. En iyi hâli 8. saattedir, güneşe benzemez. Çalışmayan herkes, molada da olsa, aynı biçimde sönük ve hareketsizdir.
+- Üyenin görseline yoldaş denir. Şimdilik herkesinki aydır: düz, iki boyutlu ve eğlenceli. Güne sağ üst yanı kopmuş, kayaları çevreye dağılmış başlar; çalışılan her saatte bir katman yerine döner, 4. saatte bütün olur, 5. saatten sonra parlar ve çevresine uydu, roket, bayrak, uzaylı ve uçan daire gelir. En iyi hâli 8. saattedir, güneşe benzemez. Çalışmayan herkes, molada da olsa, aynı biçimde sönük ve hareketsizdir.
 - Gruplarım ve Keşfet’in yanındaki Yoldaş sekmesinde yoldaşlar durur; dokununca 1–8 saat aşamaları aynı boyda yan yana açılır.
 - Ekranda gereksiz yazı olmaz: sıra yazısı, ders seçimi, grup toplamı ve açıklama grup ekranından çıkarıldı. Açıklamayı üye Ayarlar’da, ziyaretçi grubun üstünde görür.
 - Hedef kitle 18 yaş civarıdır: yüzlü karakter, baloncuk, taç gibi çocuksu öğe kullanılmaz.
@@ -24,8 +24,8 @@ Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Ara
 - Çalışan veya moladaki üyeye dört hazır sözden biri gönderilebilir. Söz açık ekranlarda yoldaşın altında kısa süre görünür, saklanmaz; serbest yazı yoktur.
 - Grupların simgesi yoktur; kapakta o an çalışanların yoldaşları görünür. Üç kapak telefonda tek ekrana sığar. Gerçek fotoğraf, dönen galaksi, grup başına galaksi, üç boyutlu ay ve üyeye göre değişen gezegen Berat’ın isteğiyle kaldırıldı. Açık tema ertelendi.
 - Roller kurucu, yönetici ve üyedir; her işlem sunucuda denetlenir. Kurucu ayrılmadan önce kuruculuğu devreder veya grubu siler. Hesabını silerse grup sırasıyla devir önerilen kişiye, en eski yöneticiye, en eski üyeye geçer; kimse yoksa kapanır.
-- Grup içinde yalnız o gün görünür; dönem seçimi yoktur. Süreler her zaman saat, dakika ve saniyedir. Gün Türkiye saatiyle 06.00’da başlar, 05.59’da biter. Bu, kişisel istatistikler dahil bütün uygulamada aynıdır. Yalnız kronometreyle kaydedilen süre, gruba katılınan günden itibaren sayılır.
-- Üyenin özeti o günün toplamını, hangi saatlerde çalıştığını gösteren çizelgeyi ve derslerini verir. Çalışma saatlerinin görüneceği katılırken yazılır.
+- Grup ekranı YPT düzenindedir: ortada ad, altında duyuru, kaç kişinin çalıştığı, sonra üyeler. Yalnız o gün görünür, dönem seçimi yoktur. Üyeler o günün süresine göre dizilir; çalışan renkli, çalışmayan gridir, kişinin kendi yeri çerçevelidir. Süreler her zaman saat, dakika ve saniyedir. Gün Türkiye saatiyle 06.00’da başlar, 05.59’da biter. Bu, kişisel istatistikler dahil bütün uygulamada aynıdır. Yalnız kronometreyle kaydedilen süre, gruba katılınan günden itibaren sayılır.
+- Üyenin sayfası kişisel İstatistik ekranının aynısıdır (`studyStats`): haftalık ve aylık grafik, ders dağılımı, gün seçince çalışma saatleri. Üstünde o günün süresi, başlangıcı, bitişi ve aralıksız en uzun çalışması yazar. Bir hafta veya ay tek istekle gelir ve sayfa açıkken yeniden okunmaz. Saatler son 35 gün için saklanır; günlük toplamlar kalır. Çalışma saatlerinin görüneceği katılırken yazılır. Rol, çıkarma, bildirme ve engelleme sağ üstteki menüdedir.
 - Grup kurarken üstte grubun Keşfet’te görüneceği kart durur ve yazdıkça değişir.
 - Haftalık hedef ve ona bağlı başarımlar Berat’ın kararıyla şimdilik kaldırıldı. Aşırı çalışmayı veya uykusuzluğu özendiren ödül eklenmez.
 
@@ -60,6 +60,8 @@ Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Ara
 | Keşfet | 1 | grup başına 1 | 0 | 0 |
 | Grup ekranı | 5 | 9 (ziyaretçide 4) | 0 | 1 |
 | Grup ekranı, günün ilk açılışı | 6 | 85 | 0 | 2 |
+
+Üyenin sayfası bir hafta veya ay için tek istek ve üç sorgudur; üyelik satırlarının yanında aralıktaki gün sayısı kadar satır ve o aralıktaki oturumlar okunur. Odaya istek gitmez, hiçbir şey yazılmaz.
 
 Günün ilk açılışında her üyenin son 30 günde çalıştığı günler okunur; 1.000 üyede bu yaklaşık 27.000 satırdır ve grup başına günde bir kezdir.
 

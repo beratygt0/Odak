@@ -363,7 +363,7 @@ async function socketConnect(r,env,deps){
 /* Groups. Membership and credited time live in D1. One Durable Object per group
    relays live changes and keeps the ranking ready to read. */
 const groupsProtocol='odak-groups-v1'
-const maxGroupBody=40000,maxSessionMs=12*3600000,creditAgeMs=7*86400000
+const maxGroupBody=40000,maxSessionMs=12*3600000,creditAgeMs=7*86400000,spanKeepMs=35*86400000
 // A running timer sends events only. An open app confirms it at most hourly, so
 // a longer silence is no longer shown as live.
 const liveTtlMs=4*3600000
@@ -436,6 +436,7 @@ const dayShiftMs=-3*3600000,joinedDay="date(m.joined-10800,'unixepoch')"
 const studyDay=ms=>new Date(ms+dayShiftMs).toISOString().slice(0,10)
 const addDays=(day,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10)
 const dayStart=day=>Date.parse(day)-dayShiftMs
+const isDay=day=>typeof day==='string'&&/^\d{4}-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.parse(day))
 // First days of the three ranking periods: today, the last 7 and the last 30 days.
 const periodStarts=now=>{const day=studyDay(now);return [day,addDays(day,-6),addDays(day,-29)]}
 
@@ -486,9 +487,10 @@ async function buildBoard(env,db,groupId,starts,version){
 }
 
 /* Credited time */
-// Cuts already credited spans out of a session.
+// Cuts already credited spans out of a session. A stored span is [start,end,1,lesson],
+// or [start,end,0] once it is deleted; the oldest ones carry no lesson.
 function cutSpans(parts,known){
- for(const [from,to] of known)parts=parts.flatMap(([a,b])=>b<=from||a>=to?[[a,b]]:[[a,Math.max(a,from)],[Math.min(b,to),b]].filter(([start,end])=>end>start))
+ for(const [from,to] of known)parts=parts.flatMap(([a,b,...rest])=>b<=from||a>=to?[[a,b,...rest]]:[[a,Math.max(a,from),...rest],[Math.min(b,to),b,...rest]].filter(([start,end])=>end>start))
  return parts
 }
 function readSpans(credit,offset,now){
@@ -554,7 +556,7 @@ async function creditSession(db,accountId,groups,credit,offset,now){
    steps.push(query(db,'UPDATE social_spans SET parts=CASE WHEN parts=? THEN ? END WHERE account_id=? AND ended_at=?',row.parts,JSON.stringify([...kept,...all.filter(span=>span[2]===0),...gone.map(([a,b])=>[a,b,0])]),accountId,row.ended_at))
   }else{
    spans=cutSpans(parts,known.flatMap(row=>JSON.parse(row.parts)))
-   if(spans.length)steps.push(query(db,'INSERT INTO social_spans(account_id,ended_at,started_at,parts) VALUES(?,?,(SELECT CASE WHEN COUNT(*)=? THEN ? END FROM social_spans WHERE account_id=? AND ended_at>? AND started_at<?),?)',accountId,spans.at(-1)[1],known.length,spans[0][0],accountId,start,end,JSON.stringify(spans)))
+   if(spans.length)steps.push(query(db,'INSERT INTO social_spans(account_id,ended_at,started_at,parts) VALUES(?,?,(SELECT CASE WHEN COUNT(*)=? THEN ? END FROM social_spans WHERE account_id=? AND ended_at>? AND started_at<?),?)',accountId,spans.at(-1)[1],known.length,spans[0][0],accountId,start,end,JSON.stringify(spans.map(([a,b])=>[a,b,1,credit.lesson]))))
   }
   const days=spanDays(spans)
   if(!days.size)return {status:'duplicate'}
@@ -565,7 +567,7 @@ async function creditSession(db,accountId,groups,credit,offset,now){
    const joined=studyDay(group.joined*1000),counted=[...days].filter(([day])=>day>=joined&&day>=starts[1])
    if(counted.length)steps.push(countDays(db,group.group_id,counted,remove?-1:1))
   }
-  steps.push(query(db,'DELETE FROM social_spans WHERE account_id=? AND ended_at<?',accountId,now-creditAgeMs-86400000))
+  steps.push(query(db,'DELETE FROM social_spans WHERE account_id=? AND ended_at<?',accountId,now-spanKeepMs))
   steps.push(query(db,'SELECT day,ms FROM social_daily WHERE account_id=? AND day>=?',accountId,starts[2]))
   try{
    const daily=(await readAll(db,steps)).at(-1)
@@ -860,17 +862,17 @@ const groupActions={
   return json({ok:true})
  }),
  async memberProfile({db,accountId,body}){
-  if(!isId(body.groupId)||!isId(body.memberId))return json({},400)
+  const length=isDay(body.from)&&isDay(body.to)?Date.parse(body.to)-Date.parse(body.from):-1
+  if(!isId(body.groupId)||!isId(body.memberId)||!(length>=0&&length<31*86400000))return json({},400)
   const target=await query(db,"SELECT m.account_id,m.joined FROM group_members m JOIN groups g ON g.id=m.group_id LEFT JOIN group_members v ON v.group_id=m.group_id AND v.account_id=? WHERE m.member_id=? AND m.group_id=? AND (v.member_id IS NOT NULL OR g.visibility<>'private') AND NOT EXISTS (SELECT 1 FROM group_blocks WHERE blocker_account_id=? AND blocked_account_id=m.account_id OR blocker_account_id=m.account_id AND blocked_account_id=?)",accountId,body.memberId,body.groupId,accountId,accountId).first()
   if(!target)return json({},403)
-  // Only the current study day: its total, its lessons and when they were studied.
-  const today=studyDay(Date.now()),from=dayStart(today)
-  const [[daily],spans]=await readAll(db,[
-   query(db,'SELECT ms,subjects FROM social_daily WHERE account_id=? AND day=?',target.account_id,today),
-   query(db,'SELECT parts FROM social_spans WHERE account_id=? AND ended_at>? ORDER BY ended_at',target.account_id,from)
+  // The days of one week or month since the member joined, and the sessions behind them.
+  const from=[body.from,studyDay(target.joined*1000)].sort()[1],start=dayStart(from),end=dayStart(addDays(body.to,1))
+  const [days,spans]=await readAll(db,[
+   query(db,'SELECT day,ms,subjects FROM social_daily WHERE account_id=? AND day>=? AND day<=? ORDER BY day',target.account_id,from,body.to),
+   query(db,'SELECT parts FROM social_spans WHERE account_id=? AND ended_at>? AND started_at<? ORDER BY ended_at',target.account_id,start,end)
   ])
-  const minute=at=>Math.min(1440,Math.max(0,Math.floor((at-from)/60000)))
-  return json({ms:daily?.ms||0,subjects:JSON.parse(daily?.subjects||'{}'),spans:spans.flatMap(row=>JSON.parse(row.parts)).filter(span=>span[2]!==0&&span[1]>from).map(([a,b])=>[minute(a),Math.max(minute(a)+1,minute(b))])})
+  return json({days:days.map(row=>({...row,subjects:JSON.parse(row.subjects)})),sessions:spans.map(row=>JSON.parse(row.parts).filter(([a,b,kept])=>kept!==0&&b>start&&a<end).map(([a,b,,lesson])=>[Math.max(a,start),Math.min(b,end),lesson??null])).filter(parts=>parts.length)})
  },
  kick:onMember('staff',async({env,db,groupId,me,target})=>{
   if(target.role==='founder'||me.role==='admin'&&target.role!=='member')return json({},403)

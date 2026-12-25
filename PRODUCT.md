@@ -83,11 +83,11 @@ Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptü
 Üretimde henüz kapalıdır. Kararlar, süre kuralları ve teknik sözleşme [GROUPS_PLAN.md](GROUPS_PLAN.md) içindedir.
 
 - Gruplarım, üye olunan grupları ve yanıt bekleyen başvuruları; Keşfet, bütün grupları son 7 gündeki toplam çalışma süresine göre gösterir. Kapaklarda haftalık süre, günler ve o an çalışanlar vardır.
-- Bugün’de oturum başlayınca veya devam edince son bakılan grup açılır. Herkes yan yana, yoldaşıyla ve o günkü süresiyle görünür; yoldaş (şimdilik yalnız ay) güne parçalı başlar, her çalışma saatinde gelişir ve 8 saatte tamamlanır; aşamaları Yoldaş sekmesindedir. Üyeye dokununca o günün saat çizelgesi açılır. Üyeler ortak tura katılır, saatini doldurana tek dokunuşla söz gönderir. Kronometre buradan da başlatılır, duraklatılır ve bitirilir.
+- Bugün’de oturum başlayınca veya devam edince son bakılan grup açılır. Herkes yan yana, yoldaşıyla ve o günkü süresiyle görünür; yoldaş (şimdilik yalnız ay) güne parçalı başlar, her çalışma saatinde gelişir ve 8 saatte tamamlanır; aşamaları Yoldaş sekmesindedir. Üyeye dokununca kişisel İstatistik ekranının aynısı onun kayıtlarıyla açılır. Üyeler ortak tura katılır, saatini doldurana tek dokunuşla söz gönderir. Kronometre buradan da başlatılır, duraklatılır ve bitirilir.
 - Herkese açık ve onaylı grupların içini üye olmayan da görür; kronometrenin yerinde katılma düğmesi bulunur.
-- Grup içinde yalnız o gün görünür ve süreler saat, dakika, saniyedir. Uygulamanın her yerinde gün 06.00’da başlar ve 05.59’da biter; önceki kayıtların günü değiştirilmez. Çalışan üyenin süresi saniye saniye ilerler, sırası canlı değişir.
+- Grup ekranında yalnız o gün görünür, üyeler o günün süresine göre dizilir ve süreler saat, dakika, saniyedir. Uygulamanın her yerinde gün 06.00’da başlar ve 05.59’da biter; önceki kayıtların günü değiştirilmez. Çalışan üyenin süresi saniye saniye ilerler, sırası canlı değişir.
 - Davet kod veya bağlantıyla yapılır. Bağlantı, yeni hesap açan kişide de girişten sonra grubu açar.
-- Başvuru, davet, duyuru, takma ad, ad ve gizlilik, bildirme, ayrılma ve silme Ayarlar’dadır. Rol, kuruculuk devri, çıkarma ve engelleme üyenin özetindedir.
+- Başvuru, davet, duyuru, takma ad, ad ve gizlilik, bildirme, ayrılma ve silme Ayarlar’dadır. Rol, kuruculuk devri, çıkarma ve engelleme üyenin sayfasındaki menüdedir.
 
 ## PWA ve eşitleme deneyimi
 

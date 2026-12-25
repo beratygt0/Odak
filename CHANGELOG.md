@@ -6,7 +6,7 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 
 - Düzeltilen hatalar: Kronometre sayfa yenilenince sıfırlanıyor, ekran açık kaldıkça sunucuya sürekli istek gidiyor, aynı süre birden çok kez veya uydurma olarak eklenebiliyordu. Çalışan üyenin saati ilerlemiyor, çıkarılan üye bir daha katılamıyor, engel kaldırılamıyor, davet kodu bir kez görünüp kayboluyor, davet bağlantısı yeni hesap açanda işe yaramıyordu.
 - Gruplar sekmesi saate göre renklenen bir manzaranın önünde baştan tasarlandı, üst çubuk bu sekmede gizlendi. Üyeler yan yana, o günkü süreleriyle ve yoldaşlarıyla görünür. Şimdilik tek yoldaş aydır; güne parçalı başlar, her çalışma saatinde gelişir ve 8 saatte tamamlanır. Aşamaları yeni Yoldaş sekmesindedir.
-- Grup içinde yalnız o gün görünür. Üyeye dokununca o günün saat çizelgesi ve dersleri açılır.
+- Grup ekranında yalnız o gün görünür. Üyeye dokununca kişisel İstatistik ekranının aynısı onun kayıtlarıyla açılır: hafta, ay, ders dağılımı ve çalışma saatleri.
 - Grupta birinin açıp başlattığı ortak tur, dolan saate tek dokunuşla tebrik eklendi.
 - Çalışma günü bütün uygulamada 06.00’da başlar ve 05.59’da biter. Eski kayıtların günü değişmez.
 - Bugün’de oturum başlayınca veya devam edince son bakılan grup kendiliğinden açılır; oda aynı isteğin yanıtıyla gelir. Kronometre grup ekranından da kullanılır.
