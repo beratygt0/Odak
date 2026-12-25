@@ -139,6 +139,6 @@ Güncel sağlayıcı yönergeleri:
 - https://developers.cloudflare.com/workers/platform/pricing/
 - https://docs.github.com/en/billing/concepts/product-billing/github-actions
 
-## iOS ana ekranından Google girişi
+## iPhone ve iPad’de Google girişi
 
-Google Cloud odak-1bfed projesindeki Firebase Web OAuth istemcisinde mevcut dönüş adreslerini koruyarak `https://odak-yks.pages.dev/__/auth/handler` adresini yetkilendir. Firebase izinli alanlarında odak-yks.pages.dev olmalı. Kurulu iPhone uygulamasında Google hesabı seçimi, uygulamaya dönüş, iptal ve tekrar açılışı kontrol et. Worker yalnızca Firebase giriş yardımcılarını sabit proje adresinden getirir. Bu yol D1 kullanmaz.
+Google Cloud odak-1bfed projesindeki Firebase Web OAuth istemcisinde mevcut dönüş adreslerini koruyarak `https://odak-yks.pages.dev/__/auth/handler` adresini yetkilendir. iPhone ve iPad’de Safari sekmesi ve kurulu uygulama aynı yolu kullanır; diğer cihazlarda açılır pencere sürer. Önizlemede denemek için dalın `https://<dal>.odak-yks.pages.dev/__/auth/handler` adresi de aynı listeye eklenmelidir, yoksa Google `redirect_uri_mismatch` gösterir. Firebase izinli alanlarında odak-yks.pages.dev olmalı. Kurulu iPhone uygulamasında Google hesabı seçimi, uygulamaya dönüş, iptal ve tekrar açılışı kontrol et. Worker yalnızca Firebase giriş yardımcılarını sabit proje adresinden getirir. Bu yol D1 kullanmaz.

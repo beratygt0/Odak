@@ -1670,10 +1670,13 @@ test('Firebase istemci yapılandırması ve Türkçe hata eşlemeleri',async t=>
  c.run('sessionStorage.setItem=()=>{throw new Error()}')
  await assert.rejects(c.run('signInWithGoogle(true)'),/geçici oturum/)
  assert.equal(c.run('redirectCount'),1)
+ // Safari tabs and preview addresses use the same path; other sites never do.
  c.navigator.standalone=false
- c.run('globalThis.matchMedia=()=>({matches:false})')
- assert.equal(c.run('iosGoogleRedirect()'),false)
- c.navigator.standalone=true
+ for(const [address,expected] of [['https://odak-yks.pages.dev/',true],['https://dal.odak-yks.pages.dev/',true],['https://baska-odak-yks.pages.dev/',false],['https://odak-yks.pages.dev.example/',false]]){
+  c.run('location.href='+JSON.stringify(address))
+  assert.equal(c.run('iosGoogleRedirect()'),expected,address)
+ }
+ c.run("location.href='https://odak-yks.pages.dev/'")
  c.navigator.userAgent='Android'
  assert.equal(c.run('iosGoogleRedirect()'),false)
  // Sign-in and new-tab startup must prefer the same persistent storage.
