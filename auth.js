@@ -38,10 +38,12 @@ function authErrorMessage(error) {
 
 const googlePendingKey='odak-google-return'
 let googleReturnError=''
+// iPhone and iPad can lose the state Firebase keeps on its own domain, in the
+// installed app and in browser tabs. There the whole flow stays on this site;
+// each address must be an allowed return address of the Google OAuth client.
 function iosGoogleRedirect(){
-  return new URL(location.href).hostname==='odak-yks.pages.dev' &&
-    (/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1) &&
-    isStandalone()
+  return /^(.+\.)?odak-yks\.pages\.dev$/.test(new URL(location.href).hostname) &&
+    (/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
 }
 function clearGoogleReturn(){
   try { sessionStorage.removeItem(googlePendingKey) } catch {}
@@ -71,7 +73,7 @@ async function loadFirebaseAuth() {
       import(`${base}/firebase-app.js`),
       import(`${base}/firebase-auth.js`)
     ])
-    const config=iosGoogleRedirect()?{...OD_FIREBASE_CONFIG,authDomain:'odak-yks.pages.dev'}:OD_FIREBASE_CONFIG
+    const config=iosGoogleRedirect()?{...OD_FIREBASE_CONFIG,authDomain:new URL(location.href).hostname}:OD_FIREBASE_CONFIG
     const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(config)
     // Keep the same durable storage at initialization and sign-in. getAuth()
     // prefers IndexedDB and could migrate a localStorage session out from
@@ -186,8 +188,10 @@ async function signInWithGoogle(keep = true) {
       if(sessionStorage.getItem(googlePendingKey)!==choice)throw new Error()
     } catch {
       clearGoogleReturn()
-      throw new Error('Odak geçici oturum bilgilerini kaydedemedi. Safari’de odak-yks.pages.dev adresinden giriş yapmayı dene.')
+      throw new Error('Odak geçici oturum bilgilerini kaydedemedi. Gizli olmayan bir sekmede dene veya e-posta ile giriş yap.')
     }
+    // Going back from Google may revive this page with its buttons still locked.
+    window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()},{once:true})
     try { await mod.signInWithRedirect(auth,provider); return null }
     catch(e){ clearGoogleReturn(); throw e }
   }
