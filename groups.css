@@ -75,7 +75,6 @@
 .group-ranks{display:grid;gap:10px}
 .group-ranks .group-card{display:flex;align-items:center;justify-content:flex-start;gap:14px;padding:12px 14px 12px 12px;border-radius:20px;font-weight:500;--p:52px}.group-ranks .mate{margin:7px 6px}
 .group-ranks .group-card-text{flex:1;gap:2px}.group-ranks .group-card-text>b{font-size:1.08rem;font-weight:650;line-height:1.3}
-.group-ranks em{margin-right:7px;font-style:normal;color:var(--light)}
 .group-line{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;color:#dcdff0;font-size:.92rem;line-height:1.4;overflow-wrap:anywhere}
 .group-ranks small{margin:1px 0 0;color:var(--calm);font-size:.85rem}.group-ranks strong{color:var(--white);font-weight:650}
 .group-ranks .group-card>.ic{width:18px;color:var(--calm)}
