@@ -913,6 +913,7 @@ function logout(message='',signOut=true){
  offlineOnly=false;offlineLease='';offlineCacheReady=false
  sessionId++;db=null;revision=0;apiRetryUntil=0;dirty=conflict=reading=writing=false;page='';planDate='';dlg.close();dlg.innerHTML='';main.innerHTML='';$('#prefs').innerHTML='';$('#msg').textContent='';deleting=false
  workspaceUid='';draftPrefix='';draftKey='';baseSnapshot=null;draftVersion=0;durableVersion=-1;draftTail=Promise.resolve();opening=null;recoveryKeys=[];syncProblem='';pendingWriteId='';writeFailures=0;clearRetry()
+ delete document.body.dataset.page
  if(signOut&&typeof signOutFirebase==='function')signOutFirebase().catch(()=>{})
  authScreen('signin','',message)
 }

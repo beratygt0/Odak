@@ -182,8 +182,9 @@ function home(){
 }
 const net=([a,b])=>a-b/4,score=t=>sum((t.own?.rows||t.rows).map(net)),tr=n=>n.toLocaleString('tr-TR'),tabs=(a,list,v)=>'<div class="left tabs">'+list.map((name,i)=>btn(a+':'+i,name,i===v?'chosen':'')).join('')+'</div>'
 function render(){if(!db)return
- applyTheme(db.theme)
  const previous=page;page=routePage(location.hash)
+ document.body.dataset.page=page
+ applyTheme(db.theme)
  const top=activeNav(page)
  $('#primary-nav').innerHTML=Object.entries(nav).map(([k,l])=>`<a href="#${k}" ${k===top?'class="active" aria-current="page"':''}>${ic(k)}<span>${l}</span></a>`).join('')
  $('#prefs').innerHTML='<button id="cloud" data-act="cloud">'+syncStatus()+'</button>'+icon('settings','settings','Ayarlar')+btn('account',esc(db.name[0].toLocaleUpperCase('tr')),'avatar','Hesabım')
@@ -403,7 +404,14 @@ function act(a,k,j,index){
  if(['task','topic','book','manual','settings','test'].includes(a))return edit(a,k)
  if(a==='del'&&k==='task'&&db.tasks.some(t=>t.id===j&&t.routine))return modal('Rutini sil','<p>Rutin bundan sonra tekrarlanmayacak. Tamamlanan ve kısmen yapılan günler korunur.</p>',()=>{db.tasks=db.tasks.filter(t=>t.id!==j);return 'Rutin silindi'},'','Sil')
  if(a==='del')return modal('Kaydı sil','<p>Bu '+({topic:'konu ve tüm tekrarları',task:'görev',session:'oturum',book:'kaynak',test:'deneme'})[k]+' silinecek. Bu işlemi geri alamazsın.</p>',()=>{if(k==='session'&&typeof removeGroupCredit==='function')removeGroupCredit(db.sessions.find(x=>x.id===j));db[lists[k]]=db[lists[k]].filter(x=>x.id!==j);return 'Silindi'},'','Sil')
- if(a==='start'){if(t.start)pause();else{if(!active())t.s=19;t.start=Date.now()}if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()}
+ if(a==='start'){
+  const begins=!active()
+  if(t.start)pause();else{if(begins)t.s=19;t.start=Date.now()}
+  const toGroup=begins&&typeof openGroupForSession==='function'&&openGroupForSession()
+  if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
+  if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
+  if(toGroup){save();return glide(()=>{render();toTop()},true)}
+ }
  if(a==='finish')return finishTimer()
  if(a==='toggle'){
  const x=db.tasks.find(x=>x.id===k)

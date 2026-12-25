@@ -360,22 +360,21 @@ async function socketConnect(r,env,deps){
  }
  return response
 }
-/* Groups. Membership, credited time and goals live in D1. One Durable Object
-   per group relays live changes and keeps the ranking ready to read. */
+/* Groups. Membership and credited time live in D1. One Durable Object per group
+   relays live changes and keeps the ranking ready to read. */
 const groupsProtocol='odak-groups-v1'
-const maxGroupBody=40000,maxSessionMs=12*3600000,creditAgeMs=7*86400000,maxGoalMs=10000*3600000
+const maxGroupBody=40000,maxSessionMs=12*3600000,creditAgeMs=7*86400000
 // A running timer sends events only. An open app confirms it at most hourly, so
 // a longer silence is no longer shown as live.
 const liveTtlMs=4*3600000
 const roomPage=50
 const groupRoles={member:['member','admin','founder'],staff:['admin','founder'],founder:['founder']}
 const groupsSchemaCache=new WeakMap()
-// Every step is additive and runs once per database.
+// Every epoch runs once per database, in one transaction.
 const groupMigrations=[['groups-v12',[
  'CREATE TABLE IF NOT EXISTS groups_schema_meta (epoch TEXT PRIMARY KEY, applied_at INTEGER NOT NULL) WITHOUT ROWID',
  // capacity is a leftover column of the first test database; there is no member limit.
  "CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', visibility TEXT NOT NULL, join_mode TEXT NOT NULL, capacity INTEGER NOT NULL, member_count INTEGER NOT NULL, founder_account_id TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL) WITHOUT ROWID",
- 'CREATE INDEX IF NOT EXISTS groups_member_count ON groups(member_count, id)',
  "CREATE TABLE IF NOT EXISTS group_members (group_id TEXT NOT NULL, account_id TEXT NOT NULL, member_id TEXT NOT NULL UNIQUE, role TEXT NOT NULL, joined INTEGER NOT NULL, nickname TEXT NOT NULL DEFAULT '', PRIMARY KEY (group_id, account_id)) WITHOUT ROWID",
  'CREATE INDEX IF NOT EXISTS group_members_account ON group_members(account_id)',
  "CREATE TRIGGER IF NOT EXISTS group_members_account_limit BEFORE INSERT ON group_members WHEN (SELECT COUNT(*) FROM group_members WHERE account_id=NEW.account_id) >= 3 BEGIN SELECT RAISE(ABORT,'group_limit'); END",
@@ -393,14 +392,18 @@ const groupMigrations=[['groups-v12',[
  'CREATE INDEX IF NOT EXISTS group_founder_transfers_group ON group_founder_transfers(group_id, status)',
  'CREATE TABLE IF NOT EXISTS group_announcements (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, body TEXT NOT NULL, created_by TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL) WITHOUT ROWID',
  'CREATE INDEX IF NOT EXISTS group_announcements_group ON group_announcements(group_id, created)',
- // One row per group and week. The latest target carries over; 0 means no goal.
- 'CREATE TABLE IF NOT EXISTS group_weeks (group_id TEXT NOT NULL, week_start TEXT NOT NULL, target_ms INTEGER NOT NULL, progress_ms INTEGER NOT NULL DEFAULT 0, done_at INTEGER, PRIMARY KEY (group_id, week_start)) WITHOUT ROWID',
- 'CREATE TABLE IF NOT EXISTS group_achievements (group_id TEXT NOT NULL, achievement_key TEXT NOT NULL, earned_at INTEGER NOT NULL, week_start TEXT NOT NULL, PRIMARY KEY (group_id, achievement_key)) WITHOUT ROWID',
  "CREATE TABLE IF NOT EXISTS social_daily (account_id TEXT NOT NULL, day TEXT NOT NULL, ms INTEGER NOT NULL, subjects TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (account_id, day)) WITHOUT ROWID",
  'CREATE TABLE IF NOT EXISTS social_spans (account_id TEXT NOT NULL, ended_at INTEGER NOT NULL, started_at INTEGER NOT NULL, parts TEXT NOT NULL, PRIMARY KEY (account_id, ended_at)) WITHOUT ROWID',
  'CREATE TABLE IF NOT EXISTS group_reports (id TEXT PRIMARY KEY, reporter_account_id TEXT NOT NULL, target_kind TEXT NOT NULL, target_id TEXT NOT NULL, group_id TEXT NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL) WITHOUT ROWID',
  'CREATE INDEX IF NOT EXISTS group_reports_status ON group_reports(status, created)',
  'CREATE TABLE IF NOT EXISTS group_report_attempts (account_id TEXT PRIMARY KEY, window_start INTEGER NOT NULL, attempts INTEGER NOT NULL) WITHOUT ROWID'
+]],['groups-v13',[
+ // days: study time of the last seven days by date; week_ms: their sum, which orders Discover.
+ "ALTER TABLE groups ADD COLUMN days TEXT NOT NULL DEFAULT '{}'",
+ 'ALTER TABLE groups ADD COLUMN week_ms INTEGER NOT NULL DEFAULT 0',
+ 'DROP INDEX IF EXISTS groups_member_count',
+ 'CREATE INDEX groups_week ON groups(week_ms, member_count, id)',
+ "UPDATE groups SET (days,week_ms)=(SELECT json_group_object(day,ms),COALESCE(SUM(ms),0) FROM (SELECT d.day AS day,SUM(d.ms) AS ms FROM group_members m JOIN social_daily d ON d.account_id=m.account_id WHERE m.group_id=groups.id AND d.day>=date('now','+3 hours','-6 days') AND d.day>=date(m.joined+10800,'unixepoch') GROUP BY d.day))"
 ]]]
 async function groupsSchema(db){
  let promise=groupsSchemaCache.get(db)
@@ -408,10 +411,13 @@ async function groupsSchema(db){
   promise=(async()=>{
    let applied=[]
    try{applied=(await db.prepare('SELECT epoch FROM groups_schema_meta').all()).results.map(row=>row.epoch)}catch{}
-   for(const [epoch,steps] of groupMigrations)if(!applied.includes(epoch))await db.batch([
+   for(const [epoch,steps] of groupMigrations)if(!applied.includes(epoch))try{await db.batch([
     ...steps.map(sql=>db.prepare(sql)),
-    db.prepare('INSERT OR IGNORE INTO groups_schema_meta(epoch,applied_at) VALUES(?,unixepoch())').bind(epoch)
-   ])
+    db.prepare('INSERT INTO groups_schema_meta(epoch,applied_at) VALUES(?,unixepoch())').bind(epoch)
+   ])}catch(error){
+    // Another request may have finished the same epoch a moment earlier.
+    if(!await db.prepare('SELECT 1 AS n FROM groups_schema_meta WHERE epoch=?').bind(epoch).first())throw error
+   }
   })()
   groupsSchemaCache.set(db,promise)
   promise.catch(()=>{if(groupsSchemaCache.get(db)===promise)groupsSchemaCache.delete(db)})
@@ -429,9 +435,8 @@ const istanbulMs=3*3600000,joinedDay="date(m.joined+10800,'unixepoch')"
 const istanbulDay=ms=>new Date(ms+istanbulMs).toISOString().slice(0,10)
 const addDays=(day,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10)
 const dayStart=day=>Date.parse(day)-istanbulMs
-const weekStart=day=>addDays(day,-((new Date(day).getUTCDay()+6)%7))
-// First days of today, this week and this month: the three ranking periods.
-const periodStarts=now=>{const day=istanbulDay(now);return [day,weekStart(day),day.slice(0,8)+'01']}
+// First days of the three ranking periods: today, the last 7 and the last 30 days.
+const periodStarts=now=>{const day=istanbulDay(now);return [day,addDays(day,-6),addDays(day,-29)]}
 
 // Zero-width and direction characters could hide or reorder a name.
 function cleanText(value,max,lines=false){
@@ -451,7 +456,9 @@ const foldLetters={'İ':'i','ı':'i','Ş':'s','ş':'s','Ğ':'g','ğ':'g','Ü':'u
 const foldText=text=>text.replace(/[^\u0000-\u007F]/g,c=>foldLetters[c]||c).replace(/[A-Z]/g,c=>c.toLowerCase())
 const foldedName='lower('+Object.entries(foldLetters).reduce((sql,[from,to])=>'replace('+sql+",'"+from+"','"+to+"')",'name')+')'
 const accessColumn="CASE WHEN visibility='private' THEN 'private' ELSE join_mode END AS access"
-const groupCard=row=>({id:row.id,name:row.name,description:row.description,access:row.access,memberCount:row.member_count})
+// The last seven days of a group, oldest first.
+const lastDays=json=>{const days=JSON.parse(json),today=istanbulDay(Date.now());return Array.from({length:7},(_,i)=>days[addDays(today,i-6)]||0)}
+const groupCard=row=>({id:row.id,name:row.name,description:row.description,access:row.access,memberCount:row.member_count,days:lastDays(row.days)})
 
 /* Room */
 async function roomCall(env,groupId,path,message){
@@ -464,13 +471,14 @@ async function roomCall(env,groupId,path,message){
  return null
 }
 const isLive=(row,now)=>row&&row.status!=='idle'&&now-row.updatedAt<=liveTtlMs
+const liveElapsed=(row,now)=>Math.min(maxSessionMs,row.elapsed+(row.status==='studying'?Math.max(0,now-row.updatedAt):0))
 // Members hidden from this account: whoever blocked it or was blocked by it.
 // CROSS JOIN starts from the few blocks, not from every member of the group.
 const hiddenMembers=(db,groupId,accountId)=>query(db,'SELECT m.member_id,MAX(b.mine) AS mine FROM (SELECT blocked_account_id AS other,1 AS mine FROM group_blocks WHERE blocker_account_id=? UNION ALL SELECT blocker_account_id,0 FROM group_blocks WHERE blocked_account_id=?) b CROSS JOIN group_members m ON m.group_id=? AND m.account_id=b.other GROUP BY m.member_id',accountId,accountId,groupId)
-// The complete ranking: member id -> [nickname, role, today, week, month].
+// The complete ranking: member id -> [nickname, role, today, 7 days, 30 days].
 async function buildBoard(env,db,groupId,starts,version){
- const [day,week,month]=starts,from=week<month?week:month
- const rows=(await query(db,'SELECT m.member_id,m.nickname,m.role,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS day,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS week,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS month FROM group_members m LEFT JOIN social_daily d ON d.account_id=m.account_id AND d.day>=? AND d.day>='+joinedDay+' WHERE m.group_id=? GROUP BY m.group_id,m.account_id',day,week,month,from,groupId).all()).results
+ const [day,week,month]=starts
+ const rows=(await query(db,'SELECT m.member_id,m.nickname,m.role,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS day,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS week,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS month FROM group_members m LEFT JOIN social_daily d ON d.account_id=m.account_id AND d.day>=? AND d.day>='+joinedDay+' WHERE m.group_id=? GROUP BY m.group_id,m.account_id',day,week,month,month,groupId).all()).results
  const members=Object.fromEntries(rows.map(row=>[row.member_id,[row.nickname||'Üye',row.role,row.day,row.week,row.month]]))
  if(version)await roomCall(env,groupId,'/board',{version,starts,members})
  return {starts,members}
@@ -502,6 +510,28 @@ function spanDays(spans){
  }
  return days
 }
+const dayPath=day=>'$."'+day+'"'
+// Moves the time of some days in or out of a group's total.
+function countDays(db,groupId,days,sign){
+ const list=[...days],total=list.reduce((sum,[,ms])=>sum+ms,0)
+ return query(db,'UPDATE groups SET days=json_set(days'+',?,MAX(0,COALESCE(json_extract(days,?),0)+?)'.repeat(list.length)+'),week_ms=MAX(0,week_ms+?) WHERE id=?',...list.flatMap(([day,ms])=>[dayPath(day),dayPath(day),sign*ms]),sign*total,groupId)
+}
+// A new member brings the time already studied today, as in the ranking.
+const countJoin=(db,groupId,accountId,day)=>query(db,'UPDATE groups SET days=json_set(days,?,COALESCE(json_extract(days,?),0)+d.ms),week_ms=week_ms+d.ms FROM social_daily d WHERE groups.id=? AND d.account_id=? AND d.day=?',dayPath(day),dayPath(day),groupId,accountId,day)
+// Whoever leaves takes the own time along.
+const countLeave=(db,groupId,member)=>query(db,'UPDATE groups SET (days,week_ms)=(SELECT json_group_object(day,ms),COALESCE(SUM(ms),0) FROM (SELECT e.key AS day,MAX(0,e.value-COALESCE(d.ms,0)) AS ms FROM json_each(groups.days) e LEFT JOIN social_daily d ON d.account_id=? AND d.day=e.key AND d.day>=? WHERE e.key>=?)) WHERE id=?',member.account_id,istanbulDay(member.joined*1000),periodStarts(Date.now())[1],groupId)
+// Midnight drops the oldest day from every total. The first visit to Discover does it for all groups.
+const rolledDays=new WeakMap()
+async function rollWeeks(db){
+ const [today,from]=periodStarts(Date.now()),stamp=Date.parse(today)/86400000
+ if(rolledDays.get(db)===today)return
+ const last=await query(db,"SELECT applied_at FROM groups_schema_meta WHERE epoch='rolled'").first()
+ if(!(last?.applied_at>=stamp))await db.batch([
+  query(db,'UPDATE groups SET (days,week_ms)=(SELECT json_group_object(key,value),COALESCE(SUM(value),0) FROM json_each(groups.days) WHERE key>=?) WHERE week_ms>0 AND EXISTS (SELECT 1 FROM json_each(groups.days) WHERE key<?)',from,from),
+  query(db,"INSERT OR REPLACE INTO groups_schema_meta(epoch,applied_at) VALUES('rolled',?)",stamp)
+ ])
+ rolledDays.set(db,today)
+}
 // Real time counts once per account: a repeated request, a second device or a
 // forged session cannot add a minute that is already credited. A session deleted
 // from the own history is taken back, but its span stays known (marked with 0),
@@ -509,7 +539,7 @@ function spanDays(spans){
 async function creditSession(db,accountId,groups,credit,offset,now){
  const parts=readSpans(credit,offset,now),remove=credit.remove===true
  if(!parts)return {status:'rejected'}
- const start=parts[0][0],end=parts.at(-1)[1],starts=periodStarts(now),stamp=Math.floor(now/1000),path='$."'+credit.lesson+'"'
+ const start=parts[0][0],end=parts.at(-1)[1],starts=periodStarts(now),path='$."'+credit.lesson+'"'
  for(let attempt=0;;attempt++){
   const known=(await query(db,'SELECT ended_at,parts FROM social_spans WHERE account_id=? AND ended_at>? AND started_at<?',accountId,start,end).all()).results
   // If another request changes these spans meanwhile, a required column becomes
@@ -525,52 +555,39 @@ async function creditSession(db,accountId,groups,credit,offset,now){
    spans=cutSpans(parts,known.flatMap(row=>JSON.parse(row.parts)))
    if(spans.length)steps.push(query(db,'INSERT INTO social_spans(account_id,ended_at,started_at,parts) VALUES(?,?,(SELECT CASE WHEN COUNT(*)=? THEN ? END FROM social_spans WHERE account_id=? AND ended_at>? AND started_at<?),?)',accountId,spans.at(-1)[1],known.length,spans[0][0],accountId,start,end,JSON.stringify(spans)))
   }
-  const days=spanDays(spans),head=steps.length
+  const days=spanDays(spans)
   if(!days.size)return {status:'duplicate'}
   for(const [day,ms] of days)steps.push(remove
    ?query(db,'UPDATE social_daily SET ms=MAX(0,ms-?),subjects=json_set(subjects,?,MAX(0,COALESCE(json_extract(subjects,?),0)-?)) WHERE account_id=? AND day=?',ms,path,path,ms,accountId,day)
    :query(db,'INSERT INTO social_daily(account_id,day,ms,subjects) VALUES(?,?,?,?) ON CONFLICT(account_id,day) DO UPDATE SET ms=ms+excluded.ms,subjects=json_set(subjects,?,COALESCE(json_extract(subjects,?),0)+excluded.ms)',accountId,day,ms,JSON.stringify({[credit.lesson]:ms}),path,path))
-  // The first credit of a week also carries the last target over.
   for(const group of groups){
-   const joined=istanbulDay(group.joined*1000),weeks=new Map()
-   for(const [day,ms] of days)if(day>=joined)weeks.set(weekStart(day),(weeks.get(weekStart(day))||0)+ms)
-   for(const [week,ms] of weeks)steps.push(remove
-    ?query(db,'UPDATE group_weeks SET progress_ms=MAX(0,progress_ms-?),done_at=CASE WHEN progress_ms-?>=target_ms THEN done_at END WHERE group_id=? AND week_start=? RETURNING group_id,week_start,target_ms,progress_ms,done_at',ms,ms,group.group_id,week)
-    :query(db,'INSERT INTO group_weeks(group_id,week_start,target_ms,progress_ms,done_at) SELECT group_id,?,target_ms,?,CASE WHEN ?>=target_ms THEN ? END FROM (SELECT group_id,target_ms FROM group_weeks WHERE group_id=? AND week_start<=? ORDER BY week_start DESC LIMIT 1) WHERE target_ms>0 ON CONFLICT(group_id,week_start) DO UPDATE SET progress_ms=progress_ms+excluded.progress_ms,done_at=COALESCE(done_at,CASE WHEN progress_ms+excluded.progress_ms>=target_ms THEN ? END) RETURNING group_id,week_start,target_ms,progress_ms,done_at',week,ms,ms,stamp,group.group_id,week,stamp))
+   const joined=istanbulDay(group.joined*1000),counted=[...days].filter(([day])=>day>=joined&&day>=starts[1])
+   if(counted.length)steps.push(countDays(db,group.group_id,counted,remove?-1:1))
   }
   steps.push(query(db,'DELETE FROM social_spans WHERE account_id=? AND ended_at<?',accountId,now-creditAgeMs-86400000))
-  steps.push(query(db,'SELECT day,ms FROM social_daily WHERE account_id=? AND day>=?',accountId,starts[1]<starts[2]?starts[1]:starts[2]))
+  steps.push(query(db,'SELECT day,ms FROM social_daily WHERE account_id=? AND day>=?',accountId,starts[2]))
   try{
-   const results=await readAll(db,steps),daily=results.at(-1),weeks=results.slice(head+days.size,-2).flat()
-   // A medal missed here is granted with the next completed week.
-   for(const row of weeks)if(row.done_at===stamp)await awardMedals(db,row.group_id,row.week_start).catch(()=>{})
+   const daily=(await readAll(db,steps)).at(-1)
    return {status:remove?'removed':'credited',room(group){
-    const joined=istanbulDay(group.joined*1000),goal=weeks.find(row=>row.group_id===group.group_id&&row.week_start===starts[1])
-    return {starts,totals:starts.map(from=>daily.reduce((sum,row)=>row.day>=from&&row.day>=joined?sum+row.ms:sum,0)),...(goal?{goal:goalView(goal,starts[1])}:{})}
+    const joined=istanbulDay(group.joined*1000)
+    return {starts,totals:starts.map(from=>daily.reduce((sum,row)=>row.day>=from&&row.day>=joined?sum+row.ms:sum,0))}
    }}
   }catch(error){if(attempt>1||!failedWith(error,'NOT NULL'))throw error}
  }
 }
-const goalView=(row,week)=>row?.target_ms?{targetMs:row.target_ms,progressMs:row.week_start===week?row.progress_ms:0,done:row.week_start===week&&row.done_at!=null}:null
-async function awardMedals(db,groupId,week){
- const [[weeks],people]=await readAll(db,[
-  query(db,'SELECT COUNT(*) AS done FROM group_weeks WHERE group_id=? AND done_at IS NOT NULL',groupId),
-  query(db,'SELECT m.member_id FROM group_members m WHERE m.group_id=? AND EXISTS (SELECT 1 FROM social_daily d WHERE d.account_id=m.account_id AND d.day BETWEEN ? AND ?) LIMIT 2',groupId,week,addDays(week,6))
- ])
- const keys=['first_step',weeks.done>1&&'together',weeks.done>2&&'steady',people.length>1&&'team_spirit'].filter(Boolean)
- await db.batch(keys.map(key=>query(db,'INSERT OR IGNORE INTO group_achievements(group_id,achievement_key,earned_at,week_start) VALUES(?,?,?,?)',groupId,key,unixNow(),week)))
-}
 // One request per timer event. The rooms fan it out to open screens, so the
-// cost does not grow with the member count.
+// cost does not grow with the member count. Starting a session opens the group
+// screen, so the same answer can bring that room along.
 async function timerEvent({env,db,accountId,body}){
  const {status,credit}=body
  if(!['studying','break','idle'].includes(status)||credit!=null&&typeof credit!=='object')return json({},400)
  const now=Date.now(),skew=Number.isSafeInteger(body.now)?now-body.now:0
- const groups=(await query(db,'SELECT group_id,member_id,joined FROM group_members WHERE account_id=?',accountId).all()).results
+ const groups=(await query(db,'SELECT group_id,member_id,joined FROM group_members WHERE account_id=? ORDER BY joined DESC',accountId).all()).results
  const result=credit&&groups.length?await creditSession(db,accountId,groups,credit,Math.abs(skew)>120000?skew:0,now):null
  const live={status,elapsed:Number.isSafeInteger(body.elapsed)?Math.min(Math.max(body.elapsed,0),maxSessionMs):0,lesson:Number.isSafeInteger(body.lesson)?body.lesson:null,updatedAt:now}
  await Promise.all(groups.map(group=>roomCall(env,group.group_id,'/presence',{member:group.member_id,...live,...result?.room?.(group)})))
- return json({groups:groups.length,credit:result?.status??null})
+ const open=body.open&&(groups.find(group=>group.group_id===body.open)||groups[0]),room=open?await readRoom({env,db,accountId,groupId:open.group_id}):null
+ return json({groups:groups.length,credit:result?.status??null,...(room?{room}:{})})
 }
 
 /* Membership */
@@ -581,7 +598,8 @@ async function addMember(env,db,groupId,accountId,nickname,limitError){
   const [added,,today]=await readAll(db,[
    query(db,"INSERT INTO group_members(group_id,account_id,member_id,role,joined,nickname) SELECT id,?,?,'member',?,? FROM groups WHERE id=? RETURNING member_id",accountId,memberId,Math.floor(now/1000),nickname,groupId),
    query(db,'DELETE FROM group_join_requests WHERE group_id=? AND account_id=?',groupId,accountId),
-   query(db,'SELECT ms FROM social_daily WHERE account_id=? AND day=?',accountId,starts[0])
+   query(db,'SELECT ms FROM social_daily WHERE account_id=? AND day=?',accountId,starts[0]),
+   countJoin(db,groupId,accountId,starts[0])
   ])
   if(!added.length)return json({},404)
   const ms=today[0]?.ms||0
@@ -595,6 +613,7 @@ async function addMember(env,db,groupId,accountId,nickname,limitError){
 }
 async function removeMember(env,db,groupId,member,...extra){
  await db.batch([
+  countLeave(db,groupId,member),
   query(db,'DELETE FROM group_members WHERE group_id=? AND account_id=?',groupId,member.account_id),
   query(db,'DELETE FROM group_founder_transfers WHERE group_id=? AND to_account_id=?',groupId,member.account_id),
   ...extra
@@ -613,7 +632,7 @@ async function makeFounder(env,db,groupId,from,to){
 }
 async function closeGroup(env,db,groupId){
  // The group row goes first, so the member trigger has nothing left to count.
- await db.batch([query(db,'DELETE FROM groups WHERE id=?',groupId),...['group_members','group_join_requests','group_invites','group_founder_transfers','group_announcements','group_weeks','group_achievements'].map(table=>query(db,'DELETE FROM '+table+' WHERE group_id=?',groupId))])
+ await db.batch([query(db,'DELETE FROM groups WHERE id=?',groupId),...['group_members','group_join_requests','group_invites','group_founder_transfers','group_announcements'].map(table=>query(db,'DELETE FROM '+table+' WHERE group_id=?',groupId))])
  await roomCall(env,groupId,'/close',{})
 }
 // A deleted account leaves its groups. A group without its founder passes to the
@@ -621,7 +640,7 @@ async function closeGroup(env,db,groupId){
 async function purgeAccountGroups(env,accountId){
  const db=env.DB
  await groupsSchema(db)
- const groups=(await query(db,'SELECT group_id,account_id,member_id,role FROM group_members WHERE account_id=?',accountId).all()).results
+ const groups=(await query(db,'SELECT group_id,account_id,member_id,role,joined FROM group_members WHERE account_id=?',accountId).all()).results
  for(const own of groups){
   if(own.role==='founder'){
    const heir=await query(db,"SELECT m.account_id,m.member_id FROM group_members m LEFT JOIN group_founder_transfers t ON t.group_id=m.group_id AND t.to_account_id=m.account_id WHERE m.group_id=? AND m.account_id<>? ORDER BY t.id IS NULL,m.role<>'admin',m.joined LIMIT 1",own.group_id,accountId).first()
@@ -665,17 +684,56 @@ async function openInvite(db,accountId,code){
  return {error:json({error:'invite_invalid'},403)}
 }
 
+/* Everything on a group's page. Open and approval groups can be visited by anyone
+   signed in; announcements, applications and offers stay with the members. */
+async function readRoom({env,db,accountId,groupId,period:asked,limit:wanted}){
+ const period=Math.max(0,['day','week','month'].indexOf(asked)),limit=Number.isSafeInteger(wanted)?Math.min(Math.max(wanted,1),500):roomPage
+ const now=Date.now(),starts=periodStarts(now)
+ const [room,[[group],hiddenRows,[offer],news,requests]]=await Promise.all([roomCall(env,groupId,'/live?board=1'),readAll(db,[
+  query(db,"SELECT g.name,g.description,g.member_count,g.days,"+accessColumn+",m.member_id,m.role,CASE WHEN m.member_id IS NULL THEN EXISTS (SELECT 1 FROM group_join_requests r WHERE r.group_id=g.id AND r.account_id=? AND r.status<>'kicked') END AS asked FROM groups g LEFT JOIN group_members m ON m.group_id=g.id AND m.account_id=? WHERE g.id=?",accountId,accountId,groupId),
+  hiddenMembers(db,groupId,accountId),
+  query(db,'SELECT from_account_id,to_account_id FROM group_founder_transfers WHERE group_id=?',groupId),
+  query(db,'SELECT id,body,created FROM group_announcements WHERE group_id=? ORDER BY created DESC LIMIT 8',groupId),
+  query(db,"SELECT r.id,r.nickname FROM group_members m JOIN group_join_requests r ON r.group_id=m.group_id AND r.status<>'kicked' WHERE m.group_id=? AND m.account_id=? AND m.role<>'member' ORDER BY r.created LIMIT 50",groupId,accountId)
+ ])])
+ const mine=!!group?.member_id
+ if(!group||!mine&&group.access==='private')return null
+ // The room keeps today's ranking. A missing or incomplete copy is read from D1 once.
+ let board=room?.board
+ if(board?.starts.join()!==starts.join()||mine&&!board.members[group.member_id]||Object.keys(board.members).length!==group.member_count)board=await buildBoard(env,db,groupId,starts,room?.version)
+ const hidden=new Map(hiddenRows.map(row=>[row.member_id,!!row.mine])),midnight=period?0:dayStart(starts[0])
+ const all=Object.entries(board.members).map(([memberId,[nickname,role,...totals]])=>{
+  if(hidden.has(memberId))return {memberId,blocked:true,blockedByMe:hidden.get(memberId)}
+  const row=room?.presence[memberId],live=isLive(row,now)?row:null
+  return {memberId,nickname,role,status:live?.status||'idle',totals,live:live&&{elapsed:liveElapsed(live,now),lesson:live.lesson}}
+ })
+ const score=member=>member.blocked?-1:member.totals[period]+Math.min(member.live?.elapsed||0,now-midnight)
+ all.sort((a,b)=>score(b)-score(a)||(a.memberId<b.memberId?-1:1))
+ all.forEach((member,i)=>{member.rank=i+1})
+ const members=all.slice(0,limit),self=mine&&all.find(member=>member.memberId===group.member_id)
+ if(self?.rank>limit)members.push(self)
+ // Whoever studies now is on the page even far down the ranking.
+ for(const member of all.filter(member=>member.live).slice(0,40))if(!members.includes(member))members.push(member)
+ return {
+  group:{id:groupId,name:group.name,description:group.description,access:group.access,memberCount:group.member_count,days:lastDays(group.days)},
+  me:mine?{memberId:group.member_id,role:group.role}:{memberId:null,role:null,asked:!!group.asked},period:['day','week','month'][period],members,total:all.length,
+  studyingCount:all.filter(member=>member.status==='studying').length,
+  announcements:mine?news:[],requests:requests.map(row=>({requestId:row.id,nickname:row.nickname})),
+  transfer:mine&&offer?{mine:offer.to_account_id===accountId,offered:offer.from_account_id===accountId}:null,version:room?.version
+ }
+}
+
 /* Actions. Each one checks membership and role on the server. */
 const inGroup=(role,run)=>async context=>{
  const {db,accountId,body:{groupId}}=context
  if(!isId(groupId))return json({},400)
- const me=await query(db,'SELECT account_id,member_id,role FROM group_members WHERE group_id=? AND account_id=?',groupId,accountId).first()
+ const me=await query(db,'SELECT account_id,member_id,role,joined FROM group_members WHERE group_id=? AND account_id=?',groupId,accountId).first()
  if(!me||!groupRoles[role].includes(me.role))return json({},403)
  return run({...context,groupId,me})
 }
 const onMember=(role,run)=>inGroup(role,async context=>{
  const {db,groupId,accountId,body:{memberId}}=context
- const target=isId(memberId)&&await query(db,'SELECT account_id,member_id,role FROM group_members WHERE group_id=? AND member_id=?',groupId,memberId).first()
+ const target=isId(memberId)&&await query(db,'SELECT account_id,member_id,role,joined FROM group_members WHERE group_id=? AND member_id=?',groupId,memberId).first()
  if(!target)return json({},404)
  return target.account_id===accountId?json({},403):run({...context,target})
 })
@@ -684,59 +742,28 @@ const groupActions={
  timer:timerEvent,
  async list({env,db,accountId}){
   const [groups,pending]=await readAll(db,[
-   query(db,"SELECT g.id,g.name,g.member_count,CASE WHEN m.role<>'member' THEN (SELECT COUNT(*) FROM group_join_requests r WHERE r.group_id=g.id AND r.status<>'kicked') ELSE 0 END AS requests FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.account_id=? ORDER BY m.joined",accountId),
-   query(db,"SELECT g.id,g.name,g.member_count FROM group_join_requests r JOIN groups g ON g.id=r.group_id WHERE r.account_id=? AND r.status<>'kicked' ORDER BY r.created",accountId)
+   query(db,"SELECT g.id,g.name,g.member_count,g.days,m.member_id,CASE WHEN m.role<>'member' THEN (SELECT COUNT(*) FROM group_join_requests r WHERE r.group_id=g.id AND r.status<>'kicked') ELSE 0 END AS requests FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.account_id=? ORDER BY m.joined",accountId),
+   query(db,"SELECT g.id,g.name,g.member_count,g.days FROM group_join_requests r JOIN groups g ON g.id=r.group_id WHERE r.account_id=? AND r.status<>'kicked' ORDER BY r.created",accountId)
   ])
-  const now=Date.now(),studying=await Promise.all(groups.map(async group=>Object.values((await roomCall(env,group.id,'/live'))?.presence||{}).filter(row=>row.status==='studying'&&isLive(row,now)).length))
-  return json({
-   groups:groups.map((row,i)=>({id:row.id,name:row.name,memberCount:row.member_count,studyingCount:studying[i],requests:row.requests})),
-   pending:pending.map(row=>({id:row.id,name:row.name,memberCount:row.member_count}))
-  })
+  const card=row=>({id:row.id,name:row.name,memberCount:row.member_count,days:lastDays(row.days)})
+  return json({groups:await Promise.all(groups.map(async row=>{
+   // The cover shows who studies now, the own session first, then the longest ones.
+   const now=Date.now(),presence=(await roomCall(env,row.id,'/live'))?.presence||{}
+   const live=Object.entries(presence).filter(([,other])=>isLive(other,now)).map(([memberId,other])=>[memberId,liveElapsed(other,now)])
+   const studying=live.filter(([memberId])=>presence[memberId].status==='studying').sort((a,b)=>(b[0]===row.member_id)-(a[0]===row.member_id)||b[1]-a[1])
+   return {...card(row),memberId:row.member_id,requests:row.requests,studyingCount:studying.length,studying:studying.slice(0,6),liveMs:live.reduce((sum,[,ms])=>sum+ms,0)}
+  })),pending:pending.map(card)})
  },
  async get({env,db,accountId,body}){
-  const {groupId}=body
-  if(!isId(groupId))return json({},400)
-  const period=Math.max(0,['day','week','month'].indexOf(body.period)),limit=Number.isSafeInteger(body.limit)?Math.min(Math.max(body.limit,1),500):roomPage
-  const now=Date.now(),starts=periodStarts(now)
-  const [room,[[own],hiddenRows,[offer],[week],medals,news,requests]]=await Promise.all([roomCall(env,groupId,'/live?board=1'),readAll(db,[
-   query(db,'SELECT g.name,g.description,g.member_count,'+accessColumn+',m.member_id,m.role FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.group_id=? AND m.account_id=?',groupId,accountId),
-   hiddenMembers(db,groupId,accountId),
-   query(db,'SELECT from_account_id,to_account_id FROM group_founder_transfers WHERE group_id=?',groupId),
-   query(db,'SELECT week_start,target_ms,progress_ms,done_at FROM group_weeks WHERE group_id=? ORDER BY week_start DESC LIMIT 1',groupId),
-   query(db,'SELECT achievement_key FROM group_achievements WHERE group_id=?',groupId),
-   query(db,'SELECT id,body,created FROM group_announcements WHERE group_id=? ORDER BY created DESC LIMIT 8',groupId),
-   query(db,"SELECT r.id,r.nickname FROM group_members m JOIN group_join_requests r ON r.group_id=m.group_id AND r.status<>'kicked' WHERE m.group_id=? AND m.account_id=? AND m.role<>'member' ORDER BY r.created LIMIT 50",groupId,accountId)
-  ])])
-  if(!own)return json({},403)
-  // The room keeps the ranking. A missing or incomplete copy is read from D1 once.
-  let board=room?.board
-  if(!board?.members[own.member_id]||Object.keys(board.members).length!==own.member_count)board=await buildBoard(env,db,groupId,starts,room?.version)
-  const hidden=new Map(hiddenRows.map(row=>[row.member_id,!!row.mine])),midnight=period?0:dayStart(starts[0])
-  let weekMs=0
-  const all=Object.entries(board.members).map(([memberId,[nickname,role,...totals]])=>{
-   if(board.starts[1]===starts[1])weekMs+=totals[1]
-   if(hidden.has(memberId))return {memberId,blocked:true,blockedByMe:hidden.get(memberId)}
-   const row=room?.presence[memberId],live=isLive(row,now)?row:null,running=live?.status==='studying'
-   const elapsed=live?Math.min(maxSessionMs,live.elapsed+(running?Math.max(0,now-live.updatedAt):0)):0
-   return {memberId,nickname,role,status:live?.status||'idle',totals:totals.map((ms,i)=>board.starts[i]===starts[i]?ms:0),live:live&&{elapsed,lesson:live.lesson}}
-  })
-  const score=member=>member.blocked?-1:member.totals[period]+Math.min(member.live?.elapsed||0,now-midnight)
-  all.sort((a,b)=>score(b)-score(a)||(a.memberId<b.memberId?-1:1))
-  all.forEach((member,i)=>{member.rank=i+1})
-  const members=all.slice(0,limit),self=all.find(member=>member.memberId===own.member_id),studying=all.filter(member=>member.status==='studying')
-  if(self?.rank>limit)members.push(self)
-  return json({
-   group:{id:groupId,name:own.name,description:own.description,access:own.access,memberCount:own.member_count},
-   me:{memberId:own.member_id,role:own.role},period:['day','week','month'][period],members,total:all.length,
-   studyingCount:studying.length,studying:studying.slice(0,8).map(member=>({memberId:member.memberId,nickname:member.nickname})),
-   goal:goalView(week,starts[1]),weekMs,achievements:medals.map(row=>row.achievement_key),announcements:news,
-   requests:requests.map(row=>({requestId:row.id,nickname:row.nickname})),
-   transfer:offer?{mine:offer.to_account_id===accountId,offered:offer.from_account_id===accountId}:null,version:room?.version
-  })
+  if(!isId(body.groupId))return json({},400)
+  const room=await readRoom({env,db,accountId,groupId:body.groupId,period:body.period,limit:body.limit})
+  return room?json(room):json({},403)
  },
+ // Ordered by the study time of the last seven days.
  async discover({db,body}){
   const search=foldText(cleanText(body.q??'',40)||''),page=Number.isSafeInteger(body.page)&&body.page>0?body.page:1,size=20
-  const rows=(await query(db,'SELECT id,name,'+accessColumn+",CASE WHEN visibility='private' THEN '' ELSE substr(description,1,600) END AS description,member_count FROM groups WHERE instr("+foldedName+',?)>0 ORDER BY member_count DESC,id DESC LIMIT ? OFFSET ?',search,size+1,(page-1)*size).all()).results
+  await rollWeeks(db)
+  const rows=(await query(db,'SELECT id,name,'+accessColumn+",CASE WHEN visibility='private' THEN '' ELSE substr(description,1,600) END AS description,member_count,days FROM groups WHERE instr("+foldedName+',?)>0 ORDER BY week_ms DESC,member_count DESC,id DESC LIMIT ? OFFSET ?',search,size+1,(page-1)*size).all()).results
   return json({groups:rows.slice(0,size).map(groupCard),page,hasMore:rows.length>size})
  },
  // The app chooses the id, so repeating the request cannot create a second group.
@@ -746,7 +773,8 @@ const groupActions={
   if(!fields||!isId(body.groupId))return json({},400)
   try{await db.batch([
    query(db,'INSERT INTO groups(id,name,description,visibility,join_mode,capacity,member_count,founder_account_id,created,updated) VALUES(?,?,?,?,?,0,0,?,?,?)',body.groupId,fields.name,fields.description,fields.visibility,fields.joinMode,accountId,now,now),
-   query(db,"INSERT INTO group_members(group_id,account_id,member_id,role,joined,nickname) VALUES(?,?,?,'founder',?,?)",body.groupId,accountId,crypto.randomUUID(),now,nickname)
+   query(db,"INSERT INTO group_members(group_id,account_id,member_id,role,joined,nickname) VALUES(?,?,?,'founder',?,?)",body.groupId,accountId,crypto.randomUUID(),now,nickname),
+   countJoin(db,body.groupId,accountId,istanbulDay(now*1000))
   ])}catch(error){
    if(failedWith(error,'group_limit'))return json({error:'group_limit'},409)
    if(!failedWith(error,'UNIQUE'))throw error
@@ -788,7 +816,7 @@ const groupActions={
  async resolveInvite({db,accountId,body}){
   const invite=await openInvite(db,accountId,body.inviteCode)
   if(invite.error)return invite.error
-  return json({group:groupCard(await query(db,'SELECT id,name,description,'+accessColumn+',member_count FROM groups WHERE id=?',invite.groupId).first())})
+  return json({group:groupCard(await query(db,'SELECT id,name,description,'+accessColumn+',member_count,days FROM groups WHERE id=?',invite.groupId).first())})
  },
  approve:inGroup('staff',async({env,db,groupId,body})=>{
   const request=isId(body.requestId)&&await query(db,"SELECT account_id,nickname FROM group_join_requests WHERE id=? AND group_id=? AND status<>'kicked'",body.requestId,groupId).first()
@@ -832,17 +860,13 @@ const groupActions={
  }),
  async memberProfile({db,accountId,body}){
   if(!isId(body.groupId)||!isId(body.memberId))return json({},400)
-  const target=await query(db,'SELECT m.account_id,m.joined FROM group_members v JOIN group_members m ON m.group_id=v.group_id AND m.member_id=? WHERE v.group_id=? AND v.account_id=? AND NOT EXISTS (SELECT 1 FROM group_blocks WHERE blocker_account_id=v.account_id AND blocked_account_id=m.account_id OR blocker_account_id=m.account_id AND blocked_account_id=v.account_id)',body.memberId,body.groupId,accountId).first()
+  const target=await query(db,"SELECT m.account_id,m.joined FROM group_members m JOIN groups g ON g.id=m.group_id LEFT JOIN group_members v ON v.group_id=m.group_id AND v.account_id=? WHERE m.member_id=? AND m.group_id=? AND (v.member_id IS NOT NULL OR g.visibility<>'private') AND NOT EXISTS (SELECT 1 FROM group_blocks WHERE blocker_account_id=? AND blocked_account_id=m.account_id OR blocker_account_id=m.account_id AND blocked_account_id=?)",accountId,body.memberId,body.groupId,accountId,accountId).first()
   if(!target)return json({},403)
-  const starts=periodStarts(Date.now()),last7=Array.from({length:7},(_,i)=>addDays(starts[0],i-6)),joined=istanbulDay(target.joined*1000)
-  const from=[last7[0],starts[1],starts[2]].sort()[0]
-  const [daily,medals]=await readAll(db,[
-   query(db,'SELECT day,ms,subjects FROM social_daily WHERE account_id=? AND day>=?',target.account_id,from>joined?from:joined),
-   query(db,'SELECT achievement_key FROM group_achievements WHERE group_id=? AND earned_at>=? ORDER BY earned_at',body.groupId,target.joined)
-  ])
+  const starts=periodStarts(Date.now()),joined=istanbulDay(target.joined*1000)
+  const daily=(await query(db,'SELECT day,ms,subjects FROM social_daily WHERE account_id=? AND day>=?',target.account_id,starts[2]>joined?starts[2]:joined).all()).results
   const total=start=>daily.reduce((sum,row)=>row.day>=start?sum+row.ms:sum,0),subjects={}
-  for(const row of daily)if(row.day>=starts[2])for(const [lesson,ms] of Object.entries(JSON.parse(row.subjects)))subjects[lesson]=(subjects[lesson]||0)+ms
-  return json({totals:starts.map(total),last7:last7.map(day=>({day,ms:daily.find(row=>row.day===day)?.ms||0})),subjects,achievements:medals.map(row=>row.achievement_key)})
+  for(const row of daily)for(const [lesson,ms] of Object.entries(JSON.parse(row.subjects)))subjects[lesson]=(subjects[lesson]||0)+ms
+  return json({totals:starts.map(total),last7:Array.from({length:7},(_,i)=>addDays(starts[1],i)).map(day=>({day,ms:daily.find(row=>row.day===day)?.ms||0})),subjects})
  },
  kick:onMember('staff',async({env,db,groupId,me,target})=>{
   if(target.role==='founder'||me.role==='admin'&&target.role!=='member')return json({},403)
@@ -875,18 +899,6 @@ const groupActions={
   await makeFounder(env,db,groupId,from.member_id,me)
   return json({ok:true})
  }),
- // A target of 0 removes the goal. The total of this week is counted once here;
- // later sessions only add to it.
- goalSet:inGroup('staff',async context=>{
-  const {db,groupId,body:{targetMs}}=context
-  if(!Number.isSafeInteger(targetMs)||targetMs!==0&&(targetMs<3600000||targetMs>maxGoalMs))return json({},400)
-  const week=periodStarts(Date.now())[1]
-  const {ms}=await query(db,'SELECT MAX(COALESCE(SUM(d.ms),0),COALESCE((SELECT progress_ms FROM group_weeks WHERE group_id=? AND week_start=?),0)) AS ms FROM group_members m JOIN social_daily d ON d.account_id=m.account_id AND d.day BETWEEN ? AND ? AND d.day>='+joinedDay+' WHERE m.group_id=?',groupId,week,week,addDays(week,6),groupId).first()
-  if(targetMs&&targetMs<=ms)return json({error:'goal_low'},409)
-  await query(db,'INSERT INTO group_weeks(group_id,week_start,target_ms,progress_ms) VALUES(?,?,?,?) ON CONFLICT(group_id,week_start) DO UPDATE SET target_ms=excluded.target_ms,progress_ms=MAX(progress_ms,excluded.progress_ms),done_at=NULL',groupId,week,targetMs,ms).run()
-  await changed(context)
-  return json({ok:true})
- }),
  announceSet:inGroup('staff',async context=>{
   const {db,groupId,accountId,body}=context,text=cleanText(body.body,280,true),now=unixNow()
   if(!text||body.id!=null&&!isId(body.id))return json({},400)
@@ -914,10 +926,13 @@ const groupActions={
   await roomCall(env,groupId,'/reconnect',{members:[me.member_id,target.member_id]})
   return json({ok:true})
  }),
- report:inGroup('member',async({db,groupId,accountId,me,body})=>{
-  const {kind}=body,reason=cleanText(body.reason,160),now=unixNow()
+ // A visitor can report what a visitor can see.
+ async report({db,accountId,body}){
+  const {groupId,kind}=body,reason=cleanText(body.reason,160),now=unixNow()
   const targetId={group:groupId,member:body.memberId,announcement:body.announcementId}[kind]
-  if(!reason||!isId(targetId)||targetId===me.member_id)return json({},400)
+  const group=isId(groupId)&&await query(db,'SELECT '+accessColumn+',m.member_id FROM groups g LEFT JOIN group_members m ON m.group_id=g.id AND m.account_id=? WHERE g.id=?',accountId,groupId).first()
+  if(!group||!group.member_id&&(kind==='announcement'||kind==='member'&&group.access==='private'))return json({},403)
+  if(!reason||!isId(targetId)||targetId===group.member_id)return json({},400)
   if(kind!=='group'&&!await query(db,kind==='member'?'SELECT 1 AS n FROM group_members WHERE group_id=? AND member_id=?':'SELECT 1 AS n FROM group_announcements WHERE group_id=? AND id=?',groupId,targetId).first())return json({},404)
   if(await tooMany(db,'group_report_attempts',accountId))return json({error:'report_limited'},429)
   await countAttempt(db,'group_report_attempts',accountId)
@@ -926,7 +941,7 @@ const groupActions={
    query(db,"INSERT INTO group_reports(id,reporter_account_id,target_kind,target_id,group_id,reason,status,created,updated) SELECT ?,?,?,?,?,?,'open',?,? WHERE NOT EXISTS (SELECT 1 FROM group_reports WHERE reporter_account_id=? AND target_id=? AND status IN ('open','reviewing'))",crypto.randomUUID(),accountId,kind,targetId,groupId,reason,now,now,accountId,targetId)
   ])
   return json({ok:true})
- }),
+ },
  async reportList({env,db,accountId}){
   if(!isReviewer(env,accountId))return json({},403)
   const rows=(await db.prepare("SELECT id,target_kind AS kind,target_id AS targetId,group_id AS groupId,reason,status,created FROM group_reports WHERE status IN ('open','reviewing') ORDER BY created LIMIT 40").all()).results
@@ -982,10 +997,11 @@ async function groupsSocket(r,env,deps){
  if(!env.GROUPS)return json({},503)
  const {accountId,expires,error}=await groupsAccount(protocols[1],env,deps)
  if(error)return error
- const [[own],hidden]=await readAll(env.DB,[query(env.DB,'SELECT member_id FROM group_members WHERE group_id=? AND account_id=?',groupId,accountId),hiddenMembers(env.DB,groupId,accountId)])
- if(!own)return json({},403)
+ const [[group],hidden]=await readAll(env.DB,[query(env.DB,'SELECT '+accessColumn+',m.member_id FROM groups g LEFT JOIN group_members m ON m.group_id=g.id AND m.account_id=? WHERE g.id=?',accountId,groupId),hiddenMembers(env.DB,groupId,accountId)])
+ if(!group||!group.member_id&&group.access==='private')return json({},403)
  const response=await env.GROUPS.get(env.GROUPS.idFromName(groupId)).fetch('https://odak.internal/subscribe',{headers:{
-  Upgrade:'websocket','Sec-WebSocket-Protocol':groupsProtocol,'X-Odak-Member':own.member_id,'X-Odak-Expires':String(expires),
+  // A visitor has no member id; a part of the hashed account id stands in for it.
+  Upgrade:'websocket','Sec-WebSocket-Protocol':groupsProtocol,'X-Odak-Member':group.member_id||accountId.slice(0,36),'X-Odak-Expires':String(expires),
   'X-Odak-Hidden':hidden.slice(0,300).map(row=>row.member_id).join(',')
  }})
  return response.status===101?response:json({},response.status===429?429:503)

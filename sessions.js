@@ -537,6 +537,8 @@ function finishTimer(){
  dlg.innerHTML=title('Ders seç',icon('close','close','Duraklatılmış oturuma dön'),digital(ms))+finishCourses()
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
+ // Closed without a choice, the session stays paused; the group hears of the break.
+ dlg.addEventListener('close',()=>{if(db&&active()&&!db.timer.start&&typeof groupsPresenceChanged==='function')groupsPresenceChanged()},{once:true})
  for(const button of dlg.querySelectorAll('[data-course]'))button.onclick=()=>{
   const parts=db.timer.parts
   if(!recordTimer(run,+button.dataset.course))return dlg.close()

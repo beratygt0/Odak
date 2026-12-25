@@ -27,7 +27,7 @@ export class GroupRoom extends DurableObject {
    if(path==='/subscribe')return this.subscribe(request)
    if(path==='/live')return Response.json({
     presence:Object.fromEntries([...this.live].filter(([,row])=>row.status!=='idle')),
-    ...(url.searchParams.has('board')?{board:this.board?.savedAt>Date.now()-dayMs?this.board:null,version:this.version}:{})
+    ...(url.searchParams.has('board')?{board:this.board,version:this.version}:{})
    })
    return empty(404)
   }
@@ -47,7 +47,7 @@ export class GroupRoom extends DurableObject {
   }
   else if(path==='/board'){
    if(message.version!==this.version)return empty(409)
-   this.board={starts:message.starts,members:message.members,savedAt:Date.now()}
+   this.board={starts:message.starts,members:message.members}
    this.saveBoard()
   }
   else if(path==='/changed')this.changed(message.by)
@@ -79,32 +79,32 @@ export class GroupRoom extends DurableObject {
   this.live.set(member,{status,elapsed,lesson,updatedAt})
   this.version=crypto.randomUUID()
   if(message.totals)this.patchBoard(message)
-  for(const socket of this.room.getWebSockets())if(!socket.deserializeAttachment()?.hidden?.includes(member))this.send(socket,{type:'presence',...message})
+  // A screen shows only the beginning of a large ranking; the row introduces the others.
+  const who=this.board?.members[member]
+  for(const socket of this.room.getWebSockets())if(!socket.deserializeAttachment()?.hidden?.includes(member))this.send(socket,{type:'presence',...message,...(who?{who}:{})})
  }
  forget(member){
   this.live.delete(member)
   this.sql.exec('DELETE FROM live WHERE member_id=?',member)
  }
- // Row: [nickname, role, today, this week, this month]. A new day, week or month
- // clears that column without another database read.
+ // Row: [nickname, role, today, 7 days, 30 days]. The first change of a new day
+ // drops yesterday's ranking; the next visitor reads it from D1 once.
  patchBoard({member,nickname,role,starts,totals}){
   this.version=crypto.randomUUID()
+  if(totals&&this.board&&this.board.starts.join()!==starts.join()){this.board=null;this.saveBoard();return}
   const members=this.board?.members
   if(!members||!members[member]&&!nickname)return
   const row=members[member]??=['','member',0,0,0]
   if(nickname)row[0]=nickname
   if(role)row[1]=role
-  totals?.forEach((ms,i)=>{
-   if(starts[i]<this.board.starts[i])return
-   if(starts[i]>this.board.starts[i]){this.board.starts[i]=starts[i];for(const other of Object.values(members))other[2+i]=0}
-   row[2+i]=ms
-  })
+  if(totals)row.splice(2,3,...totals)
   this.saveBoard()
  }
  // A ranking too large for one row is simply not kept.
  saveBoard(){
-  try{this.sql.exec('INSERT OR REPLACE INTO board(id,body) VALUES(1,?)',JSON.stringify(this.board))}
-  catch{this.board=null;this.sql.exec('DELETE FROM board')}
+  try{if(this.board)return this.sql.exec('INSERT OR REPLACE INTO board(id,body) VALUES(1,?)',JSON.stringify(this.board))}
+  catch{this.board=null}
+  this.sql.exec('DELETE FROM board')
  }
  // Open screens fetch the room again. In a crowded room they do so when reopened,
  // so one join cannot cause hundreds of requests.
