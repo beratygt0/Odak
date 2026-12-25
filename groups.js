@@ -116,8 +116,9 @@ function groupsCreateForm(){
  if(groupSlots().full)return '<section class="card"><p>En fazla 3 gruba üye olabilirsin.</p>'+btn('groups-view:home','Gruplarım')+'</section>'
  return '<section class="card"><form id="group-create" class="group-form"><label>Ad<input name="name" maxlength="40" required></label>'+
   '<label>Bu gruptaki takma adın<input name="nickname" maxlength="24" required></label>'+
-  '<label>Açıklama<textarea name="description" rows="4" maxlength="8000"></textarea></label>'+
-  iconPicker()+accessPicker()+
+  accessPicker()+
+  '<label>Açıklama<textarea name="description" rows="3" maxlength="8000"></textarea></label>'+
+  iconPicker()+
   '<p class="group-note">Katılınca çalışma istatistiklerin grup üyelerine görünür.</p>'+
   '<div class="group-actions"><button class="primary">Oluştur</button>'+btn('groups-view:home','Vazgeç')+'</div></form></section>'
 }
@@ -192,9 +193,9 @@ function groupsMemberProfileView(){
   (hasWeek?'<div class="group-chart-wrap"><small>Son 7 gün</small><div class="group-chart" aria-label="Son 7 gün">'+last7.map(day=>{
    const pct=day.ms?Math.max(14,Math.round((day.ms||0)*100/max)):0
    return '<span title="'+esc(day.day)+'"><i style="height:'+pct+'%"></i><em>'+esc(String(+day.day.slice(8)))+'</em></span>'
-  }).join('')+'</div></div>':'<p class="group-empty-note">Son 7 günde kayıtlı süre yok.</p>')+
-  (subjects.length?'<div class="group-subjects"><small>Ders dağılımı</small>'+subjects.map(([id,ms])=>'<p><span>'+esc(groupLessonName(+id)||'Ders')+'</span><b>'+duration(ms)+'</b></p>').join('')+'</div>':'<p class="group-empty-note">Bu dönemde ders dağılımı yok.</p>')+
-  '<div class="group-achieve"><small>Başarımlar</small>'+(badges?'<div class="group-badges">'+badges+'</div>':'<p class="group-empty-note">Henüz grup başarımı yok.</p>')+'</div>'+
+  }).join('')+'</div></div>':'<div class="group-empty-panel"><b>Son 7 gün</b><p>Kayıtlı süre yok.</p></div>')+
+  (subjects.length?'<div class="group-subjects"><small>Ders dağılımı</small>'+subjects.map(([id,ms])=>'<p><span>'+esc(groupLessonName(+id)||'Ders')+'</span><b>'+duration(ms)+'</b></p>').join('')+'</div>':'<div class="group-empty-panel"><b>Ders dağılımı</b><p>Bu dönemde kayıt yok.</p></div>')+
+  '<div class="group-achieve"><small>Başarımlar</small>'+(badges?'<div class="group-badges">'+badges+'</div>':'<div class="group-empty-panel"><p>Henüz grup başarımı yok.</p></div>')+'</div>'+
   '<div class="group-actions">'+btn('groups-member-close','Gruba dön')+(groupState.detail?.me?.memberId!==data.memberId?btn('groups-report-member:'+data.memberId,'Bildir')+btn('groups-block:'+data.memberId,'Engelle'):'')+'</div></section>'
 }
 function groupsSettingsView(){
@@ -223,8 +224,9 @@ function groupsSettingsView(){
  if(section==='info'&&role==='founder'){
   const group=detail.group
   html+='<form id="group-settings" class="group-form"><label>Ad<input name="name" maxlength="40" value="'+esc(group.name)+'" required></label>'+
-   '<label>Açıklama<textarea name="description" rows="4" maxlength="8000">'+esc(group.description||'')+'</textarea></label>'+
-   iconPicker(group.iconKey)+accessPicker(groupAccessValue(group))+
+   accessPicker(groupAccessValue(group))+
+   '<label>Açıklama<textarea name="description" rows="3" maxlength="8000">'+esc(group.description||'')+'</textarea></label>'+
+   iconPicker(group.iconKey)+
    '<button class="primary">Kaydet</button></form>'
  }
  if(section==='invite'&&staff)html+='<p class="group-note">Yeni kod eski daveti kapatır.</p><div class="group-actions">'+btn('groups-invite-renew','Daveti yenile','primary')+'</div>'
@@ -382,6 +384,7 @@ async function syncSocialTimer(){
    if(!socialTimer.sessionId||socialTimer.timerRun!==run){
     const started=await groupsApi({action:'timerStart',timerRun:run,lesson:db.timer.s})
     socialTimer.sessionId=started.sessionId;socialTimer.timerRun=run
+    if(started.reused&&started.status==='paused')await groupsApi({action:'timerResume',sessionId:socialTimer.sessionId})
    }else await groupsApi({action:'timerResume',sessionId:socialTimer.sessionId})
   }else if(active()&&socialTimer.sessionId){
    await groupsApi({action:'timerPause',sessionId:socialTimer.sessionId})

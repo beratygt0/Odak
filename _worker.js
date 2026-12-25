@@ -919,8 +919,9 @@ async function groupsApi(r,env,deps){
   if(!timerRun)return json({},400)
   const existing=(await groupRows(db,'SELECT session_id,started_at,status FROM social_timer_sessions WHERE account_id=? AND timer_run=?',[accountId,timerRun]))[0]
   if(existing)return json({sessionId:existing.session_id,startedAt:existing.started_at,status:existing.status,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
-  const open=(await groupRows(db,'SELECT session_id FROM social_timer_sessions WHERE account_id=? AND status IN (\'open\',\'paused\')',[accountId]))[0]
-  if(open)return json({error:'session_open'},409)
+  const open=(await groupRows(db,'SELECT session_id,started_at,status,timer_run FROM social_timer_sessions WHERE account_id=? AND status IN (\'open\',\'paused\')',[accountId]))[0]
+  if(open&&open.timer_run===timerRun)return json({sessionId:open.session_id,startedAt:open.started_at,status:open.status,reused:true,meter:{rowsRead:groupMeter.reads,rowsWritten:groupMeter.writes}})
+  if(open)noteGroupMeta(await db.prepare('UPDATE social_timer_sessions SET status=\'closed\',ended_at=?,verified=0 WHERE session_id=?').bind(Date.now(),open.session_id).run())
   const sessionId=crypto.randomUUID(),startedAt=Date.now()
   const lesson=Number.isSafeInteger(body.lesson)?body.lesson:null
   noteGroupMeta(await db.prepare('INSERT INTO social_timer_sessions(session_id,account_id,timer_run,started_at,status,lesson,created) VALUES(?,?,?,?,\'open\',?,?)').bind(sessionId,accountId,timerRun,startedAt,lesson,Math.floor(startedAt/1000)).run())

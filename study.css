@@ -670,6 +670,10 @@ textarea,.group-form textarea{display:block;width:100%;min-width:0;font:inherit;
 .group-settings-link{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 4px;border:0;border-top:1px solid var(--border);border-radius:0;background:transparent;text-align:left;color:inherit}
 .group-settings-link small,.group-achieve small,.group-subjects small{display:block;color:var(--muted);margin-top:3px}
 .group-empty-note{margin:0;color:var(--muted);font-size:.92rem}
+.group-empty-panel{display:grid;gap:4px;padding:14px 16px;border-radius:14px;background:var(--soft)}
+.group-empty-panel b{font-size:.92rem}
+.group-empty-panel p{margin:0;color:var(--muted);font-size:.9rem}
+#group-create textarea,#group-settings textarea{min-height:72px}
 .group-announce{padding:10px 0;border-top:1px solid var(--border)}
 .group-announce p{margin:0}
 .group-setting-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--border)}
