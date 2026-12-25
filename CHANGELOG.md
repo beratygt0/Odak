@@ -9,6 +9,7 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 - Kitap simgesi açık kitap çizimine alındı. Üye profilindeki 7 gün grafiği gün numarasıyla okunur.
 - Gruplarım yinelenen Keşfet/Davet düğmelerini bırakır. Ayarlar kısa bölümlere ayrılır. Boş profil grafiği sakin boş durum gösterir. Mobil listeler alt menünün üstünde kalır.
 - Yeni kronometre, önceki açık grup oturumunu kapatıp canlı durumu yeniden başlatır. Gizlilik seçenekleri formun üstündedir.
+- Grup oluşturma, profil ve ayar formlarının son düğmeleri alt menünün üstüne kaydırılabilir.
 
 ## 25 Aralık 2026 — Gruplar arayüz düzeltmesi (yayın yok)
 
