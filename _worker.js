@@ -748,14 +748,21 @@ const groupActions={
    query(db,"SELECT g.id,g.name,g.member_count,g.days,m.member_id,CASE WHEN m.role<>'member' THEN (SELECT COUNT(*) FROM group_join_requests r WHERE r.group_id=g.id AND r.status<>'kicked') ELSE 0 END AS requests FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.account_id=? ORDER BY m.joined",accountId),
    query(db,"SELECT g.id,g.name,g.member_count,g.days FROM group_join_requests r JOIN groups g ON g.id=r.group_id WHERE r.account_id=? AND r.status<>'kicked' ORDER BY r.created",accountId)
   ])
-  const card=row=>({id:row.id,name:row.name,memberCount:row.member_count,days:lastDays(row.days)})
-  return json({groups:await Promise.all(groups.map(async row=>{
+  const card=row=>({id:row.id,name:row.name,memberCount:row.member_count,days:lastDays(row.days)}),today=periodStarts(Date.now())[0]
+  const cards=await Promise.all(groups.map(async row=>{
    // The cover shows who studies now, the own session first, then the longest ones.
    const now=Date.now(),presence=(await roomCall(env,row.id,'/live'))?.presence||{}
    const live=Object.entries(presence).filter(([,other])=>isLive(other,now)).map(([memberId,other])=>[memberId,liveElapsed(other,now)])
    const studying=live.filter(([memberId])=>presence[memberId].status==='studying').sort((a,b)=>(b[0]===row.member_id)-(a[0]===row.member_id)||b[1]-a[1])
+   // liveMs serves pages still open from 9.0.
    return {...card(row),memberId:row.member_id,requests:row.requests,studyingCount:studying.length,studying:studying.slice(0,6),liveMs:live.reduce((sum,[,ms])=>sum+ms,0)}
-  })),pending:pending.map(card)})
+  }))
+  // A companion shows the whole day: the finished sessions of today and the part of the open one after six in the morning.
+  const shown=cards.flatMap(group=>group.studying.map(([memberId])=>memberId))
+  const done=new Map(shown.length?(await query(db,'SELECT m.member_id,d.ms FROM group_members m JOIN social_daily d ON d.account_id=m.account_id AND d.day=? WHERE m.member_id IN ('+shown.map(()=>'?').join()+')',today,...shown).all()).results.map(row=>[row.member_id,row.ms]):[])
+  const since=Date.now()-dayStart(today)
+  for(const group of cards)group.studying=group.studying.map(([memberId,ms])=>[memberId,(done.get(memberId)||0)+Math.min(ms,since)]).sort((a,b)=>(b[0]===group.memberId)-(a[0]===group.memberId)||b[1]-a[1])
+  return json({groups:cards,pending:pending.map(card)})
  },
  async get({env,db,accountId,body}){
   if(!isId(body.groupId))return json({},400)
@@ -1032,7 +1039,7 @@ async function apiHandler(r,env,deps={}){
   const resetAt=await storageEpoch(env.DB)
   try{await vaultReady(env)}catch{return json({ready:false,error:'storage_unavailable'},503)}
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'9.0.1',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'9.1.0',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)

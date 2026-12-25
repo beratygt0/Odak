@@ -26,15 +26,15 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 - Masaüstünde dengeli iki sütun, küçük telefonda tek sütun. Kart köşeleri, boşluk, başlık ve form hiyerarşisi tutarlı; 800/600/370px ve ilgili ek breakpoint'lerde taşma kontrolü.
 - Üstte marka, profil, ayarlar ve eşitleme durumu uygun biçimde erişilebilir olmalı. iOS standalone'da koyu, şeffaf olmayan durum çubuğu (`black`) kullanılır. `viewport-fit=cover` ile bildirilen `safe-area-inset-top` başlığa ve `safe-area-inset-bottom` alt menüye uygulanır. WebKit [313800](https://bugs.webkit.org/show_bug.cgi?id=313800) nedeniyle eski `black-translucent` kurulumları ekranın altında erişilemeyen bir şerit bırakabilir; kurulum meta ayarı iOS'ta simge eklenirken alınır. Eski simgeyi kaldırıp tekrar eklemeden önce yerel değişikliklerin buluta kaydedildiği doğrulanmalıdır. İçerik sabit menü altında kalmasın; yukarı/aşağı kaydırmada kontroller kaybolmasın.
 - Bugün ilk bakışta çalışma süresi, günlük plan ve hedefi gösterir. Büyük okunur kronometre, ayrışan başlat/duraklat/bitir eylemleri. Bitirirken yalnız ders seçilir.
-- Mobil tarayıcı ve PWA’da içerik kayar; sağdaki kaydırma çubuğu görünmez. Günlük hedef düzenlemesi görev süresindeki saat ve dakika sütunlarını kullanır.
+- Mobil tarayıcı ve PWA’da içerik kayar; sağdaki kaydırma çubuğu görünmez. Tarih ve süre için tek seçici vardır: `dateField`/`bindDate` ve `durationField`/`bindDuration` (`sessions.js`); yeni form tarayıcının tarih, saat veya sayı kutusunu kullanmaz.
 
 ## Kaynak, tekrar ve grafik
 
-- Kaynak kartında ilerleme yüzdesi, miktar, tamamlanma durumu. %100 olunca açık tamamlanma metni. İşaretleme/geri alma anında anlaşılır geri bildirim; açık bölüm ve odak korunur, büyük liste sayfalanır.
+- Kaynak kartında ilerleme yüzdesi, miktar, tamamlanma durumu. %100 olunca açık tamamlanma metni. İşaretleme/geri alma anında anlaşılır geri bildirim; açık bölüm ve odak korunur, büyük liste sayfalanır. Biten konular tek satıra toplanır. Açılır her satırın sağında aynı ok bulunur.
 - Yeni kaynak formunda temel bilgiler önde, içindekiler isteğe bağlı açılır. Toplu konu seçimi ve özel bölüm/konu ekleme aynı mantığı izler.
 - Tekrar formunda ders, tek konu alanı (elle metin veya katalog/kaynak önerisi), isteğe bağlı kaynak ve çoklu tarih takvimi. Ayrı yöntem düğmeleri ve dayatılan tarih aralıkları yoktur. Seçili günler anlaşılır işaretlenir.
 - Deneme grafiği hesabın gezegeninin altında bir sıradağdır. Gökyüzü ve kaya temaya, katmanlar ders rengine uyar; hedef çizgisi gezegenin hizasındadır, hedefe ulaşılınca gezegen dağların önüne geçer. Sayılar grafiğin altında ayrıca yazılıdır. Çok deneme olunca grafik kendi içinde yana kayar. Deneme formu telefonda tam ekrandır; toplam net ve Kaydet altta sabittir.
-- İstatistikte ders renkli hedef halkası, haftalık/aylık dağılım ve gün detayı; gerçek kayıttan türetilen süreler. Animasyon veri onayı anlamına gelmez.
+- İstatistikte ders renkli hedef halkası, haftalık/aylık dağılım ve gün detayı; gerçek kayıttan türetilen süreler. Önceki dönemle fark yansızdır: artış yeşil, azalış düz renktir; kırmızı veya övgü sözü kullanılmaz. Grafik yazıları telefonda .7rem altına inmez. Animasyon veri onayı anlamına gelmez.
 
 ## Giriş, kurulum ve açılış
 

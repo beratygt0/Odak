@@ -38,10 +38,7 @@ function goalFields(p,editing=false){
   <label class="custom-program" hidden>Bölüm adı<input type="text" name="customProgram" maxlength="100" value="${esc(custom?p.program:'')}" placeholder="Bölümünü yaz"></label>
   ${editing?field('Hedef üniversite','university',p.university,'text','placeholder="İsteğe bağlı"'):''}
   <label>Hedef sıralama<div class="rank-field"><span>İlk</span><input name="rank" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="Sıralamanı gir" value="${p.rank?tr(p.rank):''}"></div></label>
-  <fieldset><legend>Günlük çalışma hedefi</legend><div class="two">
-   <label class="goal-time"><input aria-label="Günlük hedef saat" name="h" type="number" min="0" max="24" inputmode="numeric" placeholder="–" value="${p.goal?Math.floor(p.goal/60):''}"><span>saat</span></label>
-   <label class="goal-time"><input aria-label="Günlük hedef dakika" name="m" type="number" min="0" max="59" inputmode="numeric" placeholder="–" value="${p.goal?p.goal%60:''}"><span>dakika</span></label>
-  </div></fieldset></div>`
+  ${editing?'':durationField('Günlük çalışma hedefi','goal',p.goal,{clear:'Hedefi kaldır'})}</div>`
 }
 function wireGoals(form){
  const {track,program,customProgram,rank}=form.elements
@@ -65,6 +62,7 @@ function wireGoals(form){
   toggleCustom()
   if(!customProgram.disabled)customProgram.focus()
  }
+ if(form.elements.goal)bindDuration(form,'goal')
  rank.onfocus=()=>{if(/^\d{1,3}(?:\.\d{3}){1,2}$/.test(rank.value))rank.value=rank.value.replaceAll('.','')}
  rank.onblur=()=>{if(/^\d{1,7}$/.test(rank.value.trim())&&+rank.value)rank.value=tr(+rank.value)}
  toggleCustom()
@@ -74,89 +72,23 @@ function readGoals(f){
  if(raw&&!/^(?:\d{1,7}|\d{1,3}(?:\.\d{3}){1,2})$/.test(raw))throw Error('Sıralamanı tam sayı olarak gir. Binlik ayırmak için nokta kullanabilirsin.')
  const rank=raw?Number(raw.replaceAll('.','')):null
  if(raw&&(!rank||rank>9999999))throw Error('Sıralama 1 ile 9.999.999 arasında olmalı.')
- const h=Number(f.h||0),m=Number(f.m||0),goal=h*60+m
- if(!Number.isInteger(h)||!Number.isInteger(m)||m<0||m>59||h<0||goal>1440)throw Error('Günlük hedefin en fazla 24 saat olabilir.')
+ const goal=Number(f.goal||0)
+ if(!Number.isInteger(goal)||goal<0||goal>1440)throw Error('Günlük hedefin en fazla 24 saat olabilir.')
  const program=(f.program==='custom'?f.customProgram:f.program)?.trim()||''
  if(f.program==='custom'&&!program)throw Error('Bölümünü yaz veya “Henüz karar vermedim” seçeneğini seç.')
- return {lang:f.track==='DİL'&&langs.includes(+f.lang)?+f.lang:null,track:f.track||'',program,university:f.university?.trim()||'',rank,goal:goal||null}
-}
-function goalClock(min){
- const n=Math.max(0,Math.min(1440,Number(min)||0))
- return {h:Math.floor(n/60),m:n%60}
-}
-function bindDailyGoal(form){
- const wheels=[...form.querySelectorAll('[role=spinbutton]')]
- if(wheels.length<2)return
- const hours=form.elements.h,minutes=form.elements.m
- const values=[Math.max(0,Math.min(24,+hours.value||0)),Math.max(0,Math.min(59,+minutes.value||0))]
- function sync(){
-  if(values[0]===24)values[1]=0
-  hours.value=values[0];minutes.value=values[1]
-  for(const [i,wheel] of wheels.entries()){
-   wheel.setAttribute('aria-valuenow',values[i])
-   wheel.setAttribute('aria-valuetext',values[i]+(i?' dakika':' saat'))
-   wheel.querySelector('.current')?.classList.remove('current')
-   wheel.children[values[i]]?.classList.add('current')
-  }
- }
- function select(i,n){
-  values[i]=Math.max(0,Math.min(n,wheels[i].children.length-1))
-  if(values[0]===24&&values[1]){
-   values[1-i]=i?23:0
-   align(1-i)
-  }
-  sync()
- }
- function align(i){
-  const wheel=wheels[i]
-  if(!wheel.firstElementChild)return
-  wheel.scrollTop=values[i]*wheel.firstElementChild.offsetHeight
- }
- function read(i){
-  const w=wheels[i]
-  if(!w.offsetHeight||!w.firstElementChild)return
-  const n=Math.round(w.scrollTop/w.firstElementChild.offsetHeight)
-  if(values[i]!==n)select(i,n)
- }
- wheels.forEach((wheel,i)=>{
-  const max=i?59:24
-  wheel.innerHTML=Array.from({length:max+1},(_,n)=>'<span aria-hidden="true">'+pad(n)+'</span>').join('')
-  wheel.onscroll=()=>read(i)
-  wheel.onclick=e=>{
-   if(e.target===wheel)return
-   select(i,Number(e.target.textContent));align(i)
-  }
-  wheel.onkeydown=e=>{
-   const n=values[i],keys={ArrowUp:n+1,ArrowDown:n-1,PageUp:n+5,PageDown:n-5,Home:0,End:max}
-   if(!Object.hasOwn(keys,e.key))return
-   e.preventDefault();select(i,keys[e.key]);align(i)
-  }
- })
- form.querySelector('#goalClear').onclick=()=>{
-  values[0]=0;values[1]=0;sync();align(0);align(1)
- }
- sync()
- requestAnimationFrame(()=>{align(0);align(1)})
+ return {lang:f.track==='DİL'&&langs.includes(+f.lang)?+f.lang:null,track:f.track||'',program,university:f.university?.trim()||'',rank,...('goal' in f?{goal:goal||null}:{})}
 }
 function openDailyGoal(){
- const {h,m}=goalClock(db.goal)
- modal('Günlük hedef',`<div class="goal-editor" id="goalEditor">
-  <div class="rollers">
-   <div><div role="spinbutton" aria-label="Saat" tabindex="0" aria-valuemin="0" aria-valuemax="24"></div><b>saat</b></div>
-   <div><div role="spinbutton" aria-label="Dakika" tabindex="0" aria-valuemin="0" aria-valuemax="59"></div><b>dk</b></div>
-  </div>
-  <button type="button" class="text" id="goalClear">Hedefi kaldır</button>
-  <input type="hidden" name="h" value="${h}">
-  <input type="hidden" name="m" value="${m}">
- </div>`,f=>{
-  const hours=Number(f.h||0),mins=Number(f.m||0),goal=hours*60+mins
-  if(!Number.isInteger(hours)||!Number.isInteger(mins)||mins<0||mins>59||hours<0||hours>24||goal>1440)return error('Günlük hedefin en fazla 24 saat olabilir.')
-  const prior=db.goal
+ modal('Günlük hedef',`<div class="goal-editor">${wheels}<button type="button" class="text" id="goalClear">Hedefi kaldır</button><input type="hidden" name="goal" value="${db.goal||0}"></div>`,f=>{
+  const goal=Number(f.goal),prior=db.goal
+  if(!Number.isInteger(goal)||goal<0||goal>1440)return error('Günlük hedefin en fazla 24 saat olabilir.')
   db.goal=goal||null
   rememberGoal(prior)
   return goal?'Günlük hedef kaydedildi':'Günlük hedef kaldırıldı'
  })
- bindDailyGoal(dlg.querySelector('form'))
+ const form=dlg.querySelector('form'),input=form.elements.goal,roll=bindWheels(form,minutes=>{input.value=minutes})
+ $('#goalClear').onclick=()=>{input.value=0;roll.set(0)}
+ roll.set(+input.value)
 }
 function openGoals(settings=false){
  const personal=settings?`<label>Adın veya takma adın<input name="name" value="${esc(db.name)}" required maxlength="24"></label>${themePicker()}`:''
@@ -166,10 +98,9 @@ function openGoals(settings=false){
   goalFields(db,true)+settingsExtras,f=>{
    let goals
    try{goals=readGoals(f)}catch(e){return error(e.message)}
-   const previous=db.track,priorGoal=db.goal
+   const previous=db.track
    if(settings)Object.assign(db,{name:f.name,theme:f.theme})
    Object.assign(db,goals)
-   rememberGoal(priorGoal)
    if(previous!==db.track)kind=suggestedExam(db)
    return settings?'Ayarlar kaydedildi':'Hedeflerin kaydedildi'
   })

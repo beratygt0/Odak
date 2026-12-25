@@ -39,7 +39,7 @@ function skyFor(theme,h){
  const moons=[[70,-20,5],[-62,33,4],[96,9,3.5],[-92,-18,5.5]].slice(0,Math.floor(h/2)).map(([x,y,r],i)=>`<circle cx="${x+(i%2?-h:h)}" cy="${y-h}" r="${r}" fill="url(#world)"/>`).join('')
  const trail=[[749,75],[772,44],[798,58],[820,29],[871,12],[919,24],[953,14],[982,44]].slice(0,h)
  const stars=trail.map(([x,y],i)=>spark(x,y,i===h-1?7:4)).join('')
- const skyGlow=h>=3?`<g opacity="${.22+(h-3)*.09}"><path d="M440,100 C645,160 678,${80-8*h} 826,65 S977,32 1130,58 L1150,0H440Z" fill="url(#aurora)"/><path d="M555,119 C705,112 751,8 879,46 S1050,44 1190,27 V0H555Z" fill="url(#aurora)" opacity=".55"/></g>`:''
+ const skyGlow=h>=3?`<g mask="url(#glowFade)" opacity="${.22+(h-3)*.09}"><path d="M440,100 C645,160 678,${80-8*h} 826,65 S977,32 1130,58 L1150,0H440Z" fill="url(#aurora)"/><path d="M555,119 C705,112 751,8 879,46 S1050,44 1190,27 V0H555Z" fill="url(#aurora)" opacity=".55"/></g>`:''
  const comet=h>=4?`<path d="M728 16l-87 49 3 1z M1114 12l-84 54 5 -1z" fill="${ice}" opacity=".68"/>${spark(642,65,5)}${spark(1030,65,5)}`:''
  const corona=h===8?`<g fill="none" stroke="${ice}" stroke-width="1"><circle r="63" stroke-dasharray="1 5" opacity=".74"/><circle r="70" opacity=".28"/><circle r="76" stroke-dasharray="1 13" stroke-width="4" opacity=".5"/></g>`:''
  const terrain=mars?`<path d="M-50 -9Q-15 5 1 -6T46 -8L50 16 Q17 3 0 18T-50 8" fill="#ad3140" opacity=".36"/><path d="M-38 -33Q-2 -20 19 -36L12 -43H-27Z" fill="#fff6e3" opacity=".76"/><g fill="#802539" opacity=".4"><ellipse cx="-18" cy="-11" rx="7" ry="5"/><circle cx="20" cy="6" r="9"/><circle cx="3" cy="23" r="4"/></g>`:
@@ -48,6 +48,7 @@ function skyFor(theme,h){
  <radialGradient id="world" cx=".29" cy=".21" r=".82"><stop stop-color="${ice}"/><stop offset=".41" stop-color="${light}"/><stop offset=".77" stop-color="${mid}"/><stop offset="1" stop-color="${dark}"/></radialGradient>
  <radialGradient id="shine"><stop stop-color="${light}" stop-opacity=".74"/><stop offset="1" stop-color="${mid}" stop-opacity="0"/></radialGradient>
  <linearGradient id="aurora" x1=".2" x2=".38" y1=".1" y2="1"><stop stop-color="${aura}" stop-opacity="0"/><stop offset=".52" stop-color="${aura}" stop-opacity=".42"/><stop offset=".82" stop-color="${ice}" stop-opacity=".8"/><stop offset="1" stop-color="${mid}" stop-opacity=".12"/></linearGradient>
+ <linearGradient id="glowEdge"><stop offset=".16" stop-color="#000"/><stop offset=".42" stop-color="#fff"/><stop offset=".68" stop-color="#fff"/><stop offset=".93" stop-color="#000"/></linearGradient><mask id="glowFade" maskUnits="userSpaceOnUse" x="440" y="0" width="750" height="180"><rect x="440" width="750" height="180" fill="url(#glowEdge)"/></mask>
  <clipPath id="globe"><circle r="37"/></clipPath></defs>
  ${skyGlow}${starfield}${comet}<g transform="translate(882 ${86+h*.95})"><circle r="${size*1.98}" fill="url(#shine)"/>${corona}
  <g transform="rotate(${angle})">${orbit(false)}<g transform="scale(${size/37})"><circle r="37" fill="url(#world)"/><g clip-path="url(#globe)" opacity="${.5+h*.06}">${terrain}</g><circle r="36.5" stroke="${ice}" stroke-opacity=".48" stroke-width="1" fill="none"/></g>${orbit(true)}</g>${moons}</g>

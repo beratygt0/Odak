@@ -95,9 +95,9 @@ function sourceWire(o={}){
 }
 function manual(){
  modal('Süre ekle',subject(19)+sourcePicker(19)+'<div id="manualTopic" hidden></div>'+
-  '<div class="task-plan">'+when(page==='istatistik'&&selectedDay||now())+field('Başlangıç (isteğe bağlı)','startTime','','time','')+'</div>'+
-  duo(num('Saat','h',0,0,24),num('Dakika','m',30,0,59)),f=>{
-  const ms=(60*f.h+Number(f.m))*60000
+  dateField('Tarih','d',page==='istatistik'&&selectedDay||now(),{max:now(),steps:true})+
+  '<div class="task-plan">'+durationField('Süre','min',30,{clear:''})+durationField('Başlangıç saati','startTime','',{clock:true,clear:'Saati kaldır'})+'</div>',f=>{
+  const ms=f.min*60000
   if(ms<=0||ms>86400000)return error('1 dakika ile 24 saat arasında bir süre gir.')
   const book=oneBook(f.bookId),line=book?.outline?.find(x=>x.id===f.lineId)
   const info={...linkBook(f),lineId:line?.id||'',lineLabel:line?lineName(line):''}
@@ -114,7 +114,8 @@ function manual(){
   return duration(ms)+' eklendi'
  })
  sourceWire()
- const {s,bookId}=dlg.querySelector('form').elements
+ const form=dlg.querySelector('form'),{s,bookId}=form.elements
+ bindDate(form,'d');bindDuration(form,'min');bindDuration(form,'startTime')
  const update=()=>{const holder=$('#manualTopic');holder.innerHTML=topicSelect(oneBook(bookId.value));holder.hidden=!holder.innerHTML}
  s.addEventListener('change',update);bookId.addEventListener('change',update)
 }

@@ -72,7 +72,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.0.1), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.1.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Özel canlı bağlantı Workerı
 
@@ -106,6 +106,10 @@ Bunların değerleri hiçbir belgeye veya günlük kaydına konmaz. Yeni proje/k
 20 Aralık 2026 kararına göre ayrı test sitesi günlük geliştirmede beklemede. Daha önce kurulan test dalı, https://test.odak-yks.pages.dev ve odak-yks-preview-db korunur. Kaydedilmiş önceki doğrulamaya göre üretim ve önizleme D1 ayrıdır, **Firebase Authentication ortaktır**; bir Firebase hesabının silinmesi iki ortamı da etkileyebilir. Yeni preview push'ları otomatik yayın tetikleyebildiğinden rutin belge/işler için gereksiz dal yüklemesi yapma.
 
 Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmaktadır. Test hesabı kullan; mevcut öğrenci verilerine dokunma. Erken erişim duyurusu ve eski hesapların kontrollü temizliği ayrı ürün kararlarıdır. 8.3 sürümünde sahibinin onayladığı tek seferlik D1 TEXT kayıt temizliği sağlık kontrolünde gerçekleşir; Firebase kimlik silme işlemi CI içine eklenmez.
+
+## Sıkıştırma ve başlıklar
+
+`_headers` içindeki `no-transform` yalnız `/` ve `/odak-shell.bin` için geçerlidir: Pages HTML’e analiz betiği eklerse service worker’ın bütünlük denetimi bozulur. Betik, stil ve SVG dosyalarında bu başlık bulunmaz, çünkü Cloudflare onları ancak o zaman sıkıştırır. Bütün dosyalara yeniden eklenirse ilk açılış yaklaşık 150 KB yerine 490 KB indirir.
 
 ## Yayın kanıtı ve sorun çözme
 

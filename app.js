@@ -18,7 +18,7 @@ math:'M4 7h6M7 4v6m7-3h6M5 14l5 5m0-5l-5 5m9-4h6m-6 4h6',
 book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
 triangle:'M3 20L12 3l9 17zM7 13h10M10 20V13',science:'M8 3h8M10 3v7l-7 10h18l-7-10V3M7 15h10',
 clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',goal:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',more:'M4 12h.3m7.5 0h.3m7.5 0h.3',
-trash:'M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13'}
+trash:'M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13',down:'M6 9l6 6 6-6'}
 const ic=k=>`<svg aria-hidden="true" class="ic" viewBox="0 0 24 24" fill="${['play','pause','stop'].includes(k)?'currentColor':'none'}" stroke="currentColor" stroke-width="${k=='more'?3.5:1.8}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const btn=(a,v,c='soft',label='')=>`<button type="button" data-act="${esc(a)}" class="${c}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${v}</button>`,icon=(a,k,l)=>btn(a,ic(k),'icon',l),plus=(a,l,c='primary')=>btn(a,ic('plus')+l,c)
@@ -32,7 +32,7 @@ function routePage(hash){
  const path=hash.replace(/^#/,'')
  if(path.startsWith('gruplar/'))return 'gruplar'
  if(path==='tekrarlar'||path==='calisma/tekrarlar')return 'planlayici'
- if(path==='calisma')return 'kaynaklar'
+ if(path==='calisma')return studySection
  if(path.startsWith('calisma/')){
   const section=path.slice('calisma/'.length)
   return Object.hasOwn(studySections,section)?section:'kaynaklar'
@@ -40,6 +40,11 @@ function routePage(hash){
  return Object.hasOwn(studySections,path)||Object.hasOwn(nav,path)?path:'bugun'
 }
 const activeNav=p=>Object.hasOwn(studySections,p)?'calisma':p
+// Small habits of this device, such as the study tab that was open last.
+function habit(key,value){
+ try{if(value===undefined)return localStorage.getItem('odak.'+key);localStorage.setItem('odak.'+key,value)}catch{}
+}
+let studySection=Object.hasOwn(studySections,habit('study')||'')?habit('study'):'kaynaklar'
 // The code in an invite link, which also has to survive signing up.
 const groupInvite=()=>/^#gruplar\/(.+)/.exec(location.hash)?.[1]
 function studyTabs(p){
@@ -51,29 +56,33 @@ function tasksBySubject(items){
  const rank=s=>{const i=order.indexOf(s);return i<0?order.length+Number(s):i}
  return [...items].sort((a,b)=>rank(a.s)-rank(b.s))
 }
-let planDate=''
+let planDate='',planMonth=false
+// A phone shows the week of the chosen day until the month is opened. Wider screens always show the month.
+const planWeek=()=>!planMonth&&matchMedia('(max-width:800px)').matches
 function planner(){
- const focus=planDate||now(),month=calendar(1,focus),plan=db.tasks.filter(t=>regularTask(t)&&relevant(t.s)),other=db.tasks.filter(t=>regularTask(t)&&!relevant(t.s))
+ const focus=planDate||now(),month=calendar(1,focus),week=monday(focus),plan=db.tasks.filter(t=>regularTask(t)&&relevant(t.s)),other=db.tasks.filter(t=>regularTask(t)&&!relevant(t.s))
  const byDay=new Map()
  for(const t of plan){if(!byDay.has(t.d))byDay.set(t.d,[]);byDay.get(t.d).push(t)}
  const current=tasksBySubject(byDay.get(focus)||[]),overdue=tasksBySubject(plan.filter(t=>!t.done&&t.d<now()&&t.d!==focus).sort((a,b)=>a.d.localeCompare(b.d)))
  const daysHead=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(d=>'<span class="planner-weekday">'+d+'</span>').join('')
- const blanks='<span aria-hidden="true"></span>'.repeat((date(month.from).getDay()+6)%7)
- const cells=month.dates.map(d=>{
+ const first=monday(month.from),last=add(monday(month.end),6),days=[]
+ for(let d=first;d<=last;d=add(d,1))days.push(d)
+ const cells=days.map(d=>{
   const items=byDay.get(d)||[],pending=items.filter(t=>!t.done).length
-  return `<button type="button" class="planner-day ${d===now()?'today':''} ${d===focus?'selected':''}" data-act="plan-day:${d}" aria-pressed="${d===focus}" aria-label="${esc(fmt(d,{day:'numeric',month:'long',year:'numeric'})+' · '+items.length+' görev, '+pending+' bekleyen')}"><span>${date(d).getDate()}</span>${items.length?'<span class="planner-count '+(pending?'':'complete')+'">'+items.length+'</span>':''}</button>`
+  return `<button type="button" class="planner-day ${d===now()?'today':''} ${d===focus?'selected':''} ${monday(d)===week?'in-week':''} ${d<month.from||d>month.end?'outside':''}" data-act="plan-day:${d}" aria-pressed="${d===focus}" aria-label="${esc(fmt(d,{day:'numeric',month:'long',year:'numeric'})+' · '+items.length+' görev, '+pending+' bekleyen')}"><span>${date(d).getDate()}</span>${items.length?'<span class="planner-count '+(pending?'':'complete')+'">'+items.length+'</span>':''}</button>`
  }).join('')
  const routines=tasksBySubject(routineDays(focus))
  const dayReviews=tasksBySubject(reviews().filter(t=>t.d===focus||focus===now()&&!t.done&&t.d<focus))
- return heading('Planlayıcı','Görevlerini ve tekrarlarını güne göre planla.','<div class="planner-add">'+plus('plan-routine','Rutin ekle','soft')+plus('plan-review','Tekrar ekle','soft')+plus('plan-task','Görev ekle')+'</div>')+
+ const movable=current.some(t=>!t.done)&&!habit('drag')
+ return heading('Planlayıcı','','<div class="planner-add">'+plus('plan-routine','Rutin ekle','soft')+plus('plan-review','Tekrar ekle','soft')+plus('plan-task','Görev ekle')+'</div>')+
   '<div class="grid planner-grid"><section class="card planner-calendar">'+
-  '<div class="calendar-nav"><button type="button" class="soft" data-act="plan-shift:-1" aria-label="Önceki ay">‹</button><b>'+esc(month.label)+'</b><button type="button" class="soft" data-act="plan-shift:1" aria-label="Sonraki ay">›</button></div>'+
-  '<div class="planner-days">'+daysHead+blanks+cells+'</div>'+
-  '<div class="row"><small>Taşımak için görevi bir güne sürükle. Silmek için alttaki çöpe bırak.</small>'+btn('plan-day:'+now(),'Bugün','text')+'</div></section>'+
-  '<div class="stack"><section class="card routine-card">'+title('Rutinler',db.tasks.some(t=>t.routine)?btn('manage-routines','Düzenle','text'):'')+
-  (routines.map(task).join('')||empty('Bu gün için rutin yok.'))+'</section><section class="card">'+title(fmt(focus,{weekday:'long',day:'numeric',month:'long'}),plus('plan-task','Ekle','text'),current.length?current.filter(t=>t.done).length+' / '+current.length:'')+
-  (current.map(task).join('')||empty('Bu gün için görev yok.'))+'</section><section class="card">'+title('Tekrarlar',plus('plan-review','Ekle','text'),dayReviews.length?dayReviews.filter(t=>t.done).length+' / '+dayReviews.length:'')+
-  (dayReviews.map(review).join('')||empty('Bu gün için tekrar yok.'))+'</section>'+
+  '<div class="calendar-nav"><button type="button" class="soft" data-act="plan-shift:-1" aria-label="Önceki '+(planWeek()?'hafta':'ay')+'">‹</button><b>'+esc(month.label)+'</b><button type="button" class="plan-title" data-act="plan-month" aria-expanded="'+planMonth+'">'+esc(month.label)+ic('down')+'</button><button type="button" class="soft" data-act="plan-shift:1" aria-label="Sonraki '+(planWeek()?'hafta':'ay')+'">›</button></div>'+
+  '<div class="planner-days '+(planMonth?'':'one-week')+'">'+daysHead+cells+'</div>'+
+  (movable||focus!==now()?'<div class="row planner-foot"><small>'+(movable?'Görevi basılı tutup başka bir güne sürükleyebilirsin.':'')+'</small>'+(focus===now()?'':btn('plan-day:'+now(),'Bugüne dön','text'))+'</div>':'')+'</section>'+
+  '<div class="stack">'+(routines.length||db.tasks.some(t=>t.routine)?'<section class="card routine-card">'+title('Rutinler',btn('manage-routines','Düzenle','text'))+
+  (routines.map(task).join('')||empty('Bu gün için rutin yok.'))+'</section>':'')+'<section class="card">'+title(fmt(focus,{weekday:'long',day:'numeric',month:'long'}),plus('plan-task','Ekle','text'),current.length?current.filter(t=>t.done).length+' / '+current.length:'')+
+  (current.map(task).join('')||empty('Bu gün için görev yok.'))+'</section>'+
+  (dayReviews.length?'<section class="card">'+title('Tekrarlar',plus('plan-review','Ekle','text'),dayReviews.filter(t=>t.done).length+' / '+dayReviews.length)+dayReviews.map(review).join('')+'</section>':'')+
   (overdue.length?'<section class="card">'+title('Geciken görevler','',overdue.length)+overdue.map(task).join('')+'</section>':'')+
   otherWork('görevler',tasksBySubject(other),task)+otherWork('tekrarlar',reviews(false),review)+'</div></div>'+
   '<div class="planner-trash" hidden aria-label="Görevi sil">'+ic('trash')+'<span>Sil</span></div>'
@@ -115,9 +124,9 @@ function reviewRecord(values){
  return {reviewDates:dates,checks:dates.map(d=>!!values.get(d))}
 }
 function reviews(visible=true){return db.topics.filter(t=>relevant(t.s)===visible).flatMap(t=>reviewDates(t).map((d,i)=>({...t,d,i,done:!!t.checks[i]}))).sort((a,b)=>a.d.localeCompare(b.d))}
-function heading(h,sub,actions=''){return `<div class="row heading"><div><h1>${esc(h)}</h1><div class="sub">${esc(sub)}</div></div>${actions}</div>`}
+function heading(h,sub,actions=''){return `<div class="row heading"><div><h1>${esc(h)}</h1>${sub?'<div class="sub">'+esc(sub)+'</div>':''}</div>${actions}</div>`}
 const title=(h,r='',count='')=>`<div class="row title"><div class="left"><h2>${h}</h2>${count!==''?'<span class="pill">'+count+'</span>':''}</div>${r}</div>`
-const empty=t=>'<div class="empty">'+esc(t)+'</div>',check=(a,t)=>btn(a,t.done?ic('check'):'','check'+(t.done?' on':''),(t.done?'Geri al · ':'Tamamla · ')+taskTitle(t))
+const empty=t=>'<div class="empty">'+esc(t)+'</div>'
 function taskTitle(t){return subjects[t.s]}
 function taskDescription(t){
  if(typeof t.description==='string')return t.description
@@ -150,32 +159,33 @@ function taskPill(t,fields,open,toggle,movable=false){
  return `<div class="item row task task-pill ${t.done?'done':''}" data-task="${esc(t.id)}" ${movable?'draggable="true"':''}>
   ${taskCircle(toggle,t,heading)}
   <button type="button" class="task-open" data-act="${esc(open)}">
-   <span class="grow"><b class="task-subject">${esc(heading)}</b>${fields.filter(Boolean).map((field,i)=>'<span class="task-part">'+esc(' · '+field)+'</span>').join('')}</span>
+   <span class="grow"><b class="task-subject">${esc(heading)}</b>${fields.filter(Boolean).map(field=>'<span class="task-part"><i> · </i>'+esc(field)+'</span>').join('')}</span>
   </button>
   ${movable?btn('open-task:'+t.id,ic('edit'),'icon task-edit','Görev içeriği · '+heading):''}
  </div>`
 }
+// The date shows only on a row that belongs to another day than the screen.
+const otherDay=d=>d===(page==='planlayici'?planDate||now():now())?'':fmt(d)
 function task(t){
  const detail=taskDetail(t,false),desc=taskDescription(t)
  const {count,total}=taskProgress(t)
  const routine=routineTemplate(t)
  const fields=[detail,desc!==detail?desc:'',taskTime(t.min),total&&count&&!t.done?taskRemaining(t,oneBook(t.bookId),count,total):'',repeatLabel(routine?.repeat||t.repeat),
-  !t.routineId&&t.d!==(page==='planlayici'?planDate||now():now())?fmt(t.d):'']
+  t.routineId?'':otherDay(t.d)]
  return taskPill(t,fields,'open-task:'+t.id,'task-toggle:'+t.id,page==='planlayici'&&!t.done&&regularTask(t))
 }
-function review(t){return `<div class="item row ${t.done?'done':''}">${check('mark:'+t.id+':'+t.d,t)}<div class="grow"><b>${esc(t.name)}</b><small>${dot(t.s)}${subjects[t.s]}</small>${sourceLabel(t)?'<small class="review-source">'+ic('book')+esc(sourceLabel(t))+'</small>':''}</div><span class="time ${t.d<now()&&!t.done?'red':''}">${t.d===now()?'Bugün':fmt(t.d)}</span>${icon('topic:'+t.id,'more','Konuyu düzenle')}</div>`}
 function otherWork(label,items,draw){
  if(!items.length)return ''
  return `<details class="card outside"><summary>Diğer derslerdeki ${label} (${items.length})</summary><small>Dersini düzenleyerek bu kayıtları planına taşıyabilirsin.</small>${items.map(draw).join('')}</details>`
 }
-function todayReview(r){
- return taskPill(r,['Tekrar',r.name,sourceLabel(r)],'topic:'+r.id,'mark:'+r.id+':'+r.d)
+function review(r){
+ return taskPill(r,['Tekrar',r.name,sourceLabel(r),otherDay(r.d)],'topic:'+r.id,'mark:'+r.id+':'+r.d)
 }
 function home(){
  const d=now(),t=db.timer,plan=db.tasks.filter(t=>regularTask(t)&&relevant(t.s)),other=db.tasks.filter(t=>regularTask(t)&&!relevant(t.s)&&(!t.done||t.d>=d)),ts=[...routineDays(d),...plan.filter(t=>t.d===d)],due=reviews().filter(t=>t.d===d),items=tasksBySubject([...ts,...due]),left=Math.round((date(examDate)-date(d))/86400000)
  return heading('Merhaba, '+db.name,fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),`<div class="left"><button class="tag fire streak-info" type="button" data-act="streak" aria-describedby="streakHelp" title="Seri nasıl işler?">${ic('fire')}<span id="streak">0 gün seri</span>${ic('info')}<span id="streakHelp" hidden>Seri nasıl işler?</span></button><div class="divider"></div><span class="tag" title="TYT · 19 Haziran 2027 | AYT ve YDT · 20 Haziran 2027">${ic('calendar')}${left>0?'YKS’ye '+left+' gün':left===0?'YKS bugün':'YKS · '+fmt(examDate)}</span></div>`)+
  `<section class="hero"><div id="skyArt" aria-hidden="true"></div><div class="watch-label">${ic('clock')}${t.start?'Çalışma sürüyor':active()?'Duraklatıldı':'Kronometre'}</div><div class="digits" id="timer">00:00:00</div><div class="pair">${btn('start',t.start?ic('pause')+'Duraklat':ic('play')+(active()?'Devam et':'Başlat'),'primary')}${active()?btn('finish',ic('stop')+'Bitir','soft'):plus('manual','Süre ekle','soft')}</div></section>
- <div class="grid home-grid"><div class="stack"><section class="card daily-plan">${title('Bugünün planı',plus('task','Görev ekle','text'),items.length?items.filter(t=>t.done).length+' / '+items.length:'')}${items.map(t=>due.includes(t)?todayReview(t):task(t)).join('')||empty('Bugün için planın yok.')}</section>
+ <div class="grid home-grid"><div class="stack"><section class="card daily-plan">${title('Bugünün planı',plus('task','Görev ekle','text'),items.length?items.filter(t=>t.done).length+' / '+items.length:'')}${items.map(t=>due.includes(t)?review(t):task(t)).join('')||empty('Bugün için planın yok.')}</section>
  ${otherWork('görevler',tasksBySubject(other.filter(t=>t.d===d)),task)}</div>
  <div class="stack"><section class="card">${title(db.goal?'Günlük hedef':'Bugünkü çalışman',db.goal?icon('goals','edit','Günlük hedefi düzenle'):'')}
  ${db.goal?`<div class="target"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="#323140" stroke-width="10" fill="none"/><g id="arcs"></g></svg><b id="pct"></b></div><div><div class="sub">Çalışılan süre</div><div id="studied" class="amount"></div><div class="sub" style="margin-top:12px">Hedef</div><div class="amount">${duration(db.goal*60000)}</div></div></div>
@@ -184,20 +194,22 @@ function home(){
 const net=([a,b])=>a-b/4,score=t=>sum((t.own?.rows||t.rows).map(net)),tr=n=>n.toLocaleString('tr-TR'),tabs=(a,list,v)=>'<div class="left tabs">'+list.map((name,i)=>btn(a+':'+i,name,i===v?'chosen':'')).join('')+'</div>'
 function render(){if(!db)return
  const previous=page;page=routePage(location.hash)
+ if(Object.hasOwn(studySections,page)&&page!==studySection)habit('study',studySection=page)
  document.body.dataset.page=page
  applyTheme(db.theme)
  const top=activeNav(page)
- $('#primary-nav').innerHTML=Object.entries(nav).map(([k,l])=>`<a href="#${k}" ${k===top?'class="active" aria-current="page"':''}>${ic(k)}<span>${l}</span></a>`).join('')
+ $('#primary-nav').innerHTML=Object.entries(nav).map(([k,l])=>`<a href="#${k==='calisma'?k+'/'+studySection:k}" ${k===top?'class="active" aria-current="page"':''}>${ic(k)}<span>${l}</span></a>`).join('')
  $('#prefs').innerHTML='<button id="cloud" data-act="cloud">'+syncStatus()+'</button>'+icon('settings','settings','Ayarlar')+btn('account',esc(db.name[0].toLocaleUpperCase('tr')),'avatar','Hesabım')
- const opened=page==='kaynaklar'&&previous===page?openParts():new Map()
+ const opened=openedParts=page==='kaynaklar'&&previous===page?openParts():new Map(),logOpen=previous===page&&main.querySelector('.more-sessions')?.open
  main.innerHTML=(top==='calisma'?studyTabs(page):'')+({bugun:home,kaynaklar:resources,denemeler:tests,istatistik:stats,planlayici:planner,gruplar:groupsPage})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null; state(syncStatus());tick()
+ if(logOpen){const log=main.querySelector('.more-sessions');if(log)log.open=true}
  if(page==='denemeler')bindExams()
  if(page==='planlayici')bindPlannerDrag()
  if(page==='gruplar'&&typeof bindGroupForms==='function')bindGroupForms()
  if(page==='gruplar'&&previous!==page&&typeof enterGroups==='function')enterGroups()
  if(typeof syncGroupRoom==='function')syncGroupRoom()
 }
-const field=(l,k,v='',t='text',extra='required')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" maxlength="100" ${extra}></label>`,num=(l,k,v,min,max)=>field(l,k,v,'number',`required min="${min}" max="${max}" step="1" inputmode="numeric"`),when=(v,max=true)=>field('Tarih','d',v||now(),'date','required min="2020-01-01" max="'+(max?now():'2099-12-31')+'"'),subject=(v=db.timer.s)=>`<label>Ders<select name="s">${courseOptions(v)}</select></label>`,duo=(a,b)=>'<div class="two">'+a+b+'</div>'
+const field=(l,k,v='',t='text',extra='required')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(v)}" maxlength="100" ${extra}></label>`,subject=(v=db.timer.s)=>`<label>Ders<select name="s">${courseOptions(v)}</select></label>`
 function modal(h,html,submit,remove='',label='Kaydet'){
  dlg.innerHTML=title(h,icon('close','close','Kapat'))+`<form>${html}<p id="error" class="red" role="alert" hidden></p><div class="row">${remove?btn('del:'+remove,'Sil','red'):''}<button class="primary">${label}</button></div></form>`
  if(!dlg.open)dlg.showModal();dlg.scrollTop=0
@@ -317,6 +329,7 @@ function bindPlannerDrag(){
   clearTimeout(holdTimer)
   holdTimer=null
   if(!commit||!row)return
+  if(remove||d)habit('drag','1')
   if(remove)return removePlannerTask(row.dataset.task)
   if(d&&moveTaskTo(row.dataset.task,d))toast('Görev taşındı')
  }
@@ -391,7 +404,8 @@ function act(a,k,j,index){
  if(a==='cloud')return cloud();if(a==='account')return account();if(a==='close')return dlg.close()
  if(a==='pwa-guide')return openInstallGuide()
  if(a==='plan-day'){planDate=k;render();return}
- if(a==='plan-shift'){planDate=periodStart(1,planDate||now(),+k);render();return}
+ if(a==='plan-shift'){planDate=planWeek()?add(planDate||now(),7*k):periodStart(1,planDate||now(),+k);render();return}
+ if(a==='plan-month'){planMonth=!planMonth;render();return}
  if(a==='plan-task')return edit('task',null,{d:planDate||now()})
  if(a==='plan-routine')return edit('task',null,{d:planDate||now(),routine:true,repeat:'day'})
  if(a==='plan-review')return edit('topic',null,{d:planDate||now()})

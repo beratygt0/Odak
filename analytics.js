@@ -112,8 +112,24 @@ function timeline(rows,{chosen=false,own=true,none='Çalışma kaydı yok.'}={})
  }).join('')||empty(none)
 }
 function stats(){
- return heading('İstatistikler','Çalışma süren ve oturumların',plus('manual','Süre ekle'))+
+ return heading('İstatistikler','',plus('manual','Süre ekle'))+
   studyStats({data:dailyData(),sessions:[...db.sessions,...capture().map(r=>({...r,s:db.timer.s,live:true}))],period,anchor,selected:selectedDay})
+}
+// The own week or month beside the one before it. An unfinished period is held against as many days.
+function comparison(data,{from,dates},period,total){
+ const days=dates.filter(d=>d<=now()).length,start=periodStart(period,from,-1),whole=days===dates.length
+ const before=sum(calendar(period,start).dates.slice(0,whole?undefined:days).map(d=>data.get(d)?.total||0))
+ const diff=Math.round((total-before)/60000)*60000
+ if(!days||!before||!diff)return ''
+ return `<small><b class="${diff>0?'up':''}">${diff>0?'+':'−'}${duration(Math.abs(diff))}</b> ${whole?'önceki '+(period?'aya':'haftaya')+' göre':'geçen '+(period?'ayın':'haftanın')+' aynı günlerine göre'}</small>`
+}
+// How the time splits between the exams.
+function examShares(parts){
+ const left=new Map(parts),take=ids=>sum(ids.map(id=>{const ms=left.get(id)||0;left.delete(id);return ms}))
+ const shares=groups().map(([name,ids])=>[name==='TYT/AYT'?'Geometri':name,take(ids)])
+ shares.push(['Diğer',take([...left.keys()])])
+ const shown=shares.filter(([,ms])=>ms)
+ return shown.length>1?'<p class="exam-shares">'+shown.map(([name,ms])=>'<span>'+name+' <b>'+duration(ms)+'</b></span>').join('')+'</p>':''
 }
 // The same screen shows the own records and those of a group member; `act` leads the buttons to their page.
 function studyStats({data,sessions,period,anchor,selected,act='',own=true,none}){
@@ -133,14 +149,18 @@ function studyStats({data,sessions,period,anchor,selected,act='',own=true,none})
   const short=!period?fmt(d,{weekday:'short'})+'<small>'+date(d).getDate()+'</small>':i===0||i===count-1||((i+1)%5===0&&i<count-3)?i+1:''
   const label=fmt(d)+' · '+duration(n)+parts.map(([s,t])=>' · '+subjects[s]+' '+duration(t)).join('')
   return `<button ${d>now()?'disabled':''} class="bar-day ${d===now()?'current':''} ${chosen?.d===d?'selected':''}" data-act="${act}day:${d}" aria-pressed="${chosen?.d===d}" aria-label="${esc(label)}" title="${esc(label)}">
-   <div class="bar-space"><span class="bar-total">${!period&&n?duration(n):''}</span>
+   <div class="bar-space"><span class="bar-total">${!period&&n?duration(n).replace(/ (?=\d)/,'<i></i>'):''}</span>
    <div class="segments" style="height:${100*n/high}%">${parts.map(([s,t])=>`<i style="background:${colors[s]};flex:${t/n} 1 0"></i>`).join('')}</div></div>
    <span class="day-label">${short}</span></button>`
  }).join('')
  const named=chosen?.parts||by,denom=chosen?.n??n,daysPassed=Math.max(1,dates.filter(d=>d<=now()).length)
- const log=`<section class="card">${title(chosen?'Çalışma saatleri':'Oturumlar')}${timeline(rows,{chosen:!!chosen,own,none:(chosen?chosen.n:n)?none:undefined})}</section>`
- const distribution=`<section class="card">${title(chosen?'Günün ders dağılımı':'Ders dağılımı')}${named.map(([s,x])=>`<div class="mt"><div class="row"><span>${dot(s)}${subjects[s]}</span><b>${duration(x)}</b></div><div class="bar"><div style="--c:${colors[s]};width:${x/denom*100}%"></div></div></div>`).join('')||empty('Çalışma kaydı yok.')}</section>`
- return `<section class="card"><div class="row auto">${tabs(act+'period',['Haftalık','Aylık'],period)}<b>Toplam · ${duration(n)}</b></div>
+ // The latest days stand open, the rest waits behind one line.
+ let cut=chosen?-1:rows.findIndex((r,i)=>i>5&&r.d!==rows[i-1].d)
+ if(cut<0)cut=rows.length
+ const view={chosen:!!chosen,own,none:(chosen?chosen.n:n)?none:undefined},rest=rows.slice(cut)
+ const log=`<section class="card">${title(chosen?'Çalışma saatleri':'Oturumlar')}${timeline(rows.slice(0,cut),view)}${rest.length?`<details class="more-sessions"><summary>Önceki oturumlar (${rest.length})</summary>${timeline(rest,view)}</details>`:''}</section>`
+ const distribution=`<section class="card">${title(chosen?'Günün ders dağılımı':'Ders dağılımı')}${own?examShares(named):''}${named.map(([s,x])=>`<div class="mt"><div class="row"><span>${dot(s)}${subjects[s]}</span><b>${duration(x)}</b></div><div class="bar"><div style="--c:${colors[s]};width:${x/denom*100}%"></div></div></div>`).join('')||empty('Çalışma kaydı yok.')}</section>`
+ return `<section class="card"><div class="row auto study-head">${tabs(act+'period',['Haftalık','Aylık'],period)}<div class="study-sum"><strong>${duration(n)}</strong>${own?comparison(data,{from,dates},period,n):''}</div></div>
  <div class="calendar-nav"><button data-act="${act}shift:-1" class="soft" aria-label="Önceki ${period?'ay':'hafta'}">‹</button>
  <b>${label}</b><button data-act="${act}shift:1" class="soft" aria-label="Sonraki ${period?'ay':'hafta'}" ${next>now()?'disabled':''}>›</button></div>
  <div class="study-plot ${period?'month':'workweek'}">${bars}</div>

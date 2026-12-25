@@ -87,7 +87,7 @@ function migrateTaskRoutines(data){
 }
 function manageRoutines(){
  const rows=tasksBySubject(db.tasks.filter(t=>t.routine))
- dlg.innerHTML=title('Rutinler',btn('close','Tamam','soft task-close'))+
+ dlg.innerHTML=title('Rutinler',icon('close','close','Kapat'))+
  '<div class="routine-list">'+rows.map(r=>btn('task:'+r.id,
   '<span class="grow"><b>'+esc(taskTitle(r))+'</b><small>'+esc([taskDetail(r),repeatLabel(r.repeat)].filter(Boolean).join(' · '))+'</small></span>'+ic('edit'),'soft routine-edit')).join('')+'</div>'
  if(!dlg.open)dlg.showModal()
@@ -134,64 +134,101 @@ function taskSelection(book,chosen,old){
   return pick
  })
 }
-function bindTaskDuration(form){
- const button=form.querySelector('#durationToggle'),input=form.elements.min,panel=form.querySelector('#durationPanel')
- const wheels=[...panel.querySelectorAll('[role=spinbutton]')]
- const values=[Math.floor(+input.value/60),+input.value%60]
- function sync(){
-  const min=values[0]*60+values[1]
-  input.value=min||''
-  button.querySelector('span').textContent=taskTime(min)||'Seç'
-  for(const [i,wheel] of wheels.entries()){
+/* One day field and one duration field for every form. */
+const weekdayHead=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(name=>'<span class="planner-weekday">'+name+'</span>').join('')
+function dateField(label,name,value,{min='2020-01-01',max='2099-12-31',steps=false,fixed=false}={}){
+ const step=(n,text)=>steps?`<button type="button" data-step="${n}" aria-label="${text}">${n<0?'‹':'›'}</button>`:''
+ return `<div class="date-field" data-min="${min}" data-max="${max}"><span id="${name}Label">${label}</span><input type="hidden" name="${name}" value="${esc(value)}"><div>${step(-1,'Önceki gün')}<button type="button" class="date-open" aria-expanded="false" aria-describedby="${name}Label" ${fixed?'disabled':''}></button>${step(1,'Sonraki gün')}</div></div><div class="date-panel" hidden></div>`
+}
+function bindDate(form,name,change=()=>{}){
+ const input=form.querySelector('[name="'+name+'"]'),field=input.parentElement,panel=field.nextElementSibling,open=field.querySelector('.date-open')
+ const {min,max}=field.dataset
+ let month
+ function show(on){panel.hidden=!on;open.setAttribute('aria-expanded',String(on));month=periodStart(1,input.value);draw()}
+ function pick(d){input.value=d;month=periodStart(1,d);draw();change(d)}
+ function draw(){
+  const d=input.value
+  open.textContent=fmt(d,{day:'numeric',month:'long',weekday:'short',...(d.slice(0,4)===now().slice(0,4)?{}:{year:'numeric'})})
+  for(const b of field.querySelectorAll('[data-step]'))b.disabled=+b.dataset.step<0?d<=min:d>=max
+  if(panel.hidden)return
+  const cal=calendar(1,month)
+  panel.innerHTML=`<div class="calendar-nav"><button type="button" class="soft" data-month="-1" aria-label="Önceki ay" ${cal.from<=min?'disabled':''}>‹</button><b>${esc(cal.label)}</b><button type="button" class="soft" data-month="1" aria-label="Sonraki ay" ${cal.next>max?'disabled':''}>›</button></div><div class="planner-days review-days">${weekdayHead}${'<span aria-hidden="true"></span>'.repeat((date(cal.from).getDay()+6)%7)}${cal.dates.map(x=>`<button type="button" class="review-day planner-day ${x===d?'selected':''} ${x===now()?'today':''}" data-date="${x}" aria-pressed="${x===d}" aria-label="${esc(fmt(x,{day:'numeric',month:'long',year:'numeric'}))}" ${x<min||x>max?'disabled':''}>${date(x).getDate()}</button>`).join('')}</div>`
+  for(const b of panel.querySelectorAll('[data-month]'))b.onclick=()=>{
+   month=periodStart(1,month,+b.dataset.month);draw()
+   panel.querySelector('[data-month="'+b.dataset.month+'"]').focus({preventScroll:true})
+  }
+  for(const b of panel.querySelectorAll('[data-date]'))b.onclick=()=>{pick(b.dataset.date);show(false);open.focus({preventScroll:true})}
+ }
+ for(const b of field.querySelectorAll('[data-step]'))b.onclick=()=>pick(add(input.value,+b.dataset.step))
+ open.onclick=()=>{show(panel.hidden);if(!panel.hidden)panel.scrollIntoView({block:'nearest'})}
+ draw()
+ return show
+}
+const wheels='<div class="rollers">'+[['Saat','saat'],['Dakika','dk']].map(([name,unit])=>'<div><div role="spinbutton" aria-label="'+name+'" tabindex="0" aria-valuemin="0"></div><b>'+unit+'</b></div>').join('')+'</div>'
+// The hour and minute columns behind every duration and clock. `change` hears the minutes, never above `limit`.
+function bindWheels(box,change,limit=1440){
+ const columns=[...box.querySelectorAll('[role=spinbutton]')],values=[0,0]
+ function draw(){
+  for(const [i,wheel] of columns.entries()){
    wheel.setAttribute('aria-valuenow',values[i])
    wheel.setAttribute('aria-valuetext',values[i]+(i?' dakika':' saat'))
    wheel.querySelector('.current')?.classList.remove('current')
    wheel.children[values[i]].classList.add('current')
   }
  }
+ const align=i=>{columns[i].scrollTop=values[i]*columns[i].firstElementChild.offsetHeight}
  function select(i,n){
-  values[i]=Math.max(0,Math.min(n,wheels[i].children.length-1))
-  if(values[0]===24&&values[1]){
-   values[1-i]=i?23:0
-   align(1-i)
+  values[i]=Math.max(0,Math.min(n,columns[i].children.length-1))
+  if(values[0]*60+values[1]>limit){
+   // The other column gives way.
+   if(i&&values[0]){values[0]--;align(0)}else{values[1]=limit%60;align(1)}
   }
-  sync()
- }
- function align(i){
-  const wheel=wheels[i]
-  wheel.scrollTop=values[i]*wheel.firstElementChild.offsetHeight
+  draw();change(values[0]*60+values[1])
  }
  function read(i){
-  const w=wheels[i]
-  if(!w.offsetHeight)return
-  const n=Math.round(w.scrollTop/w.firstElementChild.offsetHeight)
+  const wheel=columns[i]
+  if(!wheel.offsetHeight)return
+  const n=Math.round(wheel.scrollTop/wheel.firstElementChild.offsetHeight)
   if(values[i]!==n)select(i,n)
  }
- wheels.forEach((wheel,i)=>{
-  const max=i?59:24
+ columns.forEach((wheel,i)=>{
+  const max=i?59:Math.floor(limit/60)
+  wheel.setAttribute('aria-valuemax',max)
   wheel.innerHTML=Array.from({length:max+1},(_,n)=>'<span aria-hidden="true">'+pad(n)+'</span>').join('')
   wheel.onscroll=()=>read(i)
-  wheel.onclick=e=>{
-   if(e.target===wheel)return
-   select(i,Number(e.target.textContent));align(i)
-  }
+  wheel.onclick=e=>{if(e.target!==wheel){select(i,Number(e.target.textContent));align(i)}}
   wheel.onkeydown=e=>{
    const n=values[i],keys={ArrowUp:n+1,ArrowDown:n-1,PageUp:n+5,PageDown:n-5,Home:0,End:max}
    if(!Object.hasOwn(keys,e.key))return
    e.preventDefault();select(i,keys[e.key]);align(i)
   }
  })
- function close(){
-  panel.hidden=true;button.setAttribute('aria-expanded','false');button.focus({preventScroll:true})
+ return {set(minutes){values[0]=Math.floor(minutes/60);values[1]=minutes%60;draw();align(0);align(1)},read(){read(0);read(1)}}
+}
+// The hidden input holds minutes, or HH:MM for a clock; empty means not chosen.
+function durationField(label,name,value,{clock=false,clear='Süreyi kaldır'}={}){
+ return `<div class="duration-field" ${clock?'data-clock':''}><span id="${name}Label">${label}</span><input type="hidden" name="${name}" value="${value||''}"><button type="button" class="wheel-open" aria-expanded="false" aria-labelledby="${name}Label ${name}Value">${ic('clock')}<span id="${name}Value"></span></button></div><div class="wheel-panel" hidden>${wheels}<div class="row">${clear?'<button type="button" class="text">'+clear+'</button>':'<span></span>'}<button type="button" class="soft">Bitti</button></div></div>`
+}
+function bindDuration(form,name){
+ const input=form.querySelector('[name="'+name+'"]'),field=input.parentElement,panel=field.nextElementSibling,open=field.querySelector('.wheel-open')
+ const clock='clock' in field.dataset
+ function set(minutes){
+  input.value=minutes==null?'':clock?wall(minutes*60000):minutes||''
+  open.querySelector('span').textContent=(clock?input.value:taskTime(+input.value))||'Seç'
  }
- button.onclick=()=>{
+ const roll=bindWheels(panel,set,clock?1439:1440)
+ function close(){panel.hidden=true;open.setAttribute('aria-expanded','false');open.focus({preventScroll:true})}
+ open.onclick=()=>{
   if(!panel.hidden)return close()
-  panel.hidden=false;button.setAttribute('aria-expanded','true')
-  align(0);align(1);sync()
+  panel.hidden=false;open.setAttribute('aria-expanded','true')
+  const at=new Date(),minutes=!clock?+input.value:input.value?input.value.split(':').reduce((h,m)=>h*60+ +m,0):at.getHours()*60+at.getMinutes()
+  roll.set(minutes);set(minutes)
   panel.scrollIntoView({block:'nearest'})
  }
- panel.querySelector('.text').onclick=()=>{values.fill(0);sync();close()}
- panel.querySelector('.soft').onclick=()=>{read(0);read(1);close()}
+ const clear=panel.querySelector('.text')
+ if(clear)clear.onclick=()=>{set(null);close()}
+ panel.querySelector('.soft').onclick=()=>{roll.read();close()}
+ open.querySelector('span').textContent=(clock?input.value:taskTime(+input.value))||'Seç'
 }
 function editTask(o,put,remove,topic=false){
  if(topic)return planReview(o,data=>{put(data);return 'Tekrar planı kaydedildi'},remove)
@@ -209,18 +246,8 @@ function editTask(o,put,remove,topic=false){
    </div>
    <label id="taskDescription">Görev açıklaması<input name="description" maxlength="100" value="${esc(original)}" placeholder="Örn. Paragraf sorularını çöz"></label>
    <div class="task-plan">
-    ${routine?field('Başlangıç','d',o.d||now(),'date','required min="2020-01-01" max="2099-12-31"'):when(o.d,false)}
-    <div class="duration-field"><span id="durationLabel">Hedef süre</span>
-     <input type="hidden" name="min" value="${esc(o.min||'')}">
-     <button id="durationToggle" type="button" aria-expanded="false" aria-controls="durationPanel" aria-labelledby="durationLabel durationValue">${ic('clock')}<span id="durationValue">${taskTime(o.min)||'Seç'}</span></button>
-    </div>
-    <div id="durationPanel" hidden>
-     <div class="rollers">
-      <div><div role="spinbutton" aria-label="Saat" tabindex="0" aria-valuemin="0" aria-valuemax="24"></div><b>saat</b></div>
-      <div><div role="spinbutton" aria-label="Dakika" tabindex="0" aria-valuemin="0" aria-valuemax="59"></div><b>dk</b></div>
-     </div>
-     <div class="row"><button type="button" class="text">Süreyi kaldır</button><button type="button" class="soft">Bitti</button></div>
-    </div>
+    ${dateField(routine?'Başlangıç':'Tarih','d',o.d||now(),{fixed:!!o.done})}
+    ${durationField('Hedef süre','min',o.min)}
    </div>
    ${routine?'<label>Sıklık<select name="repeat">'+plan+'</select></label>':''}
   </div>`,f=>{
@@ -249,8 +276,7 @@ function editTask(o,put,remove,topic=false){
  const form=dlg.querySelector('form'),els=form.elements,initialBook=els.bookId.value
  const choose=$('#taskChoose'),summary=$('#taskSummary')
  form.classList.add('task-editor')
- bindTaskDuration(form)
- if(o.done)els.d.readOnly=true
+ bindDate(form,'d');bindDuration(form,'min')
  function update(){
   const book=oneBook(els.bookId.value),picks=taskSelection(book,chosen,o)
   $('#taskCourse').innerHTML=ic(courses[+els.s.value][2]||'book')
@@ -480,8 +506,7 @@ function openTask(id){
  const desc=taskDescription(t),source=tests?'':taskDetail(t,false)
  const routine=routineTemplate(t)
  const meta=[fmt(t.d,{weekday:'short',day:'numeric',month:'long',year:'numeric'}),taskTime(t.min),repeatLabel(routine?.repeat||t.repeat)].filter(Boolean)
- const action=btn('close','Tamam','soft task-close')
- dlg.innerHTML=title(t.done?'Tamamlandı':'Görev ayrıntıları',action)+`<div class="task-sheet">
+ dlg.innerHTML=title(t.done?'Tamamlandı':'Görev ayrıntıları',btn('close','Kapat','soft task-close'))+`<div class="task-sheet">
   <div class="left">${tile(t.s)}<div class="grow"><b>${esc(subjects[t.s])}</b><small>${esc(meta.join(' · '))}</small></div></div>
   ${desc?'<div class="task-desc">'+esc(desc)+'</div>':''}
   ${source&&source!==desc?'<small class="task-desc">'+esc(source)+'</small>':''}
@@ -494,10 +519,12 @@ function openTask(id){
 function moveTask(id){
  const t=db.tasks.find(x=>x.id===id)
  if(!t||t.done||!regularTask(t))return
- modal('Başka güne taşı',`<div class="move-task-summary"><b>${dot(t.s)}${esc(taskTitle(t))}</b><small>${esc(taskDetail(t))}</small></div><div class="move-task-date">${field('Yeni gün','d',t.d,'date','required min="2020-01-01" max="2099-12-31"')}</div>`,f=>{
+ modal('Başka güne taşı',`<div class="move-task-summary"><b>${dot(t.s)}${esc(taskTitle(t))}</b><small>${esc(taskDetail(t))}</small></div><div class="move-task-date">${dateField('Yeni gün','d',t.d)}</div>`,f=>{
   if(!moveTaskTo(t.id,f.d,false))return error('Bu görevi o güne taşıyamadım.')
   return 'Görev taşındı'
  },'','Taşı')
+ // The day is all there is to choose here, so the calendar stands open.
+ bindDate(dlg.querySelector('form'),'d')(true)
 }
 // Distribute only the elapsed time. Rounding at cumulative boundaries conserves milliseconds.
 function timeShares(total,weights){
@@ -534,22 +561,54 @@ function finishTimer(){
  if(!ms){db.timer=zero();render();save();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged();return toast('Oturum bitirildi')}
  // Save the paused timer before opening the chooser. Closing it never loses time.
  save();render()
- dlg.innerHTML=title('Ders seç',icon('close','close','Duraklatılmış oturuma dön'),digital(ms))+finishCourses()
+ let kept=ms
+ dlg.innerHTML=title('Ders seç',icon('close','close','Duraklatılmış oturuma dön'))+
+  `<div class="finish-time"><strong id="finishTime">${digital(ms)}</strong>${ms>=60000?'<button type="button" class="text" id="finishEdit" aria-expanded="false">Süreyi kısalt</button>':''}</div>
+  <div class="wheel-panel" id="finishWheels" hidden>${wheels}</div>`+finishCourses()+'<button type="button" class="red finish-drop" id="finishDrop">Kaydetmeden sil</button>'
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
+ // A forgotten timer loses time from its end. The full time stays untouched until a course is chosen.
+ const shorten=$('#finishEdit'),box=$('#finishWheels'),most=Math.floor(ms/60000)
+ if(shorten)shorten.onclick=()=>{
+  box.hidden=!box.hidden
+  shorten.setAttribute('aria-expanded',String(!box.hidden))
+  shorten.textContent=box.hidden?'Süreyi kısalt':'Bitti'
+  if(!box.hidden)bindWheels(box,minutes=>{
+   kept=minutes>=most?ms:Math.max(1,minutes)*60000
+   $('#finishTime').textContent=digital(kept)
+  },most).set(Math.floor(kept/60000))
+ }
+ const drop=()=>{
+  if(timerIdentity(db.timer)===run&&!db.timer.start)db.timer=zero()
+  if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
+  return 'Süre silindi'
+ }
+ $('#finishDrop').onclick=()=>{
+  if(ms>=60000)return modal('Süreyi sil','<p>'+digital(ms)+' kaydedilmeden silinecek. Bu işlemi geri alamazsın.</p>',()=>{const text=drop();pwaTimerStateChanged();return text},'','Sil')
+  const text=drop();dlg.close();save();render();pwaTimerStateChanged();toast(text)
+ }
  // Closed without a choice, the session stays paused; the group hears of the break.
  dlg.addEventListener('close',()=>{if(db&&active()&&!db.timer.start&&typeof groupsPresenceChanged==='function')groupsPresenceChanged()},{once:true})
  for(const button of dlg.querySelectorAll('[data-course]'))button.onclick=()=>{
-  const parts=db.timer.parts
-  if(!recordTimer(run,+button.dataset.course))return dlg.close()
+  const parts=firstPart(db.timer.parts,kept)
+  if(!recordTimer(run,+button.dataset.course,kept))return dlg.close()
   if(typeof queueGroupCredit==='function')queueGroupCredit(run,parts,+button.dataset.course)
   dlg.close();save();render();pwaTimerStateChanged();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
   toast('Oturum kaydedildi')
  }
 }
-function recordTimer(run,s){
+function firstPart(parts,ms){
+ const out=[]
+ for(const [a,b,...rest] of parts){
+  if(ms<=0)break
+  const end=Math.min(b,a+ms)
+  out.push([a,end,...rest]);ms-=end-a
+ }
+ return out
+}
+function recordTimer(run,s,kept=Infinity){
  if(!run||timerIdentity(db.timer)!==run||db.timer.start||!subjects[s]||db.sessions.some(r=>r.timerRun===run))return false
- const records=capture().map(({d,ms,spans})=>({id:id(),d,ms,spans,s,timerRun:run}))
+ const records=capture({...db.timer,parts:firstPart(db.timer.parts,kept)}).map(({d,ms,spans})=>({id:id(),d,ms,spans,s,timerRun:run}))
  if(!records.length)return false
  db.sessions.unshift(...records.reverse())
  db.timer=zero()
@@ -563,7 +622,7 @@ function reviewSuggestions(s,bookId,query){
  return [...sources,...catalog].filter(x=>topicMatches(x.name,query)||topicMatches(x.name+' '+x.detail,query))
 }
 function reviewCalendarHTML(month,chosen,original,today){
- const cal=calendar(1,month),head=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(name=>'<span class="planner-weekday">'+name+'</span>').join('')
+ const cal=calendar(1,month)
  const blank='<span aria-hidden="true"></span>'.repeat((date(cal.from).getDay()+6)%7)
  const cells=cal.dates.map(d=>{
   const selected=chosen.has(d),done=chosen.get(d)===true
@@ -572,7 +631,7 @@ function reviewCalendarHTML(month,chosen,original,today){
  }).join('')
  const earliest=[today,...original.keys()].sort()[0]
  const min=periodStart(1,earliest)
- return `<div class="calendar-nav"><button type="button" class="soft" data-review-month="-1" aria-label="Önceki ay" ${cal.from<=min?'disabled':''}>‹</button><b>${esc(cal.label)}</b><button type="button" class="soft" data-review-month="1" aria-label="Sonraki ay" ${cal.from>='2099-12-01'?'disabled':''}>›</button></div><div class="planner-days review-days">${head+blank+cells}</div>`
+ return `<div class="calendar-nav"><button type="button" class="soft" data-review-month="-1" aria-label="Önceki ay" ${cal.from<=min?'disabled':''}>‹</button><b>${esc(cal.label)}</b><button type="button" class="soft" data-review-month="1" aria-label="Sonraki ay" ${cal.from>='2099-12-01'?'disabled':''}>›</button></div><div class="planner-days review-days">${weekdayHead+blank+cells}</div>`
 }
 function planReview(o,put,remove='',flow=null){
  const oldBook=oneBook(o.bookId),oldLine=oldBook?.outline?.find(x=>x.id===o.lineId&&!x.flat)
