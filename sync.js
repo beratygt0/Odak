@@ -603,7 +603,6 @@ function verifyScreen(user,err='',info=''){
 }
 
 function authScreen(view='signin',err='',info='',draft={}){
- if(typeof maybeShowInstallScreen==='function'&&maybeShowInstallScreen(()=>authScreen(view,err,info,draft)))return
  authView=view
  applyTheme('saturn');gate.hidden=false;inside.hidden=true
  const isSignup=view==='signup',isReset=view==='reset'
@@ -627,8 +626,11 @@ function authScreen(view='signin',err='',info='',draft={}){
   `${isSignup?'':'<button type="button" class="text" id="forgotBtn">Şifremi unuttum</button>'}
   <button type="button" class="text" id="backMethods">Diğer giriş seçenekleri</button>`
  const installHtml=authInstallButton()
- gate.innerHTML=`<div class="welcome auth-welcome"><div class="scenery"><div class="left"><img src="/icon.svg" width="41" alt="">Hubble</div></div><div class="welcomeBody">
- <h1>${isReset?'Şifreni sıfırla':emailMode?'E-posta ile devam et':'Giriş yap veya kayıt ol'}</h1>
+ // The plain sign-in view is also the public home page. Forms and the installed
+ // app show the card alone.
+ const home=!emailMode&&typeof introTop==='function'&&!(typeof isStandalone==='function'&&isStandalone()),level=home?'h2':'h1'
+ const card=`<div class="welcome auth-welcome"><div class="scenery"><div class="left"><img src="/icon.svg" width="41" alt="">Hubble</div></div><div class="welcomeBody">
+ <${level}>${isReset?'Şifreni sıfırla':emailMode?'E-posta ile devam et':'Giriş yap veya kayıt ol'}</${level}>
  ${groupInvite()?'<p>Davet edildiğin gruba giriş yaptıktan sonra katılabilirsin.</p>':''}
  <span role="alert" class="red" id="problem"></span>
  <span role="status" class="ok-note" id="info"></span>
@@ -637,6 +639,9 @@ function authScreen(view='signin',err='',info='',draft={}){
  <div class="entryLinks">${linksHtml}</div>`:choicesHtml}
  ${installHtml?`<div class="auth-install-area">${installHtml}</div>`:''}
  </div></div>`
+ gate.innerHTML=home?introTop(card):card
+ if(home)bindIntro(gate)
+ else window.scrollTo(0,0)
  $('#problem').textContent=err
  $('#info').textContent=info
  const currentDraft=()=>({
@@ -646,11 +651,16 @@ function authScreen(view='signin',err='',info='',draft={}){
  })
  for(const tab of gate.querySelectorAll('[data-view]'))tab.onclick=()=>authScreen(tab.dataset.view,'','',{...currentDraft(),emailForm:true})
  if($('#authInstallAction'))$('#authInstallAction').onclick=()=>openInstallGuide()
- if($('#emailBtn'))$('#emailBtn').onclick=()=>authScreen('signin','','',{...currentDraft(),emailForm:true})
+ // On phones the install guide comes once, between choosing a method and signing in.
+ const installFirst=next=>{
+  const kept=currentDraft()
+  if(typeof maybeShowInstallScreen!=='function'||!maybeShowInstallScreen(()=>{authScreen(view,'','',kept);next()}))next()
+ }
+ if($('#emailBtn'))$('#emailBtn').onclick=()=>installFirst(()=>authScreen('signin','','',{...currentDraft(),emailForm:true}))
  if($('#backMethods'))$('#backMethods').onclick=()=>authScreen('signin','','',currentDraft())
  if($('#backSignin'))$('#backSignin').onclick=()=>authScreen('signin','','',{...currentDraft(),emailForm:true})
  if($('#forgotBtn'))$('#forgotBtn').onclick=()=>authScreen('reset','','',currentDraft())
- if($('#googleBtn'))$('#googleBtn').onclick=async()=>{
+ const googleStart=async()=>{
   const keep=$('#keepAuth')?.checked!==false
   const btn=$('#googleBtn'),emailBtn=$('#emailBtn')
   btn.disabled=true;emailBtn.disabled=true;$('#problem').textContent=''
@@ -662,6 +672,7 @@ function authScreen(view='signin',err='',info='',draft={}){
    $('#problem').textContent=authErrorMessage(e)
   }
  }
+ if($('#googleBtn'))$('#googleBtn').onclick=()=>installFirst(googleStart)
  if(!emailMode)return
  $('#entry').onsubmit=async e=>{
   e.preventDefault()
@@ -1146,4 +1157,7 @@ const continueStartup=()=>{
  // Without a trusted local workspace, wait for Firebase behind the splash.
  startAuthObserver()
 }
-if(typeof maybeShowInstallScreen!=='function'||!maybeShowInstallScreen(continueStartup))continueStartup()
+// The style sheet may still be on its way; the opening screen stays until it is here.
+const lastSheet=[...document.querySelectorAll('link[rel=stylesheet]')].pop()
+if(lastSheet&&!lastSheet.sheet)lastSheet.addEventListener('load',continueStartup,{once:true})
+else continueStartup()
