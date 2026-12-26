@@ -6,6 +6,16 @@
 [data-sky=morning]{--sky-top:#15264a;--sky-low:#33487a;--sky-edge:#a2718f;--hill-far:#3a4579;--hill-mid:#29345f;--hill-near:#192344}
 [data-sky=day]{--sky-top:#123350;--sky-low:#225a78;--sky-edge:#4f97a3;--hill-far:#22607a;--hill-mid:#194a62;--hill-near:#113348}
 [data-sky=evening]{--sky-top:#1c1740;--sky-low:#4a3067;--sky-edge:#b05f6b;--hill-far:#4b3164;--hill-mid:#35244f;--hill-near:#211838}
+/* The same four hours in the colours of the chosen planet; only the colours change. */
+:root[data-planet=mars] [data-sky=night]{--sky-top:#1d0f17;--sky-low:#3f1c28;--sky-edge:#6e3434;--hill-far:#4a2330;--hill-mid:#36192a;--hill-near:#251220}
+:root[data-planet=mars] [data-sky=morning]{--sky-top:#2a1420;--sky-low:#5b2b35;--sky-edge:#b5664a;--hill-far:#6a3440;--hill-mid:#4d2535;--hill-near:#341a28}
+:root[data-planet=mars] [data-sky=day]{--sky-top:#3a1d1a;--sky-low:#7a3a2e;--sky-edge:#c27b4f;--hill-far:#8a4333;--hill-mid:#66322a;--hill-near:#4a231f}
+:root[data-planet=mars] [data-sky=evening]{--sky-top:#241224;--sky-low:#5a2a3c;--sky-edge:#c4604e;--hill-far:#6d3349;--hill-mid:#4a2339;--hill-near:#2e1629}
+:root[data-planet=neptune] [data-sky=night]{--sky-top:#061a2c;--sky-low:#0e3350;--sky-edge:#1f5f78;--hill-far:#173f5a;--hill-mid:#112f46;--hill-near:#0b2134}
+:root[data-planet=neptune] [data-sky=morning]{--sky-top:#0b2740;--sky-low:#1d4c6b;--sky-edge:#6a9bb0;--hill-far:#235673;--hill-mid:#1a4260;--hill-near:#10304a}
+:root[data-planet=neptune] [data-sky=day]{--sky-top:#0c3050;--sky-low:#1b6078;--sky-edge:#4fb0bb;--hill-far:#1d6a80;--hill-mid:#165469;--hill-near:#0e3d52}
+:root[data-planet=neptune] [data-sky=evening]{--sky-top:#112447;--sky-low:#2d4d78;--sky-edge:#7a86b8;--hill-far:#2f4c78;--hill-mid:#223d62;--hill-near:#162c4a}
+:root[data-planet=mars] #sky i{background:#ffe6cf}:root[data-planet=neptune] #sky i{background:#d8faff}
 .sky-hill{position:absolute;left:0;bottom:0;width:240%;height:46%;fill:var(--hill-far);animation:sky-pass 260s linear infinite}
 .sky-hill~.sky-hill{height:43%;fill:var(--hill-mid);animation-duration:170s}.sky-hill~.sky-hill~.sky-hill{height:42%;fill:var(--hill-near);animation-duration:110s}
 @keyframes sky-pass{to{transform:translateX(-50%)}}

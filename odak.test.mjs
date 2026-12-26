@@ -2507,6 +2507,10 @@ test('Geri bildirim giriş yapmış hesaba bağlı kaydolur, günde beş kez sı
  assert.equal(remaining.length,1)
  assert.equal(remaining[0].account_id===accountOf('uid-student-b'),true)
 })
+test('Gruplar gökyüzü seçilen gezegenin renkleriyle gelir, dört saat de her gezegende vardır',()=>{
+ const css=readFileSync(new URL('./groups.css',import.meta.url),'utf8')
+ for(const planet of ['mars','neptune'])for(const hour of ['night','morning','day','evening'])assert.match(css,new RegExp(':root\\[data-planet='+planet+'\\] \\[data-sky='+hour+'\\]\\{--sky-top:#'))
+})
 test('Kaynağın içeriği bütün bölüm ve konular kapalı açılır, açılanlar yerinde kalır',async t=>{
  const c=await client(t)
  c.run("db=seed();db.books=[{id:'k',name:'Kitap',unit:'test',s:0,n:0,total:6,outline:[{id:'a',name:'Üslü',chapter:'Sayılar',n:0,total:2},{id:'b',name:'Köklü',chapter:'Sayılar',n:0,total:2},{id:'c',name:'Kümeler',chapter:'',n:0,total:2}]}]")

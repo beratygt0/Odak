@@ -10,6 +10,7 @@ Tüm YKS puan türleri desteklenir: SAY, EA, SÖZ, DİL, TYT. Yeni hesap kişise
 
 ## Hesap, profil ve ilk kullanım
 
+- Gruplar sekmesinin gökyüzü seçilen temanın renklerindedir (Satürn, Mars, Neptün); yalnız renk değişir.
 - Hesabım içinde “Geri bildir”: düz metin, en fazla 1.000 karakter, günde beş gönderim. Hesap silinince metin de silinir.
 - Firebase Google veya e-posta/şifre ile giriş/kayıt, e-posta doğrulaması, şifre sıfırlama, çıkış ve hesap silme. Hesap silme yakın zamanda giriş gerektirir; Firebase ve çalışma kaydı silinmeden başarı bildirilmez. Eski giriş kodu yok. Apple ile giriş kapsam dışı.
 - Giriş sayfasında Google ve e-posta ayrı, belirgin düğmeler; e-posta formu seçildiğinde açılır. Oturumu açık tutma tercihi kişisel cihaz için varsayılan seçilidir; geçici oturum desteklenir.
