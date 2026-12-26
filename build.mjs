@@ -39,9 +39,12 @@ for(const path of statics){
  if(!/^[\w-]+\.(?:svg|png|webmanifest)$/.test(name))throw Error('Beklenmeyen statik dosya: '+name)
  copyFileSync(new URL(name,root),new URL(name,out))
 }
+// Search engines and link previews read these; the app never does, so they stay
+// out of the offline cache.
+for(const name of ['robots.txt','sitemap.xml','paylas.jpg'])copyFileSync(new URL(name,root),new URL(name,out))
 // Pages consumes _worker.js as server code. It is never a browser asset.
 for(const name of ['_worker.js','_headers','_routes.json'])copyFileSync(new URL(name,root),new URL(name,out))
-put('404.html','<!doctype html><html lang="tr"><meta charset="utf-8"><title>Sayfa bulunamadı · Hubble</title><a href="/">Hubble’a dön</a></html>')
+put('404.html','<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sayfa bulunamadı · Hubble</title><a href="/">Hubble’a dön</a></html>')
 put('index.html',page)
 put('odak.js',js)
 put('odak.css',css)

@@ -106,6 +106,7 @@ Bunların değerleri hiçbir belgeye veya günlük kaydına konmaz. Yeni proje/k
 - Görünen ad Hubble’dır. `odak` geçen iç adlar (depo, Pages projesi, D1, Worker’lar, `odak.*` cihaz anahtarları, `X-Odak-*` başlıkları, `odak-vault-v1` ve `odak-invite-v2` şifreleme etiketleri) bilerek korunur; değiştirilirse kayıtlar açılamaz veya cihazdaki veri kaybolur.
 - hubblestudy.com.tr Turhost’tan alındı; ad sunucuları Cloudflare’dedir ve alan adı `odak-yks` Pages projesine bağlanır. Firebase izinli alanlarına `hubblestudy.com.tr`, Google OAuth istemcisine `https://hubblestudy.com.tr/__/auth/handler` eklenir.
 - Tarayıcıdaki oturum, çevrimdışı kopya ve gönderilmemiş kayıtlar adrese bağlıdır, yeni adrese taşınmaz. Eski adres bu yüzden kapatılmaz ve sunucudan yönlendirilmez: eski adresteki cihaz bekleyen kaydını yine kendi gönderir. Yeni adreste giriş yapan öğrenci bulut kaydını görür.
+- Arama motorları için asıl adres hubblestudy.com.tr’dir: `index.html` iki adreste de aynı `canonical` etiketini taşır. Eski adrese `noindex` veya robots.txt yasağı konmaz; konursa bu işaret okunamaz. Yeni herkese açık sayfa `sitemap.xml` listesine ve `build.mjs` kopyasına eklenir.
 - İki adres `_worker.js` içindeki `roomName` ile aynı canlı odayı kullanır.
 
 ## Önizleme ve erken erişim
