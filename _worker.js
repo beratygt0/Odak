@@ -410,7 +410,12 @@ const groupMigrations=[['groups-v12',[
  // The app's feedback form. The hashed account id and the text only; rows are removed with the account.
  "CREATE TABLE IF NOT EXISTS feedback (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, place TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, created INTEGER NOT NULL) WITHOUT ROWID",
  'CREATE INDEX IF NOT EXISTS feedback_account ON feedback(account_id, created)'
+]],['companions-v1',[
+ // The companion an account chose; without a row it is the Moon.
+ 'CREATE TABLE IF NOT EXISTS group_companions (account_id TEXT PRIMARY KEY, kind TEXT NOT NULL) WITHOUT ROWID'
 ]]]
+// The kinds that galaxy.js can draw.
+const companionKinds=['moon','earth']
 async function groupsSchema(db){
  let promise=groupsSchemaCache.get(db)
  if(!promise){
@@ -483,11 +488,11 @@ const liveElapsed=(row,now)=>Math.min(maxSessionMs,row.elapsed+(row.status==='st
 // Members hidden from this account: whoever blocked it or was blocked by it.
 // CROSS JOIN starts from the few blocks, not from every member of the group.
 const hiddenMembers=(db,groupId,accountId)=>query(db,'SELECT m.member_id,MAX(b.mine) AS mine FROM (SELECT blocked_account_id AS other,1 AS mine FROM group_blocks WHERE blocker_account_id=? UNION ALL SELECT blocker_account_id,0 FROM group_blocks WHERE blocked_account_id=?) b CROSS JOIN group_members m ON m.group_id=? AND m.account_id=b.other GROUP BY m.member_id',accountId,accountId,groupId)
-// The complete ranking: member id -> [nickname, role, today, 7 days, 30 days].
+// The complete ranking: member id -> [nickname, role, today, 7 days, 30 days, companion].
 async function buildBoard(env,db,groupId,starts,version){
  const [day,week,month]=starts
- const rows=(await query(db,'SELECT m.member_id,m.nickname,m.role,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS day,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS week,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS month FROM group_members m LEFT JOIN social_daily d ON d.account_id=m.account_id AND d.day>=? AND d.day>='+joinedDay+' WHERE m.group_id=? GROUP BY m.group_id,m.account_id',day,week,month,month,groupId).all()).results
- const members=Object.fromEntries(rows.map(row=>[row.member_id,[row.nickname||'Üye',row.role,row.day,row.week,row.month]]))
+ const rows=(await query(db,'SELECT m.member_id,m.nickname,m.role,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS day,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS week,COALESCE(SUM(CASE WHEN d.day>=? THEN d.ms END),0) AS month,c.kind FROM group_members m LEFT JOIN group_companions c ON c.account_id=m.account_id LEFT JOIN social_daily d ON d.account_id=m.account_id AND d.day>=? AND d.day>='+joinedDay+' WHERE m.group_id=? GROUP BY m.group_id,m.account_id',day,week,month,month,groupId).all()).results
+ const members=Object.fromEntries(rows.map(row=>[row.member_id,[row.nickname||'Üye',row.role,row.day,row.week,row.month,row.kind||'moon']]))
  if(version)await roomCall(env,groupId,'/board',{version,starts,members})
  return {starts,members}
 }
@@ -604,15 +609,16 @@ async function addMember(env,db,groupId,accountId,nickname,limitError){
  const memberId=crypto.randomUUID(),now=Date.now(),starts=periodStarts(now)
  try{
   // Read from the group row, so nobody joins a group deleted a moment ago.
-  const [added,,today]=await readAll(db,[
+  const [added,,today,,[mate]]=await readAll(db,[
    query(db,"INSERT INTO group_members(group_id,account_id,member_id,role,joined,nickname) SELECT id,?,?,'member',?,? FROM groups WHERE id=? RETURNING member_id",accountId,memberId,Math.floor(now/1000),nickname,groupId),
    query(db,'DELETE FROM group_join_requests WHERE group_id=? AND account_id=?',groupId,accountId),
    query(db,'SELECT ms FROM social_daily WHERE account_id=? AND day=?',accountId,starts[0]),
-   countJoin(db,groupId,accountId,starts[0])
+   countJoin(db,groupId,accountId,starts[0]),
+   query(db,'SELECT kind FROM group_companions WHERE account_id=?',accountId)
   ])
   if(!added.length)return json({},404)
   const ms=today[0]?.ms||0
-  await roomCall(env,groupId,'/member',{member:memberId,nickname,role:'member',starts,totals:[ms,ms,ms]})
+  await roomCall(env,groupId,'/member',{member:memberId,nickname,role:'member',companion:mate?.kind,starts,totals:[ms,ms,ms]})
  }catch(error){
   if(failedWith(error,'group_limit'))return json({error:limitError},409)
   // Two approvals or a repeated tap: the account is already in the group.
@@ -661,7 +667,7 @@ async function purgeAccountGroups(env,accountId){
  await db.batch([
   query(db,'DELETE FROM group_blocks WHERE blocker_account_id=? OR blocked_account_id=?',accountId,accountId),
   query(db,"UPDATE group_announcements SET created_by='' WHERE created_by=?",accountId),
-  ...['group_join_requests','group_invite_attempts','group_report_attempts','social_spans','social_daily'].map(table=>query(db,'DELETE FROM '+table+' WHERE account_id=?',accountId)),
+  ...['group_join_requests','group_invite_attempts','group_report_attempts','social_spans','social_daily','group_companions'].map(table=>query(db,'DELETE FROM '+table+' WHERE account_id=?',accountId)),
   query(db,'DELETE FROM group_reports WHERE reporter_account_id=?',accountId),
   query(db,'DELETE FROM feedback WHERE account_id=?',accountId)
  ])
@@ -712,10 +718,10 @@ async function readRoom({env,db,accountId,groupId,period:asked,limit:wanted}){
  let board=room?.board
  if(board?.starts.join()!==starts.join()||mine&&!board.members[group.member_id]||Object.keys(board.members).length!==group.member_count)board=await buildBoard(env,db,groupId,starts,room?.version)
  const hidden=new Map(hiddenRows.map(row=>[row.member_id,!!row.mine])),midnight=period?0:dayStart(starts[0])
- const all=Object.entries(board.members).map(([memberId,[nickname,role,...totals]])=>{
+ const all=Object.entries(board.members).map(([memberId,[nickname,role,day,week,month,companion='moon']])=>{
   if(hidden.has(memberId))return {memberId,blocked:true,blockedByMe:hidden.get(memberId)}
   const row=room?.presence[memberId],live=isLive(row,now)?row:null
-  return {memberId,nickname,role,status:live?.status||'idle',totals,live:live&&{elapsed:liveElapsed(live,now),lesson:live.lesson}}
+  return {memberId,nickname,role,companion,status:live?.status||'idle',totals:[day,week,month],live:live&&{elapsed:liveElapsed(live,now),lesson:live.lesson}}
  })
  const score=member=>member.blocked?-1:member.totals[period]+Math.min(member.live?.elapsed||0,now-midnight)
  all.sort((a,b)=>score(b)-score(a)||(a.memberId<b.memberId?-1:1))
@@ -751,9 +757,10 @@ const changed=({env,groupId,me})=>roomCall(env,groupId,'/changed',{by:me.member_
 const groupActions={
  timer:timerEvent,
  async list({env,db,accountId}){
-  const [groups,pending]=await readAll(db,[
+  const [groups,pending,[own]]=await readAll(db,[
    query(db,"SELECT g.id,g.name,g.member_count,g.days,m.member_id,CASE WHEN m.role<>'member' THEN (SELECT COUNT(*) FROM group_join_requests r WHERE r.group_id=g.id AND r.status<>'kicked') ELSE 0 END AS requests FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.account_id=? ORDER BY m.joined",accountId),
-   query(db,"SELECT g.id,g.name,g.member_count,g.days FROM group_join_requests r JOIN groups g ON g.id=r.group_id WHERE r.account_id=? AND r.status<>'kicked' ORDER BY r.created",accountId)
+   query(db,"SELECT g.id,g.name,g.member_count,g.days FROM group_join_requests r JOIN groups g ON g.id=r.group_id WHERE r.account_id=? AND r.status<>'kicked' ORDER BY r.created",accountId),
+   query(db,'SELECT kind FROM group_companions WHERE account_id=?',accountId)
   ])
   const card=row=>({id:row.id,name:row.name,memberCount:row.member_count,days:lastDays(row.days)}),today=periodStarts(Date.now())[0]
   const cards=await Promise.all(groups.map(async row=>{
@@ -766,10 +773,10 @@ const groupActions={
   }))
   // A companion shows the whole day: the finished sessions of today and the part of the open one after six in the morning.
   const shown=cards.flatMap(group=>group.studying.map(([memberId])=>memberId))
-  const done=new Map(shown.length?(await query(db,'SELECT m.member_id,d.ms FROM group_members m JOIN social_daily d ON d.account_id=m.account_id AND d.day=? WHERE m.member_id IN ('+shown.map(()=>'?').join()+')',today,...shown).all()).results.map(row=>[row.member_id,row.ms]):[])
+  const done=new Map(shown.length?(await query(db,'SELECT m.member_id,d.ms,c.kind FROM group_members m LEFT JOIN social_daily d ON d.account_id=m.account_id AND d.day=? LEFT JOIN group_companions c ON c.account_id=m.account_id WHERE m.member_id IN ('+shown.map(()=>'?').join()+')',today,...shown).all()).results.map(row=>[row.member_id,row]):[])
   const since=Date.now()-dayStart(today)
-  for(const group of cards)group.studying=group.studying.map(([memberId,ms])=>[memberId,(done.get(memberId)||0)+Math.min(ms,since)]).sort((a,b)=>(b[0]===group.memberId)-(a[0]===group.memberId)||b[1]-a[1])
-  return json({groups:cards,pending:pending.map(card)})
+  for(const group of cards)group.studying=group.studying.map(([memberId,ms])=>[memberId,(done.get(memberId)?.ms||0)+Math.min(ms,since),done.get(memberId)?.kind||'moon']).sort((a,b)=>(b[0]===group.memberId)-(a[0]===group.memberId)||b[1]-a[1])
+  return json({groups:cards,pending:pending.map(card),companion:own?.kind||'moon'})
  },
  async get({env,db,accountId,body}){
   if(!isId(body.groupId))return json({},400)
@@ -875,6 +882,16 @@ const groupActions={
   await roomCall(env,groupId,'/member',{member:me.member_id,nickname})
   return json({ok:true})
  }),
+ // One companion for the account; it stands for it in every group.
+ async companion({env,db,accountId,body:{kind}}){
+  if(!companionKinds.includes(kind))return json({},400)
+  const [groups]=await readAll(db,[
+   query(db,'SELECT group_id,member_id FROM group_members WHERE account_id=?',accountId),
+   query(db,'INSERT INTO group_companions(account_id,kind) VALUES(?,?) ON CONFLICT(account_id) DO UPDATE SET kind=excluded.kind',accountId,kind)
+  ])
+  await Promise.all(groups.map(group=>roomCall(env,group.group_id,'/member',{member:group.member_id,companion:kind})))
+  return json({ok:true})
+ },
  async memberProfile({db,accountId,body}){
   const length=isDay(body.from)&&isDay(body.to)?Date.parse(body.to)-Date.parse(body.from):-1
   if(!isId(body.groupId)||!isId(body.memberId)||!(length>=0&&length<31*86400000))return json({},400)
@@ -1064,7 +1081,7 @@ async function apiHandler(r,env,deps={}){
   const resetAt=await storageEpoch(env.DB)
   try{await vaultReady(env)}catch{return json({ready:false,error:'storage_unavailable'},503)}
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'9.4.0',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'9.5.0',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)

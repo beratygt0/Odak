@@ -2,6 +2,11 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 26 Aralık 2026 — 9.5.0 Dünya yoldaşı
+
+- Yoldaş sekmesine Dünya eklendi. Ay gibi her çalışma saatinde gelişir, 8 saatte tamamlanır; çalışmayanda ikiye ayrılır.
+- Yoldaş hesapla saklanır ve gruptaki herkes onu görür. Seçmeyenin yoldaşı aydır. Sunucuda `group_companions` tablosu oluşur; oda Worker’ı siteden önce dağıtılır.
+
 ## 26 Aralık 2026 — 9.4.0 Tanıtım ve herkese açık sayfalar
 
 - Giriş ekranı aynı zamanda ana sayfadır: giriş kutusunun yanında Hubble’ın ne yaptığı ve tamamen ücretsiz olduğu anlatılır. E-posta formunda ve yüklü uygulamada tanıtım yoktur.

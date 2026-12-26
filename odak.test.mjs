@@ -2665,7 +2665,7 @@ test('Grup sunucusu kimlik ister, hesap bilgisi sızdırmaz ve şemayı bir kez 
  const personal=w.DB.prepare('SELECT * FROM study').first(),before=w.log.length
  assert.equal((await post(auth,undefined,{...w.env,DB:{...w.env.DB}})).status,200)
  assert.equal(w.log.slice(before).some(sql=>/CREATE TABLE IF NOT EXISTS group/.test(sql)),false)
- assert.deepEqual(w.DB.prepare('SELECT epoch FROM groups_schema_meta ORDER BY epoch').all().results.map(row=>row.epoch),['feedback-v1','groups-v12','groups-v13','rolled'])
+ assert.deepEqual(w.DB.prepare('SELECT epoch FROM groups_schema_meta ORDER BY epoch').all().results.map(row=>row.epoch),['companions-v1','feedback-v1','groups-v12','groups-v13','rolled'])
  assert.deepEqual(w.DB.prepare('SELECT * FROM study').first(),personal)
 })
 test('Grup üyeliği üç grupla sınırlıdır; tekrarlanan istek, başvuru ve onay tek kayıt bırakır',async t=>{
@@ -2812,7 +2812,7 @@ test('Hesabı silinen kurucunun grubu yaşar; tek başınaysa kapanır ve kişis
  const after=await w.call('efe','get',{groupId})
  assert.deepEqual([after.me.role,after.group.memberCount,after.transfer],['founder',3,null])
  assert.equal(w.DB.prepare('SELECT COUNT(*) AS n FROM groups WHERE id=?').bind(alone).first().n,0)
- for(const table of ['group_members','social_daily','social_spans'])assert.equal(w.DB.prepare('SELECT COUNT(*) AS n FROM '+table+' WHERE account_id=?').bind(accountOf('ada')).first().n,0,table)
+ for(const table of ['group_members','social_daily','social_spans','group_companions'])assert.equal(w.DB.prepare('SELECT COUNT(*) AS n FROM '+table+' WHERE account_id=?').bind(accountOf('ada')).first().n,0,table)
  // Without an offer a manager follows, then the longest member.
  await erase('efe')
  assert.equal((await w.call('bora','get',{groupId})).me.role,'founder')
@@ -2829,7 +2829,7 @@ test('Kronometre olayı odaya tek istekle ulaşır, çalışan süre veritabanı
  assert.deepEqual(await event('studying',5000),{groups:2,credit:null,http:200})
  assert.equal(w.log.some(sql=>/^(INSERT|UPDATE|DELETE)/.test(sql)),false)
  assert.deepEqual([w.roomOf(groupId).calls,w.roomOf(second).calls],[['/presence'],['/presence']])
- assert.deepEqual(socket.sent.at(-1),{type:'presence',member:memberId,status:'studying',elapsed:5000,lesson:3,updatedAt:Date.now(),who:['ada','founder',0,0,0]})
+ assert.deepEqual(socket.sent.at(-1),{type:'presence',member:memberId,status:'studying',elapsed:5000,lesson:3,updatedAt:Date.now(),who:['ada','founder',0,0,0,'moon']})
  t.mock.timers.tick(60000)
  const seen=await w.member(groupId,'ada','efe')
  assert.deepEqual([seen.status,seen.live,seen.totals],['studying',{elapsed:65000,lesson:3},[0,0,0]])
@@ -2837,10 +2837,10 @@ test('Kronometre olayı odaya tek istekle ulaşır, çalışan süre veritabanı
  const room=await w.call('efe','get',{groupId})
  assert.deepEqual([room.studyingCount,room.members.filter(row=>row.live).map(row=>row.memberId)],[1,[memberId]])
  const {groups:[card]}=await w.call('efe','list')
- assert.deepEqual([card.studyingCount,card.studying,card.liveMs],[1,[[memberId,65000]],65000])
+ assert.deepEqual([card.studyingCount,card.studying,card.liveMs],[1,[[memberId,65000,'moon']],65000])
  // The companion on the cover shows the whole day, the finished sessions of today included.
  w.DB.prepare('INSERT INTO social_daily(account_id,day,ms) VALUES(?,?,?)').bind(accountOf('ada'),'2026-12-23',2*hour).run()
- assert.deepEqual((await w.call('efe','list')).groups[0].studying,[[memberId,2*hour+65000]])
+ assert.deepEqual((await w.call('efe','list')).groups[0].studying,[[memberId,2*hour+65000,'moon']])
  w.DB.prepare('DELETE FROM social_daily').run()
  await event('break',65000);t.mock.timers.tick(60000)
  assert.deepEqual((await w.member(groupId,'ada','efe')).live,{elapsed:65000,lesson:3})
@@ -3443,10 +3443,41 @@ test('Grup ekranları küçük ekranı ve azaltılmış hareketi destekler, yold
  assert.deepEqual(JSON.parse(c.run('JSON.stringify([5,6,12,18,23].map(hour=>dayPart(hour)))')),['night','morning','day','evening','night'])
  // The companion page needs no answer from the server and shows every hour.
  c.run("page='gruplar';groupState.view='mate'")
- assert.match(c.run('groupsPage()'),/groups-mate:moon.*<b>Ay<\/b>/s)
+ assert.match(c.run('groupsPage()'),/groups-mate:moon.*<b>Ay<\/b>.*groups-mate:earth.*<b>Dünya<\/b>/s)
  c.run("openCompanion('moon')")
  assert.deepEqual([...c.run('dlg.innerHTML').matchAll(/<b>(\d+) saat<\/b>/g)].map(row=>+row[1]),[1,2,3,4,5,6,7,8])
  assert.equal(c.sent.length,0)
+})
+test('Dünya da ay gibi saat saat gelişir; seçilen yoldaşı gruptaki herkes görür',async t=>{
+ const c=await groupClient(t),{w}=c,groupId=await w.group('uid-student-a',{nickname:'Ada'})
+ const looks=JSON.parse(c.run('JSON.stringify(Array.from({length:9},(_,step)=>drawEarth(step)))'))
+ assert.equal(new Set(looks).size,9);assert.doesNotMatch(looks.join()+c.run('restEarth()'),/NaN|undefined|LAND|HALF|ICE/)
+ assert.ok(looks.every((view,step)=>view.includes('<circle r="30"')&&(!step||view.length>looks[step-1].length)))
+ const idle=(kind,hours)=>c.run(`companion(${hours}*hourMs,'idle',{kind:'${kind}'})`).replace(/ data-step="\d"| style="--t:[^"]*"/g,'')
+ assert.equal(idle('earth',7),idle('earth',0));assert.notEqual(idle('earth',0),idle('moon',0));assert.equal(idle('unknown',0),idle('moon',0))
+ // Everybody starts with the Moon. The choice counts in every group, also in later ones.
+ await w.join(groupId,'efe')
+ assert.deepEqual((await w.call('efe','get',{groupId})).members.map(row=>row.companion),['moon','moon'])
+ c.run("page='gruplar';groupState.view='mate'")
+ await c.run("groupsAct('groups-mate','earth')")
+ assert.match(c.run('dlg.innerHTML'),/groups-mate-pick:earth/)
+ await c.run("groupsAct('groups-mate-pick','earth')")
+ assert.equal(c.run('ownMate()'),'earth')
+ assert.match(c.run('groupsPage()'),/groups-mate:earth" class="chosen"/)
+ c.run("openCompanion('earth')");assert.doesNotMatch(c.run('dlg.innerHTML'),/groups-mate-pick/)
+ // The ranking kept in the room changes without a new read; a rebuilt one agrees with it.
+ const seen=async id=>(await w.call('efe','get',{groupId:id})).members.find(row=>row.nickname==='Ada').companion
+ const calls=w.roomOf(groupId).calls,builds=()=>calls.filter(path=>path==='/board').length,before=builds()
+ assert.equal(await seen(groupId),'earth');assert.equal(builds(),before)
+ w.roomOf(groupId).object.board=null
+ assert.equal(await seen(groupId),'earth');assert.equal(builds(),before+1)
+ const later=await w.group('cem');assert.equal((await w.call('uid-student-a','join',{groupId:later,nickname:'Ada'})).status,'member')
+ assert.equal(await seen(later),'earth')
+ // The cover shows it as well, before the first finished session of the day too.
+ await w.call('uid-student-a','timer',{status:'studying',elapsed:60000,now:Date.now()})
+ assert.deepEqual((await w.call('efe','list')).groups[0].studying.map(row=>row[2]),['earth'])
+ assert.equal((await w.call('uid-student-a','list')).companion,'earth');assert.equal((await w.call('efe','list')).companion,'moon')
+ for(const kind of ['sun','',undefined,{}])assert.equal((await w.call('efe','companion',{kind})).http,400)
 })
 test('Üyenin sayfası kendi istatistik ekranıdır: hafta, ay, gün ve oturumlar; yönetim ayrı menüdedir',async t=>{
  const now=Date.parse('2026-12-23T17:00:00Z')
