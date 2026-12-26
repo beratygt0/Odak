@@ -11,11 +11,13 @@
 :root[data-planet=mars] [data-sky=morning]{--sky-top:#2a1420;--sky-low:#5b2b35;--sky-edge:#b5664a;--hill-far:#6a3440;--hill-mid:#4d2535;--hill-near:#341a28}
 :root[data-planet=mars] [data-sky=day]{--sky-top:#3a1d1a;--sky-low:#7a3a2e;--sky-edge:#c27b4f;--hill-far:#8a4333;--hill-mid:#66322a;--hill-near:#4a231f}
 :root[data-planet=mars] [data-sky=evening]{--sky-top:#241224;--sky-low:#5a2a3c;--sky-edge:#c4604e;--hill-far:#6d3349;--hill-mid:#4a2339;--hill-near:#2e1629}
-:root[data-planet=neptune] [data-sky=night]{--sky-top:#061a2c;--sky-low:#0e3350;--sky-edge:#1f5f78;--hill-far:#173f5a;--hill-mid:#112f46;--hill-near:#0b2134}
-:root[data-planet=neptune] [data-sky=morning]{--sky-top:#0b2740;--sky-low:#1d4c6b;--sky-edge:#6a9bb0;--hill-far:#235673;--hill-mid:#1a4260;--hill-near:#10304a}
-:root[data-planet=neptune] [data-sky=day]{--sky-top:#0c3050;--sky-low:#1b6078;--sky-edge:#4fb0bb;--hill-far:#1d6a80;--hill-mid:#165469;--hill-near:#0e3d52}
-:root[data-planet=neptune] [data-sky=evening]{--sky-top:#112447;--sky-low:#2d4d78;--sky-edge:#7a86b8;--hill-far:#2f4c78;--hill-mid:#223d62;--hill-near:#162c4a}
-:root[data-planet=mars] #sky i{background:#ffe6cf}:root[data-planet=neptune] #sky i{background:#d8faff}
+:root[data-planet=neptune] [data-sky=night]{--sky-top:#0c2244;--sky-low:#1c4a80;--sky-edge:#5a9bd8;--hill-far:#2a62a0;--hill-mid:#1d4a80;--hill-near:#123360}
+:root[data-planet=neptune] [data-sky=morning]{--sky-top:#1a4a85;--sky-low:#2f76b8;--sky-edge:#8cc6f2;--hill-far:#3a84c6;--hill-mid:#2a6aa9;--hill-near:#1c4f88}
+:root[data-planet=neptune] [data-sky=day]{--sky-top:#1f66ad;--sky-low:#2f7dc4;--sky-edge:#7cbcf0;--hill-far:#3a88cc;--hill-mid:#2b70b3;--hill-near:#1d568f}
+:root[data-planet=neptune] [data-sky=evening]{--sky-top:#16356b;--sky-low:#3063a6;--sky-edge:#8fb4ee;--hill-far:#396db4;--hill-mid:#295391;--hill-near:#1a3a6c}
+:root[data-planet=mars] #sky i{background:#ffe6cf}:root[data-planet=neptune] #sky i{background:#e6f3ff}
+/* Neptune's sky is light, so quiet text is lighter and names keep a soft edge. */
+:root[data-planet=neptune] [data-page=gruplar]{--calm:#e4f0ff}:root[data-planet=neptune] .group-member :is(b,.group-time){text-shadow:0 1px 3px #0b2a5099}
 .sky-hill{position:absolute;left:0;bottom:0;width:240%;height:46%;fill:var(--hill-far);animation:sky-pass 260s linear infinite}
 .sky-hill~.sky-hill{height:43%;fill:var(--hill-mid);animation-duration:170s}.sky-hill~.sky-hill~.sky-hill{height:42%;fill:var(--hill-near);animation-duration:110s}
 @keyframes sky-pass{to{transform:translateX(-50%)}}
