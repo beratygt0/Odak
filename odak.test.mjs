@@ -1600,12 +1600,12 @@ test('Android kurulum olayı doğrudan yükleme düğmesini sunar',async t=>{
  assert.equal(p.storage.get('odak-install-dismissed'),'1')
  assert.equal(p.window.continued,true)
 })
-test('Giriş yöntemleri ayrı düğmelerdir; e-posta formu seçilince açılır ve oturum tercihi korunur',async t=>{
- const c=await client(t,{uid:null,storage:new Map([['odak-install-dismissed','1']])})
- c.navigator.userAgent='Android'
+// Give every id in the sign-in markup its own node, renewed when the markup changes.
+function gateNodes(c){
  const gate=c.run('gate'),original=c.document.querySelector
  let markup='',nodes=new Map()
  const select=selector=>{
+  if(selector==='#gate')return gate
   if(!/^#[A-Za-z]+$/.test(selector))return original(selector)
   if(gate.innerHTML!==markup){markup=gate.innerHTML;nodes=new Map()}
   const tag=markup.match(new RegExp('<[^>]+id="'+selector.slice(1)+'"[^>]*>'))?.[0]
@@ -1614,6 +1614,44 @@ test('Giriş yöntemleri ayrı düğmelerdir; e-posta formu seçilince açılır
   return nodes.get(selector)
  }
  c.document.querySelector=select
+ return {gate,select}
+}
+test('Tanıtım yalnız tarayıcıdaki ilk giriş ekranında görünür; formda ve yüklü uygulamada yoktur',async t=>{
+ const c=await client(t,{uid:null}),gate=c.run('gate')
+ await c.authResult(null)
+ assert.match(gate.innerHTML,/<h1>YKS çalışmanı tek yerden yönet\.<\/h1>/)
+ assert.match(gate.innerHTML,/<h2>Giriş yap veya kayıt ol<\/h2>/)
+ assert.match(gate.innerHTML,/id="googleBtn"/)
+ for(const path of ['net-hesaplama','yks-sayac','yks-konulari','yks-kronometre'])assert.ok(gate.innerHTML.includes('href="/'+path+'"'))
+ assert.doesNotMatch(gate.innerHTML,/undefined|NaN/)
+ const {pages}=await import('./pages.mjs')
+ assert.equal(c.run('introTopics()'),+pages.find(page=>page.path==='yks-konulari').tool.match(/\/ (\d+) konu/)[1])
+ c.run("authScreen('signin','','',{emailForm:true})")
+ assert.doesNotMatch(gate.innerHTML,/class="intro"/)
+ assert.match(gate.innerHTML,/<h1>E-posta ile devam et<\/h1>/)
+ c.navigator.standalone=true
+ c.run("authScreen()")
+ assert.doesNotMatch(gate.innerHTML,/class="intro"/)
+ assert.match(gate.innerHTML,/<h1>Giriş yap veya kayıt ol<\/h1>/)
+})
+test('Telefonda kurulum rehberi tanıtımı kapatmaz; giriş yöntemi seçilince bir kez açılır',async t=>{
+ const c=await client(t,{uid:null})
+ c.navigator.userAgent='Android'
+ const {gate,select}=gateNodes(c)
+ await c.authResult(null)
+ assert.match(gate.innerHTML,/class="intro"/)
+ select('#emailBtn').onclick()
+ assert.match(gate.innerHTML,/id="installTitle"/)
+ c.run('installContinue()')
+ assert.match(gate.innerHTML,/id="entry"/)
+ c.run('authScreen()')
+ select('#emailBtn').onclick()
+ assert.match(gate.innerHTML,/id="entry"/)
+})
+test('Giriş yöntemleri ayrı düğmelerdir; e-posta formu seçilince açılır ve oturum tercihi korunur',async t=>{
+ const c=await client(t,{uid:null,storage:new Map([['odak-install-dismissed','1']])})
+ c.navigator.userAgent='Android'
+ const {gate,select}=gateNodes(c)
  gate.querySelectorAll=selector=>selector==='[data-view]'&&gate.innerHTML.includes('data-view=')?
   ['signin','signup'].map(view=>({dataset:{view}})):[]
  await c.authResult(null)
