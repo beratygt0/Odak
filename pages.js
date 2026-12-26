@@ -25,11 +25,14 @@ if(one('.net')){
  tabs.forEach((tab,i)=>tab.onclick=()=>{press(tabs,tab);forms.forEach((form,k)=>form.hidden=k!==i);tab.scrollIntoView({block:'nearest',inline:'center'});count()})
  for(const input of all('.net input'))input.oninput=()=>{
   input.value=input.value.replace(/\D/g,'')
-  count()
-  if(input.value.length===2){const fields=all('input',input.form);fields[fields.indexOf(input)+1]?.focus()}
+  count();keep()
+  if(input.value.length===2){const near=all('input',input.form);near[near.indexOf(input)+1]?.focus()}
  }
+ const key='hubble.net',kept=pageStore.get(key),fields=all('.net input')
+ if(Array.isArray(kept))fields.forEach((input,i)=>input.value=/^\d{1,2}$/.test(kept[i])?kept[i]:'')
+ const keep=()=>pageStore.set(key,fields.map(input=>input.value))
  for(const form of forms)form.onsubmit=event=>event.preventDefault()
- one('#netClear').onclick=()=>{for(const form of forms)form.reset();count();one('[data-paper]:not([hidden]) input').focus()}
+ one('#netClear').onclick=()=>{for(const form of forms)form.reset();count();keep();one('[data-paper]:not([hidden]) input').focus()}
  count()
 }
 
@@ -49,8 +52,16 @@ if(one('.count')){
    return `<path d="${starShape}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(.45+.75*random()**2).toFixed(2)})" opacity="${(.45+.55*random()).toFixed(2)}"${i%5?'':` class="live" style="animation-delay:-${(i*.37%3).toFixed(1)}s"`}/>`
   }).join('')}</svg>`
  }
- paint()
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint()})
+ const range=one('#hoursRange')
+ const hours=()=>{
+  const days=+one('#countDays').textContent||0,daily=+range.value
+  one('.hours').hidden=!days;range.style.setProperty('--at',(daily-1)/9)
+  one('#hoursTotal').textContent=(days*daily).toLocaleString('tr-TR')
+  one('#hoursLabel').textContent='Günde '+daily+' saat çalışırsan'
+ }
+ range.oninput=hours
+ paint();hours()
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){paint();hours()}})
 }
 
 if(one('.topics')){
@@ -59,10 +70,15 @@ if(one('.topics')){
   const marks=all('input',box),n=marks.filter(x=>x.checked).length,out=box.querySelector('[data-count]')
   out.textContent=n?`${n} / ${marks.length}`:marks.length+' konu';out.classList.toggle('on',n>0)
  }
+ const whole=()=>{
+  const marks=all('.topics input'),n=marks.filter(x=>x.checked).length
+  one('#topicDone').textContent=n;one('#topicBar').style.width=n/marks.length*100+'%'
+ }
  for(const box of all('details')){for(const mark of all('input',box))mark.checked=done.has(mark.value);label(box)}
+ whole()
  one('.topics').onchange=event=>{
   done[event.target.checked?'add':'delete'](event.target.value)
-  pageStore.set(key,[...done]);label(event.target.closest('details'))
+  pageStore.set(key,[...done]);label(event.target.closest('details'));whole()
  }
  const boxes=all('details');let opened=[]
  addEventListener('beforeprint',()=>{opened=boxes.filter(x=>x.open);boxes.forEach(x=>x.open=true)})
@@ -81,7 +97,8 @@ if(one('.watch')){
   if(watch.start&&limit()&&ms>=limit()){watch={...watch,past:limit(),start:0};ms=limit();pageStore.set(key,watch)}
   const over=limit()>0&&ms>=limit(),shown=clock(limit()?Math.ceil((limit()-ms)/1000)*1000:ms),next=limit()?Math.floor(ms/limit()*8):stepOf(ms)
   one('#watchDigits').textContent=shown
-  one('#watchNote').textContent=over?'Süre bitti. Şimdi netini hesapla.':limit()&&ms?clock(ms)+' geçti':''
+  if(over)one('#watchNote').innerHTML='Süre bitti. <a href="/net-hesaplama">Netini hesapla</a>'
+  else one('#watchNote').textContent=limit()&&ms?clock(ms)+' geçti':''
   one('#watchStart').textContent=watch.start?'Duraklat':ms?'Devam et':'Başlat'
   one('#watchStart').hidden=over;one('#watchReset').hidden=!ms||!!watch.start
   one('.watch').classList.toggle('running',!!watch.start)

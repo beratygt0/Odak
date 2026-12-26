@@ -12,12 +12,27 @@ function introPeaks(){
  const face=(at,i)=>{const n=i<5?[x(i+1),top[i+1]]:[1060,72],w=n[0]-x(i),h=200-at;return i<5&&n[1]<at?'':'M'+[[x(i),at],n,[n[0]-w*.1,200],[x(i)+w*.34,200],[x(i)+w*.06,at+h*.7],[x(i)+w*.28,at+h*.46],[x(i)+w*.03,at+h*.24]].map(p=>p.map(v=>v.toFixed(1)).join(' ')).join('L')+'Z'}
  return '<svg class="intro-peaks" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">'+[1,20,0,24].map((s,k)=>'<path fill="'+colors[s]+'" d="'+ridge(k)+'"/>').join('')+'<path class="intro-shade" d="'+top.map(face).join('')+'"/></svg>'
 }
+const introAsks=[
+ ['Hubble gerçekten ücretsiz mi?','Evet, tamamen. Ücretli bir sürümü yok, kart bilgisi istemez.'],
+ ['Hangi alanlar için uygun?','Sayısal, eşit ağırlık, sözel, dil ve yalnız TYT’ye girecekler. Alanını seçince derslerin ve deneme türlerin ona göre gelir.'],
+ ['Telefonuma nasıl yüklerim?','Mağazaya gerek yok. Sayfayı tarayıcıda açıp ana ekranına ekliyorsun, sonra uygulama gibi açılıyor.'],
+ ['İnternetim yokken çalışır mı?','Evet. Bir kez giriş yaptığın cihazda kronometre, plan ve denemeler internetsiz de çalışır, bağlantı gelince eşitlenir.'],
+ ['Kayıtlarım güvende mi?','Çalışma kayıtların sunucuda şifreli saklanır. Hesabını istediğin zaman silebilirsin.']
+]
+// Subjects with the same topic list are shown once on the page this number links to.
+const introTopics=()=>[...new Set([...common,geometryId,...Object.values(advanced).flat(),langs[0]].map(s=>topicList(s).join('|')))].join('|').split('|').length
+const introTools=()=>[
+ ['yks-sayac',Math.max(0,Math.round((date(examDate)-date(day(new Date())))/86400000)),'gün','YKS sayacı'],
+ ['net-hesaplama','28,75','net','Net hesaplama'],
+ ['yks-konulari',introTopics(),'konu','YKS konuları'],
+ ['yks-kronometre','165','dakika','YKS kronometre']
+]
 const introClock=ms=>[ms/3600000,ms/60000%60,ms/1000%60].map(n=>String(Math.floor(n)).padStart(2,'0')).join(':')
 function introTop(card){
  return `<div class="intro"><div class="intro-hero"><a class="intro-brand" href="/"><img src="/icon.svg" width="38" height="38" alt="">Hubble</a>
  <div class="intro-lead"><h1>YKS çalışmanı tek yerden yönet.</h1><p>Çalışma programı, kronometre, TYT ve AYT deneme takibi, çalışma grupları. <b>${introFree}.</b></p></div>${card}</div>
  <section class="intro-moon" aria-labelledby="introMoon"><div id="introStage">${introMate(drawMoon(5),'studying')}</div>
-  <div><h2 id="introMoon">Çalıştıkça ayın büyür.</h2><p>Her saat bir aşama. Sekizinci saatte ziyaretçilerin bile olur.</p>
+  <div><h2 id="introMoon">Çalıştıkça yoldaşın büyür.</h2><p>Her saat bir aşama. Sekizinci saatte ziyaretçilerin bile olur.</p>
   <label class="intro-hours"><span id="introHour">5 saat</span><input type="range" min="0" max="8" value="5" style="--at:.625" id="introRange" aria-label="Çalışılan saat"></label></div></section>
  <div class="intro-grid">
   <section class="intro-crew"><h2>Birlikte çalış.</h2><p>Grubunda kimin çalıştığını ve bugün ne kadar çalıştığını anında gör.</p>
@@ -28,7 +43,8 @@ function introTop(card){
    <div aria-hidden="true"><strong>${sum(introNets[5])} net</strong><em>+${sum(introNets[5])-sum(introNets[4])}</em>${introPeaks()}</div></section>
  </div>
  <section class="intro-free"><h2>${introFree}.</h2><p>Paket yok, abonelik yok, reklam yok. Bütün özellikler herkese açık.</p><button type="button" class="primary" id="introStart">Ücretsiz başla</button></section>
- <div class="intro-tools" role="navigation" aria-label="Ücretsiz araçlar"><h2>Giriş yapmadan kullan</h2><a href="/net-hesaplama">Net hesaplama</a><a href="/yks-sayac">YKS’ye kaç gün kaldı?</a><a href="/yks-konulari">YKS konuları</a><a href="/yks-kronometre">YKS kronometre</a></div></div>`
+ <section class="intro-asks"><h2>Merak edilenler</h2>${introAsks.map(([ask,answer])=>`<details><summary>${ask}</summary><p>${answer}</p></details>`).join('')}</section>
+ <div class="intro-tools" role="navigation" aria-labelledby="introTools"><h2 id="introTools">Giriş yapmadan kullan</h2><div>${introTools().map(([path,figure,unit,label])=>`<a href="/${path}"><strong>${figure}<small> ${unit}</small></strong><span>${label}</span></a>`).join('')}</div></div></div>`
 }
 function bindIntro(root){
  const range=root.querySelector('#introRange')

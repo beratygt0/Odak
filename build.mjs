@@ -28,8 +28,10 @@ async function compact(pattern,loader){
  return result.code
 }
 const js=await compact(script,'js'),css=await compact(style,'css')
+// The sheet follows the opening screen: on a slow connection that screen shows
+// at once instead of an empty page.
 const page=html.replace(script,'').replace(style,'')
- .replace('</head>','<link rel="stylesheet" href="/odak.css"></head>')
+ .replace('<div id="sky"','<link rel="stylesheet" href="/odak.css"><div id="sky"')
  .replace('</body>','<script defer src="/odak.js"></script></body>')
 const paths=[...statics,'/odak.css','/odak.js']
 const sw=worker.replace("const OFFLINE_PAGE='/'","const OFFLINE_PAGE='/odak-shell.bin'").replace(shell,'const SHELL=[\n'+paths.map(path=>" '"+path+"'").join(',\n')+'\n]')
@@ -43,15 +45,15 @@ for(const path of statics){
 }
 // Search engines and link previews read these; the app never does, so they stay
 // out of the offline cache.
-for(const name of ['robots.txt','paylas.jpg'])copyFileSync(new URL(name,root),new URL(name,out))
+for(const name of ['robots.txt','paylas.jpg','gece.webp'])copyFileSync(new URL(name,root),new URL(name,out))
 put('sitemap.xml',sitemap())
-// Public pages share one style sheet and one script; galaxy.js draws their Moon.
+// Each public page carries its style, so it shows with the first response. They
+// share one script; galaxy.js draws their Moon.
 const pageCss=(await transform(read('pages.css'),{...options,loader:'css'})).code
 const pageJs=(await transform(read('galaxy.js')+'\n;\n'+read('pages.js'),{...options,loader:'js',format:'iife',treeShaking:true})).code
 const version=text=>createHash('sha256').update(text).digest('hex').slice(0,16)
-put('pages.css',pageCss)
 put('pages.js',pageJs)
-for(const page of pages)put(page.path+'.html',renderPage(page,version(pageCss),version(pageJs)))
+for(const page of pages)put(page.path+'.html',renderPage(page,pageCss,version(pageJs)))
 // Pages consumes _worker.js as server code. It is never a browser asset.
 for(const name of ['_worker.js','_headers','_routes.json'])copyFileSync(new URL(name,root),new URL(name,out))
 put('404.html','<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sayfa bulunamadı · Hubble</title><a href="/">Hubble’a dön</a></html>')

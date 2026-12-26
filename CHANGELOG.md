@@ -6,6 +6,7 @@ Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik v
 
 - Giriş ekranı aynı zamanda ana sayfadır: giriş kutusunun yanında Hubble’ın ne yaptığı ve tamamen ücretsiz olduğu anlatılır. E-posta formunda ve yüklü uygulamada tanıtım yoktur.
 - Giriş gerektirmeyen dört sayfa: `/net-hesaplama`, `/yks-sayac`, `/yks-konulari`, `/yks-kronometre`. Sunucuya istek göndermez, işaretler ve süre cihazda kalır.
+- Büyük gece manzarası tek küçük resimdir (`gece.webp`); telefonda binlerce parçalı çizimi büyütmek gerekmez. Stil dosyası gecikirse boş ekran yerine açılış ekranı görünür.
 - Telefonda kurulum rehberi artık sayfa açılınca değil, giriş yöntemi seçilince bir kez gösterilir. Önceden Google dahil ilk gelen herkes yalnız bu rehberi görüyordu.
 
 ## 26 Aralık 2026 — 9.3.4 Aramada görünürlük

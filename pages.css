@@ -20,7 +20,7 @@ h2{font-size:1.4rem;letter-spacing:-.03em;line-height:1.25}
 .tabs button[aria-pressed=true]{background:#ffffff17;color:var(--white)}.tabs small{font-weight:500;color:var(--muted);font-size:.8rem}
 article{margin-top:76px}article h2{margin-top:44px}article p{margin-top:10px;color:#c6c2d8;max-width:62ch}
 .example{font-variant-numeric:tabular-nums}.example b{color:var(--warm)}.small{font-size:.88rem;color:var(--muted)!important}
-aside{background:linear-gradient(90deg,#14121fe0,#14121f80 45%,#14121f10 75%),url(/night.svg) 82% 40%/cover}
+aside{background:linear-gradient(90deg,#14121fe0,#14121f80 45%,#14121f10 75%),url(/gece.webp) 82% 40%/cover}
 aside>div{width:min(1100px,90%);margin:auto;padding:clamp(64px,10vw,112px) 0}
 aside h2{font-size:clamp(1.8rem,4.4vw,2.8rem);letter-spacing:-.045em;line-height:1.08}aside p{margin:14px 0 26px;max-width:40ch;color:#e0daf0}aside b{display:block;margin-top:4px;color:var(--warm);font-weight:650}
 footer{padding:30px 0 max(40px,env(safe-area-inset-bottom))}
@@ -55,10 +55,16 @@ footer a{display:grid;place-items:center;min-height:44px;text-decoration-color:#
 .count-number:not(.on) strong{font-size:clamp(2.6rem,11vw,6rem)}
 .count-number span{font-size:clamp(1.3rem,4vw,2rem);font-weight:650;color:var(--warm)}
 #countNote{margin-top:14px;color:#cfcae2}
+.hours{max-width:620px;margin:64px auto 0;padding:28px clamp(20px,4vw,32px);border-radius:24px;background:var(--panel);text-align:left}
+.hours h2{font-size:clamp(1.4rem,4.4vw,1.9rem)}.hours h2 span{color:var(--warm);font-variant-numeric:tabular-nums}.hours label{display:grid;gap:12px;margin-top:16px;color:#cfcae2}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:linear-gradient(90deg,var(--warm) calc(var(--at,.33)*100%),#34324a 0) center/100% 6px no-repeat;cursor:grab}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff3cf;border:6px solid #2a2840;box-shadow:0 0 0 1.5px #fff3cf}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff3cf;border:6px solid #2a2840;box-shadow:0 0 0 1.5px #fff3cf}
 .dates{margin-top:14px}.dates div{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}.dates dt{color:#c6c2d8}.dates dd{font-weight:600;text-align:right}
 
 /* Topics */
-.topics section{margin-top:44px}.topics h2{margin-bottom:12px}
+.done{margin-top:30px;color:#cfcae2}.done b{font-size:2.2rem;letter-spacing:-.05em;color:var(--warm);font-variant-numeric:tabular-nums}.done>i{display:block;height:6px;margin-top:10px;border-radius:3px;background:#34324a;overflow:hidden}.done>i>i{display:block;height:100%;width:0;background:var(--warm);transition:width .3s}
+.topics section{margin-top:40px}.topics h2{margin-bottom:12px}
 details{border-radius:18px;background:var(--panel);margin-top:8px}
 summary{display:flex;align-items:center;gap:14px;min-height:60px;padding:0 20px;list-style:none;border-radius:18px}summary::-webkit-details-marker{display:none}
 summary:before{content:"";width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
@@ -80,11 +86,11 @@ details input:checked+span{color:var(--muted)}#topicPrint{margin-top:28px}
  .watch .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.watch .tabs button{min-height:54px;padding:0;line-height:1.25}.watch .tabs small{display:block}
  details ul{columns:1}summary{padding:0 16px}details ul{padding:2px 16px 14px}
  .net-head,.net-row{grid-template-columns:minmax(0,1fr) 54px 54px 48px;gap:8px}
- aside{background:linear-gradient(#14121f00 18%,#14121fe6 58%),url(/night.svg) 77% 40%/cover}aside>div{padding-top:150px}
+ aside{background:linear-gradient(#14121f00 18%,#14121fe6 58%),url(/gece.webp) 77% 40%/cover}aside>div{padding-top:150px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 @media print{
- body{background:none;color:#000;font-size:11px}header,aside,footer,.lead,#topicPrint{display:none!important}main{width:auto;padding:0}h1{font-size:22px}
+ body{background:none;color:#000;font-size:11px}header,aside,footer,.lead,.done,#topicPrint{display:none!important}main{width:auto;padding:0}h1{font-size:22px}
  .topics section{margin-top:12px}details{background:none;margin-top:8px;break-inside:avoid-page}summary{min-height:0;padding:0}summary span{color:#555}
  details ul{columns:3;padding:4px 0 0}details label{min-height:0;padding:2px 0;gap:6px}details input{width:12px;height:12px;border:1px solid #555;border-radius:2px}details input:checked{background:#555;border-color:#555}details input:checked+span{color:#555}
 }

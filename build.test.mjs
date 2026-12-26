@@ -11,7 +11,7 @@ const read=file=>readFileSync(new URL(file,dist),'utf8')
 const html=read('index.html'),worker=read('service-worker.js')
 const links=[...html.matchAll(/(?:src|href)="\/(odak\.(?:js|css))\?v=(\w+)"/g)]
 test('Yayın paketinde yalnız uygulama varlıkları ve Pages çalışma dosyaları bulunur',()=>{
- const allowed=['index.html','odak-shell.bin','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png','robots.txt','sitemap.xml','paylas.jpg','pages.css','pages.js',...pages.map(page=>page.path+'.html')]
+ const allowed=['index.html','odak-shell.bin','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png','robots.txt','sitemap.xml','paylas.jpg','gece.webp','pages.js',...pages.map(page=>page.path+'.html')]
  assert.deepEqual(readdirSync(dist).sort(),allowed.sort())
  assert.equal(links.length,2)
  assert.equal(html.match(/<script\b(?! type="application\/ld\+json")/g)?.length,1)
@@ -20,6 +20,13 @@ test('Yayın paketinde yalnız uygulama varlıkları ve Pages çalışma dosyala
  assert.doesNotThrow(()=>new Script(read('odak.js')))
  assert.match(read('odak.js'),/Cihaza kaydedilemedi/)
  for(const [,name,version] of links)assert.equal(createHash('sha256').update(read(name)).digest('hex').slice(0,16),version)
+})
+test('Stil dosyası gecikirse boş sayfa yerine açılış ekranı görünür',()=>{
+ const [head,body]=html.split('<body>')
+ assert.doesNotMatch(head,/rel="stylesheet"/)
+ assert.match(head,/<style>[^<]*\[hidden\]\{display:none!important\}/)
+ assert.ok(body.indexOf('id="startup"')<body.indexOf('href="/odak.css'))
+ assert.ok(body.indexOf('href="/odak.css')<body.indexOf('id="inside"'))
 })
 test('Arama motorları iki adreste de hubblestudy.com.tr adresini asıl adres olarak görür',()=>{
  const home='https://hubblestudy.com.tr/'
@@ -47,7 +54,7 @@ test('Herkese açık sayfalar kendi adresini, başlığını ve metnini taşır;
   for(const [,path] of body.matchAll(/(?:href|src)="\/([^"?]*)[^"]*"/g))if(path)assert.ok(readdirSync(dist).includes(/\./.test(path)?path:path+'.html'),path)
   assert.ok(!worker.includes(page.path))
  }
- assert.doesNotMatch(worker,/pages\.(?:js|css)/)
+ assert.doesNotMatch(worker,/pages\.js|gece/)
  assert.doesNotThrow(()=>new Script(read('pages.js')))
  const net=read('net-hesaplama.html').split('<form ').slice(1).map(form=>[...form.matchAll(/data-max="(\d+)"/g)].reduce((sum,m)=>sum+ +m[1],0))
  assert.deepEqual(net,[120,80,80,80,80])

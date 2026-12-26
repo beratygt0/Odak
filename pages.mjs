@@ -31,8 +31,8 @@ const countPage={
  path:'yks-sayac',link:'YKS’ye kaç gün kaldı?',title:`YKS’ye Kaç Gün Kaldı? ${year} YKS Sayacı · Hubble`,
  description:`${year} YKS’ye kaç gün kaldığını gör. TYT ${day(app.examDate)}, AYT ve YDT ${day(second)}. Başvuru ve sonuç tarihleri.`,
  heading:'YKS’ye kaç gün kaldı?',lead:'',
- tool:`<div class="count" data-exam="${app.examDate}"><div class="count-stars" id="countStars" aria-hidden="true"></div><p class="count-number"><strong id="countDays">${day(app.examDate,{year:undefined})}</strong><span id="countUnit"></span></p><p id="countNote">Kalan her gün bir yıldız.</p></div>`,
- text:`<h2>${year} YKS tarihleri</h2><dl class="dates"><div><dt>Başvuru</dt><dd>${calendar.apply}</dd></div><div><dt>TYT</dt><dd>${day(app.examDate,{weekday:'long'})}</dd></div><div><dt>AYT ve YDT</dt><dd>${day(second,{weekday:'long'})}</dd></div><div><dt>Sonuçlar</dt><dd>${calendar.results}</dd></div></dl><p class="small">Tarihler ÖSYM’nin ${year} sınav takvimine göredir. Oturum saatleri için ÖSYM’nin kılavuzuna bak.</p>`,
+ tool:`<div class="count" data-exam="${app.examDate}"><div class="count-stars" id="countStars" aria-hidden="true"></div><p class="count-number"><strong id="countDays">${day(app.examDate,{year:undefined})}</strong><span id="countUnit"></span></p><p id="countNote">Kalan her gün bir yıldız.</p></div><section class="hours" hidden><h2><span id="hoursTotal"></span> çalışma saatin var.</h2><label><span id="hoursLabel"></span><input type="range" min="1" max="10" value="4" id="hoursRange"></label></section>`,
+ text:`<h2>${year} YKS tarihleri</h2><dl class="dates"><div><dt>Başvuru</dt><dd>${calendar.apply}</dd></div><div><dt>TYT</dt><dd>${day(app.examDate,{weekday:'long'})}</dd></div><div><dt>AYT ve YDT</dt><dd>${day(second,{weekday:'long'})}</dd></div><div><dt>Sonuçlar</dt><dd>${calendar.results}</dd></div></dl><p class="small">Tarihler <a href="https://www.osym.gov.tr/yks-19-20-haziran-2027de-yapilacak" rel="noopener">ÖSYM’nin ${year} duyurusundan</a> alındı. Oturum saatleri ÖSYM kılavuzunda yer alır.</p>`,
  call:['Kalan günleri planla.','Hubble’da hangi gün ne çalışacağını yaz, süreni tut, tekrarlarını kaçırma.']
 }
 const order=[['TYT',[...app.common.slice(0,2),app.geometryId,...app.common.slice(2)]],['AYT',[...new Set(Object.values(app.advanced).flat())]],['YDT',[app.langs[0]]]]
@@ -49,7 +49,7 @@ const topicPage={
  path:'yks-konulari',link:'YKS konuları',title:`${year} YKS Konuları: TYT ve AYT Konu Takip Listesi · Hubble`,
  description:`${year} TYT, AYT ve YDT konuları ders ders tek listede. Bitirdiğin konuyu işaretle, listeyi yazdır. Ücretsiz konu takip çizelgesi.`,
  heading:'YKS konuları',lead:'TYT ve AYT konu listesi. Bitirdiğine dokun, işaretin bu cihazda kalsın.',
- tool:`<div class="topics">${lessons.map(([paper,list])=>`<section><h2>${paper} konuları</h2>${list.map(x=>`<details style="--c:${app.colors[x.s]}" ${paper==='TYT'&&x===list[0]?'open':''}><summary><b>${esc(x.name)}</b><span data-count>${x.topics.length} konu</span></summary><ul>${x.topics.map(t=>`<li><label><input type="checkbox" value="${x.s}:${esc(t)}"><span>${esc(t)}</span></label></li>`).join('')}</ul></details>`).join('')}</section>`).join('')}<button type="button" class="quiet" id="topicPrint">Listeyi yazdır</button></div>`,
+ tool:`<div class="topics"><p class="done"><b id="topicDone">0</b> / ${lessons.flatMap(([,list])=>list).reduce((sum,x)=>sum+x.topics.length,0)} konu bitti<i><i id="topicBar"></i></i></p>${lessons.map(([paper,list])=>`<section><h2>${paper} konuları</h2>${list.map(x=>`<details style="--c:${app.colors[x.s]}" ${paper==='TYT'&&x===list[0]?'open':''}><summary><b>${esc(x.name)}</b><span data-count>${x.topics.length} konu</span></summary><ul>${x.topics.map(t=>`<li><label><input type="checkbox" value="${x.s}:${esc(t)}"><span>${esc(t)}</span></label></li>`).join('')}</ul></details>`).join('')}</section>`).join('')}<button type="button" class="quiet" id="topicPrint">Listeyi yazdır</button></div>`,
  text:'',
  call:['Konuların kaynaklarınla birlikte ilerlesin.','Hubble’da kitaplarını konu konu ekle, çözdüğün testi işaretle, tekrar gününü seç.']
 }
@@ -62,13 +62,13 @@ const watchPage={
  <div class="watch-moon" aria-hidden="true"><svg viewBox="-60 -60 120 120" id="watchMoon">${app.drawMoon(0)}</svg></div><div class="watch-digits" id="watchDigits" role="timer">00:00:00</div><p id="watchNote" role="status"></p>
  <div class="watch-buttons"><button type="button" class="main" id="watchStart">Başlat</button><button type="button" class="quiet" id="watchReset" hidden>Sıfırla</button></div></div>`,
  text:`<h2>YKS’de süreler ne kadar?</h2><p>TYT’de 120 soru için 165 dakika, AYT’de 160 soruluk kitapçık için 180 dakika, YDT’de 80 soru için 120 dakika verilir.</p><h2>Sayfayı kapatırsam ne olur?</h2><p>Süre kaldığı yerden devam eder. Başlangıç saatin bu cihazda saklanır.</p>`,
- call:['Bu süreyi bir derse yaz.','Hubble her oturumu dersine kaydeder, haftanı grafikte gösterir ve ayını büyütür.']
+ call:['Bu süreyi bir derse yaz.','Hubble her oturumu dersine kaydeder, haftanı grafikte gösterir ve yoldaşını büyütür.']
 }
 export const pages=[netPage,countPage,topicPage,watchPage]
 
 export const renderPage=(page,css,js)=>`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#14121f"><title>${page.title}</title><meta name="description" content="${page.description}">
 <link rel="canonical" href="${site+page.path}"><meta property="og:type" content="website"><meta property="og:site_name" content="Hubble"><meta property="og:locale" content="tr_TR"><meta property="og:url" content="${site+page.path}"><meta property="og:title" content="${page.title}"><meta property="og:description" content="${page.description}"><meta property="og:image" content="${site}paylas.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/odak-180.png"><link rel="stylesheet" href="/pages.css?v=${css}"><script defer src="/pages.js?v=${js}"></script></head><body data-page="${page.path}">
+<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/odak-180.png"><style>${css}</style><script defer src="/pages.js?v=${js}"></script></head><body data-page="${page.path}">
 <header><a class="brand" href="/"><img src="/icon.svg" width="34" height="34" alt="">Hubble</a><a class="enter" href="/">Ücretsiz başla</a></header>
 <main><h1>${page.heading}</h1>${page.lead?`<p class="lead">${page.lead}</p>`:''}
 ${page.tool}

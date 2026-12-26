@@ -50,7 +50,8 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `realtime/worker.mjs`, `realtime/wrangler.jsonc` | Özel revizyon bildirimi Worker'ı, SyncRoom Durable Object ve bağımsız Wrangler yapılandırması |
 | `galaxy.js` | Gruplar’ın manzarası ve üyeleri temsil eden yoldaşlar (düz SVG) |
 | `intro.js`, `intro.css` | Giriş yapmamış ziyaretçiye giriş kutusunun çevresinde gösterilen tanıtım |
-| `pages.mjs`, `pages.css`, `pages.js` | Herkese açık araç sayfaları ve `sitemap.xml`; derlemede üretilir. Dersler `lessons.js`, soru sayıları `exams.js`, ay `galaxy.js` dosyasından gelir |
+| `gece.webp` | Tanıtım ve araç sayfalarının geniş manzarası; `night.svg` dosyasından 2700×720 üretildi. O çizim değişirse bu da yenilenir |
+| `pages.mjs`, `pages.css`, `pages.js` | Herkese açık araç sayfaları ve `sitemap.xml`; derlemede üretilir, stil sayfanın içindedir. Dersler `lessons.js`, soru sayıları `exams.js`, ay `galaxy.js` dosyasından gelir |
 | `groups.js` | Gruplar ekranları, kronometre olaylarının gruplara iletilmesi, canlı oda bağlantısı |
 | `groups/worker.mjs`, `groups/wrangler.jsonc` | Grup odası (`GroupRoom` Durable Object): canlı durum, hazır sıralama ve açık ekranlara bildirim. Üretim Worker’ı `odak-groups`, önizleme Worker’ı `odak-groups-preview` |
 | `odak.test.mjs`, `package.json` | Node 24 testleri, geçici SQLite, sentetik JWT, istemci/pwa maketleri |

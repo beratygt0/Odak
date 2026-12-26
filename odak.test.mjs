@@ -1624,6 +1624,8 @@ test('Tanıtım yalnız tarayıcıdaki ilk giriş ekranında görünür; formda 
  assert.match(gate.innerHTML,/id="googleBtn"/)
  for(const path of ['net-hesaplama','yks-sayac','yks-konulari','yks-kronometre'])assert.ok(gate.innerHTML.includes('href="/'+path+'"'))
  assert.doesNotMatch(gate.innerHTML,/undefined|NaN/)
+ const {pages}=await import('./pages.mjs')
+ assert.equal(c.run('introTopics()'),+pages.find(page=>page.path==='yks-konulari').tool.match(/\/ (\d+) konu/)[1])
  c.run("authScreen('signin','','',{emailForm:true})")
  assert.doesNotMatch(gate.innerHTML,/class="intro"/)
  assert.match(gate.innerHTML,/<h1>E-posta ile devam et<\/h1>/)

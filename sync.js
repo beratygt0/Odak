@@ -1157,4 +1157,7 @@ const continueStartup=()=>{
  // Without a trusted local workspace, wait for Firebase behind the splash.
  startAuthObserver()
 }
-continueStartup()
+// The style sheet may still be on its way; the opening screen stays until it is here.
+const lastSheet=[...document.querySelectorAll('link[rel=stylesheet]')].pop()
+if(lastSheet&&!lastSheet.sheet)lastSheet.addEventListener('load',continueStartup,{once:true})
+else continueStartup()
