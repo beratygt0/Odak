@@ -20,7 +20,7 @@ if(one('.net')){
    if(!bad){right+=d;wrong+=y}
   }
   one('#netTotal').textContent=text(right-wrong/4)
-  one('#netNote').textContent=over?'Doğru ve yanlış toplamı soru sayısını aşıyor.':right+wrong?`${right} doğru, ${wrong} yanlış, ${questions-right-wrong} boş`:questions+' soru'
+  one('#netNote').textContent=over?'Doğru ve yanlış toplamı soru sayısını aşıyor.':right+wrong?`${right}\u00a0doğru, ${wrong}\u00a0yanlış, ${questions-right-wrong}\u00a0boş`:questions+' soru'
  }
  tabs.forEach((tab,i)=>tab.onclick=()=>{press(tabs,tab);forms.forEach((form,k)=>form.hidden=k!==i);tab.scrollIntoView({block:'nearest',inline:'center'});count()})
  for(const input of all('.net input'))input.oninput=()=>{
