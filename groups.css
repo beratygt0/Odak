@@ -2,10 +2,10 @@
 #sky{display:none;position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:linear-gradient(var(--sky-top),var(--sky-low) 52%,var(--sky-edge) 82%)}
 [data-page=gruplar] #sky{display:block}
 [data-page=gruplar]{--panel:#0a0d2a80;--panel-over:#0a0d2ab3;--light:#ffe39a;--calm:#c3c8e2;--space:var(--hill-near)}
-[data-sky=night]{--sky-top:#0f1130;--sky-low:#1f2050;--sky-edge:#41407c;--hill-far:#2b2c62;--hill-mid:#20214e;--hill-near:#16183a}
-[data-sky=morning]{--sky-top:#15264a;--sky-low:#33487a;--sky-edge:#a2718f;--hill-far:#3a4579;--hill-mid:#29345f;--hill-near:#192344}
-[data-sky=day]{--sky-top:#123350;--sky-low:#225a78;--sky-edge:#4f97a3;--hill-far:#22607a;--hill-mid:#194a62;--hill-near:#113348}
-[data-sky=evening]{--sky-top:#1c1740;--sky-low:#4a3067;--sky-edge:#b05f6b;--hill-far:#4b3164;--hill-mid:#35244f;--hill-near:#211838}
+[data-sky=night]{--sky-top:#140c2b;--sky-low:#2e1a52;--sky-edge:#56347f;--hill-far:#3b2468;--hill-mid:#2c1b52;--hill-near:#1d1238}
+[data-sky=morning]{--sky-top:#201338;--sky-low:#4a2c6e;--sky-edge:#a06aa8;--hill-far:#55377f;--hill-mid:#3d2862;--hill-near:#281a46}
+[data-sky=day]{--sky-top:#2a1c4f;--sky-low:#5b3c8c;--sky-edge:#9a7bc9;--hill-far:#6a4a9c;--hill-mid:#4d357a;--hill-near:#35245a}
+[data-sky=evening]{--sky-top:#1d1238;--sky-low:#5c2f6e;--sky-edge:#c0649a;--hill-far:#6f3f85;--hill-mid:#4f2c63;--hill-near:#321b44}
 /* The same four hours in the colours of the chosen planet; only the colours change. */
 :root[data-planet=mars] [data-sky=night]{--sky-top:#1d0f17;--sky-low:#3f1c28;--sky-edge:#6e3434;--hill-far:#4a2330;--hill-mid:#36192a;--hill-near:#251220}
 :root[data-planet=mars] [data-sky=morning]{--sky-top:#2a1420;--sky-low:#5b2b35;--sky-edge:#b5664a;--hill-far:#6a3440;--hill-mid:#4d2535;--hill-near:#341a28}
@@ -19,7 +19,7 @@
 .sky-hill{position:absolute;left:0;bottom:0;width:240%;height:46%;fill:var(--hill-far);animation:sky-pass 260s linear infinite}
 .sky-hill~.sky-hill{height:43%;fill:var(--hill-mid);animation-duration:170s}.sky-hill~.sky-hill~.sky-hill{height:42%;fill:var(--hill-near);animation-duration:110s}
 @keyframes sky-pass{to{transform:translateX(-50%)}}
-#sky i{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#dfe3ff}
+#sky i{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#ece4ff}
 #sky .alive{animation:sky-star 6s ease-in-out infinite}
 @keyframes sky-star{0%,100%{opacity:.1}50%{opacity:.8}}
 [data-page=gruplar],[data-page=gruplar] #inside>main.wrap{background:none}
