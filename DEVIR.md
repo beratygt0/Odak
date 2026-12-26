@@ -1,6 +1,6 @@
 # Hubble — geliştirici devri
 
-25 Aralık 2026 itibarıyla başlangıç referansı: uygulama 9.3.1. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
+25 Aralık 2026 itibarıyla başlangıç referansı: uygulama 9.3.2. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
 
 ## İlk okumada
 

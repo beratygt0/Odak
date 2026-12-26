@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 26 Aralık 2026 — 9.3.2 Satürn moru
+
+- Satürn temasında Gruplar gökyüzü mor tonlarına çevrildi. Mars ve Neptün renkleri değişmedi.
+
 ## 26 Aralık 2026 — 9.3.1 Gruplar temaya uyar
 
 - Gruplar sekmesinin gökyüzü, seçilen gezegen temasının renkleriyle gelir: Satürn, Mars veya Neptün. Düzen, şekiller ve dört saatlik aşamalar değişmedi.
