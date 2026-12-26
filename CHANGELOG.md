@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 26 Aralık 2026 — 9.3.4 Aramada görünürlük
+
+- Asıl adres hubblestudy.com.tr olarak bildirildi; eski adres açık kalır ama arama motorları yenisini esas alır. `robots.txt`, `sitemap.xml`, yapılandırılmış site bilgisi ve paylaşım görseli (`paylas.jpg`) eklendi, arama başlığı ve açıklaması yenilendi. Uygulama ekranları değişmedi.
+
 ## 26 Aralık 2026 — 9.3.3 Neptün mavisi
 
 - Neptün temasında Gruplar gökyüzü açık mavi oldu; açık zeminde adlar ve süreler okunur kaldı.

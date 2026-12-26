@@ -10,15 +10,26 @@ const read=file=>readFileSync(new URL(file,dist),'utf8')
 const html=read('index.html'),worker=read('service-worker.js')
 const links=[...html.matchAll(/(?:src|href)="\/(odak\.(?:js|css))\?v=(\w+)"/g)]
 test('Yayın paketinde yalnız uygulama varlıkları ve Pages çalışma dosyaları bulunur',()=>{
- const allowed=['index.html','odak-shell.bin','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png']
+ const allowed=['index.html','odak-shell.bin','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png','robots.txt','sitemap.xml','paylas.jpg']
  assert.deepEqual(readdirSync(dist).sort(),allowed.sort())
  assert.equal(links.length,2)
- assert.equal(html.match(/<script\b/g)?.length,1)
+ assert.equal(html.match(/<script\b(?! type="application\/ld\+json")/g)?.length,1)
  assert.match(html,/<meta name="description" content="[^"]+"/)
  assert.doesNotMatch(html+read('odak.js')+read('odak.css')+worker,/Cihazda saklama kullanılamıyor|id="warn"|#warn\b|sourceMappingURL|\/_(?:worker\.js|headers|routes\.json)|\/sessions\.js/)
  assert.doesNotThrow(()=>new Script(read('odak.js')))
  assert.match(read('odak.js'),/Cihaza kaydedilemedi/)
  for(const [,name,version] of links)assert.equal(createHash('sha256').update(read(name)).digest('hex').slice(0,16),version)
+})
+test('Arama motorları iki adreste de hubblestudy.com.tr adresini asıl adres olarak görür',()=>{
+ const home='https://hubblestudy.com.tr/'
+ assert.equal(html.match(/<link rel="canonical" href="([^"]+)">/)[1],home)
+ assert.equal(html.match(/property="og:url" content="([^"]+)"/)[1],home)
+ assert.equal(html.match(/property="og:image" content="([^"]+)"/)[1],home+'paylas.jpg')
+ const data=JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])
+ assert.deepEqual(data['@graph'].map(x=>[x['@type'],x.name,x.url]),[['WebSite','Hubble',home],['WebApplication','Hubble',home]])
+ assert.match(read('robots.txt'),/^Sitemap: https:\/\/hubblestudy\.com\.tr\/sitemap\.xml$/m)
+ assert.doesNotMatch(read('robots.txt'),/^Disallow: \/$/m)
+ for(const [,url] of read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g))assert.ok(url.startsWith(home))
 })
 test('Yayındaki çevrimdışı önbellek küçültülmüş dosyaların gerçek içerikleriyle eşleşir',async()=>{
  const listeners={},origin='https://odak-yks.pages.dev'
