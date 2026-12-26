@@ -13,6 +13,7 @@ Tüm YKS puan türleri desteklenir: SAY, EA, SÖZ, DİL, TYT. Yeni hesap kişise
 - Gruplar sekmesinin gökyüzü seçilen temanın renklerindedir (Satürn, Mars, Neptün); yalnız renk değişir.
 - Hesabım içinde “Geri bildir”: düz metin, en fazla 1.000 karakter, günde beş gönderim. Hesap silinince metin de silinir.
 - Firebase Google veya e-posta/şifre ile giriş/kayıt, e-posta doğrulaması, şifre sıfırlama, çıkış ve hesap silme. Hesap silme yakın zamanda giriş gerektirir; Firebase ve çalışma kaydı silinmeden başarı bildirilmez. Eski giriş kodu yok. Apple ile giriş kapsam dışı.
+- Tarayıcıda giriş ekranı ana sayfadır: kısa tanıtım, “Tamamen ücretsiz” vurgusu ve herkese açık araçların bağlantıları bulunur. Net hesaplama, YKS sayacı, konu listesi ve kronometre üyelik istemez, sunucuya veri göndermez.
 - Giriş sayfasında Google ve e-posta ayrı, belirgin düğmeler; e-posta formu seçildiğinde açılır. Oturumu açık tutma tercihi kişisel cihaz için varsayılan seçilidir; geçici oturum desteklenir.
 - Puan türü, dil (DİL), bölüm, hedef sıralama ve günlük dakika hedefi kaydedilebilir. Hedefler isteğe bağlıdır. Eski üniversite alanı ilk kurulumda gizlidir, profil/ hedef düzenlemede isteğe bağlı görünür. Sıralama 1–9.999.999 tam sayı; günlük hedef 1–1440 dakika veya boş.
 - TYT ortak dersler, alana uygun AYT dersleri, ilgili yabancı dil ve genel çalışma kategorisi. Geometri TYT/AYT ortak tek derstir. Alan değişimi geçmiş çalışma verilerini silmez.
@@ -93,7 +94,7 @@ Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptü
 
 ## PWA ve eşitleme deneyimi
 
-- Mobilde ilk uygun açılışta kurulum rehberi yalnız bir kez; sonra giriş/kayıt ekranında “Hubble'ı yükle” ve oturum açıldıktan sonra Ayarlar'da erişilebilir. Android/iOS seçimi yalnız ilgili kısa yönergeyi verir; desteklenen Android'de doğrudan kurulum. Standalone'da rehber kendiliğinden görünmez.
+- Mobilde giriş yöntemi ilk kez seçildiğinde kurulum rehberi yalnız bir kez; sonra giriş/kayıt ekranında “Hubble'ı yükle” ve oturum açıldıktan sonra Ayarlar'da erişilebilir. Android/iOS seçimi yalnız ilgili kısa yönergeyi verir; desteklenen Android'de doğrudan kurulum. Standalone'da rehber kendiliğinden görünmez.
 - Safari ve ana ekran PWA'sı ayrı depolama kullanabilir; ilk PWA girişinde aynı hesapla yeniden giriş gerekebilir. Sonrasında kalıcı oturum cihazda otomatik hatırlanır.
 - Hatırlanan, önceden hazırlanmış cihaz geçerli yerel kayıtla önce açılır; ağ/auth bağlantısı arka planda doğrulanır. İlk giriş/yerel kaydı olmayan cihazda geçerli oturum sonucu beklenir; giriş ekranı gereksiz yere yanıp sönmez.
 - İnternetsiz kronometre, manuel süre, görev, kaynak, tekrar, deneme ve istatistik kullanılabilir; yeni hesap/giriş, e-posta doğrulama, şifre sıfırlama, hesap silme ağ gerektirir. Cihaz kaydı silinir/tahliye edilirse yeniden çevrimiçi hazırlık gerekir.

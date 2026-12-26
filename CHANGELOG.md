@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 26 Aralık 2026 — 9.4.0 Tanıtım ve herkese açık sayfalar
+
+- Giriş ekranı aynı zamanda ana sayfadır: giriş kutusunun yanında Hubble’ın ne yaptığı ve tamamen ücretsiz olduğu anlatılır. E-posta formunda ve yüklü uygulamada tanıtım yoktur.
+- Giriş gerektirmeyen dört sayfa: `/net-hesaplama`, `/yks-sayac`, `/yks-konulari`, `/yks-kronometre`. Sunucuya istek göndermez, işaretler ve süre cihazda kalır.
+- Telefonda kurulum rehberi artık sayfa açılınca değil, giriş yöntemi seçilince bir kez gösterilir. Önceden Google dahil ilk gelen herkes yalnız bu rehberi görüyordu.
+
 ## 26 Aralık 2026 — 9.3.4 Aramada görünürlük
 
 - Asıl adres hubblestudy.com.tr olarak bildirildi; eski adres açık kalır ama arama motorları yenisini esas alır. `robots.txt`, `sitemap.xml`, yapılandırılmış site bilgisi ve paylaşım görseli (`paylas.jpg`) eklendi, arama başlığı ve açıklaması yenilendi. Uygulama ekranları değişmedi.

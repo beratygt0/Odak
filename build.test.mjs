@@ -4,13 +4,14 @@ import {createHash} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
 import {runInNewContext,Script} from 'node:vm'
 import './build.mjs'
+import {pages,site} from './pages.mjs'
 
 const dist=new URL('./dist/',import.meta.url)
 const read=file=>readFileSync(new URL(file,dist),'utf8')
 const html=read('index.html'),worker=read('service-worker.js')
 const links=[...html.matchAll(/(?:src|href)="\/(odak\.(?:js|css))\?v=(\w+)"/g)]
 test('Yayın paketinde yalnız uygulama varlıkları ve Pages çalışma dosyaları bulunur',()=>{
- const allowed=['index.html','odak-shell.bin','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png','robots.txt','sitemap.xml','paylas.jpg']
+ const allowed=['index.html','odak-shell.bin','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png','robots.txt','sitemap.xml','paylas.jpg','pages.css','pages.js',...pages.map(page=>page.path+'.html')]
  assert.deepEqual(readdirSync(dist).sort(),allowed.sort())
  assert.equal(links.length,2)
  assert.equal(html.match(/<script\b(?! type="application\/ld\+json")/g)?.length,1)
@@ -30,6 +31,26 @@ test('Arama motorları iki adreste de hubblestudy.com.tr adresini asıl adres ol
  assert.match(read('robots.txt'),/^Sitemap: https:\/\/hubblestudy\.com\.tr\/sitemap\.xml$/m)
  assert.doesNotMatch(read('robots.txt'),/^Disallow: \/$/m)
  for(const [,url] of read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g))assert.ok(url.startsWith(home))
+})
+test('Herkese açık sayfalar kendi adresini, başlığını ve metnini taşır; uygulama önbelleğine girmez',()=>{
+ const locations=[...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1])
+ assert.deepEqual(locations,[site,...pages.map(page=>site+page.path)])
+ for(const field of ['title','description'])assert.equal(new Set(pages.map(page=>page[field])).size,pages.length)
+ for(const page of pages){
+  const body=read(page.path+'.html')
+  assert.equal(body.match(/<link rel="canonical" href="([^"]+)">/)[1],site+page.path)
+  assert.equal(body.match(/<h1\b/g).length,1)
+  assert.match(body,/Tamamen ücretsiz/)
+  assert.doesNotMatch(body,/undefined|NaN|\[object/)
+  // The content policy refuses inline scripts, and every local link must exist.
+  assert.doesNotMatch(body,/<script(?![^>]*\bsrc=)/)
+  for(const [,path] of body.matchAll(/(?:href|src)="\/([^"?]*)[^"]*"/g))if(path)assert.ok(readdirSync(dist).includes(/\./.test(path)?path:path+'.html'),path)
+  assert.ok(!worker.includes(page.path))
+ }
+ assert.doesNotMatch(worker,/pages\.(?:js|css)/)
+ assert.doesNotThrow(()=>new Script(read('pages.js')))
+ const net=read('net-hesaplama.html').split('<form ').slice(1).map(form=>[...form.matchAll(/data-max="(\d+)"/g)].reduce((sum,m)=>sum+ +m[1],0))
+ assert.deepEqual(net,[120,80,80,80,80])
 })
 test('Yayındaki çevrimdışı önbellek küçültülmüş dosyaların gerçek içerikleriyle eşleşir',async()=>{
  const listeners={},origin='https://odak-yks.pages.dev'

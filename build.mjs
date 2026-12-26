@@ -1,7 +1,9 @@
 // Build only the static shell and the Cloudflare Pages runtime files.
 import {transform} from 'esbuild'
 import {execFileSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync,rmSync} from 'node:fs'
+import {pages,renderPage,sitemap} from './pages.mjs'
 
 const root=new URL('./',import.meta.url),out=new URL('dist/',root)
 const read=name=>readFileSync(new URL(name,root),'utf8')
@@ -41,7 +43,15 @@ for(const path of statics){
 }
 // Search engines and link previews read these; the app never does, so they stay
 // out of the offline cache.
-for(const name of ['robots.txt','sitemap.xml','paylas.jpg'])copyFileSync(new URL(name,root),new URL(name,out))
+for(const name of ['robots.txt','paylas.jpg'])copyFileSync(new URL(name,root),new URL(name,out))
+put('sitemap.xml',sitemap())
+// Public pages share one style sheet and one script; galaxy.js draws their Moon.
+const pageCss=(await transform(read('pages.css'),{...options,loader:'css'})).code
+const pageJs=(await transform(read('galaxy.js')+'\n;\n'+read('pages.js'),{...options,loader:'js',format:'iife',treeShaking:true})).code
+const version=text=>createHash('sha256').update(text).digest('hex').slice(0,16)
+put('pages.css',pageCss)
+put('pages.js',pageJs)
+for(const page of pages)put(page.path+'.html',renderPage(page,version(pageCss),version(pageJs)))
 // Pages consumes _worker.js as server code. It is never a browser asset.
 for(const name of ['_worker.js','_headers','_routes.json'])copyFileSync(new URL(name,root),new URL(name,out))
 put('404.html','<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sayfa bulunamadı · Hubble</title><a href="/">Hubble’a dön</a></html>')
