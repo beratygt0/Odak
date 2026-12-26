@@ -1,1 +1,1 @@
-{"name":"odak-yks","private":true,"type":"module","version":"9.3.4","engines":{"node":">=24"},"scripts":{"build":"node build.mjs","test":"node prepare-pwa.mjs --check && node --test odak.test.mjs build.test.mjs"},"devDependencies":{"esbuild":"0.28.2"}}
+{"name":"odak-yks","private":true,"type":"module","version":"9.5.0","engines":{"node":">=24"},"scripts":{"build":"node build.mjs","test":"node prepare-pwa.mjs --check && node --test odak.test.mjs build.test.mjs"},"devDependencies":{"esbuild":"0.28.2"}}

@@ -47,11 +47,12 @@
 .mate-glow{animation:mate-glow 3.6s ease-in-out var(--t) infinite alternate}@keyframes mate-glow{to{transform:scale(1.06)}}
 .mate-saucer{animation:mate-saucer 3s ease-in-out infinite alternate}@keyframes mate-saucer{from{transform:translateY(-1.5px) rotate(-6deg)}to{transform:translateY(2.5px) rotate(5deg)}}
 .mate-visitor{animation:mate-visitor 1.9s ease-in-out infinite alternate}@keyframes mate-visitor{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+.mate-mill{animation:mate-turn 6s linear infinite}
 .mate-body{animation:mate-sway 5s ease-in-out var(--t) infinite alternate}
 @keyframes mate-sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
 .mate-star{animation:mate-star 3.4s ease-in-out infinite alternate}
 @keyframes mate-star{from{opacity:.35}to{opacity:1}}
-.mate.idle{opacity:.62}.mate:not(.studying) :is(.mate-orbit,.mate-body,.mate-star,.mate-glow,.mate-saucer,.mate-visitor){animation:none}
+.mate.idle{opacity:.62}.mate:not(.studying) :is(.mate-orbit,.mate-body,.mate-star,.mate-glow,.mate-saucer,.mate-visitor,.mate-mill){animation:none}
 .mate-round{fill:none;transform:rotate(-90deg)}
 .mate-round circle:first-child{stroke:#ffffff24;stroke-width:3}.mate-round circle:last-child{stroke:#a9c8ff;stroke-width:4;stroke-linecap:round;stroke-dasharray:var(--round,0) 1}
 .mate-rise{position:absolute;inset:8%;border-radius:50%;border:3px solid var(--light);animation:mate-rise 2.6s ease-out both}
@@ -91,8 +92,9 @@
 .group-ranks small{margin:1px 0 0;color:var(--calm);font-size:.85rem}.group-ranks strong{color:var(--white);font-weight:650}
 .group-ranks .group-card>.ic{width:18px;color:var(--calm)}
 .group-ranks .first{--p:82px;padding:18px 16px 18px 14px;background:#ffffff21}.group-ranks .first .mate{margin:14px 13px 14px 12px}.group-ranks .first .group-card-text>b{font-size:1.3rem}.group-ranks .first .group-line{-webkit-line-clamp:2}
-.group-mates{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,260px));justify-content:center;gap:16px;padding-top:4vh}
-.group-mates button{display:grid;justify-items:center;gap:2px;padding:30px 16px 22px;border-radius:26px;background:var(--panel);--p:120px}.group-mates .mate{margin:18px}
+.group-mates{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;width:100%;max-width:536px;margin:auto;padding-top:4vh}
+.group-mates button{display:grid;justify-items:center;gap:2px;padding:30px 16px 22px;border-radius:26px;border:1px solid #ffffff1c;background:var(--panel);--p:clamp(84px,24vw,120px)}.group-mates .mate{margin:18px}
+.group-mates .chosen{border-color:var(--light)}.group-mates .chosen small{color:var(--light)}.group-mates small{display:flex;align-items:center;gap:5px}.group-mates small svg{width:15px;height:15px}
 .group-mates button:hover{background:var(--panel-over)}.group-mates b{margin-top:6px;font-size:1.3rem}.group-mates small{margin:0;color:var(--calm);font-weight:500}
 .group-steps{list-style:none;margin:0;padding:12px 0 4px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 4px;--p:clamp(44px,13vw,64px)}
 .group-steps li{display:grid;justify-items:center;gap:16px;padding:18px 0 10px;border-radius:16px}.group-steps b{font-size:.88rem;font-weight:600}

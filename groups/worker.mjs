@@ -124,16 +124,17 @@ export class GroupRoom extends DurableObject {
   this.live.delete(member)
   this.sql.exec('DELETE FROM live WHERE member_id=?',member)
  }
- // Row: [nickname, role, today, 7 days, 30 days]. The first change of a new day
+ // Row: [nickname, role, today, 7 days, 30 days, companion]. The first change of a new day
  // drops yesterday's ranking; the next visitor reads it from D1 once.
- patchBoard({member,nickname,role,starts,totals}){
+ patchBoard({member,nickname,role,companion,starts,totals}){
   this.version=crypto.randomUUID()
   if(totals&&this.board&&this.board.starts.join()!==starts.join()){this.board=null;this.saveBoard();return}
   const members=this.board?.members
   if(!members||!members[member]&&!nickname)return
-  const row=members[member]??=['','member',0,0,0]
+  const row=members[member]??=['','member',0,0,0,'moon']
   if(nickname)row[0]=nickname
   if(role)row[1]=role
+  if(companion)row[5]=companion
   if(totals)row.splice(2,3,...totals)
   this.saveBoard()
  }
