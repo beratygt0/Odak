@@ -72,7 +72,7 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.5.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.5.1), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
 
 ## Özel canlı bağlantı Workerı
 
@@ -126,6 +126,7 @@ Her satırda otomatik testler, üretim dağıtımı ve sağlık kontrolü başar
 
 | Sürüm | Tarih (2026) | Commit | Actions | Test | Not |
 | --- | --- | --- | --- | --- | --- |
+| 9.5.1 | 28 Aralık | [09f6ce8](https://github.com/beratygt0/Odak/commit/09f6ce8) | [52212815676](https://github.com/beratygt0/Odak/actions/runs/52212815676) | 183 |  |
 | 9.5.0 | 26 Aralık | [4e70222](https://github.com/beratygt0/Odak/commit/4e70222) | [51960376194](https://github.com/beratygt0/Odak/actions/runs/51960376194) | 183 | Oda Worker’ları siteden önce elle dağıtıldı |
 | 9.4.0 | 26 Aralık | [bd4729c](https://github.com/beratygt0/Odak/commit/bd4729c) | [51960048650](https://github.com/beratygt0/Odak/actions/runs/51960048650) | 182 | İki adreste kontrol edildi |
 | 9.3.4 | 26 Aralık | [65b394f](https://github.com/beratygt0/Odak/commit/65b394f) | [51955111800](https://github.com/beratygt0/Odak/actions/runs/51955111800) | 178 |  |

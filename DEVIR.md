@@ -1,6 +1,6 @@
 # Hubble — geliştirici devri
 
-28 Aralık 2026 itibarıyla başlangıç referansı: uygulama 9.5.0. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
+28 Aralık 2026 itibarıyla başlangıç referansı: uygulama 9.5.1. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
 
 ## İlk okumada
 
@@ -38,7 +38,7 @@ Bu liste başlangıç noktasıdır; çağrı ve veri bağımlılıklarını kodd
 
 ## Şu anki durum
 
-- 9.5.0 iki adreste de canlıdır; bütün ana sistemler ve gruplar yayındadır. Yayımlanan her sürümün içeriği CHANGELOG.md, kanıtı DEPLOYMENT.md içindedir.
+- 9.5.1 iki adreste de canlıdır; bütün ana sistemler ve gruplar yayındadır. Yayımlanan her sürümün içeriği CHANGELOG.md, kanıtı DEPLOYMENT.md içindedir.
 - Sıradaki büyük iş seçilmedi. Adaylar, açık işler ve karar bekleyenler ROADMAP.md’dedir. Önce Berat’ın son geri bildirimini al; açık maddeleri kendiliğinden tamamlanmış sayma.
 - Kod `main`e yalnız Berat’ın açık onayıyla alınır, çünkü `main` kendiliğinden yayımlanır.
 
