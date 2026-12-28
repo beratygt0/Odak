@@ -11,7 +11,7 @@ const read=file=>readFileSync(new URL(file,dist),'utf8')
 const html=read('index.html'),worker=read('service-worker.js')
 const links=[...html.matchAll(/(?:src|href)="\/(odak\.(?:js|css))\?v=(\w+)"/g)]
 test('Yayın paketinde yalnız uygulama varlıkları ve Pages çalışma dosyaları bulunur',()=>{
- const allowed=['index.html','odak-shell.bin','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png','robots.txt','sitemap.xml','paylas.jpg','gece.webp','pages.js',...pages.map(page=>page.path+'.html')]
+ const allowed=['gizlilik.html','index.html','odak-shell.bin','404.html','_headers','_worker.js','_routes.json','manifest.webmanifest','service-worker.js','odak.js','odak.css','icon.svg','mars.svg','neptune.svg','night.svg','odak-pwa.svg','odak-180.png','odak-192.png','odak-512.png','odak-maskable-512.png','robots.txt','sitemap.xml','paylas.jpg','gece.webp','pages.js',...pages.map(page=>page.path+'.html')]
  assert.deepEqual(readdirSync(dist).sort(),allowed.sort())
  assert.equal(links.length,2)
  assert.equal(html.match(/<script\b(?! type="application\/ld\+json")/g)?.length,1)
@@ -20,6 +20,14 @@ test('Yayın paketinde yalnız uygulama varlıkları ve Pages çalışma dosyala
  assert.doesNotThrow(()=>new Script(read('odak.js')))
  assert.match(read('odak.js'),/Cihaza kaydedilemedi/)
  for(const [,name,version] of links)assert.equal(createHash('sha256').update(read(name)).digest('hex').slice(0,16),version)
+})
+test('Gizlilik bilgisi hesap açmadan okunur ve hesap menüsünden erişilir',()=>{
+ const notice=read('gizlilik.html')
+ assert.match(notice,/KVKK/)
+ assert.match(notice,/Açık ve onaylı gruplarda/)
+ assert.doesNotMatch(notice,/<script/i)
+ assert.match(html,/href="\/gizlilik"/)
+ assert.match(read('odak.js'),/href="\/gizlilik"/)
 })
 test('Stil dosyası gecikirse boş sayfa yerine açılış ekranı görünür',()=>{
  const [head,body]=html.split('<body>')

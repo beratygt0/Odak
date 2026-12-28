@@ -106,3 +106,7 @@ Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptü
 ## Kapsam
 
 Native mağaza uygulaması, reklam, zorunlu AI, abonelik ve yönetici paneli mevcut ürün kapsamı değildir. Ürünün adı 26 Aralık 2026’da Berat’ın kararıyla Odak’tan Hubble’a değişti.
+
+## Gizlilik
+
+Giriş, kayıt ve Hesabım ekranlarındaki bağlantı /gizlilik sayfasını yeni sekmede açar. Oturum ve form verileri korunur. Bu bağlantı rıza toplamaz.

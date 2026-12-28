@@ -45,7 +45,7 @@ for(const path of statics){
 }
 // Search engines and link previews read these; the app never does, so they stay
 // out of the offline cache.
-for(const name of ['robots.txt','paylas.jpg','gece.webp'])copyFileSync(new URL(name,root),new URL(name,out))
+for(const name of ['gizlilik.html','robots.txt','paylas.jpg','gece.webp'])copyFileSync(new URL(name,root),new URL(name,out))
 put('sitemap.xml',sitemap())
 // Each public page carries its style, so it shows with the first response. They
 // share one script; galaxy.js draws their Moon.

@@ -101,3 +101,6 @@
  .goal-bar .tile{display:none}
  .daily-empty .tile{display:none}
 }
+
+.privacy-link{display:block;width:fit-content;max-width:100%;margin:12px auto 0;padding:5px 2px;text-align:center;font-size:.84rem;line-height:1.45;color:var(--muted,#c4bed6);text-decoration:underline;text-underline-offset:3px}
+.privacy-link:hover,.privacy-link:focus-visible{color:inherit}

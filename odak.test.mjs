@@ -2027,6 +2027,7 @@ test('PWA üst ve alt menüleri güvenli ekran alanlarını korur',()=>{
 })
 test('Bitir süreyi duraklatır, yalnız ders seçimi oturumu kaydeder',async t=>{
  const c=await client(t)
+ c.run('Date.now=()=>new Date(2026,11,23,12).getTime()') // Keep this single-day fixture clear of the 06:00 boundary.
  c.run('db=seed(); db.timer={s:0,start:Date.now()-120000,parts:[]}; render=()=>{}; save=()=>{}')
  const html=c.run('home()')
  assert.match(html,/Çalışma sürüyor/)
@@ -2978,6 +2979,7 @@ test('Grubun son 7 günü üyelerinin süresidir: katılan getirir, ayrılan gö
  assert.equal(w.DB.prepare('SELECT days FROM groups WHERE id=?').bind(groupId).first().days,'{}')
 })
 test('Eski önizleme veritabanı yeni sürüme geçer, var olan süreler gruba yazılır',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-23T09:00:00Z')}) // Credit a full hour after joining on this study day.
  const w=await groupWorld(t),groupId=await w.group('ada'),now=Date.now()
  await w.credit('ada',[[now-hour,now]])
  const {days}=(await w.call('ada','get',{groupId})).group
@@ -3323,6 +3325,7 @@ test('Uygulamada silinen kronometre oturumu grup toplamından da düşer',async 
 })
 test('Grup sayfaları her durumu açıklar ve kullanıcı metnini kod olarak çalıştırmaz',async t=>{
  const c=await groupClient(t),page=()=>c.run('renderGroupsPage()'),evil='<img src=x onerror=alert(1)>'
+ c.run('Date.now=()=>new Date(2026,11,23,12).getTime()') // Keep this single-day fixture clear of the 06:00 boundary.
  assert.match(page(),/aria-label="Yükleniyor"/)
  c.run('groupState.home={groups:[],pending:[]}')
  assert.match(page(),/Birlikte çalışın/);assert.match(page(),/Davet kodun mu var\?/)

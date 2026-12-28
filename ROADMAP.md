@@ -6,6 +6,8 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 
 ## Şu an neredeyiz?
 
+- 9.5.2 önizlemesi: /gizlilik. Yayın öncesinde veri sorumlusunun kimliği, başvuru kanalı, işleme şartları ve yurt dışı aktarım düzeni işletmeci tarafından doğrulanmalı.
+
 - Altyapı, hesaplar, otomatik eşitleme, çevrimdışı açılış ve beş ana menü canlıda.
 - 25–28 Aralık’ta yayımlananlar: yeni Denemeler (8.9.0), çalışma grupları (9.0.0), uygulama incelemesinin düzeltmeleri (9.1.0), geri bildirim formu (9.2.0), Hubble adı ve hubblestudy.com.tr (9.3.0), aramada görünürlük (9.3.4), tanıtım ve herkese açık dört sayfa (9.4.0), Dünya yoldaşı (9.5.0), ana sayfa arama metni (9.5.1). Ayrıntılar [CHANGELOG.md](CHANGELOG.md) içinde.
 - **Sıradaki büyük iş seçilmedi; Berat karar verir.** Önerilen sıra: istatistik, ardından kaynak ve tekrar akışlarının olgunlaştırılması.

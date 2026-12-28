@@ -602,6 +602,7 @@ function verifyScreen(user,err='',info=''){
  $('#cancelVerify').onclick=()=>logout()
 }
 
+const privacyLink='<a class="privacy-link" href="/gizlilik" target="_blank" rel="noopener">Gizlilik ve kullanım koşulları</a>'
 function authScreen(view='signin',err='',info='',draft={}){
  authView=view
  applyTheme('saturn');gate.hidden=false;inside.hidden=true
@@ -637,6 +638,7 @@ function authScreen(view='signin',err='',info='',draft={}){
  ${emailMode?`${isReset?'':tabsHtml}<form id="entry">${fieldsHtml}
  <button class="primary" id="submitAuth">${btnText}</button></form>
  <div class="entryLinks">${linksHtml}</div>`:choicesHtml}
+ ${privacyLink}
  ${installHtml?`<div class="auth-install-area">${installHtml}</div>`:''}
  </div></div>`
  gate.innerHTML=home?introTop(card):card
@@ -951,6 +953,7 @@ function account(){
   <div class="left"><span class="pill">${provider}</span>${user?.emailVerified?'<span class="pill ok-pill">Doğrulandı</span>':''}</div>
   <small id="accountSync" role="status">${esc(syncStatus())}</small></div>
   ${accessEnabled?`<small class="install-note">${offlineCacheReady?'Bu cihazda çevrimdışı erişim hazır.':'Çevrimdışı cihaz kaydı henüz hazır değil.'}</small>`:''}
+  ${privacyLink}
   <button class="text full" id="feedback">Geri bildir</button>
   <button class="text full" id="exit">Çıkış yap</button>
   <button class="red full" id="erase" ${offlineNow()?'disabled':''}>Hesabı sil</button>
