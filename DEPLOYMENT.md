@@ -50,7 +50,7 @@ npm run build
 2. Node 24 testleri, sözdizimi ve diff; statik değişiklikte PWA parmak izlerini üret. Sır veya kullanıcı verisi eklenmediğini kontrol et.
 3. Kod değişikliğini dalda ve önizlemede teslim et. main’e alınan kod üretimde kendiliğinden yayımlanır; bunu yalnız Berat açıkça onaylayınca yap. Önceki çalışan commit’i not et; kullanıcıya gereksiz dosya/terminal işi bırakma.
 4. Actions test ve dağıtım sonucunu takip et. Başarılı dağıtımın sağlık kontrolünü doğrula.
-5. Berat normal sitede gerçek kullanım testini yapar; geliştirici otomatik ve gerekli hedefli teknik testleri yürütür. Kullanıcıdan bir sürümü elle yüklemesi istenmez, güvenli otomatik PWA güncellemesi korunur.
+5. Berat gerçek kullanım testini önizlemede ve canlı sitede yapar; geliştirici otomatik ve gerekli hedefli teknik testleri yürütür. Kullanıcıdan bir sürümü elle yüklemesi istenmez, güvenli otomatik PWA güncellemesi korunur.
 
 **Yalnız belge değişiklikleri:** Kodun değişmediğini ve Markdown bağlantılarını/diff'i kontrol et. Main commit mesajına `[skip ci]` ekle, workflow değiştirme veya manuel yayın başlatma. Markdown site paketinde bulunmadığından yeniden yayın gerekmez.
 
@@ -89,7 +89,7 @@ Kurulum/güncelleme için `Odak Realtime` manuel workflow (`.github/workflows/re
 
 ## Firebase ve Cloudflare ayarları (kurulu; devir referansı)
 
-Mevcut Firebase projesinin Authentication sağlayıcıları Google ve E-posta/Şifre. Web istemcisinin `apiKey`, authDomain, projectId, appId bilgileri firebase-config.js'dedir; bunlar hesap şifresi veya sunucu sırrı değildir. Authorized domains listesinde canlı adres bulunmalıdır. Test alanları yalnız ihtiyaç halinde ve doğru projede yönetilir. Firestore etkinleştirmek gerekmez.
+Mevcut Firebase projesinin Authentication sağlayıcıları Google ve E-posta/Şifre. Web istemcisinin `apiKey`, authDomain, projectId, appId bilgileri firebase-config.js'dedir; bunlar hesap şifresi veya sunucu sırrı değildir. Authorized domains listesinde iki canlı adres de bulunur. Test alanları yalnız ihtiyaç halinde ve doğru projede yönetilir. Firestore etkinleştirmek gerekmez.
 
 Cloudflare Pages ortamında:
 
@@ -97,23 +97,24 @@ Cloudflare Pages ortamında:
 - `ODAK_DATA_KEY_1`: üretim için yeni oluşturulmuş Secret; gizli değer 64 hex karakter (256 bit). `ODAK_DATA_KEY_VERSION` varsayılan 1. Anahtar değiştirme/kurtarma [BACKUP.md](BACKUP.md).
 - `ODAK_DATA_SECRET`: artık kullanılmayan eski değişken; eski yedekler ayrı karar.
 - `ODAK_DATA_KEY_1_RECOVERY`: GitHub Actions Secrets içinde sahibinin onayladığı şifreli anahtar yedeği; normal yayın işi kullanmaz.
-- `DB`: mevcut D1 binding.
+- `DB`: mevcut D1 binding. `REALTIME` ve `GROUPS`: yukarıdaki oda Worker’ları.
 
 Bunların değerleri hiçbir belgeye veya günlük kaydına konmaz. Yeni proje/kurulum yalnız bilinçli taşıma gereğinde, [BACKUP.md](BACKUP.md) planıyla yapılır. Yapılandırmayı rutin görev için değiştirme.
 
 ## Ad ve iki adres
 
 - Görünen ad Hubble’dır. `odak` geçen iç adlar (depo, Pages projesi, D1, Worker’lar, `odak.*` cihaz anahtarları, `X-Odak-*` başlıkları, `odak-vault-v1` ve `odak-invite-v2` şifreleme etiketleri) bilerek korunur; değiştirilirse kayıtlar açılamaz veya cihazdaki veri kaybolur.
-- hubblestudy.com.tr Turhost’tan alındı; ad sunucuları Cloudflare’dedir ve alan adı `odak-yks` Pages projesine bağlanır. Firebase izinli alanlarına `hubblestudy.com.tr`, Google OAuth istemcisine `https://hubblestudy.com.tr/__/auth/handler` eklenir.
+- hubblestudy.com.tr Turhost’tan alındı; ad sunucuları Cloudflare’dedir ve alan adı 26 Aralık 2026’da `odak-yks` Pages projesine bağlandı. `www` ve `http` asıl adrese yönlenir. Firebase izinli alanları ile Google OAuth istemcisinde yeni adres tanımlıdır. Search Console doğrulaması DNS’teki `google-site-verification` TXT kaydıyla yapılır; bu kayıt silinmez.
 - Tarayıcıdaki oturum, çevrimdışı kopya ve gönderilmemiş kayıtlar adrese bağlıdır, yeni adrese taşınmaz. Eski adres bu yüzden kapatılmaz ve sunucudan yönlendirilmez: eski adresteki cihaz bekleyen kaydını yine kendi gönderir. Yeni adreste giriş yapan öğrenci bulut kaydını görür.
 - Arama motorları için asıl adres hubblestudy.com.tr’dir: `index.html` iki adreste de aynı `canonical` etiketini taşır. Eski adrese `noindex` veya robots.txt yasağı konmaz; konursa bu işaret okunamaz. Herkese açık sayfalar `pages.mjs` içindeki listeden üretilir; `sitemap.xml` aynı listeden çıkar. `examDate` yenilenince aynı dosyadaki başvuru ve sonuç tarihleri de yenilenir, yıl uyuşmazsa derleme durur.
 - İki adres `_worker.js` içindeki `roomName` ile aynı canlı odayı kullanır.
 
 ## Önizleme ve erken erişim
 
-20 Aralık 2026 kararına göre ayrı test sitesi günlük geliştirmede beklemede. Daha önce kurulan test dalı, https://test.odak-yks.pages.dev ve odak-yks-preview-db korunur. Kaydedilmiş önceki doğrulamaya göre üretim ve önizleme D1 ayrıdır, **Firebase Authentication ortaktır**; bir Firebase hesabının silinmesi iki ortamı da etkileyebilir. Yeni preview push'ları otomatik yayın tetikleyebildiğinden rutin belge/işler için gereksiz dal yüklemesi yapma.
-
-Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmaktadır. Test hesabı kullan; mevcut öğrenci verilerine dokunma. Erken erişim duyurusu ve eski hesapların kontrollü temizliği ayrı ürün kararlarıdır. 8.3 sürümünde sahibinin onayladığı tek seferlik D1 TEXT kayıt temizliği sağlık kontrolünde gerçekleşir; Firebase kimlik silme işlemi CI içine eklenmez.
+- `main` dışındaki her dala yapılan push, testten sonra kendi önizleme adresinde yayımlanır (dal adındaki `/` yerine `-` yazılır: `https://<dal>.odak-yks.pages.dev`). İş burada denenir, Berat onaylayınca `main`e alınır.
+- Üretim ve önizleme D1’i ayrıdır, **Firebase Authentication ortaktır**; bir Firebase hesabının silinmesi iki ortamı da etkiler. Test hesabı kullan, öğrenci verilerine dokunma.
+- Belge işlerinde commit mesajındaki `[skip ci]` gereksiz önizleme yayınını önler. Eski `test` dalı ve adresi korunur, günlük işte kullanılmaz.
+- Site herkese açıktır ve aramada görünür; erken erişim duyurusu ayrı bir ürün kararıdır.
 
 ## Sıkıştırma ve başlıklar
 
@@ -121,27 +122,31 @@ Normal site kamuya duyurulmamış geliştirme/kullanım testi için kullanılmak
 
 ## Yayın kanıtı ve sorun çözme
 
-8.8.4 (24 Aralık 2026): [70f9bf2](https://github.com/beratygt0/Odak/commit/70f9bf2a01e610ef88c30e39936be0de2d6e3c7d), [Actions 51648174807](https://github.com/beratygt0/Odak/actions/runs/51648174807). 117/117 test, üretim yayını ve canlı varlık doğrulaması başarılı; gerçek iPhone testi bekliyor. 8.8.5 için ürün sahibinin talebiyle yerel test çalıştırılmadı.
+Her satırda otomatik testler, üretim dağıtımı ve sağlık kontrolü başarılıdır. Bu kayıtlar gerçek telefon denemesinin kanıtı değildir. Yeni yayının satırı bir sonraki değişiklikle eklenir.
 
-Son doğrulanmış yayın, 25 Aralık 2026: [48d557d](https://github.com/beratygt0/Odak/commit/48d557d), [Actions 51830904405](https://github.com/beratygt0/Odak/actions/runs/51830904405). Otomatik testler, üretim Pages dağıtımı ve API 9.1.0 sağlık doğrulaması başarılı; gerçek telefonda denenmedi.
-
-Önceki doğrulanmış yayın, 25 Aralık 2026: [900c578](https://github.com/beratygt0/Odak/commit/900c5782478bf33a2732c0c4a35b4ea32346e35e), [Actions 51815746616](https://github.com/beratygt0/Odak/actions/runs/51815746616). 169/169 otomatik test, üretim Pages dağıtımı ve API 9.0.0 sağlık doğrulaması başarılı; `odak-groups` odası ve `GROUPS` bağlantısı bu yayından önce kuruldu. Canlıda gerçek hesapla grup denenmedi.
-
-Önceki doğrulanmış yayın, 25 Aralık 2026: [a1db4ee](https://github.com/beratygt0/Odak/commit/a1db4ee534a759ec7303361deba3d2208c91125e), [Actions 51791597429](https://github.com/beratygt0/Odak/actions/runs/51791597429). 128/128 otomatik test, üretim Pages dağıtımı ve API 8.9.0 sağlık doğrulaması başarılı. iPhone’da Google girişini ve yeni Denemeler’i önizlemede Berat denedi.
-
-Önceki doğrulanmış yayın, 24 Aralık 2026: [2009932](https://github.com/beratygt0/Odak/commit/2009932abb286e8d5d6d4588d467ba710a73f7f4), [Actions 51660880262](https://github.com/beratygt0/Odak/actions/runs/51660880262). 119/119 otomatik test, üretim Pages dağıtımı ve API 8.8.9 sağlık doğrulaması başarılı. Planlayıcı tekrarları ve günlük hedef seçici yerel dar tarayıcıda sentetik veriyle doğrulandı. Canlı sitede oturum açılamadığı için gerçek hesapla denenmedi.
-
-Önceki doğrulanmış yayın, 24 Aralık 2026: [4f41620](https://github.com/beratygt0/Odak/commit/4f416209af4b314b95402ce7d52abf6e0d47ae14), [Actions 51657306263](https://github.com/beratygt0/Odak/actions/runs/51657306263). 119/119 otomatik test, üretim Pages dağıtımı ve API 8.8.8 sağlık doğrulaması başarılı. Mobil kaydırma çubuğu ve günlük hedef dairesi yerel tarayıcıda sentetik veriyle doğrulandı. Canlı sitede oturum açılamadığı için gerçek hesapla denenmedi.
-
-Önceki doğrulanmış yayın, 24 Aralık 2026: [086d0df](https://github.com/beratygt0/Odak/commit/086d0dfe33803f34d6e5214364eda477d6b4a5c1), [Actions 51653115775](https://github.com/beratygt0/Odak/actions/runs/51653115775). 118/118 otomatik test, üretim Pages dağıtımı ve API 8.8.7 sağlık doğrulaması başarılı. Planlayıcı sürükle-sil, kalemle görev içeriği ve güne taşıma yerel tarayıcıda sentetik veriyle doğrulandı. Canlı sitede oturum açılamadığı için gerçek hesapla Planlayıcı denenmedi.
-
-Önceki doğrulanmış yayın, 24 Aralık 2026: [18d04a6](https://github.com/beratygt0/Odak/commit/18d04a68f843d0493945461d1b0d844ff3461b5e), [Actions 51649702135](https://github.com/beratygt0/Odak/actions/runs/51649702135). Otomatik test, üretim Pages dağıtımı ve API 8.8.5 sağlık doğrulaması başarılı. İlk yayın girişimindeki eski sabit sürüm testi paket sürümüne bağlandı.
-
-Önceki doğrulanmış uygulama yayını (23 Aralık 2026): [df7fdc2](https://github.com/beratygt0/Odak/commit/df7fdc23e0062aa55b0659dcac8646ca99d050ec), [Actions 51307635538](https://github.com/beratygt0/Odak/actions/runs/51307635538). Node 24 üzerinde npm test, üretim Pages dağıtımı ve 8.6.5 API sağlık doğrulaması başarılı; preview işi atlandı. Gerçek iPhone doğrulaması bekliyor.
-
-23 Aralık 2026: [8a8f708](https://github.com/beratygt0/Odak/commit/8a8f708c7d5e1b7bf6de35d05939c2cd5f2b6a7b), [Actions 51177863145](https://github.com/beratygt0/Odak/actions/runs/51177863145), 81/81 test ve üretim yayını başarılı; canlı API 8.3 / packed-v2. Her iki ortamın study tablosu 0 kayıt; eski preview insert'leri reddedilir. Firebase Authentication'daki iki eski hesap silindi ve proje kullanıcı listesinin boş olduğu doğrulandı. Gerçek cihaz ve büyük hesap CPU testleri bekliyor.
-
-Önceki uygulama yayını (22 Aralık 2026): [40590ebe](https://github.com/beratygt0/Odak/commit/40590ebe728a3c3c0eaa2af5c584f9e6a63a7ae9), [Actions 51030508993](https://github.com/beratygt0/Odak/actions/runs/51030508993), Node 24 ile 77/77 otomatik test, deploy/sağlık adımı başarılı. Bu bir tarihsel yayın kaydıdır, her yeni commit'in veya gerçek iPhone testinin otomatik kanıtı değildir.
+| Sürüm | Tarih (2026) | Commit | Actions | Test | Not |
+| --- | --- | --- | --- | --- | --- |
+| 9.5.0 | 26 Aralık | [4e70222](https://github.com/beratygt0/Odak/commit/4e70222) | [51960376194](https://github.com/beratygt0/Odak/actions/runs/51960376194) | 183 | Oda Worker’ları siteden önce elle dağıtıldı |
+| 9.4.0 | 26 Aralık | [bd4729c](https://github.com/beratygt0/Odak/commit/bd4729c) | [51960048650](https://github.com/beratygt0/Odak/actions/runs/51960048650) | 182 | İki adreste kontrol edildi |
+| 9.3.4 | 26 Aralık | [65b394f](https://github.com/beratygt0/Odak/commit/65b394f) | [51955111800](https://github.com/beratygt0/Odak/actions/runs/51955111800) | 178 |  |
+| 9.3.3 | 26 Aralık | [d6d45b9](https://github.com/beratygt0/Odak/commit/d6d45b9) | [51954656648](https://github.com/beratygt0/Odak/actions/runs/51954656648) | 177 |  |
+| 9.3.2 | 26 Aralık | [2802990](https://github.com/beratygt0/Odak/commit/2802990) | [51953760785](https://github.com/beratygt0/Odak/actions/runs/51953760785) | 177 |  |
+| 9.3.1 | 26 Aralık | [8e2a4bf](https://github.com/beratygt0/Odak/commit/8e2a4bf) | [51952210750](https://github.com/beratygt0/Odak/actions/runs/51952210750) | 177 |  |
+| 9.3.0 | 26 Aralık | [62c692d](https://github.com/beratygt0/Odak/commit/62c692d) | [51848875084](https://github.com/beratygt0/Odak/actions/runs/51848875084) | 176 | Yeni adres aynı gece bağlandı |
+| 9.2.0 | 26 Aralık | [adde24e](https://github.com/beratygt0/Odak/commit/adde24e) | [51848081607](https://github.com/beratygt0/Odak/actions/runs/51848081607) | 176 |  |
+| 9.1.1 | 25 Aralık | [2fd2a8a](https://github.com/beratygt0/Odak/commit/2fd2a8a) | [51834135421](https://github.com/beratygt0/Odak/actions/runs/51834135421) | 175 |  |
+| 9.1.0 | 25 Aralık | [48d557d](https://github.com/beratygt0/Odak/commit/48d557d) | [51830904405](https://github.com/beratygt0/Odak/actions/runs/51830904405) | 174 |  |
+| 9.0.1 | 25 Aralık | [af07c1c](https://github.com/beratygt0/Odak/commit/af07c1c) | [51823514747](https://github.com/beratygt0/Odak/actions/runs/51823514747) | 169 |  |
+| 9.0.0 | 25 Aralık | [900c578](https://github.com/beratygt0/Odak/commit/900c578) | [51815746616](https://github.com/beratygt0/Odak/actions/runs/51815746616) | 169 | `odak-groups` odası ve `GROUPS` bağlantısı önceden kuruldu |
+| 8.9.0 | 25 Aralık | [a1db4ee](https://github.com/beratygt0/Odak/commit/a1db4ee) | [51791597429](https://github.com/beratygt0/Odak/actions/runs/51791597429) | 128 | iPhone’da Google girişini Berat önizlemede denedi |
+| 8.8.9 | 24 Aralık | [2009932](https://github.com/beratygt0/Odak/commit/2009932) | [51660880262](https://github.com/beratygt0/Odak/actions/runs/51660880262) | 119 |  |
+| 8.8.8 | 24 Aralık | [4f41620](https://github.com/beratygt0/Odak/commit/4f41620) | [51657306263](https://github.com/beratygt0/Odak/actions/runs/51657306263) | 119 |  |
+| 8.8.7 | 24 Aralık | [086d0df](https://github.com/beratygt0/Odak/commit/086d0df) | [51653115775](https://github.com/beratygt0/Odak/actions/runs/51653115775) | 118 |  |
+| 8.8.5 | 24 Aralık | [18d04a6](https://github.com/beratygt0/Odak/commit/18d04a6) | [51649702135](https://github.com/beratygt0/Odak/actions/runs/51649702135) | – | İlk denemede eski sabit sürüm testi başarısız oldu, düzeltildi |
+| 8.8.4 | 24 Aralık | [70f9bf2](https://github.com/beratygt0/Odak/commit/70f9bf2) | [51648174807](https://github.com/beratygt0/Odak/actions/runs/51648174807) | 117 |  |
+| 8.6.5 | 23 Aralık | [df7fdc2](https://github.com/beratygt0/Odak/commit/df7fdc2) | [51307635538](https://github.com/beratygt0/Odak/actions/runs/51307635538) | – |  |
+| 8.3 | 23 Aralık | [8a8f708](https://github.com/beratygt0/Odak/commit/8a8f708) | [51177863145](https://github.com/beratygt0/Odak/actions/runs/51177863145) | 81 | İki ortamın eski kayıtları ve iki eski Firebase hesabı silindi |
+| – | 22 Aralık | [40590eb](https://github.com/beratygt0/Odak/commit/40590eb) | [51030508993](https://github.com/beratygt0/Odak/actions/runs/51030508993) | 77 |  |
 
 Yayın başarısızsa önce Actions'taki hata adımı ve code diff; aynı sürümü körlemesine tekrar yükleme. PWA'da eski sürüm sorunu için hash'ler/worker release ve gerçek cache geçişini incele; kullanıcıya tarayıcı verisi sildirme veya hesabı kapattırma ilk çözüm değildir.
 
@@ -149,7 +154,7 @@ Gerekirse son çalışan Cloudflare dağıtımına dön veya main'e revert commi
 
 ## Ücretsiz kullanım hedefi
 
-Ayrı VPS, ücretli domain, yapay zekâ API'si veya ChatGPT Plus gerekli değil. Sağlayıcı koşulları değişebilir. Takip edilecekler: Actions süresi, Pages dağıtımı, API istekleri, D1 okuma/yazma ve depolama, Firebase kotaları. Önce gereksiz yayın, sorgu ve ağ trafiğini azalt. Yeni ücretli plan veya domain yalnız proje sahibinin kararıyla.
+Tek ücretli kalem hubblestudy.com.tr alan adıdır. Ayrı VPS, yapay zekâ API'si veya abonelik gerekmez. Sağlayıcı koşulları değişebilir. Takip edilecekler: Actions süresi, Pages dağıtımı, API istekleri, D1 okuma/yazma ve depolama, Firebase kotaları. Önce gereksiz yayın, sorgu ve ağ trafiğini azalt. Sınırlar ve taşınabilecek öğrenci sayısı [GROUPS_PLAN.md](GROUPS_PLAN.md) içindedir. Yeni ücretli plan yalnız proje sahibinin kararıyla.
 
 Güncel sağlayıcı yönergeleri:
 - https://developers.cloudflare.com/pages/functions/local-development/
@@ -160,4 +165,4 @@ Güncel sağlayıcı yönergeleri:
 
 ## iPhone ve iPad’de Google girişi
 
-Google Cloud odak-1bfed projesindeki Firebase Web OAuth istemcisinde mevcut dönüş adreslerini koruyarak `https://odak-yks.pages.dev/__/auth/handler` adresini yetkilendir. iPhone ve iPad’de Safari sekmesi ve kurulu uygulama aynı yolu kullanır; diğer cihazlarda açılır pencere sürer. Önizlemede denemek için dalın `https://<dal>.odak-yks.pages.dev/__/auth/handler` adresi de aynı listeye eklenmelidir, yoksa Google `redirect_uri_mismatch` gösterir. Firebase izinli alanlarında odak-yks.pages.dev olmalı. Kurulu iPhone uygulamasında Google hesabı seçimi, uygulamaya dönüş, iptal ve tekrar açılışı kontrol et. Worker yalnızca Firebase giriş yardımcılarını sabit proje adresinden getirir. Bu yol D1 kullanmaz.
+Google Cloud odak-1bfed projesindeki Firebase Web OAuth istemcisinde `https://hubblestudy.com.tr/__/auth/handler` ve `https://odak-yks.pages.dev/__/auth/handler` dönüş adresleri tanımlıdır; ikisi de korunur. iPhone ve iPad’de Safari sekmesi ve kurulu uygulama aynı yolu kullanır; diğer cihazlarda açılır pencere sürer. Önizlemede denemek için dalın `https://<dal>.odak-yks.pages.dev/__/auth/handler` adresi de aynı listeye eklenmelidir, yoksa Google `redirect_uri_mismatch` gösterir. Kurulu iPhone uygulamasında Google hesabı seçimi, uygulamaya dönüş, iptal ve tekrar açılışı kontrol et. Worker yalnızca Firebase giriş yardımcılarını sabit proje adresinden getirir. Bu yol D1 kullanmaz.

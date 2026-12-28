@@ -7,12 +7,12 @@ Amaç kaynak kodunu ve hesap verisini koruyarak herhangi bir geliştirici veya a
 | Varlık | İçerik | Saklama |
 | --- | --- | --- |
 | Kaynak kod | Git geçmişi, dokümanlar, uygulama varlıkları | GitHub ve ayrı güvenli klon |
-| D1 verisi | study tablosu, id/revision/content/changed | Yetkili Cloudflare hesabı, güvenli sistem yedeği |
+| D1 verisi | study tablosu (id/revision/content/changed), grup tabloları ve feedback | Yetkili Cloudflare hesabı, güvenli sistem yedeği |
 | Firebase kimlikleri | Kullanıcı UID ve kimlik sistemi | Mevcut Firebase projesi, yetkili yönetim ve kurtarma planı |
 | Altyapı yapılandırması | Pages projesi, binding, Firebase proje kimliği, deploy ayarları | Özel güvenli kayıt |
 | Sırlar | Dağıtım ve hesap yönetimi erişimi | Proje sahibinin yetkili secret yönetimi, Git dışında |
 
-GitHub ZIP'i hesap verisi yedeği değildir. D1 dışa aktarımı Firebase kimlik yedeği değildir. 8.5 ikili kayıtlar uygulama katmanında hesap anahtarıyla şifrelenir. Erişim, UID eşlemesi ve anahtarlar korunmalıdır. Tarihsel şifreli yedekler eski sırra bağlıdır ve onaylı sıfırlamadan sonra üretime geri yüklenmemelidir. Sırları asla bu public depoya, sohbetlere veya iş çıktısına yazma.
+GitHub ZIP'i hesap verisi yedeği değildir. D1 dışa aktarımı Firebase kimlik yedeği değildir. Çalışma kayıtları (`study`) uygulama katmanında hesap anahtarıyla şifrelenir. Erişim, UID eşlemesi ve anahtarlar korunmalıdır. Tarihsel şifreli yedekler eski sırra bağlıdır ve onaylı sıfırlamadan sonra üretime geri yüklenmemelidir. Sırları asla bu public depoya, sohbetlere veya iş çıktısına yazma.
 
 ## Kullanıcı verisi ve kurtarılabilirlik
 
@@ -63,6 +63,6 @@ Erken erişim öncesinde D1 geri yükleme denemesi bekliyor; 8.3 depolama sıfı
 
 Yeni geliştiriciye GitHub erişimi, [AGENTS.md](AGENTS.md), [DEVIR.md](DEVIR.md), [README.md](README.md), [ROADMAP.md](ROADMAP.md) ve ilgili kod yeterlidir. Firebase/Cloudflare üretim sırlarını, parola ve doğrulama kodlarını paylaşmak gerekmez. Normal kod yetkisi ile GitHub Actions mevcut dağıtımı yapabilir.
 
-Başka barındırma sağlayıcısına geçişte _worker.js ve D1 protokolünü uyarlamak, sıkıştırılmış ve revizyonlu kayıtları korumak, Firebase UID uyumunu sağlamak gerekir. Ayrı deneme ortamı ve geri dönüş yolu olmadan üretimi taşıma. pages.dev adresi Cloudflare'a aittir, başka sağlayıcıya taşınabilir özel domain değildir.
+Başka barındırma sağlayıcısına geçişte _worker.js ve D1 protokolünü uyarlamak, sıkıştırılmış ve revizyonlu kayıtları korumak, Firebase UID uyumunu sağlamak gerekir. Ayrı deneme ortamı ve geri dönüş yolu olmadan üretimi taşıma. pages.dev adresi Cloudflare'a aittir ve taşınamaz. hubblestudy.com.tr Berat’ındır, başka sağlayıcıya yönlendirilebilir.
 
 ChatGPT/Plus, Copilot, Antigravity veya belirli bir model runtime gereksinimi değildir. Kod, dokümantasyon ve proje sahibinin altyapı hesapları sürdürülebilirliği sağlar. Yeni hizmet/ücret ihtiyacı ayrı karar alınmadan mevcut ücretsiz mimariyi değiştirme.

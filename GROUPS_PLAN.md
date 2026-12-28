@@ -4,9 +4,9 @@ Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Ara
 
 ## Ürün kararları
 
-- Amaç, öğrencilerin birlikte çalıştığı sade ve canlı bir alandır. Gruplar sekmesinde üst çubuk görünmez, yalnız alt menü kalır; arka plan günün saatine göre renk değiştiren (sabah, gündüz, akşam, gece), tepeleri yavaşça akan düz çizim bir manzaradır. Tarayıcı varsayılanı form öğesi, teknik etiket, gereksiz kutu ve ayar yoktur.
+- Amaç, öğrencilerin birlikte çalıştığı sade ve canlı bir alandır. Gruplar sekmesinde üst çubuk görünmez, yalnız alt menü kalır; arka plan günün saatine göre renk değiştiren (sabah, gündüz, akşam, gece), tepeleri yavaşça akan düz çizim bir manzaradır. Renkler seçilen temaya uyar: Satürn mor, Mars kızıl kahve, Neptün açık mavi. Tarayıcı varsayılanı form öğesi, teknik etiket, gereksiz kutu ve ayar yoktur.
 - Kişi, kurdukları dahil en fazla üç gruba üye olur. Grup başına üye sınırı, kategori ve filtre yoktur.
-- Keşfet bütün grupları son 7 gündeki toplam çalışma süresine göre çoktan aza listeler, ada göre arar ve sayfalar. Satırda sıra, ad, açıklamanın başı, son 7 günün toplamı, üye sayısı ve katılım türü yazar. Yanındaki yoldaş, listenin birincisine göre ne kadar çalışıldığını gösterir. Sütun grafiği yoktur.
+- Keşfet bütün grupları son 7 gündeki toplam çalışma süresine göre çoktan aza listeler, ada göre arar ve sayfalar. Satırda sıra numarası yoktur; ad, açıklamanın başı, son 7 günün toplamı, üye sayısı ve katılım türü yazar. Yanındaki yoldaş, listenin birincisine göre ne kadar çalışıldığını gösterir. Sütun grafiği yoktur.
 - Herkese açık ve onaylı grubun içi; sıralama, süreler ve üye özetleriyle giriş yapmış herkese açıktır. Duyurular, başvurular ve yönetim üyelere kalır. Özel grubun yalnız kapağı görünür, açıklaması gösterilmez ve davetle girilir.
 - Katılım herkese açık, onaylı veya özeldir. Çıkarılan veya başvurusu reddedilen kişi, açık gruba bile yalnız yönetici onayıyla döner. Kendi ayrılan serbestçe döner.
 - Takma ad gruba özeldir; katılırken seçilir, sonra değiştirilebilir. E-posta ve hesap kimliği hiçbir yanıtta yer almaz.
@@ -86,9 +86,9 @@ Worker veya D1 sınırı dolunca site açılır ve kronometre çalışır; kayı
 
 ## Durum ve kalanlar
 
-9.0.0 ile canlıdadır. Berat 25 Aralık 2026’da önizlemede inceleyip yayını onayladı.
+9.0.0 ile canlıdadır. Tema renkleri 9.3.1–9.3.3, yoldaş seçimi ve Dünya 9.5.0 ile geldi. Berat 27 Aralık 2026’da grup çalışmasını tamamlanmış saydı; aşağıdakiler açık kaldı.
 
 - [ ] Gerçek telefonlarda kullanım denemesi
 - [ ] İlk haftalarda günlük Cloudflare kullanımını izleme
 - [ ] Bildirimleri inceleme ekranı (sunucu hazır, ekran yok)
-- Sonraki sürümler için: silüet yerine Hubble karakterleri, açık tema
+- Sonraki sürümler için: Satürn ve Güneş gibi yeni yoldaşlar, açık tema

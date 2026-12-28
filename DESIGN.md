@@ -16,7 +16,7 @@
 | Mars | Sıcak kırmızı ve turuncu | #181315 |
 | Neptün | Soğuk mavi ve turkuaz | #0c151e |
 
-`theme.js` tema dataset'ini, ikon/favikon, meta rengi ve sahneyi yönetir; `app.css` ve `study.css` renk değişkenleri. Gerçek palet değerleri koddan okunur. Yerel gezegen/sahne SVG'leri ve sistem yazı tipleri; yeni zorunlu harici görsel/font bağımlılığı ekleme.
+`theme.js` tema dataset'ini, ikon/favikon, meta rengi ve sahneyi yönetir; `app.css` ve `study.css` renk değişkenleri. Gerçek palet değerleri koddan okunur. Açık tema Berat’ın kararıyla ertelendi. Yerel gezegen/sahne SVG'leri ve sistem yazı tipleri; yeni zorunlu harici görsel/font bağımlılığı ekleme.
 
 Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk hiçbir zaman tek anlam taşıyıcı olmasın. Kronometre sahnesi çalışılan tamamlanmış saatlerle 0–8 seviyelerinde değişir; gereksiz her saniye yeniden üretme, süreyi dekorla örtme.
 
@@ -45,7 +45,7 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 
 ## Gruplar
 
-- Üst çubuk gizlenir; arka plan saate göre renklenen düz bir gökyüzü ve yavaşça akan üç tepe katmanıdır (`paintSky`, renkler `groups.css` içindeki `data-sky`). Fotoğraf veya üretilmiş görsel yoktur. Kartlar yarı saydam koyudur, böylece dört renkte de okunur. Telefonda belge sabittir, yalnız içerik kayar; alt çubuk yerinden oynamaz.
+- Üst çubuk gizlenir; arka plan saate göre renklenen düz bir gökyüzü ve yavaşça akan üç tepe katmanıdır (`paintSky`; renkler `groups.css` içinde saat için `data-sky`, tema için `data-planet`). Fotoğraf veya üretilmiş görsel yoktur. Kartlar yarı saydam koyudur, böylece her saatte ve temada okunur. Telefonda belge sabittir, yalnız içerik kayar; alt çubuk yerinden oynamaz.
 - Yoldaş (`companion()`) düz SVG’dir: iki boyutlu, az tonlu, birkaç basit şekil. Üç boyutlu gölge, doku ve fotoğraf kullanılmaz; ay güneş gibi ışın saçmaz. Aşamalar `drawMoon(step)` ve `drawEarth(step)`, çalışmayanın ikiye ayrılmış yoldaşı `restMoon()` ve `restEarth()` içindedir; yıldız, ışık ve yörünge ikisinde ortaktır; yalnız çalışan üyede hareket eder. Aynı yoldaş kapakta, Keşfet’te, grupta ve üye sayfasında kullanılır.
 - Kronometre grubun altında sabit durur. Olaylar üstündeki küçük balonda, gelen söz yoldaşın altında kısa süre görünür. Grup ekranında ad ve süre dışında yazı yoktur.
 - Gruplarda iki vurgu vardır: sıcak sarı çalışanı, soğuk mavi ortak turu gösterir. Üyeye göre renk yoktur.

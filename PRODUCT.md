@@ -10,14 +10,13 @@ Tüm YKS puan türleri desteklenir: SAY, EA, SÖZ, DİL, TYT. Yeni hesap kişise
 
 ## Hesap, profil ve ilk kullanım
 
-- Gruplar sekmesinin gökyüzü seçilen temanın renklerindedir (Satürn, Mars, Neptün); yalnız renk değişir.
-- Hesabım içinde “Geri bildir”: düz metin, en fazla 1.000 karakter, günde beş gönderim. Hesap silinince metin de silinir.
 - Firebase Google veya e-posta/şifre ile giriş/kayıt, e-posta doğrulaması, şifre sıfırlama, çıkış ve hesap silme. Hesap silme yakın zamanda giriş gerektirir; Firebase ve çalışma kaydı silinmeden başarı bildirilmez. Eski giriş kodu yok. Apple ile giriş kapsam dışı.
 - Tarayıcıda giriş ekranı ana sayfadır: kısa tanıtım, “Tamamen ücretsiz” vurgusu ve herkese açık araçların bağlantıları bulunur. Net hesaplama, YKS sayacı, konu listesi ve kronometre üyelik istemez, sunucuya veri göndermez.
 - Giriş sayfasında Google ve e-posta ayrı, belirgin düğmeler; e-posta formu seçildiğinde açılır. Oturumu açık tutma tercihi kişisel cihaz için varsayılan seçilidir; geçici oturum desteklenir.
 - Puan türü, dil (DİL), bölüm, hedef sıralama ve günlük dakika hedefi kaydedilebilir. Hedefler isteğe bağlıdır. Eski üniversite alanı ilk kurulumda gizlidir, profil/ hedef düzenlemede isteğe bağlı görünür. Sıralama 1–9.999.999 tam sayı; günlük hedef 1–1440 dakika veya boş.
 - TYT ortak dersler, alana uygun AYT dersleri, ilgili yabancı dil ve genel çalışma kategorisi. Geometri TYT/AYT ortak tek derstir. Alan değişimi geçmiş çalışma verilerini silmez.
-- Kodda sınav başlangıcı 19 Haziran 2027, AYT/YDT için 20 Haziran bilgisi bulunur. Bu bir kod değeri olup tarih değişiklikleri resmî ÖSYM takvimiyle doğrulanarak güncellenmelidir.
+- Sınav tarihleri koddadır: TYT 19 Haziran 2027, AYT/YDT 20 Haziran 2027. 26 Aralık 2026’da ÖSYM takvimiyle doğrulandı; yeni yılda resmî takvime göre yenilenir.
+- Hesabım içinde “Geri bildir”: düz metin, en fazla 1.000 karakter, günde beş gönderim. Hesap silinince metin de silinir.
 
 ## Gezinme
 
@@ -89,6 +88,7 @@ Ayarlar profil/hedef, tema ve PWA kurulum rehberi içerir. Satürn, Mars, Neptü
 - Bugün’de oturum başlayınca veya devam edince son bakılan grup açılır. Herkes yan yana, yoldaşıyla ve o günkü süresiyle görünür; yoldaş (Ay veya Dünya, Yoldaş sekmesinden seçilir) güne küçük ve soluk başlar, her çalışma saatinde gelişir ve 8 saatte tamamlanır; aşamaları Yoldaş sekmesindedir. O an çalışmayanın yoldaşı ikiye ayrılmış görünür. Üyeye dokununca kişisel İstatistik ekranının aynısı onun kayıtlarıyla açılır. Üyeler ortak tura katılır, çalışan üyeye dakikada bir “Kolay gelsin” veya “Biraz mola ver” gönderir. Kronometre buradan da başlatılır, duraklatılır ve bitirilir.
 - Herkese açık ve onaylı grupların içini üye olmayan da görür; kronometrenin yerinde katılma düğmesi bulunur.
 - Grup ekranında yalnız o gün görünür, üyeler o günün süresine göre dizilir ve süreler saat, dakika, saniyedir. Uygulamanın her yerinde gün 06.00’da başlar ve 05.59’da biter; önceki kayıtların günü değiştirilmez. Çalışan üyenin süresi saniye saniye ilerler, sırası canlı değişir.
+- Gruplar sekmesinin gökyüzü seçilen temanın renklerindedir (Satürn, Mars, Neptün); yalnız renk değişir.
 - Davet kod veya bağlantıyla yapılır. Bağlantı, yeni hesap açan kişide de girişten sonra grubu açar.
 - Başvuru, davet, duyuru, takma ad, ad ve gizlilik, bildirme, ayrılma ve silme Ayarlar’dadır. Rol, kuruculuk devri, çıkarma ve engelleme üyenin sayfasındaki menüdedir.
 

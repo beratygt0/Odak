@@ -11,9 +11,10 @@ flowchart TD
   B --> L[Sıkıştırılmış cihaz kaydı ve taslaklar]
   B -->|Bearer + sıkıştırılmış durum| W[Pages Worker]
   W -->|Firebase ID token doğrulama| J[Google JWKS]
-  W --> D[(Cloudflare D1 / study)]
+  W --> D[(Cloudflare D1 / study ve grup tabloları)]
   B <-->|Revizyon bildirimleri| W
   W <-->|REALTIME binding| R[odak-realtime / Durable Object]
+  W <-->|GROUPS binding| O[odak-groups / Durable Object]
 ```
 
 Sade HTML/CSS/JavaScript, runtime framework veya yapay zekâ servisi yok. Firebase Web SDK sabit sürümlü CDN modüllerinden yüklenir. Cloudflare Pages Direct Upload mevcut üretim projesini sağlar; Worker API ve statik varlıkları sunar; ayrı özel `odak-realtime` Worker, Durable Object Hibernation WebSocket ile yalnız bildirimleri taşır. Her hesabın çalışma alanı tarayıcıda çözülür ve bellek içinde düzenlenir; D1'e GZIP/ham UTF-8 ikili kayıt 8.5 ile Worker tarafında AES-GCM şifrelenerek yazılır ve 8.4 istemcisi paketi ağda doğrudan ikili biçimde taşır; 8.4.1 eski JSON/Base64 aktarım desteğini kaldırır. _routes.json yalnız /api/* ve /__/auth/* isteklerini Worker yoluna alır, statik dosyalar doğrudan Pages üzerinden sunulur. Protokol, kapasite ve kurtarma sınırları [DATABASE.md](DATABASE.md).
@@ -52,6 +53,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `intro.js`, `intro.css` | Giriş yapmamış ziyaretçiye giriş kutusunun çevresinde gösterilen tanıtım |
 | `gece.webp` | Tanıtım ve araç sayfalarının geniş manzarası; `night.svg` dosyasından 2700×720 üretildi. O çizim değişirse bu da yenilenir |
 | `pages.mjs`, `pages.css`, `pages.js` | Herkese açık araç sayfaları ve `sitemap.xml`; derlemede üretilir, stil sayfanın içindedir. Dersler `lessons.js`, soru sayıları `exams.js`, ay `galaxy.js` dosyasından gelir |
+| `robots.txt`, `paylas.jpg` | Arama motoru kuralları ve bağlantı paylaşım görseli; çevrimdışı önbelleğe girmez |
 | `groups.js` | Gruplar ekranları, kronometre olaylarının gruplara iletilmesi, canlı oda bağlantısı |
 | `groups/worker.mjs`, `groups/wrangler.jsonc` | Grup odası (`GroupRoom` Durable Object): canlı durum, hazır sıralama ve açık ekranlara bildirim. Üretim Worker’ı `odak-groups`, önizleme Worker’ı `odak-groups-preview` |
 | `odak.test.mjs`, `package.json` | Node 24 testleri, geçici SQLite, sentetik JWT, istemci/pwa maketleri |
@@ -61,7 +63,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 
 ## İstemci akışı
 
-Geliştirmede klasik betikler ortak yardımcıları kullanır. Yayın öncesi esbuild bunları aynı sırayla tek bir kapalı fonksiyonda birleştirir. CSS tek dosyaya iner. Kaynak haritaları üretilmez. `prepare-pwa.mjs --dist` yayın dosyalarının parmak izlerini hesaplar. index.html yükleme sırası: startup → app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → firebase-config → offline → auth → sync → galaxy → groups. Betik sırası değişikliğinde bu bağımlılıkları denetle.
+Geliştirmede klasik betikler ortak yardımcıları kullanır. Yayın öncesi esbuild bunları aynı sırayla tek bir kapalı fonksiyonda birleştirir. CSS tek dosyaya iner. Kaynak haritaları üretilmez. `prepare-pwa.mjs --dist` yayın dosyalarının parmak izlerini hesaplar. index.html yükleme sırası: startup → app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → firebase-config → offline → auth → sync → galaxy → groups → intro. Betik sırası değişikliğinde bu bağımlılıkları denetle.
 
 ### İlk açılış
 
@@ -101,7 +103,8 @@ Statik dosya değişikliklerinde `node prepare-pwa.mjs` çalıştır; index ve s
 - `GET /api/health` D1 tablo erişimini kontrol eder; tüm hesapların sağlıklı olduğunu kanıtlamaz.
 - `POST /api/cloud` read/save/remove. Remove, Firebase kimliğinin silinmesini doğrulayıp D1 satırını temizler. Eski key/transfer/recovery işlemleri 410 döndürür.
 - `GET /api/live` doğrulanmış WebSocket bağlantısı ile yalnız revizyon bildirir; özel Durable Object'a `REALTIME` binding'i üzerinden ulaşılır. `/__/auth/*` kapsamındaki izinli Firebase giriş yardımcıları D1 kullanmaz. Statik dosyalar Pages üzerinden sunulur; Worker statik geri dönüşü `env.ASSETS`, D1 binding'i `DB` kullanır. Tanımsız API yolları 404 döndürür.
-- `POST /api/groups` grup işlemlerini, `GET /api/groups/live` canlı oda bağlantısını taşır. Kronometre olayında istemci tek istek gönderir; Worker bunu hesabın gruplarındaki `GROUPS` odalarına dağıtır. D1 esas kaynaktır, odadaki her şey yeniden kurulabilir. Sözleşme ve ölçümler [GROUPS_PLAN.md](GROUPS_PLAN.md) içindedir. Üretimde bağlı değildir.
+- `POST /api/groups` grup işlemlerini, `GET /api/groups/live` canlı oda bağlantısını taşır. Kronometre olayında istemci tek istek gönderir; Worker bunu hesabın gruplarındaki `GROUPS` odalarına dağıtır. D1 esas kaynaktır, odadaki her şey yeniden kurulabilir. Sözleşme ve ölçümler [GROUPS_PLAN.md](GROUPS_PLAN.md) içindedir.
+- `POST /api/feedback` geri bildirim formunu kaydeder: doğrulanmış hesap, düz metin, günde beş gönderim.
 - D1 ve Firebase iki ayrı altyapı bileşenidir. İkili paket ve revizyon sözleşmesi [DATABASE.md](DATABASE.md).
 - Güncel workflow dist'e yalnız uygulama varlıklarını alır; Markdown, test, sır ve yedek dağıtılmaz. Yayın ayrıntısı [DEPLOYMENT.md](DEPLOYMENT.md).
 
