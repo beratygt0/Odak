@@ -1,28 +1,22 @@
 # Hubble — geliştirme yol haritası
 
-**Durum: 25 Aralık 2026 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz. V2 geliştirme adı ile kodun paket sürümü (9.1.0) farklı kavramlardır.
+**Durum: 28 Aralık 2026 · canlı sürüm 9.5.1 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
 ## Şu an neredeyiz?
 
-- Altyapı, Firebase hesap akışı, otomatik bulut eşitlemesi, cihazda çevrimdışı açılış ve beş ana menü canlıda.
-- Kaynaklar, konu listesi ve tekrarlar için ilk geliştirme uygulandı; **bu sistemler henüz bitmiş değil**.
-- **Aktif durum: Görev/rutin düzenlemeleri tamamlandı; ürün sahibinin günlük kullanım geri bildirimi bekleniyor.** Kaynak ve tekrar akışlarının olgunlaştırılması, diğer açık işler ve yeni öncelikler ürün sahibiyle belirlenir. Kronometre ve Planlayıcı zaten çalışır durumdadır; eski geliştirme sırası mevcut işlevleri geri alma talimatı değildir.
-- 9.1.0 ile 9.0.1 incelemesindeki hatalar düzeltildi, Planlayıcı, formlar, kaynaklar ve istatistik sadeleşti; unutulan kronometre süresi kısaltılabilir veya silinebilir.
-- 9.0.0 ile çalışma grupları açıldı ve çalışma günü 06.00’da başlar oldu.
-- 8.9.0 ile Denemeler yenilendi, bölünmüş konular ortak listede birleştirildi ve iPhone Google girişi düzeltildi.
-- 8.8.9 ile tekrarlar Çalışma’dan Planlayıcı’ya taşındı; günlük hedef düzenlemesi görev süresindeki saat-dakika seçicisini kullanır.
-- 8.8.8 ile mobil kaydırma çubuğu gizlenir; günlük hedef daireden saat ve dakika olarak düzenlenir.
-- 8.8.7 ile Planlayıcı kalemi görev içeriğini açar.
-- 8.8.6 ile Planlayıcıda görev sürüklenince altta silme hedefi çıkar; sağdaki kalem eklendi. Güne sürükleyerek taşıma korunur.
-- 8.8.5 ile Bugün ve Planlayıcı listeleri ders bazlı sıralanır; görev, rutin ve tekrarlar Bugün ekranında aynı ders altında art arda görünür.
-- 8.8.4 ile ortak görev görünümü ve takvim sayısından bağımsız rutinler eklendi. Ayrıntıyı kapatma ile tamamlama ayrıldı.
-- 8.8.3 ile görev ayrıntıları ve planlayıcı kartları iyileştirildi, taşıma ekranı dar ekranlara uyarlandı.
-- 8.8.2 ile test seçimi görev açıklamasını koruyor. Oturum sonunda üç ders öne çıkıyor. İstatistiklerde ders dağılımı oturumların üstünde.
-- 8.8.1 ile görevlerde bitirilen testler kaynağa işleniyor. Bağlantı durumu Hesabım içinde ve uzun kesinti sonrası yeniden bağlanma otomatik.
-- 8.8.0 ile Bugün ekranı sadeleşti. Oturum sonunda yalnız ders seçiliyor. Testli görevlerde her test tek tek işaretleniyor.
-- 8.7.2 ile görev formu ve planlayıcı yenilendi. 8.7.0 — kronometre bitince ek soru sorulmaz, ders kronometre kutusundan seçilir, görev formu sadeleşir. 8.6.5 — iOS PWA altındaki WebKit boşluğunu önlemek için şeffaf olmayan durum çubuğu kullanılıyor; eski kurulumda simge yeniden eklenmesi gerekebilir, fiziksel iPhone testi bekliyor. 8.6.4 — Mobil uygulama kabuğunda alt menü içerik uzunluğundan bağımsız hale getirildi. 8.6.3 — D1 hız sayacı kaldırıldı; hesap silme Firebase onayı sonrası Worker tarafından tamamlanır. 8.6.2 için Google OAuth dönüş adresi eklendi ve hesap seçim ekranı doğrulandı; gerçek iPhone testi kullanıcıya ait. Olay tabanlı eşitleme, şifreleme ve tek D1 çalışma kaydı korunuyor. Fiziksel çoklu cihaz testi ürün sahibinin bir haftalık kullanımına bırakıldı.
+- Altyapı, hesaplar, otomatik eşitleme, çevrimdışı açılış ve beş ana menü canlıda.
+- 25–28 Aralık’ta yayımlananlar: yeni Denemeler (8.9.0), çalışma grupları (9.0.0), uygulama incelemesinin düzeltmeleri (9.1.0), geri bildirim formu (9.2.0), Hubble adı ve hubblestudy.com.tr (9.3.0), aramada görünürlük (9.3.4), tanıtım ve herkese açık dört sayfa (9.4.0), Dünya yoldaşı (9.5.0), ana sayfa arama metni (9.5.1). Ayrıntılar [CHANGELOG.md](CHANGELOG.md) içinde.
+- **Sıradaki büyük iş seçilmedi; Berat karar verir.** Önerilen sıra: istatistik, ardından kaynak ve tekrar akışlarının olgunlaştırılması.
+
+### Karar veya zaman bekleyenler
+
+- Geri bildirimleri ve grup bildirimlerini okuma ekranı. İkisi de sunucuda birikir; şimdilik doğrudan D1’den okunur.
+- Google’ın giriş ekranında Hubble adının görünmesi (Google’ın marka incelemesi gerekir).
+- Günlük aktif öğrenci 700–800’e yaklaşınca Cloudflare’in aylık 5 dolarlık planı ([kapasite hesabı](GROUPS_PLAN.md#kapasite)).
+- Google Search Console sonuçlarına ocak ortasında bakmak.
+- Yeni yoldaşlar (Satürn, Güneş) ve açık tema: Berat sonraya bıraktı.
 
 ## 16 sistemin durumu
 
@@ -33,19 +27,19 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 1 | Hesap oluşturma ve giriş | Altyapı | Temel geliştirme tamamlandı; kullanım hataları düzeltilir |
 | 2 | Bulut senkronizasyonu | Altyapı | Otomatik birleştirme ve çevrimdışı çekirdek canlı; fiziksel çoklu cihaz doğrulaması bekliyor |
 | 3 | Kaynak sistemi | Akademik takip | Geliştiriliyor; ilk paket canlı |
-| 4 | Konu listelemesi | Akademik takip | İlk katalog güncellemesi canlı; kaynak ve ders uyumu gözden geçirilecek |
-| 5 | Tekrar sistemi | Akademik takip | Geliştiriliyor; tek konu alanı ve serbest tarih seçimi canlı |
-| 6 | Deneme takip sistemi | Akademik takip | Yeni sistem 8.9.0 ile yayında |
+| 4 | Konu listelemesi | Akademik takip | Tek ortak liste canlı; bölünmüş konular 8.9.0 ile birleştirildi |
+| 5 | Tekrar sistemi | Akademik takip | Geliştiriliyor; Planlayıcı’da, tek konu alanı ve serbest tarih seçimi canlı |
+| 6 | Deneme takip sistemi | Akademik takip | Yeni sistem 8.9.0 ile yayında; branş, hedef net ve konu işaretleme dahil |
 | 7 | Kronometre | Günlük çalışma | Bitir ekranında ders seçimi, süre kısaltma ve kaydetmeden silme uygulandı |
 | 8 | Günlük çalışma hedefi | Günlük çalışma | Saat-dakika seçici canlı; entegre geliştirme sırada |
 | 9 | Çalışma serisi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
-| 10 | Görev sistemi | Uygulandı | Ortak görev baloncuğu, ders sırası, kaydırmalı süre, test ilerlemesi ve ayrı rutin sistemi canlı; gerçek kullanım geri bildirimi bekliyor |
-| 11 | YKS'ye kalan süre | Planlama | Mevcut; sınav tarihi ve planlayıcı uyumu sırada |
+| 10 | Görev sistemi | Planlama | Ortak görev baloncuğu, ders sırası, kaydırmalı süre, test ilerlemesi ve ayrı rutin sistemi canlı; gerçek kullanım geri bildirimi bekliyor |
+| 11 | YKS'ye kalan süre | Planlama | Canlı; 2027 tarihleri ÖSYM takvimiyle doğrulandı, planlayıcı uyumu sırada |
 | 12 | İstatistik | Analiz | Dönem karşılaştırması ve TYT/AYT dağılımı 9.1.0 ile eklendi; kapsamlı geliştirme sırada |
 | 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |
-| 14 | Gezegen temaları | Deneyim | Üç tema mevcut; geliştirme sırada |
-| 15 | Geri bildirim sistemi | Deneyim | Henüz yok |
-| 16 | Çalışma grupları | Gruplar | Yeniden yazıldı, 9.0.0 ile yayında |
+| 14 | Gezegen temaları | Deneyim | Üç tema canlı, Gruplar da temaya uyar; açık tema ertelendi |
+| 15 | Geri bildirim sistemi | Deneyim | Form 9.2.0 ile yayında; okuma ekranı yok |
+| 16 | Çalışma grupları | Gruplar | 9.0.0 ile yayında; yoldaş seçimi 9.5.0 ile eklendi |
 
 Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sistemin kapsamı korunmuştur.
 
@@ -59,9 +53,9 @@ Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sist
 - Kalan kabul testleri: uzun süre kapalı iOS PWA, Android kurulum, ağ kesilip geri gelmesi, Safari–standalone ve iki ayrı cihazda hesap/çalışma eşitlemesi; giriş ekranı veya güncelleme uyarısının gereksiz görünmemesi.
 - Hata çıkarsa mevcut aşamayı gereksiz durdurmadan hedefli düzelt.
 
-### 2 — Akademik takip (aktif)
+### 2 — Akademik takip (sürüyor)
 
-Önce kaynaklar ve tekrarları bitir; denemeler bunun ardından aynı Çalışma çatısı altında geliştirilir.
+Denemeler tamamlandı; kaynaklar ve tekrarlar olgunlaştırılacak.
 
 - [x] TYT ve ilgili AYT konu başlıklarının ilk soru bankası odaklı ayrıntılandırması.
 - [x] Kaynak formunda isteğe bağlı içindekiler, toplu konu seçme, bölüm/konu/test yapısı.
@@ -78,11 +72,11 @@ Kabul şartı: öğrenci dakikalarca menü dolaşmadan kaynağı ekleyip ilerlem
 
 ### 3 — Günlük çalışma
 
-Kronometre, oturum sonlandırma, manuel süre, günlük hedef, seri ve Bugün ekranını birlikte geliştir. Akademik takipte olgunlaşan kaynak/konu/tekrar seçicilerini kullan. Gerçek çalışma süresi kaybolmamalı, çoklu kaynak sürelerinin toplamı korunmalı. Gereksiz zorunlu adımları kaldır; arka plan, kesinti ve gece yarısı senaryolarını test et.
+Kronometre, oturum sonlandırma, manuel süre, günlük hedef, seri ve Bugün ekranını birlikte geliştir. Akademik takipte olgunlaşan kaynak/konu/tekrar seçicilerini kullan. Gerçek çalışma süresi kaybolmamalı, çoklu kaynak sürelerinin toplamı korunmalı. Gereksiz zorunlu adımları kaldır; arka plan, kesinti ve gün değişimi (06.00) senaryolarını test et.
 
 ### 4 — Planlama
 
-Görevler, takvim, to-do deneyimi ve YKS geri sayımını bütünleştir. Tekrarların ve günlük çalışmanın planla ilişkisini değerlendir; kullanıcıya aynı işi yeniden girdirme. Sınav tarihini güncel resmî takvimle karşılaştır.
+Görevler, takvim, to-do deneyimi ve YKS geri sayımını bütünleştir. Tekrarların ve günlük çalışmanın planla ilişkisini değerlendir; kullanıcıya aynı işi yeniden girdirme. Sınav tarihleri her yıl resmî takvimle yenilenir ([PRODUCT.md](PRODUCT.md)).
 
 ### 5 — İstatistik
 
@@ -90,7 +84,7 @@ Günlük, haftalık ve aylık gerçek çalışma süreleri, ders/kaynak dağıl�
 
 ### 6 — Deneyim, profil ve geri bildirim
 
-Profil, tema, ayarlar, navigasyon ayrıntıları, boş durumlar, erişilebilirlik. Geri bildirim formu 9.2.0 ile Hesabım içinde; gelen geri bildirimleri okuyan ekran sırada. Ürünün kimliğini koru. Ad Hubble, adres hubblestudy.com.tr.
+Profil, tema, ayarlar, navigasyon ayrıntıları, boş durumlar, erişilebilirlik. Geri bildirim formu 9.2.0 ile Hesabım içinde; gelenleri okuyan ekran henüz yok. Ürünün kimliğini koru.
 
 ### 7 — Gruplar
 
@@ -108,9 +102,9 @@ Profil, tema, ayarlar, navigasyon ayrıntıları, boş durumlar, erişilebilirli
 - 8.4: Ağ aktarımında ikili paket; Base64 yükü yeni istemcide kaldırıldı. 8.4.1 ile gereksiz eski 8.3 ağ uyumu kaldırıldı; mevcut yerel kayıtlar korunur.
 - 8.3: Hesap başına 1,8 MB ikili GZIP/ham depolama üst sınırı kodda uygulanıyor. 8.3 tarihinde eski şifreleme kaldırılmıştı; 8.5 ile Worker tarafında AES-GCM şifreleme yeniden eklendi ve güncel durumda aktiftir. D1 Base64 ek yükü yoktur. Gerçek CPU ve depolama büyümesi erken erişim öncesi ölçülecek.
 - 8.5: anahtar sürümü yönetimi eklendi. 8.5.1 ek sunucu veri kopyasını, 8.6.3 API hız sayacını kaldırdı. DDoS/anonim istek sınırı, kapsamlı şema doğrulaması, gerçek performans ve sağlayıcı felaket kurtarma denemesi ayrıca değerlendirilecek.
-- Ücretli plan, veritabanı kapasitesi artırımı ve özel domain beklemede. Ücretsiz kullanım sürüyor; kotalar ve maliyet değişimleri izlenir.
+- Ücretli plan ve veritabanı kapasitesi artırımı beklemede. Ücretsiz kullanım sürüyor; kotalar ve maliyet değişimleri izlenir.
 - Yerleşik AI, native mağaza uygulaması, reklam, ücretli abonelik ve yönetici paneli erken erişim için öncelik değildir.
 
 ## Çalışma ve tamamlanma kuralı
 
-Her aşamada ilgili sistemleri birlikte geliştir; sonraki aşama önceki modüllerle gerektiği kadar uyumlanır. Kapsam dışı değişiklik yapma. Otomatik test + gerektiğinde yayın doğrulaması geliştiricide; gerçek kullanım testi Berat'ta. Main site rutin test ve yayın adresidir, ayrı önizleme şimdilik beklemede. Bir aşamayı tamamlanmış saymadan önce kabul koşulları ve kalan gerçek kullanım hataları belirlenir. Geçmiş yayınlar [CHANGELOG.md](CHANGELOG.md) içinde.
+Her aşamada ilgili sistemleri birlikte geliştir; sonraki aşama önceki modüllerle gerektiği kadar uyumlanır. Kapsam dışı değişiklik yapma. Otomatik test + gerektiğinde yayın doğrulaması geliştiricide; gerçek kullanım testi Berat'ta. İş kendi dalında ve o dalın önizlemesinde denenir; canlıya Berat’ın onayıyla çıkar. Bir aşamayı tamamlanmış saymadan önce kabul koşulları ve kalan gerçek kullanım hataları belirlenir. Geçmiş yayınlar [CHANGELOG.md](CHANGELOG.md) içinde.

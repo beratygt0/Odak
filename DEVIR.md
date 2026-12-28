@@ -1,6 +1,6 @@
 # Hubble — geliştirici devri
 
-25 Aralık 2026 itibarıyla başlangıç referansı: uygulama 9.5.0. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
+28 Aralık 2026 itibarıyla başlangıç referansı: uygulama 9.5.1. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
 
 ## İlk okumada
 
@@ -13,7 +13,8 @@
 7. DESIGN.md — görsel ve etkileşim ilkeleri.
 8. DEPLOYMENT.md — test ve yayın.
 9. BACKUP.md — kurtarma ve bağımsızlık.
-10. CHANGELOG.md — tarihsel kararlar ve yayın kanıtları.
+10. GROUPS_PLAN.md — grup kararları ve sözleşmesi.
+11. CHANGELOG.md — tarihsel kararlar ve yayın kanıtları.
 
 ## Göreve göre kod
 
@@ -29,21 +30,33 @@
 | Eşitleme | sync.js, _worker.js, realtime/worker.mjs |
 | Gruplar | GROUPS_PLAN.md, groups.js, galaxy.js, groups.css, _worker.js, groups/worker.mjs |
 | PWA | index.html, pwa.js, service-worker.js, prepare-pwa.mjs |
-| Test ve yayın | odak.test.mjs, package.json, .github/workflows/deploy.yml |
+| Tanıtım ve herkese açık sayfalar | intro.js, intro.css, pages.mjs, pages.css, pages.js, build.mjs |
+| Geri bildirim | sync.js, _worker.js |
+| Test ve yayın | odak.test.mjs, build.test.mjs, package.json, .github/workflows/deploy.yml |
 
 Bu liste başlangıç noktasıdır; çağrı ve veri bağımlılıklarını koddan doğrula.
 
-## Şimdi yapılacak iş
+## Şu anki durum
 
-9.0.0 ile çalışma grupları açıldı. 8.9.0 ile Denemeler yenilendi (hedef net, branş ve kendi deneme türleri, konu işaretleme), bölünmüş konular birleştirildi ve iPhone Google girişi düzeltildi. 8.8.9 ile tekrarlar Çalışma’dan Planlayıcı’ya taşındı. Planlayıcıda ekleme sırası Rutin ekle, Tekrar ekle, Görev ekle’dir; rutin ve görev kutularının altında Tekrarlar kutusu vardır. Günlük hedef düzenlemesi görev süresindeki saat-dakika seçicisini kullanır. 8.8.8 ile mobil kaydırma çubuğu gizlenir. Alan, bölüm ve sıralama Ayarlar’dadır. 8.8.7 ile Planlayıcı kalemi görev içeriğini açar. 8.8.6 ile sürükle-bırak silme ve satırdaki kalem eklendi. Tamamlanmamış normal görev başka güne sürüklenebilir. Son kullanıcı talebi buydu. Rutinler günlük bağımsız ilerler ve takvimdeki görev sayısını değiştirmez. Kaynak test işaretleriyle görev işaretleri arasındaki mevcut bağlantıyı ve güvenli geri almayı koru. Görev ayrıntısındaki Tamam yalnızca kapatır; Görev Tamamlandı ayrı eylemdir. Önce ürün sahibinin son geri bildirimini al; açık yol haritası maddelerini kendiliğinden tamamlanmış sayma. Gruplar yeniden yazıldı ve önizlemededir (PR #5); durum ve kalan işler GROUPS_PLAN.md içindedir, üretimde kapalıdır.
+- 9.5.1 iki adreste de canlıdır; bütün ana sistemler ve gruplar yayındadır. Yayımlanan her sürümün içeriği CHANGELOG.md, kanıtı DEPLOYMENT.md içindedir.
+- Sıradaki büyük iş seçilmedi. Adaylar, açık işler ve karar bekleyenler ROADMAP.md’dedir. Önce Berat’ın son geri bildirimini al; açık maddeleri kendiliğinden tamamlanmış sayma.
+- Kod `main`e yalnız Berat’ın açık onayıyla alınır, çünkü `main` kendiliğinden yayımlanır.
+
+Kolay gözden kaçan davranışlar:
+
+- Kaynaktaki test işaretleri ile görevdeki işaretler bağlıdır; geri alma, elle veya başka görevde işaretlenmiş testi korur.
+- Rutinler her gün bağımsız ilerler ve takvimdeki görev sayısını değiştirmez.
+- Görev ayrıntısındaki Kapat yalnızca kapatır; Görev Tamamlandı ayrı eylemdir.
+- Çalışma günü bütün uygulamada 06.00’da başlar.
+- Kodda, veritabanında ve cihaz anahtarlarında geçen `odak` adları bilerek korunur (DEPLOYMENT.md, “Ad ve iki adres”).
 
 ## Korunacak altyapı
 
-Mevcut odak-yks.pages.dev adresi, Cloudflare Pages ve D1, Firebase Authentication, GitHub Actions. WebSocket yalnız revizyon bildirir; periyodik API yoklaması yoktur. Hesap hız sayacı ve hesap bazlı sunucu yedeği kaldırılmıştır. D1 aktif kayıtları AES-GCM ile şifrelenir. Mevcut kullanıcı verilerini, UID ilişkisini, çevrimdışı taslakları ve güvenli PWA güncellemesini koru. Ücretli hizmet veya yeni altyapı kendiliğinden ekleme. Üretim sırlarını isteme veya paylaşma; normal yayın mevcut Actions üzerinden yapılır.
+hubblestudy.com.tr ve odak-yks.pages.dev adresleri, Cloudflare Pages ve D1, özel oda Worker’ları (`odak-realtime`, `odak-groups`), Firebase Authentication, GitHub Actions. Kişisel canlı bağlantı yalnız revizyon bildirir, grup bağlantısı yalnız grup ekranı açıkken kurulur; periyodik API yoklaması yoktur. Hesap hız sayacı ve hesap bazlı sunucu yedeği kaldırılmıştır. D1 aktif kayıtları AES-GCM ile şifrelenir. Mevcut kullanıcı verilerini, UID ilişkisini, çevrimdışı taslakları ve güvenli PWA güncellemesini koru. Ücretli hizmet veya yeni altyapı kendiliğinden ekleme. Üretim sırlarını isteme veya paylaşma; normal yayın mevcut Actions üzerinden yapılır.
 
 ## Açık doğrulamalar
 
-Fiziksel iPhone alt menü ve Google giriş dönüşü, uzun süre kapalı PWA, çoklu cihaz ve çevrimdışı eşitleme, gerçek CPU/kota ölçümü ve felaket kurtarma denemesi henüz tamamlanmış kabul edilmez. 8.8.4 için 117/117 otomatik test, dar ekran simülasyonları ve canlı yayın doğrulandı. 8.8.5 için ürün sahibinin talebiyle ek yerel test çalıştırılmadı. 8.8.7 için 118/118 otomatik test, canlı 8.8.7 sağlık kontrolü ve yerel Planlayıcı tarayıcı denemesi yapıldı; canlı hesapla Planlayıcı denenmedi. 8.8.8 için 119/119 otomatik test, canlı 8.8.8 sağlık kontrolü ve yerel mobil tarayıcı denemesi yapıldı; canlı hesapla denenmedi. 8.8.9 için 119/119 otomatik test, canlı 8.8.9 sağlık kontrolü ve yerel dar tarayıcı denemesi yapıldı; canlı hesapla denenmedi. Yayın kanıtı DEPLOYMENT.md içindedir. Yeni görevde gerekli testleri çalıştır; yalnız belge değişikliğinde diff ve bağlantı kontrolü yap, [skip ci] kullan.
+Fiziksel iPhone alt menüsü, uzun süre kapalı PWA, gerçek telefonlarda gruplar, çoklu cihaz ve çevrimdışı eşitleme, gerçek CPU/kota ölçümü ve felaket kurtarma denemesi tamamlanmış kabul edilmez. iPhone’da Google girişini Berat denedi ve onayladı. Yeni görevde gerekli testleri çalıştır; yalnız belge değişikliğinde diff ve bağlantı kontrolü yap, `[skip ci]` kullan.
 
 ## İş teslimi
 
