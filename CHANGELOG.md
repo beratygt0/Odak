@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 28 Aralık 2026 — 9.5.1 Ana sayfa arama metni
+
+- Ana sayfanın ilk HTML’i artık JavaScript çalışmadan da Hubble’ın ne olduğunu söyler ve giriş gerektirmeyen dört sayfaya bağlantı verir. Arama motorları sayfayı ilk okumada anlar; yüklü uygulamanın açılış ekranında bu satırlar görünmez.
+
 ## 26 Aralık 2026 — 9.5.0 Dünya yoldaşı
 
 - Yoldaş sekmesine Dünya eklendi. Ay gibi her çalışma saatinde gelişir, 8 saatte tamamlanır; çalışmayanda ikiye ayrılır.
