@@ -493,7 +493,8 @@ button.goal-bar::before{content:"";position:absolute;z-index:-1;right:-65px;bott
 .auth-methods{display:grid;gap:10px}
 .auth-methods button{margin:0;min-height:49px;font-size:.96rem}
 .auth-email{border-radius:12px;font-weight:600}
-.auth-welcome .auth-keep{margin-top:16px;color:var(--muted);font-size:.84rem;gap:9px}
+.auth-welcome .auth-keep{margin-top:16px;color:var(--muted);font-size:.84rem;gap:9px;padding-inline-start:28px}
+.auth-welcome .auth-keep input{order:1}
 .auth-welcome form .auth-keep{margin-top:0}
 .auth-welcome #problem:not(:empty),.auth-welcome #info:not(:empty){display:block;margin:0 0 12px}
 .auth-install-area{border-top:1px solid var(--border);margin-top:22px;padding-top:16px}

@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 29 Aralık 2026 — Giriş ekranı (önizleme)
+
+- Oturumu açık tut kutusu metnin sol hizası korunarak sağa taşındı.
+
 ## 28 Aralık 2026 — 9.5.2 Gizlilik ve kullanım koşulları
 
 - Giriş, kayıt ve Hesabım ekranlarına aynı kısa bilgilendirme sayfası eklendi. Yeni çerez, veri toplama veya onay adımı yok.
