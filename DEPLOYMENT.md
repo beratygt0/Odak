@@ -126,6 +126,7 @@ Her satırda otomatik testler, üretim dağıtımı ve sağlık kontrolü başar
 
 | Sürüm | Tarih (2026) | Commit | Actions | Test | Not |
 | --- | --- | --- | --- | --- | --- |
+| 9.6.0 | 30 Aralık | [421fb83](https://github.com/beratygt0/Odak/commit/421fb83) | [52658991478](https://github.com/beratygt0/Odak/actions/runs/52658991478) | 185 | Dört yeni yoldaş; oda Worker’ları değişmedi |
 | 9.5.2 | 30 Aralık | [a8d5024](https://github.com/beratygt0/Odak/commit/a8d5024) | [52655058336](https://github.com/beratygt0/Odak/actions/runs/52655058336) | 184 | Oturumu açık tut kutusunun hizası |
 | 9.5.2 | 28 Aralık | [62b3eae](https://github.com/beratygt0/Odak/commit/62b3eae) | [52213850464](https://github.com/beratygt0/Odak/actions/runs/52213850464) | 184 | Gizlilik ve kullanım koşulları |
 | 9.5.1 | 28 Aralık | [09f6ce8](https://github.com/beratygt0/Odak/commit/09f6ce8) | [52212815676](https://github.com/beratygt0/Odak/actions/runs/52212815676) | 183 |  |
