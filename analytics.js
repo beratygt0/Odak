@@ -60,6 +60,7 @@ function showStreak(){
 function setHTML(el,value){if(el._last!==value){el.innerHTML=value;el._last=value}}
 function tick(){
  if(lastDay!==now()){lastDay=now();render();return}
+ clockTick()
  if(page!=='bugun')return
  const data=dailyData(),today=data.get(now()),n=today?.total||0,goal=db.goal*60000
  const st=series(data)
@@ -105,15 +106,16 @@ function timeline(rows,{chosen=false,own=true,none='Çalışma kaydı yok.'}={})
   const label=a==null?r.note||'Saat kaydı yok':wall(a,short)+' – '+wall(b,short)
   const source=r.sources?'':sourceLabel(r)
   const courses=[...new Set((r.sources||r.subjects||[r]).map(x=>x.s))]
-  const detail=r.sources&&!i?r.sources.map(x=>`<div class="time-book"><small>${dot(x.s)}${esc(x.src)}${r.sources.length>1?' · '+digital(x.ms):''}</small>${x.worked.map(w=>'<small>'+esc(w)+'</small>').join('')}</div>`).join(''):r.subjects&&!i?r.subjects.map(x=>`<small>${dot(x.s)}${subjects[x.s]} · ${digital(x.ms)}</small>`).join(''):''
+  const detail=r.exam?'':r.sources&&!i?r.sources.map(x=>`<div class="time-book"><small>${dot(x.s)}${esc(x.src)}${r.sources.length>1?' · '+digital(x.ms):''}</small>${x.worked.map(w=>'<small>'+esc(w)+'</small>').join('')}</div>`).join(''):r.subjects&&!i?r.subjects.map(x=>`<small>${dot(x.s)}${subjects[x.s]} · ${digital(x.ms)}</small>`).join(''):''
   return `<div class="session-row" style="--c:${colors[r.s]||'var(--lav)'}"><div class="grow"><small>${chosen?'':fmt(r.d)+' · '}${label}${many?' · '+(i+1)+'. aralık':''}</small>
-  <b>${r.live?'Açık oturum':courses.map(s=>subjects[s]||'Çalışma').join(' · ')}</b>${detail}${source?'<small>'+esc(source)+'</small>':''}${i?'':(r.worked||[]).map(label=>'<small>'+esc(label)+'</small>').join('')}</div>
+  <b>${r.exam?esc(r.exam):r.live?'Açık oturum':courses.map(s=>subjects[s]||'Çalışma').join(' · ')}</b>${detail}${source?'<small>'+esc(source)+'</small>':''}${i?'':(r.worked||[]).map(label=>'<small>'+esc(label)+'</small>').join('')}</div>
   <span>${digital(many?b-a:r.ms)}</span>${!own||r.live||i?'':icon('del:session:'+r.id,'close',many?'Oturumu tüm aralıklarıyla sil':'Oturumu sil')}</div>`
  }).join('')||empty(none)
 }
 function stats(){
+ const exam=clockExam()
  return heading('İstatistikler','',plus('manual','Süre ekle'))+
-  studyStats({data:dailyData(),sessions:[...db.sessions,...capture().map(r=>({...r,s:db.timer.s,live:true}))],period,anchor,selected:selectedDay})
+  studyStats({data:dailyData(),sessions:[...db.sessions,...capture().map(r=>({...r,s:db.timer.s,live:true,...(exam?{exam:examLabel(clockShape(exam))}:{})}))],period,anchor,selected:selectedDay})
 }
 // The own week or month beside the one before it. An unfinished period is held against as many days.
 function comparison(data,{from,dates},period,total){

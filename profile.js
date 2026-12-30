@@ -28,6 +28,19 @@ function programOptions(track,value){
   `<option data-track="${k}" value="${esc(name)}" ${value===name?'selected':''}>${esc(name)}</option>`).join('')}</optgroup>`)
  return `<option value="">Henüz karar vermedim</option><option value="custom" ${value&&!known?'selected':''}>Diğer · Kendim yazacağım</option>`+lists.join('')
 }
+const rankField=p=>`<label>Hedef sıralama<div class="rank-field"><span>İlk</span><input name="rank" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="Sıralamanı gir" value="${p.rank?tr(p.rank):''}"></div></label>`
+function bindRank(form){
+ const {rank}=form.elements
+ rank.onfocus=()=>{if(/^\d{1,3}(?:\.\d{3}){1,2}$/.test(rank.value))rank.value=rank.value.replaceAll('.','')}
+ rank.onblur=()=>{if(/^\d{1,7}$/.test(rank.value.trim())&&+rank.value)rank.value=tr(+rank.value)}
+}
+function readRank(text){
+ const raw=String(text||'').trim()
+ if(raw&&!/^(?:\d{1,7}|\d{1,3}(?:\.\d{3}){1,2})$/.test(raw))throw Error('Sıralamanı tam sayı olarak gir. Binlik ayırmak için nokta kullanabilirsin.')
+ const rank=raw?Number(raw.replaceAll('.','')):null
+ if(raw&&(!rank||rank>9999999))throw Error('Sıralama 1 ile 9.999.999 arasında olmalı.')
+ return rank
+}
 function goalFields(p,editing=false){
  const track=Object.entries(tracks).map(([key,t])=>`<option value="${key}" ${p.track===key?'selected':''}>${t.label} (${key})</option>`).join('')
  const custom=p.program&&!(p.track?[tracks[p.track]]:Object.values(tracks)).some(t=>t.programs.includes(p.program))
@@ -37,11 +50,11 @@ function goalFields(p,editing=false){
   <label>Hedef bölüm<select name="program">${programOptions(p.track,p.program)}</select></label>
   <label class="custom-program" hidden>Bölüm adı<input type="text" name="customProgram" maxlength="100" value="${esc(custom?p.program:'')}" placeholder="Bölümünü yaz"></label>
   ${editing?field('Hedef üniversite','university',p.university,'text','placeholder="İsteğe bağlı"'):''}
-  <label>Hedef sıralama<div class="rank-field"><span>İlk</span><input name="rank" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="Sıralamanı gir" value="${p.rank?tr(p.rank):''}"></div></label>
-  ${editing?'':durationField('Günlük çalışma hedefi','goal',p.goal,{clear:'Hedefi kaldır'})}</div>`
+  ${rankField(p)}
+  ${editing?obpFields(p):durationField('Günlük çalışma hedefi','goal',p.goal,{clear:'Hedefi kaldır'})}</div>`
 }
 function wireGoals(form){
- const {track,program,customProgram,rank}=form.elements
+ const {track,program,customProgram}=form.elements
  const toggleCustom=()=>{
   form.querySelector('#langChoice').hidden=track.value!=='DİL'
   const visible=program.value==='custom'
@@ -63,20 +76,17 @@ function wireGoals(form){
   if(!customProgram.disabled)customProgram.focus()
  }
  if(form.elements.goal)bindDuration(form,'goal')
- rank.onfocus=()=>{if(/^\d{1,3}(?:\.\d{3}){1,2}$/.test(rank.value))rank.value=rank.value.replaceAll('.','')}
- rank.onblur=()=>{if(/^\d{1,7}$/.test(rank.value.trim())&&+rank.value)rank.value=tr(+rank.value)}
+ bindRank(form)
+ if(form.elements.obp)bindObp(form)
  toggleCustom()
 }
 function readGoals(f){
- const raw=String(f.rank||'').trim()
- if(raw&&!/^(?:\d{1,7}|\d{1,3}(?:\.\d{3}){1,2})$/.test(raw))throw Error('Sıralamanı tam sayı olarak gir. Binlik ayırmak için nokta kullanabilirsin.')
- const rank=raw?Number(raw.replaceAll('.','')):null
- if(raw&&(!rank||rank>9999999))throw Error('Sıralama 1 ile 9.999.999 arasında olmalı.')
+ const rank=readRank(f.rank)
  const goal=Number(f.goal||0)
  if(!Number.isInteger(goal)||goal<0||goal>1440)throw Error('Günlük hedefin en fazla 24 saat olabilir.')
  const program=(f.program==='custom'?f.customProgram:f.program)?.trim()||''
  if(f.program==='custom'&&!program)throw Error('Bölümünü yaz veya “Henüz karar vermedim” seçeneğini seç.')
- return {lang:f.track==='DİL'&&langs.includes(+f.lang)?+f.lang:null,track:f.track||'',program,university:f.university?.trim()||'',rank,...('goal' in f?{goal:goal||null}:{})}
+ return {lang:f.track==='DİL'&&langs.includes(+f.lang)?+f.lang:null,track:f.track||'',program,university:f.university?.trim()||'',rank,...('goal' in f?{goal:goal||null}:{}),...('obp' in f?{obp:readObp(f.obp),placed:!!f.placed}:{})}
 }
 function openDailyGoal(){
  modal('Günlük hedef',`<div class="goal-editor">${wheels}<button type="button" class="text" id="goalClear">Hedefi kaldır</button><input type="hidden" name="goal" value="${db.goal||0}"></div>`,f=>{

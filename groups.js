@@ -581,7 +581,7 @@ async function sendTimerEvents(){
  if(!db||!navigator.onLine||outsideGroups())return
  for(let i=0;i<21;i++){
   const credit=groupStore('groupCredits',[])[0]||null,status=db.timer.start?'studying':active()?'break':'idle'
-  const elapsed=status==='idle'?credit&&!credit.remove?sum(credit.parts.map(([a,b])=>b-a)):0:timerTotal(),lesson=status==='idle'?null:db.timer.s
+  const elapsed=status==='idle'?credit&&!credit.remove?sum(credit.parts.map(([a,b])=>b-a)):0:timerTotal(),lesson=status==='idle'?null:clockExam()?19:db.timer.s
   if(groupState.detail)applyPresence({member:groupState.detail.me.memberId,status,elapsed,lesson},true)
   const sent=await groupsApi({action:'timer',status,elapsed,lesson,credit:credit||undefined,open:groupState.opening||undefined,now:Date.now()})
   rememberGroups(sent.groups)

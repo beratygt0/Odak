@@ -1,6 +1,6 @@
 # Hubble — geliştirici devri
 
-30 Aralık 2026 itibarıyla başlangıç referansı: uygulama 9.6.0. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
+30 Aralık 2026 itibarıyla başlangıç referansı: uygulama 9.7.0. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
 
 ## İlk okumada
 
@@ -22,7 +22,7 @@
 | --- | --- |
 | Kaynak ve konu | resources.js, lessons.js, app.js, study.css |
 | Tekrar ve oturum | sessions.js, app.js, lessons.js, resources.js, study.css |
-| Deneme | exams.js, analytics.js |
+| Deneme, sıralama tahmini, saatli deneme | exams.js, ranking.js, examclock.js, analytics.js, study.css |
 | Kronometre, hedef, seri | app.js, sessions.js, analytics.js, theme.js |
 | Planlayıcı, görevler ve rutinler | app.js, sessions.js, lessons.js, study.css, sync.js |
 | Profil ve görünüm | profile.js, theme.js, app.css, study.css |
@@ -38,7 +38,7 @@ Bu liste başlangıç noktasıdır; çağrı ve veri bağımlılıklarını kodd
 
 ## Şu anki durum
 
-- 9.6.0 iki adreste de canlıdır; bütün ana sistemler ve gruplar yayındadır. Yayımlanan her sürümün içeriği CHANGELOG.md, kanıtı DEPLOYMENT.md içindedir.
+- 9.7.0 iki adreste de canlıdır; bütün ana sistemler ve gruplar yayındadır. Yayımlanan her sürümün içeriği CHANGELOG.md, kanıtı DEPLOYMENT.md içindedir.
 - Sıradaki büyük iş seçilmedi. Adaylar, açık işler ve karar bekleyenler ROADMAP.md’dedir. Önce Berat’ın son geri bildirimini al; açık maddeleri kendiliğinden tamamlanmış sayma.
 - Kod `main`e yalnız Berat’ın açık onayıyla alınır, çünkü `main` kendiliğinden yayımlanır.
 
@@ -48,6 +48,8 @@ Kolay gözden kaçan davranışlar:
 - Rutinler her gün bağımsız ilerler ve takvimdeki görev sayısını değiştirmez.
 - Görev ayrıntısındaki Kapat yalnızca kapatır; Görev Tamamlandı ayrı eylemdir.
 - Çalışma günü bütün uygulamada 06.00’da başlar.
+- Saatli deneme ayrı bir sayaç değildir; `db.timer` üstünde çalışır. Kronometreyi değiştiren iş onu da dener.
+- Sıralama tahmininin katsayıları tek yılın verisidir ve her yıl yenilenir (PRODUCT.md, “Tahmini puan ve sıralama”).
 - Kodda, veritabanında ve cihaz anahtarlarında geçen `odak` adları bilerek korunur (DEPLOYMENT.md, “Ad ve iki adres”).
 
 ## Korunacak altyapı

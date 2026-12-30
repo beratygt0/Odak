@@ -34,6 +34,9 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 - Yeni kaynak formunda temel bilgiler önde, içindekiler isteğe bağlı açılır. Toplu konu seçimi ve özel bölüm/konu ekleme aynı mantığı izler.
 - Tekrar formunda ders, tek konu alanı (elle metin veya katalog/kaynak önerisi), isteğe bağlı kaynak ve çoklu tarih takvimi. Ayrı yöntem düğmeleri ve dayatılan tarih aralıkları yoktur. Seçili günler anlaşılır işaretlenir.
 - Deneme grafiği hesabın gezegeninin altında bir sıradağdır. Gökyüzü ve kaya temaya, katmanlar ders rengine uyar; hedef çizgisi gezegenin hizasındadır, hedefe ulaşılınca gezegen dağların önüne geçer. Sayılar grafiğin altında ayrıca yazılıdır. Çok deneme olunca grafik kendi içinde yana kayar. Deneme formu telefonda tam ekrandır; toplam net ve Kaydet altta sabittir.
+- Saatli deneme her cihazda tam ekrandır: gezegen gökyüzünü bir kez geçer, ardında çözülen derslerin renginde iz bırakır; ders kutuları ve Bitir ekranın altındadır. Küçültünce denemeler sayfasının üstünde ince bir satır kalır.
+- Tahmini sıralama netin yanında tek karttır: sıra, değişim, puan ve hedefe kalan net. Ayrıntısı ayrı pencerededir. Hedefe giden yol logaritmiktir, çünkü sıralamayı yarıya indirmek her yerde benzer çaba ister. Yükselen sıra yeşil yukarı oktur.
+- Kaybetme nedenlerinin simgeleri (soru işareti, çarpı, saat) her ekranda aynıdır ve adıyla birlikte veya açıklamasıyla kullanılır.
 - İstatistikte ders renkli hedef halkası, haftalık/aylık dağılım ve gün detayı; gerçek kayıttan türetilen süreler. Önceki dönemle fark yansızdır: artış yeşil, azalış düz renktir; kırmızı veya övgü sözü kullanılmaz. Grafik yazıları telefonda .7rem altına inmez. Animasyon veri onayı anlamına gelmez.
 
 ## Giriş, kurulum ve açılış

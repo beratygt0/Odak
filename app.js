@@ -23,7 +23,7 @@ const ic=k=>`<svg aria-hidden="true" class="ic" viewBox="0 0 24 24" fill="${['pl
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const btn=(a,v,c='soft',label='')=>`<button type="button" data-act="${esc(a)}" class="${c}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${v}</button>`,icon=(a,k,l)=>btn(a,ic(k),'icon',l),plus=(a,l,c='primary')=>btn(a,ic('plus')+l,c)
 const pad=n=>String(n).padStart(2,'0'),day=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),dayStartMs=6*3600000,now=()=>day(new Date(Date.now()-dayStartMs)),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let t=date(d);t.setDate(t.getDate()+n);return day(t)},fmt=(d,op={day:'numeric',month:'long'})=>date(d).toLocaleDateString('tr-TR',op),id=()=>crypto.randomUUID(),legacyReviewDays=[1,7,14,28],zero=()=>({s:19,start:0,parts:[]})
-const seed=()=>({v:3,theme:'saturn',goalLog:[],lang:null,name:'Öğrenci',track:'',program:'',university:'',goal:null,examDay:examDate,rank:null,timer:zero(),sessions:[],tests:[],topics:[],books:[],tasks:[]})
+const seed=()=>({v:3,theme:'saturn',goalLog:[],lang:null,name:'Öğrenci',track:'',program:'',university:'',goal:null,examDay:examDate,rank:null,obp:null,timer:zero(),sessions:[],tests:[],topics:[],books:[],tasks:[]})
 let db,page,period=0,kind='TYT',lastDay=now(),messageTimer
 const toast=t=>{clearTimeout(messageTimer);$('#msg').textContent=t;messageTimer=setTimeout(()=>$('#msg').textContent='',3100)}
 const nav={bugun:'Bugün',calisma:'Çalışma',istatistik:'İstatistik',planlayici:'Planlayıcı',gruplar:'Gruplar'}
@@ -104,14 +104,16 @@ function capture(t=db.timer){
    const e=Math.min(b,+dt)
    if(e<=a)break
    if(!out.has(d))out.set(d,{d,ms:0,spans:[],subjects:new Map()})
-   const row=out.get(d)
-   row.spans.push([start,localClock(new Date(e))||86400000])
+   const row=out.get(d),end=localClock(new Date(e))||86400000,last=row.spans.at(-1)
+   // Changing the subject of an exam does not interrupt it.
+   if(last?.[1]===start)last[1]=end;else row.spans.push([start,end])
    row.ms+=e-a
    row.subjects.set(s,(row.subjects.get(s)||0)+(e-a))
    a=e
   }
  }
- return [...out.values()].map(row=>({d:row.d,ms:row.ms,spans:row.spans,subjects:[...row.subjects].map(([s,ms])=>({s,ms}))}))
+ const exam=clockExam(t)
+ return [...out.values()].map(row=>({d:row.d,ms:row.ms,spans:row.spans,subjects:(exam?blockSubjects(exam,row.subjects):[...row.subjects]).map(([s,ms])=>({s,ms}))}))
 }
 function split(t=db.timer){return Object.fromEntries(capture(t).map(r=>[r.d,r.ms]))}
 const sum=a=>a.reduce((s,x)=>s+x,0),total=d=>sum(db.sessions.filter(r=>r.d===d).map(r=>r.ms))+(split()[d]||0)
@@ -182,9 +184,9 @@ function review(r){
  return taskPill(r,['Tekrar',r.name,sourceLabel(r),otherDay(r.d)],'topic:'+r.id,'mark:'+r.id+':'+r.d)
 }
 function home(){
- const d=now(),t=db.timer,plan=db.tasks.filter(t=>regularTask(t)&&relevant(t.s)),other=db.tasks.filter(t=>regularTask(t)&&!relevant(t.s)&&(!t.done||t.d>=d)),ts=[...routineDays(d),...plan.filter(t=>t.d===d)],due=reviews().filter(t=>t.d===d),items=tasksBySubject([...ts,...due]),left=Math.round((date(examDate)-date(d))/86400000)
+ const d=now(),t=db.timer,exam=clockExam(),plan=db.tasks.filter(t=>regularTask(t)&&relevant(t.s)),other=db.tasks.filter(t=>regularTask(t)&&!relevant(t.s)&&(!t.done||t.d>=d)),ts=[...routineDays(d),...plan.filter(t=>t.d===d)],due=reviews().filter(t=>t.d===d),items=tasksBySubject([...ts,...due]),left=Math.round((date(examDate)-date(d))/86400000)
  return heading('Merhaba, '+db.name,fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),`<div class="left"><button class="tag fire streak-info" type="button" data-act="streak" aria-describedby="streakHelp" title="Seri nasıl işler?">${ic('fire')}<span id="streak">0 gün seri</span>${ic('info')}<span id="streakHelp" hidden>Seri nasıl işler?</span></button><div class="divider"></div><span class="tag" title="TYT · 19 Haziran 2027 | AYT ve YDT · 20 Haziran 2027">${ic('calendar')}${left>0?'YKS’ye '+left+' gün':left===0?'YKS bugün':'YKS · '+fmt(examDate)}</span></div>`)+
- `<section class="hero"><div id="skyArt" aria-hidden="true"></div><div class="watch-label">${ic('clock')}${t.start?'Çalışma sürüyor':active()?'Duraklatıldı':'Kronometre'}</div><div class="digits" id="timer">00:00:00</div><div class="pair">${btn('start',t.start?ic('pause')+'Duraklat':ic('play')+(active()?'Devam et':'Başlat'),'primary')}${active()?btn('finish',ic('stop')+'Bitir','soft'):plus('manual','Süre ekle','soft')}</div></section>
+ `<section class="hero"><div id="skyArt" aria-hidden="true"></div><div class="watch-label">${ic('clock')}${exam?esc(examLabel(clockShape(exam)))+(t.start?'':' · Duraklatıldı'):t.start?'Çalışma sürüyor':active()?'Duraklatıldı':'Kronometre'}</div><div class="digits" id="timer">00:00:00</div><div class="pair">${exam?btn('exam-clock','Denemeye dön','primary'):btn('start',t.start?ic('pause')+'Duraklat':ic('play')+(active()?'Devam et':'Başlat'),'primary')}${active()?btn('finish',ic('stop')+'Bitir','soft'):plus('manual','Süre ekle','soft')}</div></section>
  <div class="grid home-grid"><div class="stack"><section class="card daily-plan">${title('Bugünün planı',plus('task','Görev ekle','text'),items.length?items.filter(t=>t.done).length+' / '+items.length:'')}${items.map(t=>due.includes(t)?review(t):task(t)).join('')||empty('Bugün için planın yok.')}</section>
  ${otherWork('görevler',tasksBySubject(other.filter(t=>t.d===d)),task)}</div>
  <div class="stack"><section class="card">${title(db.goal?'Günlük hedef':'Bugünkü çalışman',db.goal?icon('goals','edit','Günlük hedefi düzenle'):'')}
@@ -204,6 +206,7 @@ function render(){if(!db)return
  main.innerHTML=(top==='calisma'?studyTabs(page):'')+({bugun:home,kaynaklar:resources,denemeler:tests,istatistik:stats,planlayici:planner,gruplar:groupsPage})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null; state(syncStatus());tick()
  if(logOpen){const log=main.querySelector('.more-sessions');if(log)log.open=true}
  if(page==='denemeler')bindExams()
+ holdScreen()
  if(page==='planlayici')bindPlannerDrag()
  if(page==='gruplar'&&typeof bindGroupForms==='function')bindGroupForms()
  if(page==='gruplar'&&previous!==page&&typeof enterGroups==='function')enterGroups()
@@ -237,7 +240,8 @@ function valid(b){
  if(!(b.v>=2&&b.rank===null)&&!rank(b.rank)||!(b.v>=2&&b.goal===null)&&!goal(b.goal))return false
  if(b.archive&&(b.v<2||!Array.isArray(b.archive.books)||!Array.isArray(b.archive.tasks)||
   b.archive.rank!==undefined&&!rank(b.archive.rank)||b.archive.goal!==undefined&&!goal(b.archive.goal)))return false
- if(b.examGoals!=null&&!examGoalsValid(b.examGoals)||b.examKits!=null&&!examKitsValid(b.examKits))return false
+ if(b.examGoals!=null&&!examGoalsValid(b.examGoals)||b.examKits!=null&&!examKitsValid(b.examKits)||b.examsSolved!=null&&!(examsSolvedValid(b.examsSolved)&&b.examsSolved.every(x=>ok(x.d))))return false
+ if(b.obp!=null&&!(Number.isFinite(b.obp)&&b.obp>=250&&b.obp<=500)||b.placed!=null&&typeof b.placed!=='boolean')return false
  if(b.goalLog!==undefined&&(!Array.isArray(b.goalLog)||!b.goalLog.every(g=>ok(g.d)&&(g.goal===null||goal(g.goal)))))return false
  if(b.lang!=null&&!langs.includes(b.lang))return false
  if(!pos(b.timer.s)||!pos(b.timer.start))return false
@@ -256,6 +260,7 @@ function valid(b){
    if(list==='tasks'&&o.picks!=null&&(!Array.isArray(o.picks)||!o.picks.every(pick=>pick&&str(pick.lineId)&&Array.isArray(pick.marks)&&pick.marks.every(n=>pos(n)&&n>0)&&(pick.checked==null||Array.isArray(pick.checked)&&pick.checked.every(n=>pick.marks.includes(n))))))return false
    if(list==='sessions'&&o.subjects!=null&&(!Array.isArray(o.subjects)||!o.subjects.length||!o.subjects.every(x=>x&&sub(x)&&pos(x.ms))||sum(o.subjects.map(x=>x.ms))!==o.ms))return false
    if(list==='sessions'&&o.sources!=null&&(!Array.isArray(o.sources)||!o.sources.length||!o.sources.every(x=>x&&str(x.bookId)&&str(x.src)&&sub(x)&&pos(x.ms)&&Array.isArray(x.worked)&&x.worked.every(w=>typeof w==='string'))||sum(o.sources.map(x=>x.ms))!==o.ms))return false
+   if(list==='sessions'&&o.exam!=null&&!str(o.exam))return false
    if(list==='sessions'&&o.worked!=null&&(!Array.isArray(o.worked)||!o.worked.every(x=>typeof x==='string')))return false
    if(list==='sessions'&&(!pos(o.ms)||o.spans!=null&&(!Array.isArray(o.spans)||!o.spans.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>pos(x)&&x<=86400000)))))return false
    if(list==='topics'){
@@ -459,7 +464,7 @@ function act(a,k,j,index){
   if(i<0)return
   x.checks[i]=!x.checks[i];toast(x.checks[i]?'Tekrar tamamlandı':'Tekrar geri alındı')
  }
- if(a.startsWith('exam-'))return examAct(a,k)
+ if(a.startsWith('exam-'))return examAct(a,k,j)
  if(['testPage','testMark','addLine','addTopic','lineTask'].includes(a))return resourceAction(a,k,j,index)
  if(a==='period'){selectedDay='';anchor='';period=+k;render();return}
  if(a==='shift'){selectedDay='';anchor=k==='reset'?'':periodStart(period,anchor||now(),+k);render();return}

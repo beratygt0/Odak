@@ -1,7 +1,7 @@
 'use strict'
 
-const CACHE='odak-shell-667b0d6bcc3a40eb'
-const INTEGRITY={"/":"sha256-r0lQFdm27x8ZHu3Xxp+wasiXQni2NAM73MoElNDbyD0=","/manifest.webmanifest":"sha256-kOVzb12SYN3YXg9tCopF5TUNvvVd0G42G41kONBA2Ac=","/app.css?v=f12d75f1c53cf958":"sha256-8S118cU8+VigyYqKWjqZOnNQgmXYRGmtxXSzqQn7Ylo=","/study.css?v=df9b9c6c96153092":"sha256-35ucbJYVMJKDwGVIdVEJUbY/jm3V0IkhLMQGNaNb5nQ=","/groups.css?v=e58fb278336b507e":"sha256-5Y+yeDNrUH6lhwWPWSFHqwnhfbSiQwkQ3YUxuO4ERdY=","/intro.css?v=6497b64b97b914ad":"sha256-ZJe2S5e5FK2KkVBDo9WDFgeo8wix4/wSU4Xz66+k5Sk=","/startup.js?v=a6f3d781773fd1a7":"sha256-pvPXgXc/0adQcwjdbmenz/jkb0TCahBx+SF55V7bY0Y=","/app.js?v=48e781e83c22a339":"sha256-SOeB6Dwiozl/N5WqKu0WSYBoQEZginJKDnIEO1hkHgc=","/pwa.js?v=0220fdfccfb35b82":"sha256-AiD9/M+zW4K3yEqxKGnt14KZyQPPP4e2sS22/pKvn4o=","/profile.js?v=3a572c3cbcf8cbbc":"sha256-OlcsPLz4y7wfgknxqSdtJRuewUxvUIuJHxu5p4qv9/o=","/lessons.js?v=4b8185db18923bfd":"sha256-S4GF2xiSO/3G4V/y7Do/QvGQAT6lSk5wIi0YasUrw0s=","/resources.js?v=193f220dc7aba699":"sha256-GT8iDcerppkKf8xeyHySeivOYAs8b67mv6IjfOMC4SI=","/sessions.js?v=b2f5cb376f754447":"sha256-svXLN291REd6vtPK9LWhEqzWWE491wL2U3picwxp07M=","/analytics.js?v=0074892bcda3e66c":"sha256-AHSJK82j5mwiPtLYN2G9NDUAriXgAX2LBwyMwREDxaU=","/exams.js?v=a6e131068c777768":"sha256-puExBox3d2jsaHVMHIRoAFu1+y/LfLieLwoyDFw1c9Q=","/theme.js?v=b6e70f33c50f639e":"sha256-tucPM8UPY57ciZMfm0pbl0oGMufez1leapglsK8uRgA=","/firebase-config.js?v=764de30780eb75be":"sha256-dk3jB4Drdb6jC1hglXtC0aMGtJliuFie2tBn1b5bfjs=","/offline.js?v=78512a4ac323cf5d":"sha256-eFEqSsMjz10mUFLOw9VNls13IZHOyC7zRy6ESkpbII4=","/auth.js?v=4a543f0204015e98":"sha256-SlQ/AgQBXpjq7EaRQsuT17hu/Nqc3MDv8/W/1dhVfC8=","/sync.js?v=3a0194f351c0bc68":"sha256-OgGU81HAvGixRbO4L2P63rYt/74NiBY1cv2o6YoccjY=","/galaxy.js?v=c24ecd6e3b4b3617":"sha256-wk7NbjtLNhf1frynkvwWOS9N15Wp8AApHvAqVpyWj+w=","/groups.js?v=e5742a95973f9379":"sha256-5XQqlZc/k3mHEEh0SiZlzMrAecYFf0fVQS4E2anOJgY=","/intro.js?v=001ff3c75914131a":"sha256-AB/zx1kUExq0bxYTGBt66BdfYu6XbcJGzLO3z8VaPeA=","/icon.svg":"sha256-G+uOPS8ouKK2Vt5+F9RSk7cMcYweH76Dd9QAXzRLjiA=","/mars.svg":"sha256-5G3lUydT7EMo8PisnypWP3jGRWWt3dq7GIYAHHVHuIg=","/neptune.svg":"sha256-oaVSfJbZR6m5OGz5H6NiVkrPGhjhimzzgq7HSXKn5Lk=","/night.svg?v=3":"sha256-92Ez5zz4wx1cfny8XGOUTg0RmTX8yDYAwKXcfQjpLrQ=","/odak-pwa.svg":"sha256-F2/8bSAVg3yYW6TyCFpUHen5Bw3MH5I2osQbySBgglY=","/odak-180.png":"sha256-TnZW+xGr+vUtlezwW8kKh7KmxDVCaaPUnzpBaORix0A=","/odak-192.png":"sha256-GOq5BUnARCLjOgHPPabkz3ik6NCKu8JceEsLyysPC28=","/odak-512.png":"sha256-/dcstQBGQbPh4knSattOTDOPOeiNOiUUoYqGTL/kKW0=","/odak-maskable-512.png":"sha256-2Uc1l0y8lZzddK8EtVa8utkOVxnOIBXsoPaVVaOZg3Y="}
+const CACHE='odak-shell-ec657680d29d14d0'
+const INTEGRITY={"/":"sha256-IgfFO9D9B8IkSSUlcMuUoPS6ErO2UF3xAdwvwuzDbPk=","/manifest.webmanifest":"sha256-kOVzb12SYN3YXg9tCopF5TUNvvVd0G42G41kONBA2Ac=","/app.css?v=f12d75f1c53cf958":"sha256-8S118cU8+VigyYqKWjqZOnNQgmXYRGmtxXSzqQn7Ylo=","/study.css?v=20e235739289cf24":"sha256-IOI1c5KJzyTrxL6VvrDE3sgKIZxwV8H6ygbUCrYFu08=","/groups.css?v=e58fb278336b507e":"sha256-5Y+yeDNrUH6lhwWPWSFHqwnhfbSiQwkQ3YUxuO4ERdY=","/intro.css?v=6497b64b97b914ad":"sha256-ZJe2S5e5FK2KkVBDo9WDFgeo8wix4/wSU4Xz66+k5Sk=","/startup.js?v=a6f3d781773fd1a7":"sha256-pvPXgXc/0adQcwjdbmenz/jkb0TCahBx+SF55V7bY0Y=","/app.js?v=8effe164a95da3de":"sha256-jv/hZKldo96OARC9pqoHInD/i53YIZeyIxthr8kKzcw=","/pwa.js?v=0220fdfccfb35b82":"sha256-AiD9/M+zW4K3yEqxKGnt14KZyQPPP4e2sS22/pKvn4o=","/profile.js?v=ebefa2352f72cb32":"sha256-6++iNS9yyzK6BmyDi7mmnSfUDBYMzgn2aN6lt+RYiAI=","/lessons.js?v=4b8185db18923bfd":"sha256-S4GF2xiSO/3G4V/y7Do/QvGQAT6lSk5wIi0YasUrw0s=","/resources.js?v=193f220dc7aba699":"sha256-GT8iDcerppkKf8xeyHySeivOYAs8b67mv6IjfOMC4SI=","/sessions.js?v=ccba1384d061b639":"sha256-zLoThNBhtjmfwBlnbHfWuikIH70ihvlH+CkwEDgbocQ=","/analytics.js?v=f9aa19ae38fa311d":"sha256-+aoZrjj6MR2cOoFo72t19ySw0lqjQt15gryZOSYT06c=","/exams.js?v=4564a23c08873855":"sha256-RWSiPAiHOFVEAJIe93Qbf/VK2sYkOz8NJUdmeRKnYtw=","/ranking.js?v=cba7faba300161b8":"sha256-y6f6ujABYbgwkgluD5g11BwYoQYvckrIW7SkxkCL9rM=","/examclock.js?v=b9ddd9b1c59c3077":"sha256-ud3ZscWcMHc1M81IVehI4yVZX8DAAluPKQ4bXWcSdVY=","/theme.js?v=b6e70f33c50f639e":"sha256-tucPM8UPY57ciZMfm0pbl0oGMufez1leapglsK8uRgA=","/firebase-config.js?v=764de30780eb75be":"sha256-dk3jB4Drdb6jC1hglXtC0aMGtJliuFie2tBn1b5bfjs=","/offline.js?v=78512a4ac323cf5d":"sha256-eFEqSsMjz10mUFLOw9VNls13IZHOyC7zRy6ESkpbII4=","/auth.js?v=4a543f0204015e98":"sha256-SlQ/AgQBXpjq7EaRQsuT17hu/Nqc3MDv8/W/1dhVfC8=","/sync.js?v=664f16c95f706a3d":"sha256-Zk8WyV9waj02VqlG9AyeUKnp7rHxDdk30zcLSF0q9rA=","/galaxy.js?v=c24ecd6e3b4b3617":"sha256-wk7NbjtLNhf1frynkvwWOS9N15Wp8AApHvAqVpyWj+w=","/groups.js?v=bc87f603112ebe1c":"sha256-vIf2AxEuvhwIqngakYTC1QwoAevkFxsahnhkHqx5otc=","/intro.js?v=001ff3c75914131a":"sha256-AB/zx1kUExq0bxYTGBt66BdfYu6XbcJGzLO3z8VaPeA=","/icon.svg":"sha256-G+uOPS8ouKK2Vt5+F9RSk7cMcYweH76Dd9QAXzRLjiA=","/mars.svg":"sha256-5G3lUydT7EMo8PisnypWP3jGRWWt3dq7GIYAHHVHuIg=","/neptune.svg":"sha256-oaVSfJbZR6m5OGz5H6NiVkrPGhjhimzzgq7HSXKn5Lk=","/night.svg?v=3":"sha256-92Ez5zz4wx1cfny8XGOUTg0RmTX8yDYAwKXcfQjpLrQ=","/odak-pwa.svg":"sha256-F2/8bSAVg3yYW6TyCFpUHen5Bw3MH5I2osQbySBgglY=","/odak-180.png":"sha256-TnZW+xGr+vUtlezwW8kKh7KmxDVCaaPUnzpBaORix0A=","/odak-192.png":"sha256-GOq5BUnARCLjOgHPPabkz3ik6NCKu8JceEsLyysPC28=","/odak-512.png":"sha256-/dcstQBGQbPh4knSattOTDOPOeiNOiUUoYqGTL/kKW0=","/odak-maskable-512.png":"sha256-2Uc1l0y8lZzddK8EtVa8utkOVxnOIBXsoPaVVaOZg3Y="}
 // Pages may inject analytics into HTML. Production caches an unmodified
 // copy of the public shell and uses its original integrity fingerprint.
 const OFFLINE_PAGE='/'
@@ -9,25 +9,27 @@ const SHELL=[
  '/',
  '/manifest.webmanifest',
  '/app.css?v=f12d75f1c53cf958',
- '/study.css?v=df9b9c6c96153092',
+ '/study.css?v=20e235739289cf24',
  '/groups.css?v=e58fb278336b507e',
  '/intro.css?v=6497b64b97b914ad',
  '/startup.js?v=a6f3d781773fd1a7',
- '/app.js?v=48e781e83c22a339',
+ '/app.js?v=8effe164a95da3de',
  '/pwa.js?v=0220fdfccfb35b82',
- '/profile.js?v=3a572c3cbcf8cbbc',
+ '/profile.js?v=ebefa2352f72cb32',
  '/lessons.js?v=4b8185db18923bfd',
  '/resources.js?v=193f220dc7aba699',
- '/sessions.js?v=b2f5cb376f754447',
- '/analytics.js?v=0074892bcda3e66c',
- '/exams.js?v=a6e131068c777768',
+ '/sessions.js?v=ccba1384d061b639',
+ '/analytics.js?v=f9aa19ae38fa311d',
+ '/exams.js?v=4564a23c08873855',
+ '/ranking.js?v=cba7faba300161b8',
+ '/examclock.js?v=b9ddd9b1c59c3077',
  '/theme.js?v=b6e70f33c50f639e',
  '/firebase-config.js?v=764de30780eb75be',
  '/offline.js?v=78512a4ac323cf5d',
  '/auth.js?v=4a543f0204015e98',
- '/sync.js?v=3a0194f351c0bc68',
+ '/sync.js?v=664f16c95f706a3d',
  '/galaxy.js?v=c24ecd6e3b4b3617',
- '/groups.js?v=e5742a95973f9379',
+ '/groups.js?v=bc87f603112ebe1c',
  '/intro.js?v=001ff3c75914131a',
  '/icon.svg',
  '/mars.svg',

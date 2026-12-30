@@ -1,6 +1,6 @@
 # Hubble — geliştirme yol haritası
 
-**Durum: 30 Aralık 2026 · canlı sürüm 9.6.0 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz.
+**Durum: 30 Aralık 2026 · canlı sürüm 9.7.0 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
@@ -10,7 +10,7 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Açık iş olarak veri sorumlusunun kimliği, başvuru kanalı, işleme şartları ve yurt dışı aktarım düzeni işletmeci tarafından doğrulanmalı.
 
 - Altyapı, hesaplar, otomatik eşitleme, çevrimdışı açılış ve beş ana menü canlıda.
-- 25–30 Aralık’ta yayımlananlar: yeni Denemeler (8.9.0), çalışma grupları (9.0.0), uygulama incelemesinin düzeltmeleri (9.1.0), geri bildirim formu (9.2.0), Hubble adı ve hubblestudy.com.tr (9.3.0), aramada görünürlük (9.3.4), tanıtım ve herkese açık dört sayfa (9.4.0), Dünya yoldaşı (9.5.0), ana sayfa arama metni (9.5.1), Satürn, Mars, Neptün ve Güneş yoldaşları (9.6.0). Ayrıntılar [CHANGELOG.md](CHANGELOG.md) içinde.
+- 25–30 Aralık’ta yayımlananlar: yeni Denemeler (8.9.0), çalışma grupları (9.0.0), uygulama incelemesinin düzeltmeleri (9.1.0), geri bildirim formu (9.2.0), Hubble adı ve hubblestudy.com.tr (9.3.0), aramada görünürlük (9.3.4), tanıtım ve herkese açık dört sayfa (9.4.0), Dünya yoldaşı (9.5.0), ana sayfa arama metni (9.5.1), Satürn, Mars, Neptün ve Güneş yoldaşları (9.6.0), denemelerde puan ve sıralama tahmini, saatli deneme, kaybetme nedenleri ve sonuç sayfası (9.7.0). Ayrıntılar [CHANGELOG.md](CHANGELOG.md) içinde.
 - **Sıradaki büyük iş seçilmedi; Berat karar verir.** Önerilen sıra: istatistik, ardından kaynak ve tekrar akışlarının olgunlaştırılması.
 
 ### Karar veya zaman bekleyenler
@@ -20,6 +20,7 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Günlük aktif öğrenci 700–800’e yaklaşınca Cloudflare’in aylık 5 dolarlık planı ([kapasite hesabı](GROUPS_PLAN.md#kapasite)).
 - Google Search Console sonuçlarına ocak ortasında bakmak.
 - Açık tema: Berat sonraya bıraktı.
+- 2027 YKS yerleştirmesi açıklanıp YÖK Atlas güncellenince sıralama tahmininin sayılarını yenilemek ([yöntem](PRODUCT.md#tahmini-puan-ve-sıralama)).
 
 ## 16 sistemin durumu
 
@@ -32,7 +33,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 3 | Kaynak sistemi | Akademik takip | Geliştiriliyor; ilk paket canlı |
 | 4 | Konu listelemesi | Akademik takip | Tek ortak liste canlı; bölünmüş konular 8.9.0 ile birleştirildi |
 | 5 | Tekrar sistemi | Akademik takip | Geliştiriliyor; Planlayıcı’da, tek konu alanı ve serbest tarih seçimi canlı |
-| 6 | Deneme takip sistemi | Akademik takip | Yeni sistem 8.9.0 ile yayında; branş, hedef net ve konu işaretleme dahil |
+| 6 | Deneme takip sistemi | Akademik takip | 8.9.0 ile yayında; 9.7.0 ile OBP’li puan ve sıralama tahmini, saatli deneme, kaybetme nedenleri ve sonuç sayfası eklendi |
 | 7 | Kronometre | Günlük çalışma | Bitir ekranında ders seçimi, süre kısaltma ve kaydetmeden silme uygulandı |
 | 8 | Günlük çalışma hedefi | Günlük çalışma | Saat-dakika seçici canlı; entegre geliştirme sırada |
 | 9 | Çalışma serisi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
@@ -68,6 +69,7 @@ Denemeler tamamlandı; kaynaklar ve tekrarlar olgunlaştırılacak.
 - [ ] Gerçek kitap ve çalışma akışlarıyla kaynak/tekrar ekleme, düzenleme, işaretleme, geri alma ve büyük kaynak listelerini iyileştirme.
 - [ ] Kaynak, konu ve tekrar ilişkilerini sadeleştirme; tekrarlı veri girişi olmadan farklı çalışma biçimlerini destekleme.
 - [x] Denemeler: net grafiği, hedef net, branş denemesi, kendi deneme türü, konu işaretleme ve tekrar planlama 8.9.0 ile yayında. Önceki kayıtlar korunur.
+- [x] Denemelerin ikinci paketi (9.7.0): puan ve sıralama tahmini, OBP, saatli deneme, kaybetme nedenleri, sonuç sayfası.
 
 Önerilen kabul testleri (henüz doğrulanmış sayılmaz): bölümlü ve bölümsüz kaynak oluşturma, test işaretleme ve geri alma, kaynak düzenlemesinde ilerlemeyi koruma, serbest konu ve çoklu tekrar tarihi, iki cihazda bağımsız işaretlerin birleşmesi, çevrimdışı değişikliğin yeniden bağlanınca korunması.
 
