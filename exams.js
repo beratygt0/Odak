@@ -276,7 +276,7 @@ function tests(){
  if(!list.length){
   return heading+`<div class="stack">${waiting}<section class="peaks-card peaks-empty" aria-label="Net gelişimi">${peakStars}<div class="peaks-top">${tabsHtml}</div>${planetMark()}
    <svg class="peaks-hills" aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none"><path d="M0 150L170 92 300 140 470 60 640 126 790 84 1000 142V200H0Z"/><path d="M0 178L210 140 390 172 600 120 760 164 900 138 1000 160V200H0Z"/></svg>
-   <p>${tab===branchTab?'Tek dersten girdiğin denemeler TYT ve AYT ortalamanı etkilemeden burada toplanır.':tab+' denemeni eklediğinde net grafiğin ve tahmini sıralaman burada görünecek.'}</p></section>${outside}</div>`
+   <p>${tab===branchTab?'Tek dersten girdiğin denemeler TYT ve AYT ortalamanı etkilemeden burada toplanır.':tab+' denemeni eklediğinde net grafiğin ve tahmini sıralaman burada görünecek.'}</p>${tab===branchTab?'':btn('exam-obp',db.obp?'OBP '+netText(db.obp)+ic('edit'):ic('plus')+'OBP’ni ekle','peaks-obp')}</section>${outside}</div>`
  }
  const picker=tab===branchTab||series.length>1,focus=picker?-1:examView.focus
  const {base,opened,parts}=examLayers(list,focus)
@@ -342,7 +342,7 @@ function examAct(a,k,j){
  if(clockAct(a,k))return
  if(a==='exam-open')return examSheet(k)
  if(a==='exam-rank')return rankSheet(k,j)
- if(a==='exam-obp')return editObp(()=>rankSheet(k,j))
+ if(a==='exam-obp')return editObp(k&&(()=>rankSheet(k,j)))
  if(a==='exam-rankgoal')return editRankGoal(()=>rankSheet(k,j))
  if(a==='exam-topics')return markTopics(k)
  if(a==='exam-goal')return editExamGoal(k)

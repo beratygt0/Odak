@@ -1189,6 +1189,11 @@ test('Sıralama TYT ile kendi alanının denemesini eşleştirir, eksik olanı s
  assert.match(page,/Tahmini TYT sıralaman/);assert.match(page,/Sayısal için AYT denemesi ekle/);assert.doesNotMatch(page,/İlk 20/)
  c.run("db.tests=[ayt('A1','2026-10-04',6)];examView.tab='AYT'")
  assert.match(c.run('tests()'),/TYT denemesi ekle/)
+ // The OBP can be entered before the first exam as well.
+ c.run("db.tests=[];examView.tab='TYT'")
+ assert.match(c.run('tests()'),/data-act="exam-obp"[^>]*>OBP 450/);assert.match(c.run('db.obp=null;tests()'),/OBP’ni ekle/)
+ assert.doesNotMatch(c.run("examView.tab='Branş';tests()"),/OBP/)
+ c.run("db.tests=[ayt('A1','2026-10-04',6)];examView.tab='AYT'")
  // Without an OBP there is a score but no ranking, and single-subject exams have neither.
  c.run("db.tests.push(tyt('T1','2026-10-01',0));db.obp=null")
  page=c.run('tests()')

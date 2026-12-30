@@ -248,6 +248,7 @@ dialog:has(.exam-entry){width:min(94%,560px);padding:0;overflow:hidden auto}
 .exam-actions .ic{width:17px;height:17px}.exam-actions i{font-style:normal}
 /* Score and ranking estimate: one number in the sky, the rest on its own page. */
 .peaks-rank{display:grid;gap:1px;justify-content:start;justify-items:start;flex:none;max-width:min(46%,360px);padding:10px 16px 11px;border-radius:16px;text-align:left;font-weight:400;background:color-mix(in srgb,var(--ground) 62%,transparent);border:1px solid color-mix(in srgb,var(--white) 17%,transparent)}
+.peaks-obp{align-self:center;min-height:42px;margin:-10px 0 24px;padding:0 16px;gap:7px;border-radius:99px;font-size:.92rem;background:color-mix(in srgb,var(--ground) 72%,transparent);border:1px solid color-mix(in srgb,var(--white) 24%,transparent)}.peaks-obp .ic{width:16px;height:16px}
 .peaks-rank:hover{background:color-mix(in srgb,var(--ground) 82%,transparent)}
 .peaks-rank small{margin:0;font-size:.84rem;color:color-mix(in srgb,var(--white) 82%,transparent)}
 .peaks-rank>span{display:flex;align-items:baseline;gap:9px}
@@ -326,7 +327,6 @@ dialog:has(.exam-entry){width:min(94%,560px);padding:0;overflow:hidden auto}
 .pick-row[aria-pressed=true]>i{background:var(--lav);border-color:var(--lav);color:var(--bg)}
 .pick-row:disabled{opacity:1;cursor:default}.pick-row:disabled>i{border-color:transparent;color:var(--rise)}
 .exam-dock[hidden]{display:none}.exam-page>:last-child:not(.exam-dock),.exam-page>section:nth-last-child(2):has(+[hidden]){margin-bottom:22px}
-/* The exam clock takes the whole phone screen, away from the bars and tabs. */
 /* A running exam takes the whole screen, on every device. */
 body:has(.solve) :is(#inside>header,#primary-nav,.study-sections){display:none}
 #inside>main.wrap:has(.solve){width:100%;max-width:none;margin:0;padding:0}
