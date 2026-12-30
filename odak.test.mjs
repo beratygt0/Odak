@@ -1130,6 +1130,176 @@ test('Deneme sonucu ile konuları birlikte, hedef netler ayrı ayrı birleşir',
  assert.equal(b.miss[0].name,'Dil Bilgisi')
  assert.equal(result.examGoals.TYT,95);assert.equal(result.examGoals.YDT,60)
 })
+// Real placements of the 2026 YKS: score, rank, OBP, TYT nets and the nets of the second paper.
+const placements2026=[
+ ['TYT',395.15968,207388,454.69,[28.25,13,13,11.75],[]],['TYT',361.0996,349019,410.81,[25.25,14,9.25,7.25],[]],['TYT',303.49122,804499,334.21,[14.25,11,10,2.75],[]],['TYT',228.84912,1798695,329.03,[6.75,5,1.25,.25],[]],
+ ['SAY',449.26552,64407,422.76,[25.75,14,27.25,16.75],[28.75,13,6,11.75]],['SAY',399.86223,117109,463.13,[26,10.75,16.5,20],[16.5,11.75,9.5,9.25]],['SAY',232.54771,660315,332.8,[16.5,4.5,6,.5],[4.5,2,1.5,4.75]],
+ ['EA',526.25971,128,483.48,[36.25,18.75,35.25,16.25],[36.5,19.25,10,4.75]],['EA',482.05971,1585,422.22,[27.75,15,36.75,11.5],[35.5,15.5,8.75,4.75]],['EA',390.77939,57495,436,[35,13.75,15.25,-.5],[17.25,15,8.75,4.75]],['EA',233.16704,956274,379.93,[15.5,13,0,1],[0,7,1.5,0]],
+ ['SÖZ',418.88162,6846,408.42,[28.5,17.75,-.25,0],[19,9,4.75,8.75,10,7.25,6]],['SÖZ',309.97006,223157,404.76,[17.75,8,0,-.5],[10,3,3.75,4.5,5,4.75,6]],['SÖZ',241.16038,720574,356.2,[3.25,8.5,-.5,0],[8.75,3.25,.75,3,1,1.25,3.5]],
+ ['DİL',470.91558,4140,444.05,[30.5,13.75,23.75,15],[70]],['DİL',442.21422,9138,467.74,[32.5,13.75,13,.75],[71.25]],['DİL',274.44216,78725,408.08,[24,9.25,0,.75],[25.25]]
+]
+test('Puan ve sıralama tahmini gerçek 2026 yerleşmelerini verir',async t=>{
+ const c=await client(t)
+ for(const [type,points,rank,obp,tyt,own] of placements2026){
+  const [mine,place]=c.run(`(()=>{const p=examPoints('${type}',${JSON.stringify(tyt)},${JSON.stringify(own)})+${obp}*.12;return [p,rankAt('${type}',p)]})()`)
+  assert.ok(Math.abs(mine-points)<.01,type+' '+points+' yerine '+mine)
+  assert.ok(Math.abs(place/rank-1)<.04,type+' '+rank+' yerine '+place)
+ }
+ // Every table falls steadily and can be read in both directions.
+ for(const type of ['TYT','SAY','EA','SÖZ','DİL']){
+  assert.equal(c.run(`scoreTypes['${type}'].passed.length===scoreSteps.length&&scoreTypes['${type}'].passed.every((n,i,a)=>!i||n>a[i-1])`),true,type)
+  assert.equal(c.run(`Array.from({length:440},(_,i)=>rankAt('${type}',120+i)).every((n,i,a)=>!i||n<=a[i-1])`),true,type)
+  for(const rank of [500,20000,90000])assert.ok(Math.abs(c.run(`rankAt('${type}',pointsFor('${type}',${rank}))`)/rank-1)<.01,type+rank)
+ }
+ assert.equal(c.run("rankAt('SAY',600)"),1);assert.equal(c.run("rankAt('TYT',100)"),2187743)
+ // ÖSYM gives no score below half a net, and scores stay between 100 and 500.
+ assert.equal(c.run("examPoints('TYT',[.25,20,.25,20])"),null);assert.equal(c.run("examPoints('SAY',[30,10,20,10],[0,.25,0,0])"),null)
+ assert.equal(c.run("examPoints('SAY',[40,20,40,20],[40,14,13,13])"),500)
+ assert.deepEqual([1234567,130412,20034,1585,128,7].map(n=>c.run(`roundRank(${n})`)),[1250000,130000,20000,1600,130,7])
+})
+test('OBP diploma notundan da girilir, geçen yıl yerleşenin katkısı yarıya iner',async t=>{
+ const c=await client(t)
+ const read=x=>c.run(`(()=>{try{return readObp(${JSON.stringify(x)})}catch(e){return e.message}})()`)
+ assert.deepEqual(['','87,4','87.45','50','100','437','452,35','500'].map(read),[null,437,437.25,250,500,437,452.35,500])
+ for(const bad of ['49','49,99','501','180','abc','-90','1e2','87,4,1'])assert.match(read(bad),/arasında gir/,bad)
+ c.run("db=seed();db.obp=400")
+ assert.equal(c.run('obpPoints()'),48);assert.equal(c.run('db.placed=true;obpPoints()'),24)
+ const check=extra=>c.run(`valid({...seed(),...${JSON.stringify(extra)}})`)
+ assert.equal(check({obp:437.25,placed:true}),true);assert.equal(check({obp:null}),true)
+ for(const bad of [{obp:249},{obp:501},{obp:'437'},{placed:1}])assert.equal(check(bad),false,JSON.stringify(bad))
+ // Settings and the exam page share one field.
+ assert.match(c.run('goalFields(db,true)'),/name="obp"[^>]*value="400"/);assert.doesNotMatch(c.run('goalFields(db)'),/name="obp"/)
+ assert.equal(c.run("JSON.stringify(readGoals({track:'SAY',program:'',rank:'20.000',obp:'90',placed:'on'}))"),c.run("JSON.stringify({...readGoals({track:'SAY',program:'',rank:'20.000'}),obp:450,placed:true})"))
+})
+test('Sıralama TYT ile kendi alanının denemesini eşleştirir, eksik olanı söyler',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.track='SAY';db.obp=450;db.rank=20000
+  const tyt=(name,d,n)=>({id:crypto.randomUUID(),name,d,type:'TYT',rows:[[30+n,0],[3,0],[3,0],[3,0],[3,0],[25+n,0],[4,0],[4,0],[4,0]],weak:'',lang:null})
+  const ayt=(name,d,n,type='AYT SAY')=>({id:crypto.randomUUID(),name,d,type,rows:schema({type}).map(([,max])=>[Math.min(max,n),0]),weak:'',lang:null})
+  db.tests=[tyt('T1','2026-10-01',0),tyt('T2','2026-11-01',2),tyt('T3','2026-12-01',4),ayt('A1','2026-10-04',6),ayt('A2','2026-11-20',9)]
+  const at=(i,type='SAY')=>{const x=estimate(type,db.tests[i]);return x.tyt.name+'+'+(x.own?.name||'')}`)
+ assert.equal(c.run("[0,1,2,3,4].map(i=>at(i)).join()"),'T1+A1,T2+A2,T3+A2,T1+A1,T3+A2')
+ assert.equal(c.run("at(1,'TYT')"),'T2+')
+ c.run("examView.tab='TYT'")
+ let page=c.run('tests()')
+ assert.match(page,/Tahmini sayısal sıralaman/);assert.match(page,/İlk 20\.000 için \d+ net daha/);assert.match(page,/<em class="up"[^>]*>↑ /)
+ // Without the other paper the student still sees the TYT ranking and what is missing.
+ c.run("db.tests=db.tests.slice(0,3)")
+ page=c.run('tests()')
+ assert.match(page,/Tahmini TYT sıralaman/);assert.match(page,/Sayısal için AYT denemesi ekle/);assert.doesNotMatch(page,/İlk 20/)
+ c.run("db.tests=[ayt('A1','2026-10-04',6)];examView.tab='AYT'")
+ assert.match(c.run('tests()'),/TYT denemesi ekle/)
+ // The OBP can be entered before the first exam as well.
+ c.run("db.tests=[];examView.tab='TYT'")
+ assert.match(c.run('tests()'),/data-act="exam-obp"[^>]*>OBP 450/);assert.match(c.run('db.obp=null;tests()'),/OBP’ni ekle/)
+ assert.doesNotMatch(c.run("examView.tab='Branş';tests()"),/OBP/)
+ c.run("db.tests=[ayt('A1','2026-10-04',6)];examView.tab='AYT'")
+ // Without an OBP there is a score but no ranking, and single-subject exams have neither.
+ c.run("db.tests.push(tyt('T1','2026-10-01',0));db.obp=null")
+ page=c.run('tests()')
+ assert.match(page,/OBP’ni ekle/);assert.match(page,/OBP’siz puanın/);assert.doesNotMatch(page,/NaN|undefined|Infinity/)
+ c.run("db.obp=450;db.tests=[{...tyt('M','2026-10-01',0),part:[5]}];examView.tab='Branş'")
+ assert.doesNotMatch(c.run('tests()'),/Tahmini/)
+ // An exam of another field keeps its own ranking, legacy TYT records have one as well.
+ assert.equal(c.run("db.tests=[tyt('T1','2026-10-01',0),ayt('E','2026-10-02',9,'AYT EA')];rankType(db.tests[1])+estimate(rankType(db.tests[1]),db.tests[1]).type"),'EAEA')
+ assert.equal(c.run("db.track='';const old={id:'o',name:'Eski',d:'2026-09-01',type:'TYT',rows:[[30,4],[12,0],[20,0],[9,0]]};estimate(rankType(old),old).nets[0].join()"),'29,12,20,9')
+ assert.equal(c.run("goalLine({type:'TYT',nets:[[40,20,40,20],[]],points:560})"),'')
+ c.run("db.track='SAY'")
+ assert.equal(c.run("goalLine({type:'SAY',nets:[[40,20,40,20],[40,14,13,13]],points:560})"),'İlk 20.000 hedefinin içindesin')
+ assert.equal(c.run("goalLine({type:'SAY',nets:[[40,20,40,20],[40,14,13,12]],points:300})"),'Hedefin ilk 20.000')
+})
+test('Kaybetme nedenleri doğru, yanlış ve boş sayısıyla sınırlı kalır, panelde süzülür',async t=>{
+ const c=await client(t)
+ const check=miss=>c.run(`(()=>{const b=seed();b.tests=[{id:crypto.randomUUID(),name:'A',d:'2026-12-01',type:'TYT',rows:schema({type:'TYT'}).map(()=>[1,1]),weak:'',lang:null,miss:${JSON.stringify(miss)}}];return valid(b)})()`)
+ assert.equal(check([{s:0,name:'Olasılık',n:4,why:{b:1,h:1,y:1}}]),true);assert.equal(check([{s:0,name:'Olasılık',n:4,why:{}}]),true)
+ for(const why of [{b:5},{b:2,h:3},{x:1},{b:0},{b:1.5},[],'b'])assert.equal(check([{s:0,name:'Olasılık',n:4,why}]),false,JSON.stringify(why))
+ // Two wrong and one blank answer left: the fourth mark and the extra reasons go.
+ assert.equal(c.run("JSON.stringify(trimMiss({type:'TYT',rows:schema({type:'TYT'}).map((_,i)=>i===5?[37,2]:[1,0]),miss:[{s:0,name:'Olasılık',n:2,why:{h:1,y:1}},{s:0,name:'Fonksiyonlar',n:2,why:{h:1,y:1}}]}))"),
+  JSON.stringify([{s:0,name:'Olasılık',n:2,why:{h:1,y:1}},{s:0,name:'Fonksiyonlar',n:1,why:{h:1}}]))
+ assert.equal(c.run("slipNet({type:'TYT',rows:schema({type:'TYT'}).map((_,i)=>i===5?[30,2]:[1,0]),miss:[{s:0,name:'Olasılık',n:3,why:{h:1}},{s:geometryId,name:'Üçgende Alan',n:4,why:{h:3}}]})"),2.5)
+ c.run(`db=seed();db.track='SAY';db.tests=[1,2,3,4].map(n=>({id:crypto.randomUUID(),name:'D'+n,d:'2026-11-0'+n,type:'TYT',rows:schema({type:'TYT'}).map(()=>[1,0]),weak:'',lang:null,
+  miss:[{s:0,name:'Olasılık',n:2,why:{h:1}},...(n===1?[{s:1,name:'Ses Bilgisi',n:1}]:[{s:0,name:'Fonksiyonlar',n:1,why:{y:1}}])]}));examView.tab='TYT'`)
+ assert.equal(c.run('valid(db)'),true)
+ assert.equal(c.run("(x=>[x.count,...Object.values(x.counts),x.rows.map(r=>r.name+r.lost),x.closed.map(r=>r.name)].join())(missTopics(db.tests))"),'3,0,3,3,Olasılık6,Fonksiyonlar3,Ses Bilgisi')
+ assert.equal(c.run("missTopics(db.tests,null,'y').rows.map(r=>r.name+r.lost).join()"),'Fonksiyonlar3')
+ let page=c.run('tests()')
+ assert.match(page,/Artık kaybetmediğin 1 konu/)
+ page=c.run("examView.why='b';tests()")
+ assert.match(page,/Bu nedenle kaybettiğin soru yok/);assert.match(page,/data-act="exam-why:h"/)
+ page=c.run("examView.why='h';tests()")
+ assert.match(page,/Olasılık/);assert.doesNotMatch(page,/Fonksiyonlar|Artık kaybetmediğin/)
+})
+test('Saatli deneme kronometrede yaşar: ders değişir, duraklar, süre derslere bölünür',async t=>{
+ const c=await client(t)
+ c.run(`save=()=>{};render=()=>{};redrawExams=()=>{};let clock=new Date(2026,11,23,12).getTime();Date.now=()=>clock;const wait=min=>{clock+=min*60000}
+  db=seed();db.track='SAY';db.timer={s:1,start:clock,parts:[],exam:{type:'TYT',min:165}};page='denemeler';examView.away=false`)
+ const block=name=>c.run(`clockBlocks(db.timer.exam).find(b=>b.name==='${name}').s`)
+ c.run('wait(40)');c.run(`clockTo(${block('Sosyal')})`);c.run('wait(16)');c.run(`clockTo(${block('Matematik')})`);c.run('wait(60)')
+ c.run('pause();wait(5)');c.run(`clockTo(${block('Fen')})`)
+ assert.equal(c.run('db.timer.start'),0) // Choosing a subject does not resume a paused exam.
+ c.run('db.timer.start=Date.now();wait(20)')
+ assert.equal(c.run('clockLaps(db.timer).map(([s,ms])=>subjects[s]+ms/60000).join()'),c.run("[[1,40],[20,16],[0,60],[24,20]].map(([s,n])=>subjects[s]+n).join()"))
+ // One uninterrupted stretch per pause, and every course with its share of the questions.
+ const [row]=c.run('capture()')
+ assert.equal(row.spans.length,2);assert.equal(row.ms,136*60000)
+ const share=s=>row.subjects.find(x=>x.s===s)?.ms/60000
+ assert.deepEqual([1,20,21,22,23,0].map(share),[40,4,4,4,4,60]);assert.equal(share(24)+share(25)+share(26),20);assert.equal(share(24),7)
+ let page=c.run('tests()')
+ assert.match(page,/class="solve"/);assert.match(page,/TYT denemesi/);assert.doesNotMatch(page,/<h1>Denemeler|NaN|undefined/)
+ page=c.run('examView.away=true;tests()')
+ assert.match(page,/data-act="exam-clock"/);assert.doesNotMatch(page,/data-act="exam-solve"/);assert.match(page,/<h1>Denemeler/)
+ page=c.run('home()');assert.match(page,/Denemeye dön/);assert.match(page,/data-act="finish"/);assert.doesNotMatch(page,/data-act="start"/)
+ // A forgotten clock loses its end; the study time is saved before the result.
+ const solved=c.run('pause();keepExam(timerIdentity(db.timer),120*60000)')
+ assert.equal(solved.d,'2026-12-23');assert.equal(solved.min,undefined)
+ assert.equal(JSON.stringify(solved.spent),JSON.stringify({0:3600000,1:2400000,20:960000,24:240000}))
+ assert.equal(c.run('active()')||0,0);assert.equal(c.run('db.timer.exam'),undefined)
+ const session=c.run('db.sessions[0]')
+ assert.equal(c.run('db.sessions.length'),1);assert.equal(session.ms,120*60000);assert.equal(session.exam,'TYT denemesi');assert.equal(session.s,0)
+ assert.equal(session.subjects.reduce((n,x)=>n+x.ms,0),session.ms)
+ assert.equal(c.run('valid(db)'),true)
+ assert.match(c.run('timeline(db.sessions)'),/<b>TYT denemesi<\/b>/)
+ assert.match(c.run('tests()'),/Sonucunu gir/)
+ // Groups know the exam as general work, also when its session is deleted.
+ const credits=()=>JSON.parse(c.storage.get('odak.groupCredits.'+c.run('workspaceUid')))
+ assert.equal(credits()[0].lesson,19)
+ c.run('removeGroupCredit(db.sessions[0])');assert.equal(credits().at(-1).lesson,19);assert.equal(credits().at(-1).remove,true)
+ // The hours of the exam itself are not counted as the study before it.
+ c.run("db.sessions.push({id:'s',d:'2026-12-22',s:0,ms:1800000});db.tests=[{d:'2026-12-20',rows:[]},{d:'2026-12-23',spent:db.examsSolved[0].spent,rows:[]}]")
+ assert.equal(c.run('studiedBetween(db.tests[0],db.tests[1],[0,2])'),1800000)
+})
+test('Bozuk deneme saati sıradan oturum sayılır, bekleyen sonuçlar doğrulanır ve kaçışlı yazılır',async t=>{
+ const c=await client(t)
+ c.run("save=()=>{};render=()=>{};db=seed();db.timer={s:0,start:Date.now()-60000,parts:[]}")
+ for(const exam of [{type:'LGS',min:9},{type:'TYT',part:[],min:9},{type:'TYT',own:{},min:9},{type:'YDT',min:9},{type:'TYT',own:{id:'x',name:'A',parts:[[0,5]]}},'TYT',[],null]){
+  assert.equal(c.run(`db.timer.exam=${JSON.stringify(exam)};clockExam()`),null,JSON.stringify(exam))
+  assert.equal(c.run('capture()[0].subjects.length'),1)
+ }
+ const own=`{id:'11111111-1111-4111-8111-111111111111',name:'<img src=x>',parts:[[0,12],[24,8]]}`
+ c.run(`page='denemeler';examView.away=false;db.timer.exam={type:'TYT',min:30,own:${own}}`)
+ assert.doesNotMatch(c.run('tests()+home()'),/<img/)
+ c.run(`db.timer=zero();const waiting={id:'22222222-2222-4222-8222-222222222222',d:'2026-12-01',type:'TYT',own:${own},spent:{0:600000,24:300000}};db.examsSolved=[waiting]`)
+ assert.equal(c.run('valid(db)'),true);assert.match(c.run('tests()'),/&lt;img src=x&gt; denemesi/);assert.doesNotMatch(c.run('tests()'),/<img/)
+ for(const bad of [{id:'x'},{d:'2026-13-01'},{type:'LGS'},{spent:undefined},{spent:{0:-1}},{spent:{999:5}},{own:{}}])
+  assert.equal(c.run(`valid({...db,examsSolved:[{...waiting,...(${JSON.stringify(bad).replace('{}',bad.spent===undefined&&'spent' in bad?'{spent:undefined}':'{}')})}]})`),false,JSON.stringify(bad))
+ assert.equal(c.run('valid({...db,examsSolved:[waiting,waiting]})'),false);assert.equal(c.run('valid({...db,examsSolved:{}})'),false)
+})
+test('OBP, bekleyen denemeler ve çözüm süreleri iki cihazda birleşir',async t=>{
+ const c=await client(t)
+ const result=c.run(`(()=>{
+  const b=seed();b.examsSolved=[{id:'a',spent:{}},{id:'b',spent:{}}];b.tests=[{id:'t',name:'Eski',rows:[[1,0]],spent:{1:60000}}]
+  const l=cloneState(b),r=cloneState(b)
+  // The result of one waiting exam is entered here, another exam is solved there.
+  l.examsSolved=[b.examsSolved[1]];l.tests.push({id:'a',name:'A',rows:[[2,0]],spent:{1:5}});l.obp=450
+  r.examsSolved.push({id:'c',spent:{}});r.tests[0].name='Yeni';r.placed=true
+  return mergeSnapshots(b,l,r)
+ })()`)
+ assert.equal(result.examsSolved.map(x=>x.id).join(),'b,c');assert.equal(result.tests.map(x=>x.id).join(),'t,a')
+ assert.equal(result.tests[0].name,'Yeni');assert.equal(result.tests[0].spent[1],60000)
+ assert.equal(result.obp,450);assert.equal(result.placed,true)
+ // The exam travels with the running timer.
+ assert.equal(c.run("(()=>{const b=seed(),l=cloneState(b);l.timer={s:1,start:5,parts:[],exam:{type:'TYT',min:165}};return mergeSnapshots(b,l,b).timer.exam.type})()"),'TYT')
+})
 test('Kaynak testlerini işaretleme ve geri alma aynı kayıtta birleşir',async t=>{
  const c=await client(t)
  const result=c.run(`(()=>{

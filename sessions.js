@@ -561,12 +561,14 @@ function finishTimer(){
  if(!ms){db.timer=zero();render();save();if(typeof groupsPresenceChanged==='function')groupsPresenceChanged();return toast('Oturum bitirildi')}
  // Save the paused timer before opening the chooser. Closing it never loses time.
  save();render()
- let kept=ms
- dlg.innerHTML=title('Ders seç',icon('close','close','Duraklatılmış oturuma dön'))+
+ let kept=ms,shown=()=>{}
+ const exam=clockExam()
+ dlg.innerHTML=title(exam?'Denemeyi bitir':'Ders seç',icon('close','close',exam?'Duraklatılmış denemeye dön':'Duraklatılmış oturuma dön'))+
   `<div class="finish-time"><strong id="finishTime">${digital(ms)}</strong>${ms>=60000?'<button type="button" class="text" id="finishEdit" aria-expanded="false">Süreyi kısalt</button>':''}</div>
-  <div class="wheel-panel" id="finishWheels" hidden>${wheels}</div>`+finishCourses()+'<button type="button" class="red finish-drop" id="finishDrop">Kaydetmeden sil</button>'
+  <div class="wheel-panel" id="finishWheels" hidden>${wheels}</div>`+(exam?examFinish():finishCourses())+'<button type="button" class="red finish-drop" id="finishDrop">Kaydetmeden sil</button>'
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
+ if(exam){shown=bindExamFinish(run,()=>kept);shown()}
  // A forgotten timer loses time from its end. The full time stays untouched until a course is chosen.
  const shorten=$('#finishEdit'),box=$('#finishWheels'),most=Math.floor(ms/60000)
  if(shorten)shorten.onclick=()=>{
@@ -575,7 +577,7 @@ function finishTimer(){
   shorten.textContent=box.hidden?'Süreyi kısalt':'Bitti'
   if(!box.hidden)bindWheels(box,minutes=>{
    kept=minutes>=most?ms:Math.max(1,minutes)*60000
-   $('#finishTime').textContent=digital(kept)
+   $('#finishTime').textContent=digital(kept);shown()
   },most).set(Math.floor(kept/60000))
  }
  const drop=()=>{
@@ -608,7 +610,8 @@ function firstPart(parts,ms){
 }
 function recordTimer(run,s,kept=Infinity){
  if(!run||timerIdentity(db.timer)!==run||db.timer.start||!subjects[s]||db.sessions.some(r=>r.timerRun===run))return false
- const records=capture({...db.timer,parts:firstPart(db.timer.parts,kept)}).map(({d,ms,spans})=>({id:id(),d,ms,spans,s,timerRun:run}))
+ const exam=clockExam(),name=exam&&examLabel(clockShape(exam))
+ const records=capture({...db.timer,parts:firstPart(db.timer.parts,kept)}).map(({d,ms,spans,subjects})=>({id:id(),d,ms,spans,...(exam?{s:subjects.reduce((a,b)=>b.ms>a.ms?b:a).s,subjects,exam:name}:{s}),timerRun:run}))
  if(!records.length)return false
  db.sessions.unshift(...records.reverse())
  db.timer=zero()

@@ -46,6 +46,7 @@ const partName=(type,part)=>type==='TYT'&&readyParts.some(([,rows])=>rows.join()
 const kitKey=(id,parts)=>'k'+id+'_'+parts.map(([s])=>s).join('-')
 const seriesKey=t=>t.own?kitKey(t.own.id,t.own.parts):t.part?partKey(t.type,t.part):t.type
 const examTitle=t=>t.own?db.examKits?.[t.own.id]?.name||t.own.name:t.part?partName(t.type,t.part):paperName(t.type)
+const examLabel=t=>{const name=examTitle(t);return /deneme/i.test(name)?name:name+' denemesi'}
 const kitInPlan=parts=>parts.every(([s])=>relevant(s))
 function partChoices(){
  return [...readyParts.map(([name,part])=>({type:'TYT',part,name,key:partKey('TYT',part),s:exams.TYT[part[0]][2]})),
@@ -73,35 +74,52 @@ function ownValid({id,name,parts,rows,topics,counts}){
  return kitIdValid(id)&&kitNameValid(name)&&kitPartsValid(parts)&&kitTopicsValid(topics,parts)&&kitCountsValid(counts,topics,parts)&&Array.isArray(rows)&&rows.length===parts.length&&
   rows.every((row,i)=>Array.isArray(row)&&row.length===2&&row.every(n=>Number.isSafeInteger(n)&&n>=0)&&sum(row)<=parts[i][1])
 }
+// Why a question was lost. `miss[].why` counts the reasons the student gave; the
+// rest of `n` stays without one. Older versions ignore the field.
+const whys={
+ b:['Bilmiyordum','M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3M12 18.6v.1'],
+ h:['Hata yaptım','M7 7l10 10M17 7L7 17'],
+ y:['Yetişmedi','M12 6v6.5l4 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0']
+}
+const missCount=n=>Number.isSafeInteger(n)&&n>0&&n<=120
+const whyValid=m=>m.why==null||typeof m.why==='object'&&!Array.isArray(m.why)&&Object.entries(m.why).every(([k,n])=>Object.hasOwn(whys,k)&&missCount(n))&&sum(Object.values(m.why))<=m.n
+const partValid=(part,rows)=>part==null||Array.isArray(part)&&part.length>0&&part.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&n<rows&&(!i||n>part[i-1]))
+// Time per subject block of an exam that was solved against the clock.
+const spentValid=spent=>spent==null||typeof spent==='object'&&!Array.isArray(spent)&&Object.entries(spent).every(([s,ms])=>Object.hasOwn(subjects,s)&&Number.isSafeInteger(ms)&&ms>=0)
 function examValid(t){
- const count=n=>Number.isSafeInteger(n)&&n>0&&n<=120
- const part=t.part==null||Array.isArray(t.part)&&t.part.length>0&&!legacyTYT(t)&&t.part.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&n<t.rows.length&&(!i||n>t.part[i-1]))
- return part&&(t.own==null||typeof t.own==='object'&&t.part==null&&ownValid(t.own))&&(t.miss==null||Array.isArray(t.miss)&&t.miss.length<=500&&t.miss.every(m=>m&&Number.isSafeInteger(m.s)&&m.s>=0&&m.s<subjects.length&&typeof m.name==='string'&&m.name.length<500&&count(m.n)))
+ return partValid(t.part,t.rows.length)&&(t.part==null||!legacyTYT(t))&&(t.own==null||typeof t.own==='object'&&t.part==null&&ownValid(t.own))&&spentValid(t.spent)&&
+  (t.miss==null||Array.isArray(t.miss)&&t.miss.length<=500&&t.miss.every(m=>m&&Number.isSafeInteger(m.s)&&m.s>=0&&m.s<subjects.length&&typeof m.name==='string'&&m.name.length<500&&missCount(m.n)&&whyValid(m)))
 }
 const paperMax=type=>sum(exams[type].map(r=>r[1]))
 function examGoalsValid(goals){
  return !!goals&&typeof goals==='object'&&!Array.isArray(goals)&&Object.entries(goals).every(([type,n])=>Object.hasOwn(exams,type)&&Number.isSafeInteger(n)&&n>0&&n<=paperMax(type))
 }
-// Editing a result may leave fewer lost questions than were marked before.
+// Editing a result may leave fewer lost questions than were marked before. A
+// mistake is always a wrong answer and an unreached question is always blank.
 function trimMiss(t){
- const room=new Map(partOf(t).map(i=>[i,lostIn(t,i)]))
- return (t.miss||[]).map(m=>{
-  const row=[...room.keys()].find(i=>rowCourses(t,i).includes(m.s)),n=Math.min(m.n,room.get(row)||0)
-  if(row!==undefined)room.set(row,room.get(row)-n)
-  return {...m,n}
+ const room=partOf(t).map(i=>{const n=lostIn(t,i),h=rowsIn(t)[i][1];return {courses:rowCourses(t,i),n,b:n,h,y:n-h}})
+ return (t.miss||[]).map(({why,...m})=>{
+  const row=room.find(r=>r.courses.includes(m.s))||{n:0},n=Math.min(m.n,row.n),kept={}
+  let left=n
+  row.n-=n
+  for(const [k,c] of Object.entries(why||{})){
+   const fit=Math.min(c,left,row[k]||0)
+   if(fit>0){kept[k]=fit;left-=fit;row[k]-=fit}
+  }
+  return {...m,n,...(left<n?{why:kept}:{})}
  }).filter(m=>m.n>0)
 }
 // A subject limited to one topic can only lose questions there.
 const singleTopic=(t,i)=>{const [s]=t.own?.parts[i]||[],names=ownTopics(t,s);return names?.length===1?{s,name:names[0]}:null}
 function markSingles(t){
- const single=partOf(t).map(i=>({...singleTopic(t,i),n:lostIn(t,i)})).filter(m=>m.name)
+ const single=partOf(t).map(i=>{const x=singleTopic(t,i);return {...(t.miss||[]).find(m=>m.s===x?.s),...x,n:lostIn(t,i)}}).filter(m=>m.name)
  return [...(t.miss||[]).filter(m=>!single.some(x=>x.s===m.s)),...single.filter(m=>m.n>0)]
 }
 
 const netText=n=>n.toLocaleString('tr-TR',{maximumFractionDigits:2})
 const signedNet=n=>n?(n>0?'+':'−')+netText(Math.abs(n)):'0'
 const netChange=n=>`<em class="${n>0?'up':n<0?'down':''}">${signedNet(n)}</em>`
-const examView={tab:'',series:'',pick:'',focus:-1,all:false,topics:false,scroll:null,drawn:''}
+const examView={tab:'',series:'',pick:'',focus:-1,all:false,topics:false,why:'',away:false,scroll:null,drawn:''}
 const branchTab='Branş'
 function examSeries(tab){
  const map=new Map()
@@ -136,21 +154,28 @@ function layerNet(t,layer,base){
  if(legacyTYT(t)&&base.length===4)return net(t.rows[base.indexOf(layer)])
  return sum(layer[1].map(i=>net(rowsIn(t)[i])))
 }
+// The exam's own hours are not the study that led to it.
 function studiedBetween(before,t,courses){
  const wanted=new Set(courses)
- return sum([...dailyData()].filter(([d])=>d>before.d&&d<=t.d).flatMap(([,x])=>[...x.parts].filter(([s])=>wanted.has(s)).map(([,ms])=>ms)))
+ const all=sum([...dailyData()].filter(([d])=>d>before.d&&d<=t.d).flatMap(([,x])=>[...x.parts].filter(([s])=>wanted.has(s)).map(([,ms])=>ms)))
+ return Math.max(0,all-sum(Object.entries(t.spent||{}).filter(([s])=>wanted.has(+s)).map(([,ms])=>ms)))
 }
-function missTopics(list,courses=null){
- const marked=list.filter(t=>t.miss?.length),recent=new Set(marked.slice(-3)),map=new Map()
+// The topics behind the lost questions of the last three marked exams, for one
+// reason or for all of them. `closed` holds those that did not come back since.
+function missTopics(list,courses=null,why=''){
+ const marked=list.filter(t=>t.miss?.length),recent=new Set(marked.slice(-3)),map=new Map(),counts={b:0,h:0,y:0}
  for(const t of marked)for(const m of t.miss){
-  const name=topicName(m.name),key=m.s+':'+name
+  const name=topicName(m.name),key=m.s+':'+name,n=why?m.why?.[why]||0:m.n
   if(courses&&!courses.includes(m.s))continue
-  if(!map.has(key))map.set(key,{s:m.s,name,lost:0,all:0,by:new Map()})
+  if(!map.has(key))map.set(key,{s:m.s,name,lost:0,all:0,by:new Map(),seen:false})
   const row=map.get(key)
-  row.by.set(t.id,(row.by.get(t.id)||0)+m.n);row.all+=m.n
-  if(recent.has(t))row.lost+=m.n
+  row.by.set(t.id,(row.by.get(t.id)||0)+n);row.all+=n
+  if(!recent.has(t))continue
+  row.lost+=n;row.seen=true
+  for(const k in counts)counts[k]+=m.why?.[k]||0
  }
- return {count:recent.size,rows:[...map.values()].filter(x=>x.lost).sort((a,b)=>b.lost-a.lost||b.all-a.all||a.name.localeCompare(b.name,'tr'))}
+ const rows=[...map.values()]
+ return {count:recent.size,counts,closed:marked.length>3?rows.filter(x=>!x.seen):[],rows:rows.filter(x=>x.lost).sort((a,b)=>b.lost-a.lost||b.all-a.all||a.name.localeCompare(b.name,'tr'))}
 }
 function nextReview(s,name){
  const wanted=simpleText(topicName(name))
@@ -213,34 +238,45 @@ function answerCounts(t,rows){
  return `<span><b>${right}</b> doğru</span><span><b>${wrong}</b> yanlış</span><span><b>${all-right-wrong}</b> boş</span>`
 }
 const examRow=(t,value,delta,note='',on=false)=>`<button type="button" class="exam-row ${on?'on':''}" data-act="exam-open:${esc(t.id)}"><span class="grow"><b>${esc(t.name)}</b><small>${fmt(t.d,date(t.d).getFullYear()===date(now()).getFullYear()?undefined:{day:'numeric',month:'long',year:'numeric'})}${note}</small></span>${delta}<strong>${netText(value)}</strong></button>`
+const whyMark=k=>`<i class="why" title="${whys[k][0]}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="${whys[k][1]}"/></svg></i>`
+const whyText=why=>Object.keys(whys).filter(k=>why?.[k]).map(k=>why[k]+' '+whys[k][0].toLocaleLowerCase('tr')).join(', ')
+const whyMarks=why=>Object.keys(whys).filter(k=>why?.[k]).map(k=>`<span class="whys">${whyMark(k)}${why[k]>1?why[k]:''}</span>`).join('')
+const reviewDay=plan=>plan.d===now()?'bugün':fmt(plan.d,{day:'numeric',month:'short'})
 function topicPanel(list,courses){
- const {count,rows}=missTopics(list,courses),shown=list.slice(-8),last=list.at(-1)
+ const {count,counts,closed,rows}=missTopics(list,courses,examView.why),shown=list.slice(-8),last=list.at(-1)
  const pending=!last.miss?.length&&lostTotal(last)>0
- const mark=pending?btn('exam-topics:'+last.id,ic('plus')+(count?'Son denemenin konularını işaretle':'Konuları işaretle'),'soft exam-mark'):''
- const card=(head,body)=>`<section class="card">${title('Soru kaybettiğin konular',head)}${body}${mark}</section>`
+ const mark=pending?btn('exam-topics:'+last.id,ic('plus')+(count?'Son denemenin sorularını işaretle':'Soruları işaretle'),'soft exam-mark'):''
+ // The three reasons are the summary of the panel and its filter.
+ const reasons=sum(Object.values(counts))?`<div class="why-pick why-sum" role="group" aria-label="Kaybetme nedeni">${Object.entries(whys).map(([k,[label]])=>`<button type="button" data-act="exam-why:${k}" aria-pressed="${examView.why===k}"><b>${whyMark(k)}${counts[k]}</b><span>${label}</span></button>`).join('')}</div>`:''
+ const card=(head,body)=>`<section class="card">${title('Soru kaybettiğin konular',head)}${reasons}${body}${mark}</section>`
  if(!rows.length){
+  if(reasons)return card(`<small>Son ${count} deneme</small>`,'<p class="sub exam-hint">Bu nedenle kaybettiğin soru yok.</p>')
   const part=partOf(last).map(i=>[schema(last)[i][0],net(rowsIn(last)[i])/schema(last)[i][1]]),low=Math.min(...part.map(x=>x[1]))
-  return card('',`<p class="sub exam-hint">${count?'Son denemelerinde işaretlediğin konu yok.':'Denemende kaybettiğin soruların konularını işaretle, en çok zorlandıkların burada sıralansın.'}</p>`+
+  return card('',`<p class="sub exam-hint">${count?'Son denemelerinde işaretlediğin konu yok.':'Kaybettiğin soruların konusunu ve nedenini işaretle, en çok zorlandıkların burada sıralansın.'}</p>`+
    (part.length>1&&!courses?`<p class="sub exam-hint">Son denemede net oranı en düşük ders · ${esc(part.filter(x=>x[1]===low).map(x=>x[0]).join(', '))}</p>`:''))
  }
  const visible=examView.topics?rows:rows.slice(0,6)
  return card(`<small>Son ${count} deneme</small>`,visible.map((x,i)=>{
   const plan=nextReview(x.s,x.name)
   const pips=shown.map(t=>{const n=x.by.get(t.id)||0;return `<i class="${n?'':t.miss?.length?'none':'blank'}" style="height:${n?Math.min(34,5+n*5):4}px"></i>`}).join('')
-  return `<div class="miss-row" style="--c:${colors[x.s]}"><span class="miss-pips" aria-hidden="true">${pips}</span><span class="grow"><b>${esc(x.name)}</b><small>${subjects[x.s]} · ${x.lost} soru${plan?' · Tekrar '+(plan.d===now()?'bugün':fmt(plan.d,{day:'numeric',month:'short'})):''}</small></span>${
+  return `<div class="miss-row" style="--c:${colors[x.s]}"><span class="miss-pips" aria-hidden="true">${pips}</span><span class="grow"><b>${esc(x.name)}</b><small>${subjects[x.s]} · ${x.lost} soru${plan?' · Tekrar '+reviewDay(plan):''}</small></span>${
    plan?btn('topic:'+plan.id,ic('check')+'<span>Planlandı</span>','miss-plan planned',x.name+' tekrarını düzenle'):btn('exam-review:'+i,ic('tekrarlar')+'<span><i>Tekrar </i>planla</span>','miss-plan soft',x.name+' için tekrar planla')}</div>`
- }).join('')+(rows.length>6?btn('exam-moretopics',examView.topics?'Daha az göster':'Diğer konular ('+(rows.length-6)+')','text'):''))
+ }).join('')+(rows.length>6?btn('exam-moretopics',examView.topics?'Daha az göster':'Diğer konular ('+(rows.length-6)+')','text'):'')+
+ (closed.length&&!examView.why?`<details class="exam-closed"><summary>${ic('check')}Artık kaybetmediğin ${closed.length} konu</summary><div class="exam-tags">${closed.map(x=>`<span>${dot(x.s)}${esc(x.name)}</span>`).join('')}</div></details>`:''))
 }
 function tests(){
+ const running=clockExam()
+ if(running&&!examView.away)return clockView(running)
  const {names,tab,series,chosen,list}=examState()
- const heading=`<div class="row heading"><h1>Denemeler</h1>${plus('test','Deneme ekle')}</div>`
+ const heading=`<div class="row heading"><h1>Denemeler</h1><div class="exam-actions">${running?'':btn('exam-solve',ic('clock')+'<span><i>Deneme </i>çöz</span>','soft','Süre tutarak deneme çöz')}${plus('test','Ekle')}</div></div>`
+ const waiting=(running?clockBar(running):'')+solvedRows()
  const tabsHtml=`<div class="peaks-tabs">${names.map((name,i)=>`<button type="button" data-act="exam-tab:${i}" aria-pressed="${name===tab}">${name}</button>`).join('')}</div>`
  const others=db.tests.filter(t=>!inPlan(t)).sort((a,b)=>b.d.localeCompare(a.d))
  const outside=others.length?`<details class="card outside"><summary>Diğer alanlardaki denemeler (${others.length})</summary>${others.map(t=>examRow(t,score(t),'',' · '+esc(examTitle(t)))).join('')}</details>`:''
  if(!list.length){
-  return heading+`<div class="stack"><section class="peaks-card peaks-empty" aria-label="Net gelişimi">${peakStars}<div class="peaks-top">${tabsHtml}</div>${planetMark()}
+  return heading+`<div class="stack">${waiting}<section class="peaks-card peaks-empty" aria-label="Net gelişimi">${peakStars}<div class="peaks-top">${tabsHtml}</div>${planetMark()}
    <svg class="peaks-hills" aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none"><path d="M0 150L170 92 300 140 470 60 640 126 790 84 1000 142V200H0Z"/><path d="M0 178L210 140 390 172 600 120 760 164 900 138 1000 160V200H0Z"/></svg>
-   <p>${tab===branchTab?'Tek dersten girdiğin denemeler TYT ve AYT ortalamanı etkilemeden burada toplanır.':tab+' denemeni eklediğinde net grafiğin burada görünecek.'}</p></section>${outside}</div>`
+   <p>${tab===branchTab?'Tek dersten girdiğin denemeler TYT ve AYT ortalamanı etkilemeden burada toplanır.':tab+' denemeni eklediğinde net grafiğin ve tahmini sıralaman burada görünecek.'}</p>${tab===branchTab?'':btn('exam-obp',db.obp?'OBP '+netText(db.obp)+ic('edit'):ic('plus')+'OBP’ni ekle','peaks-obp')}</section>${outside}</div>`
  }
  const picker=tab===branchTab||series.length>1,focus=picker?-1:examView.focus
  const {base,opened,parts}=examLayers(list,focus)
@@ -264,18 +300,20 @@ function tests(){
  }):base.length>1?base.map((l,i)=>({act:'exam-focus:'+i,on:l===opened,name:l[0],color:layerColor(model,l),net:layerNet(cur,l,base),max:sum(l[1].map(r=>schema(model)[r][1])),delta:before?layerNet(cur,l,base)-layerNet(before,l,base):null})):[]
  const single=legacyTYT(cur)&&opened?[base.indexOf(opened)]:opened?opened[1]:partOf(cur)
  const detail=parts.length>1&&(opened||picker)?parts.map(p=>`<span>${dot(schema(model)[p[1][0]][2])}${esc(p[0])} <b>${netText(layerNet(cur,p,base))}</b></span>`).join(''):single.length===1||opened?answerCounts(cur,single):''
+ // Work and result of the opened subject side by side.
+ const from=opened&&list[at-3],effort=from?studiedBetween(from,cur,courses):0
  const rows=[...list].reverse(),visible=examView.all?rows:rows.slice(0,8)
- return heading+`<div class="stack"><section class="peaks-card ${fresh?'fresh':''}" aria-label="Net gelişimi">${peakStars}
+ return heading+`<div class="stack">${waiting}<section class="peaks-card ${fresh?'fresh':''}" aria-label="Net gelişimi">${peakStars}
   <div class="peaks-top"><div class="peaks-sum"><button type="button" class="peaks-name" data-act="exam-open:${esc(cur.id)}"><span>${esc(cur.name)}, ${fmt(cur.d)}${opened?' · '+esc(opened[0]):''}</span>${ic('info')}</button>
    <div class="peaks-net"><strong>${netText(value(cur))}</strong><span>net</span>${before?netChange(value(cur)-value(before)):''}</div>
-   <small>${studied?`Önceki denemeden sonra ${duration(studied)} ${esc(about)} çalıştın`:''}</small></div>${tabsHtml}</div>
+   ${studied?`<small>Önceki denemeden sonra ${duration(studied)} ${esc(about)} çalıştın</small>`:''}</div>${tab===branchTab?'':rankChip(cur,before)}${tabsHtml}</div>
   <div class="peaks">
    <div class="peaks-sky ${target&&best>=target?'reached':''}" aria-hidden="true" style="--goal:${line.toFixed(2)}%">${target?planetMark()+'<i></i>':''}</div>
    <div class="peaks-scroll">${peakChart({list,at,base,parts,value,top})}</div>
    ${goalType?`<button type="button" class="peaks-goal ${side}" data-act="exam-goal:${esc(goalType)}" style="top:calc((100% - 28px)*${(line/100).toFixed(4)})">${target?(best>=target?ic('check'):'')+'Hedef '+target:ic('goal')+'Hedef net belirle'}</button>`:''}
   </div>
   <div class="peaks-base">${legend.length?`<div class="peaks-legend" style="--cols:${Math.min(4,Math.max(3,legend.length))}">${legend.map(x=>`<button type="button" data-act="${esc(x.act)}" aria-pressed="${x.on}"><span><i style="background:${x.color}"></i>${esc(x.name)}</span><span><b>${netText(x.net)}</b><small>/ ${x.max}</small>${x.delta===null?'':netChange(x.delta)}</span></button>`).join('')}</div>`:''}
-  ${detail?`<div class="peaks-detail">${detail}</div>`:''}</div></section>
+  ${detail||effort?`<div class="peaks-detail">${detail}${effort?`<span>Son 3 denemede <b>${duration(effort)}</b> çalıştın, netin <b>${signedNet(value(cur)-value(from))}</b></span>`:''}</div>`:''}</div></section>
   <div class="exam-cols">${topicPanel(list,courses)}
   <section class="card">${title('Tüm denemeler',list.length>1?`<small>Ortalama ${netText(Math.round(100*sum(scores)/scores.length)/100)}</small>`:'')}
   ${visible.map(t=>{const i=list.indexOf(t);return examRow(t,scores[i],i?netChange(scores[i]-scores[i-1]):'',list.length>1&&scores[i]===best?' · En iyi':'',i===at)}).join('')}
@@ -299,21 +337,26 @@ function redrawExams(action){
  render()
  main.querySelector('[data-act="'+CSS.escape(action)+'"]')?.focus({preventScroll:true})
 }
-function examAct(a,k){
+function examAct(a,k,j){
  const action=k===undefined?a:a+':'+k,view=examView
+ if(clockAct(a,k))return
  if(a==='exam-open')return examSheet(k)
+ if(a==='exam-rank')return rankSheet(k,j)
+ if(a==='exam-obp')return editObp(k&&(()=>rankSheet(k,j)))
+ if(a==='exam-rankgoal')return editRankGoal(()=>rankSheet(k,j))
  if(a==='exam-topics')return markTopics(k)
  if(a==='exam-goal')return editExamGoal(k)
  if(a==='exam-review'){
   const {list,series,tab}=examState(),{base,opened}=examLayers(list,tab===branchTab||series.length>1?-1:view.focus)
   const model=list.find(t=>!legacyTYT(t))||list[0]
-  const topic=missTopics(list,opened&&base.length>1?opened[1].flatMap(i=>rowCourses(model,i)):null).rows[+k]
+  const topic=missTopics(list,opened&&base.length>1?opened[1].flatMap(i=>rowCourses(model,i)):null,view.why).rows[+k]
   return topic&&edit('topic',null,{s:topic.s,name:topic.name,d:now()})
  }
- if(a==='exam-tab')Object.assign(view,{tab:examState().names[+k]||'',series:'',pick:'',focus:-1,all:false,topics:false})
+ if(a==='exam-tab')Object.assign(view,{tab:examState().names[+k]||'',series:'',pick:'',focus:-1,all:false,topics:false,why:''})
  if(a==='exam-series')Object.assign(view,{series:k,pick:'',all:false,topics:false})
  if(a==='exam-focus')Object.assign(view,{focus:view.focus===+k?-1:+k,topics:false})
  if(a==='exam-pick')view.pick=k
+ if(a==='exam-why')Object.assign(view,{why:view.why===k?'':k,topics:false})
  if(a==='exam-all')view.all=!view.all
  if(a==='exam-moretopics')view.topics=!view.topics
  redrawExams(action)
@@ -321,19 +364,59 @@ function examAct(a,k){
 function showExam(t){
  Object.assign(examView,{tab:isBranch(t)?branchTab:paperName(t.type),series:seriesKey(t),pick:t.id})
 }
+// A corrected mistake wins its own net and the quarter it cost.
+const slipNet=t=>sum(partOf(t).map(i=>{
+ const courses=rowCourses(t,i)
+ return 1.25*Math.min(rowsIn(t)[i][1],sum((t.miss||[]).filter(m=>courses.includes(m.s)).map(m=>m.why?.h||0)))
+}))
+// The page of one exam: the result, its subjects and what to do about the lost questions.
 function examSheet(id){
  const t=db.tests.find(x=>x.id===id)
  if(!t)return
  if(inPlan(t)){examView.pick=id;render()}
- const rows=schema(t),lost=lostTotal(t)
- dlg.innerHTML=title(esc(t.name),icon('close','close','Kapat'))+`<div class="exam-sheet"><div class="exam-sum"><strong>${netText(score(t))}</strong> net<small>${esc(examTitle(t))} · ${fmt(t.d,{day:'numeric',month:'long',year:'numeric'})}${legacyTYT(t)?' · Eski format':''}</small></div>
- <div class="details result">${partOf(t).map(i=>{
-  const [label,max,s]=rows[i],[a,b]=rowsIn(t)[i]
-  return `<div class="row"><b>${dot(s)}${label}</b><span>${a} D · ${b} Y · ${max-a-b} B</span><span>${netText(net([a,b]))} net</span></div>`
- }).join('')}</div>${t.miss?.length?`<div><b>Soru kaybettiğin konular</b><div class="exam-tags">${[...t.miss].sort((a,b)=>b.n-a.n).map(m=>`<span>${dot(m.s)}${esc(m.name)}${m.n>1?' <b>'+m.n+'</b>':''}</span>`).join('')}</div></div>`:''}${t.weak?'<p class="sub grow">'+esc(t.weak)+'</p>':''}
- <div class="row exam-tools">${lost?btn('exam-topics:'+t.id,t.miss?.length?'Konuları düzenle':'Konuları işaretle','soft'):''}${btn('test:'+t.id,ic('edit')+'Düzenle','soft')}</div></div>`
+ const list=examSeries(isBranch(t)?branchTab:paperName(t.type)).find(x=>x.key===seriesKey(t))?.list||[t],before=list[list.indexOf(t)-1]
+ const {base}=examLayers([t]),rows=schema(t),same=before&&legacyTYT(t)===legacyTYT(before)
+ const max=sum(partOf(t).map(i=>rows[i][1])),goal=!isBranch(t)&&db.examGoals?.[t.type]||0,slip=slipNet(t),mine=score(t),lost=lostTotal(t)
+ const took=sum(Object.values(t.spent||{})),topics=[...(t.miss||[])].sort((a,b)=>b.n-a.n),chosen=new Set()
+ const parts=base.map((l,k)=>{
+  const [a,b,n]=[0,1,2].map(j=>sum(l[1].map(i=>j<2?rowsIn(t)[i][j]:rows[i][1]))),value=layerNet(t,l,base)
+  const spent=t.spent?.[rows[l[1][0]][2]]||0,studied=before?studiedBetween(before,t,l[1].flatMap(i=>rowCourses(t,i))):0
+  const facts=[a+' doğru, '+b+' yanlış, '+(n-a-b)+' boş',spent&&duration(spent)+' sürdü',studied&&'Denemeden önce '+duration(studied)+' çalıştın'].filter(Boolean)
+  return `<div style="--c:${layerColor(t,l)}"><button type="button" class="part-row" data-part="${k}" aria-expanded="false"><b>${esc(l[0])}${ic('down')}</b><span>${same?netChange(value-layerNet(before,l,base)):''}<strong>${netText(value)}</strong></span>
+   <span class="exam-bar" aria-hidden="true"><i style="width:${100*a/n}%"></i><i style="width:${100*b/n}%"></i></span></button>
+   <div class="part-facts" hidden>${facts.map(x=>'<small>'+x+'</small>').join('')}${l[1].length>1?l[1].map(i=>{const [x,y]=rowsIn(t)[i],m=rows[i][1];return `<div>${esc(rows[i][0])}<span>${x} D, ${y} Y, ${m-x-y} B</span><b>${netText(net([x,y]))}</b></div>`}).join(''):''}</div></div>`
+ }).join('')
+ const review=topics.map((m,i)=>{
+  const plan=nextReview(m.s,m.name)
+  return `<button type="button" class="pick-row" style="--c:${colors[m.s]}" data-pick="${i}" aria-pressed="false" ${plan?'disabled':''}><span><b>${esc(m.name)}</b><small>${esc(courseName(m.s))} · ${m.n} soru${plan?' · Tekrar '+reviewDay(plan):''}<span class="left" aria-label="${esc(whyText(m.why))}">${whyMarks(m.why)}</span></small></span><i>${ic(plan?'check':'plus')}</i></button>`
+ }).join('')
+ dlg.innerHTML=`<div class="exam-entry exam-page"><div class="row title"><div><h2>${esc(t.name)}</h2><small>${esc(examTitle(t))}, ${fmt(t.d,{day:'numeric',month:'long',...(date(t.d).getFullYear()===date(now()).getFullYear()?{}:{year:'numeric'})})}${took?', '+duration(took):''}${legacyTYT(t)?' · Eski format':''}</small></div><div class="left">${btn('test:'+t.id,ic('edit'),'icon','Düzenle')}${icon('close','close','Kapat')}</div></div>
+  <section class="exam-sum"><div><strong>${netText(mine)}</strong><span>net</span>${before?netChange(mine-score(before)):''}</div>
+   <div class="net-bar" role="img" aria-label="${max} soruda ${netText(mine)} net${goal?', hedef '+goal:''}">${base.map(l=>`<i style="--c:${layerColor(t,l)};width:${100*Math.max(0,layerNet(t,l,base))/max}%"></i>`).join('')}${slip?`<i class="could" style="width:${100*slip/max}%"></i>`:''}${goal?`<u style="left:${100*goal/max}%"><span>Hedef ${goal}</span></u>`:''}</div>
+   ${slip?`<p>Hata yaptığın sorular doğru olsaydı <b>${netText(mine+slip)} net</b></p>`:''}</section>
+  ${isBranch(t)?'':rankChip(t,before)}
+  <section class="exam-parts-list">${parts}</section>
+  ${topics.length?`<section><div class="row"><h3>Tekrara ekle</h3>${btn('exam-topics:'+t.id,'Soruları düzenle','text')}</div>${review}</section>`:''}${t.weak?'<p class="sub grow">'+esc(t.weak)+'</p>':''}
+  ${lost&&!topics.length?`<div class="exam-dock"><div class="grow"><strong>${lost}</strong><small>kaybettiğin soru</small></div>${btn('exam-topics:'+t.id,'Konularını işaretle','primary')}</div>`:'<div class="exam-dock" hidden><div class="grow"><strong></strong><small>konu seçildi</small></div><button type="button" class="primary" id="pickDay">Gün seç</button></div>'}</div>`
+ for(const b of dlg.querySelectorAll('[data-part]'))b.onclick=()=>{const box=b.nextElementSibling;box.hidden=!box.hidden;b.setAttribute('aria-expanded',String(!box.hidden))}
+ const day=$('#pickDay'),dock=dlg.querySelector('.exam-dock')
+ for(const b of dlg.querySelectorAll('[data-pick]'))b.onclick=()=>{
+  const i=+b.dataset.pick,on=!chosen.delete(i)
+  if(on)chosen.add(i)
+  b.setAttribute('aria-pressed',String(on));b.lastElementChild.innerHTML=ic(on?'check':'plus')
+  dock.hidden=!chosen.size;dock.querySelector('strong').textContent=chosen.size
+ }
+ if(day)day.onclick=()=>reviewTogether([...chosen].map(i=>topics[i]),()=>examSheet(id))
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
+}
+// Several topics get their review on one day; each stays its own record.
+function reviewTogether(topics,done){
+ const form=sheetForm(topics.length>1?topics.length+' konuyu tekrara ekle':'Tekrara ekle',`<div class="exam-tags">${topics.map(m=>`<span>${dot(m.s)}${esc(m.name)}</span>`).join('')}</div>${dateField('Tekrar günü','d',add(now(),1),{min:now(),steps:true})}`,f=>{
+  for(const m of topics)db.topics.push({id:id(),s:m.s,name:m.name,d:now(),bookId:'',src:'',lineId:'',lineLabel:'',reviewDates:[f.d],checks:[false]})
+  return (topics.length>1?topics.length+' konu ':'Tekrar ')+fmt(f.d)+' gününe eklendi'
+ },done)
+ bindDate(form,'d')
 }
 function editExamGoal(type){
  if(!Object.hasOwn(exams,type))return
@@ -357,14 +440,16 @@ function editExamGoal(type){
  if(clear)clear.onclick=()=>{input.value='';form.querySelector('.primary').click()}
 }
 
-// `start` carries the unsaved name and date back from the kind editor.
+// `start` carries the unsaved name and date back from the kind editor, or the
+// exam that was solved against the clock and still waits for its result.
 function editTest(o,put,remove,start={}){
- const lang=o.type?o.lang:db.lang,fixed=!!o.type,state=fixed?null:examState(),choices=fixed?[]:partChoices()
+ const {solved}=start,given=o.type?o:solved,fixed=!!given,state=fixed?null:examState(),choices=fixed?[]:partChoices()
+ const lang=given?given.lang:db.lang
  const shape=()=>({...o,type,lang,own})
  const rowsOf=(type,part)=>{const rows=schema(shape());return (part||rows.map((_,i)=>i)).map(i=>[...rows[i],i])}
  const variants=tab=>examOrder().filter(type=>paperName(type)===tab)
  const drafts=new Map(),slot=()=>own?kitKey(own.id,own.parts):type+'|'+(part||'')
- let moved=0,tab=fixed?'':state.tab,type,part=null,own=o.own||null,d=start.d||o.d||now()
+ let moved=0,tab=fixed?'':state.tab,type,part=null,own=given?.own||null,d=start.d||o.d||solved?.d||now()
  function choose(name){
   tab=name
   if(tab===branchTab){
@@ -373,25 +458,25 @@ function editTest(o,put,remove,start={}){
   }else{type=variants(tab).includes(state.chosen?.key)?state.chosen.key:variants(tab).includes(kind)?kind:variants(tab)[0];part=null;own=null}
  }
  function pick(x){type=x.type||'TYT';part=x.part||null;own=x.own||null}
- if(fixed){type=o.type;part=o.part||null;drafts.set(slot(),new Map(rowsOf(type,part).map(([,,,i])=>[i,rowsIn(o)[i].map(String)])))}
+ if(fixed){type=given.type;part=given.part||null;if(o.type)drafts.set(slot(),new Map(rowsOf(type,part).map(([,,,i])=>[i,rowsIn(o)[i].map(String)])))}
  else choose(start.kit?branchTab:state.names.includes(tab)?tab:'TYT')
  const segment=(list,on,key)=>`<div class="exam-choice" role="group">${list.map(([value,label])=>`<button type="button" data-${key}="${esc(value)}" aria-pressed="${value===on}">${esc(label)}</button>`).join('')}</div>`
- dlg.innerHTML=`<form class="exam-entry" novalidate>${title(remove?'Denemeyi düzenle':'Yeni deneme',icon('close','close','Kapat'))}
+ dlg.innerHTML=`<form class="exam-entry" novalidate>${title(remove?'Denemeyi düzenle':solved?'Deneme sonucu':'Yeni deneme',icon('close','close','Kapat'))}
   <div id="examKind"></div>
   <div class="exam-meta"><label>Deneme adı<input name="name" maxlength="100" autocomplete="off" value="${esc(start.name||o.name||'')}"></label>
   ${dateField('Tarih','d',d,{max:now(),steps:true})}</div>
   <div id="examRows"></div><p id="error" class="red" role="alert" hidden></p>
-  <div class="exam-dock"><div class="grow" aria-live="polite"><strong id="live-net"></strong><small id="exam-info"></small></div>${remove?btn('del:'+remove,'Sil','red'):''}<button class="primary">Kaydet</button></div></form>`
+  <div class="exam-dock"><div class="grow" aria-live="polite"><strong id="live-net"></strong><small id="exam-info"></small></div>${remove?btn('del:'+remove,'Sil','red'):solved?btn('exam-drop:'+solved.id,'Sil','red'):''}<button class="primary">Kaydet</button></div></form>`
  const form=dlg.querySelector('form'),name=form.elements.name
  const values=()=>{if(!drafts.has(slot()))drafts.set(slot(),new Map());return drafts.get(slot())}
  const read=i=>(values().get(i)||['','']).map(Number)
  const sameKind=()=>db.tests.filter(t=>own?t.own&&seriesKey(t)===slot():!t.own&&t.type===type&&(t.part||'').toString()===(part||'').toString())
  const kindName=()=>own?examTitle({own}):part?partName(type,part):paperName(type)
- const autoName=()=>kindName()+(/deneme/i.test(kindName())?' ':' denemesi ')+(sameKind().length+1)
+ const autoName=()=>examLabel({type,own,part})+' '+(sameKind().length+1)
  const kitEditor=id=>editKit(id,kit=>editTest(o,put,remove,{kit:kit||own?.id,name:name.value,d}))
  function drawKind(){
   const holder=$('#examKind')
-  if(fixed){holder.innerHTML=`<small class="exam-fixed">${esc(kindName())}${legacyTYT(o)?' · Bu denemenin Sosyal ve Fen sonuçları toplu kaydedilmiş.':''}</small>`;return}
+  if(fixed){holder.innerHTML=`<small class="exam-fixed">${esc(kindName())}${solved?' · '+duration(sum(Object.values(solved.spent)))+' sürdü':legacyTYT(o)?' · Bu denemenin Sosyal ve Fen sonuçları toplu kaydedilmiş.':''}</small>`;return}
   const more=tab===branchTab?`<div class="exam-parts">${choices.map(x=>`<button type="button" data-part="${esc(x.key)}" aria-pressed="${own?x.own?.id===own.id:x.part?.join()===part?.join()}">${dot(x.s)}${esc(x.name)}</button>`).join('')}<button type="button" class="exam-new" data-new>${ic('plus')}Kendin oluştur</button></div>${own?`<div class="row exam-kit"><small>${esc(own.parts.map(([s,max])=>ownLabel(s)+(ownTopics({own},s)?', '+ownTopics({own},s).length+' konu, ':' ')+max+' soru').join(' · '))}</small><button type="button" class="text" data-kit>Düzenle</button></div>`:''}`:
    variants(tab).length>1?segment(variants(tab).map(x=>[x,variantName[x]]),type,'variant'):''
   holder.innerHTML=segment(state.names.map(x=>[x,x]),tab,'tab')+more
@@ -462,16 +547,17 @@ function editTest(o,put,remove,start={}){
   const bad=picked.find(([,max,,i])=>sum(rows[i])>max)
   if(bad){form.querySelector('[data-cell="'+bad[3]+':0"]').focus();return error('Doğru ve yanlış toplamı soru sayısını aşıyor.')}
   if(!rows.flat().some(Boolean))return error('En az bir dersin sonucunu gir.')
-  const data={type,rows:own?exams.TYT.map(()=>[0,0]):rows,name:name.value.trim()||o.name||autoName(),d,weak:o.weak||'',lang:type==='YDT'?lang:null,...(part?{part}:{}),...(own?{own:{id:own.id,name:kindName(),parts:own.parts,rows,...(own.topics?{topics:own.topics}:{}),...(own.counts?{counts:own.counts}:{})}}:{})}
+  const data={type,rows:own?exams.TYT.map(()=>[0,0]):rows,name:name.value.trim()||o.name||autoName(),d,weak:o.weak||'',lang:type==='YDT'?lang:null,...(part?{part}:{}),...(own?{own:{id:own.id,name:kindName(),parts:own.parts,rows,...(own.topics?{topics:own.topics}:{}),...(own.counts?{counts:own.counts}:{})}}:{}),...(solved?{spent:solved.spent}:{})}
   if(o.miss)data.miss=trimMiss({...data,miss:o.miss})
   if(own){data.miss=markSingles(data);if(!data.miss.length)delete data.miss}
+  // Nothing is lost any more: the old marks go with the edit.
+  if(o.miss&&!data.miss?.length)data.miss=[]
   if(!part&&!own&&examOrder().includes(type))kind=type
   put(data)
   const saved=remove?o:db.tests.at(-1)
   if(inPlan(saved))showExam(saved)
   save();render();toast(netText(score(saved))+' net kaydedildi')
-  if(!remove&&partOf(saved).some(i=>lostIn(saved,i)>0&&!singleTopic(saved,i)))return markTopics(saved.id,true)
-  dlg.close()
+  examSheet(saved.id)
  }
  draw()
  bindDate(form,'d',value=>{d=value;refresh()})
@@ -576,57 +662,82 @@ function editKit(id,done){
  }
  draw();dlg.scrollTop=0
 }
-// Results are already saved here. Marking topics is optional and also kept when
-// the dialog is closed with Escape or the close button.
-function markTopics(id,justSaved=false){
+// One mark for every lost question: why it was lost, then its topic. The reason is
+// optional. Marks are also kept when the page is closed with Escape.
+function markTopics(id){
  const t=db.tests.find(x=>x.id===id)
  if(!t)return
- const keyOf=m=>m.s+':'+m.name,counts=new Map((t.miss||[]).map(m=>[keyOf(m),m.n])),open=new Set()
- const seen=new Map()
+ const keyOf=m=>m.s+':'+m.name,open=new Set(),seen=new Map()
+ // The marks of a topic by reason; `n` holds those without one.
+ const marks=new Map((t.miss||[]).map(m=>[keyOf(m),{...m.why,n:m.n-sum(Object.values(m.why||{}))}]))
+ const of=x=>marks.get(keyOf(x))||{},count=x=>sum(Object.values(of(x)))
+ let why=''
  for(const x of db.tests)if(x!==t)for(const m of x.miss||[])seen.set(keyOf(m),(seen.get(keyOf(m))||0)+m.n)
  const groups=partOf(t).map(i=>{
-  const courses=rowCourses(t,i),chosen=ownTopics(t,schema(t)[i][2]),counts=t.own?.counts?.[schema(t)[i][2]],topics=courses.flatMap(s=>(chosen||topicList(s)).map((name,n)=>({s,name,max:counts?.[n]})))
+  const courses=rowCourses(t,i),chosen=ownTopics(t,schema(t)[i][2]),counts=t.own?.counts?.[schema(t)[i][2]],topics=courses.flatMap(s=>(chosen||topicList(s)).map((name,n)=>({s,name,max:counts?.[n]||Infinity})))
   // Keep a marked topic visible even if the catalogue renames it later.
-  for(const m of t.miss||[])if(courses.includes(m.s)&&!topics.some(x=>keyOf(x)===keyOf(m)))topics.push({s:m.s,name:m.name})
-  return {i,label:schema(t)[i][0],s:schema(t)[i][2],lost:lostIn(t,i),topics,brief:chosen?14:8}
+  for(const m of t.miss||[])if(courses.includes(m.s)&&!topics.some(x=>keyOf(x)===keyOf(m)))topics.push({s:m.s,name:m.name,max:Infinity})
+  const lost=lostIn(t,i),wrong=rowsIn(t)[i][1]
+  return {label:schema(t)[i][0],s:schema(t)[i][2],lost,wrong,room:{b:lost,h:wrong,y:lost-wrong},topics,brief:chosen?14:8}
  }).filter(g=>g.lost>0&&g.topics.length).sort((a,b)=>b.lost-a.lost)
- const done=g=>sum(g.topics.map(x=>counts.get(keyOf(x))||0))
- dlg.innerHTML=`<div class="exam-entry exam-topics">${title('Kaybettiğin sorular hangi konulardan?',icon('close','close','Kapat'))}<p class="sub">Her soru için konuya bir kez dokun.${justSaved?' İstersen atla.':''}</p>
-  ${groups.map((g,n)=>`<section data-group="${n}" style="--c:${colors[g.s]}"></section>`).join('')}
-  <div class="exam-dock"><div class="grow"><strong>${netText(score(t))} net</strong><small>${justSaved?'Kaydedildi':esc(t.name)}</small></div><button type="button" class="primary" id="topicsDone"></button></div></div>`
- function draw(n){
-  const g=groups[n],used=done(g),all=open.has(n)
-  const ranked=[...g.topics].sort((a,b)=>(seen.get(keyOf(b))||0)-(seen.get(keyOf(a))||0))
-  const first=new Set(ranked.slice(0,g.topics.length<=g.brief?g.brief:6)),shown=all?g.topics:[...ranked.filter(x=>first.has(x)),...g.topics.filter(x=>!first.has(x)&&counts.get(keyOf(x)))]
-  const chip=x=>{
-   const c=counts.get(keyOf(x))||0,at=g.topics.indexOf(x)
-   return `<span class="topic-chip ${c?'on':''}">${c?`<button type="button" data-less="${at}" aria-label="${esc(x.name)} bir azalt">−</button>`:''}<button type="button" data-more="${at}" ${used>=g.lost||c>=x.max?'disabled':''} ${c?`aria-label="${esc(x.name)}, ${c} soru"`:''}>${esc(x.name)}${c?' <b>'+c+(x.max?'/'+x.max:'')+'</b>':''}</button></span>`
-  }
-  const split=all&&g.topics.some(x=>x.s===geometryId)&&g.s!==geometryId
-  dlg.querySelector('[data-group="'+n+'"]').innerHTML=`<div class="row"><h3><i class="dot"></i>${esc(g.label)}</h3><small aria-live="polite">${used} / ${g.lost} soru</small></div><div class="topic-chips">${split?shown.filter(x=>x.s!==geometryId).map(chip).join('')+'<small>Geometri</small>'+shown.filter(x=>x.s===geometryId).map(chip).join(''):shown.map(chip).join('')}${first.size<g.topics.length?`<button type="button" class="text" data-all>${all?'Daha az':'Tüm konular'}</button>`:''}</div>`
-  $('#topicsDone').textContent=sum(groups.map(done))?'Bitir':justSaved?'Atla':'Kapat'
+ const used=g=>sum(g.topics.map(count)),all=sum(groups.map(g=>g.lost))
+ // A tap gives an unexplained mark the chosen reason, or adds the next question.
+ function next(g,x){
+  if(why&&sum(g.topics.map(y=>of(y)[why]||0))>=g.room[why])return ''
+  if(why&&of(x).n)return 'explain'
+  return used(g)<g.lost&&count(x)<x.max?'add':''
  }
- groups.forEach((_,n)=>draw(n))
+ dlg.innerHTML=`<div class="exam-entry exam-topics">${title('Kaybettiğin sorular',icon('close','close','Kapat'))}
+  <div class="why-dock"><div class="why-pick" role="group" aria-label="Kaybetme nedeni">${Object.entries(whys).map(([k,[label]])=>`<button type="button" data-why="${k}" aria-pressed="false">${whyMark(k)}${label}</button>`).join('')}</div><small>Nedenini seç, sonra her soru için konusuna dokun.</small></div>
+  ${groups.map((g,n)=>`<section data-group="${n}" style="--c:${colors[g.s]}"></section>`).join('')}
+  <div class="exam-dock"><div class="grow" aria-live="polite"><strong id="markCount"></strong><small>soru işaretlendi</small></div><button type="button" class="primary" id="topicsDone">Bitir</button></div></div>`
+ function draw(n){
+  const g=groups[n],whole=open.has(n),full=used(g)===g.lost
+  const ranked=[...g.topics].sort((a,b)=>(seen.get(keyOf(b))||0)-(seen.get(keyOf(a))||0))
+  const first=new Set(ranked.slice(0,g.topics.length<=g.brief?g.brief:6)),shown=whole?g.topics:[...ranked.filter(x=>first.has(x)),...g.topics.filter(x=>!first.has(x)&&count(x))]
+  const chip=x=>{
+   const c=count(x),{n:free,...by}=of(x),at=g.topics.indexOf(x)
+   return `<span class="topic-chip ${c?'on':''}">${c?`<button type="button" data-less="${at}" aria-label="${esc(x.name)} bir azalt">−</button>`:''}<button type="button" data-more="${at}" ${next(g,x)?'':'disabled'} ${c?`aria-label="${esc([x.name,c+' soru',whyText(by)].filter(Boolean).join(', '))}"`:''}>${esc(x.name)}${whyMarks(by)}${c&&x.max<Infinity?`<b>${c}/${x.max}</b>`:free?`<b>${free}</b>`:''}</button></span>`
+  }
+  const split=whole&&g.topics.some(x=>x.s===geometryId)&&g.s!==geometryId
+  dlg.querySelector('[data-group="'+n+'"]').innerHTML=`<div class="row"><h3><i class="dot"></i>${esc(g.label)}</h3><small>${full?ic('check')+'Tamam':g.wrong+' yanlış, '+(g.lost-g.wrong)+' boş'}</small></div><div class="topic-chips">${split?shown.filter(x=>x.s!==geometryId).map(chip).join('')+'<small>Geometri</small>'+shown.filter(x=>x.s===geometryId).map(chip).join(''):shown.map(chip).join('')}${first.size<g.topics.length?`<button type="button" class="text" data-all>${whole?'Daha az':'Tüm konular'}</button>`:''}</div>`
+  $('#markCount').textContent=sum(groups.map(used))+' / '+all
+ }
+ const drawAll=()=>groups.forEach((_,n)=>draw(n))
+ drawAll()
+ for(const b of dlg.querySelectorAll('[data-why]'))b.onclick=()=>{
+  why=why===b.dataset.why?'':b.dataset.why
+  for(const x of dlg.querySelectorAll('[data-why]'))x.setAttribute('aria-pressed',String(x.dataset.why===why))
+  drawAll()
+ }
  for(const section of dlg.querySelectorAll('[data-group]'))section.onclick=e=>{
   const button=e.target.closest('button'),n=+section.dataset.group
   if(!button)return
-  const more=button.dataset.more,less=button.dataset.less,topic=groups[n].topics[more??less]
-  if(topic)counts.set(keyOf(topic),(counts.get(keyOf(topic))||0)+(more!==undefined?1:-1))
-  else if(!open.delete(n))open.add(n)
+  const g=groups[n],{more,less}=button.dataset,topic=g.topics[more??less]
+  if(topic){
+   const row={...of(topic)},step=more===undefined?'less':next(g,topic)
+   if(step==='less'){const k=[why,'n','y','h','b'].find(k=>row[k]);row[k]--}
+   else if(step){if(step==='explain')row.n--;row[why||'n']=(row[why||'n']||0)+1}
+   marks.set(keyOf(topic),row)
+  }else if(!open.delete(n))open.add(n)
   draw(n)
   const again=topic?section.querySelector('[data-less="'+less+'"]')||section.querySelector('[data-more="'+(more??less)+'"]'):section.querySelector('[data-all]')
   ;(again?.disabled?section.querySelector('[data-less="'+more+'"]'):again)?.focus({preventScroll:true})
  }
- $('#topicsDone').onclick=()=>dlg.close()
- dlg.addEventListener('close',()=>{
+ function keep(){
   const row=db?.tests.find(x=>x.id===id)
   if(!row)return
-  const miss=groups.flatMap(g=>g.topics.map(x=>({s:x.s,name:x.name,n:counts.get(keyOf(x))||0}))).filter(m=>m.n)
-  const text=list=>list.map(m=>keyOf(m)+':'+m.n).sort().join('|')
+  const miss=groups.flatMap(g=>g.topics.filter(count).map(x=>{
+   const by=Object.fromEntries(Object.keys(whys).filter(k=>of(x)[k]).map(k=>[k,of(x)[k]]))
+   return {s:x.s,name:x.name,n:count(x),...(Object.keys(by).length?{why:by}:{})}
+  }))
+  const text=list=>list.map(m=>[keyOf(m),m.n,...Object.keys(whys).map(k=>m.why?.[k]||0)].join()).sort().join('|')
   if(text(miss)===text(row.miss||[]))return
   if(miss.length)row.miss=miss;else delete row.miss
   save();render();toast(miss.length?'Konular kaydedildi':'Konu işaretleri kaldırıldı')
- },{once:true})
+ }
+ dlg.addEventListener('close',keep,{once:true})
+ $('#topicsDone').onclick=()=>{dlg.removeEventListener('close',keep);keep();examSheet(id)}
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }

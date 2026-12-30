@@ -33,7 +33,9 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `resources.js` | Kaynak oluşturma/düzenleme, hiyerarşi, normalizeBook/recalc, işaretler ve sayfalama |
 | `sessions.js` | Görev ve rutin düzenleme, rutinlerin tarih bazlı görünümü ve eski yinelemelerin geçişi, kronometre bitirme, çoklu kaynak süreleri, ortak konu alanı/tekrar takvimi |
 | `analytics.js` | Günlük özet, seri, hedef, motivasyon ve hafta/ay/gün istatistikleri |
-| `exams.js` | Sınav türleri, soru şemaları, eski TYT ve branş denemesi uyumu, net grafiği, deneme formu, konu işaretleme ve hedef netler |
+| `exams.js` | Sınav türleri, soru şemaları, eski TYT ve branş denemesi uyumu, net grafiği, deneme formu, sonuç sayfası, konu ve neden işaretleme, hedef netler |
+| `ranking.js` | Puan ve sıralama tahmini: yıllık katsayılar ve ÖSYM dağılımı, TYT ile alan denemesini eşleştirme, tahmin penceresi, OBP alanı |
+| `examclock.js` | Saatli deneme: kronometre üstünde ders blokları, tam ekran saat, bitirme ve sonucu bekleyen denemeler |
 | `theme.js` | Gezegen renkleri, ikon, tema meta ve dinamik kronometre sahnesi |
 | `firebase-config.js`, `firebase.json` | Herkese açık istemci yapılandırması ve proje şablonu; sır içermez |
 | `auth.js` | Google/e-posta, Firebase SDK, kalıcılık, doğrulama, token, çıkış |
@@ -63,7 +65,7 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 
 ## İstemci akışı
 
-Geliştirmede klasik betikler ortak yardımcıları kullanır. Yayın öncesi esbuild bunları aynı sırayla tek bir kapalı fonksiyonda birleştirir. CSS tek dosyaya iner. Kaynak haritaları üretilmez. `prepare-pwa.mjs --dist` yayın dosyalarının parmak izlerini hesaplar. index.html yükleme sırası: startup → app → pwa → profile → lessons → resources → sessions → analytics → exams → theme → firebase-config → offline → auth → sync → galaxy → groups → intro. Betik sırası değişikliğinde bu bağımlılıkları denetle.
+Geliştirmede klasik betikler ortak yardımcıları kullanır. Yayın öncesi esbuild bunları aynı sırayla tek bir kapalı fonksiyonda birleştirir. CSS tek dosyaya iner. Kaynak haritaları üretilmez. `prepare-pwa.mjs --dist` yayın dosyalarının parmak izlerini hesaplar. index.html yükleme sırası: startup → app → pwa → profile → lessons → resources → sessions → analytics → exams → ranking → examclock → theme → firebase-config → offline → auth → sync → galaxy → groups → intro. Betik sırası değişikliğinde bu bağımlılıkları denetle.
 
 ### İlk açılış
 

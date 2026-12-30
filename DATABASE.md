@@ -42,7 +42,7 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 
 | İstek | Sonuç |
 | --- | --- |
-| GET /api/health | ready, version 9.6.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
+| GET /api/health | ready, version 9.7.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
 | GET /api/live | Doğrulanmış aynı kökenli WebSocket, ready/change revizyon bildirimi; kullanıcı verisi taşımaz |
 | POST /api/groups | Bütün grup işlemleri, gövdedeki `action` ile. Firebase Bearer, üyelik ve rol her istekte denetlenir ([GROUPS_PLAN.md](GROUPS_PLAN.md)) |
 | GET /api/groups/live | Üyeye açık, yalnız dinlenen WebSocket; canlı durum ve “ekranı yenile” bildirimi. Binding yoksa 503 |
@@ -86,12 +86,14 @@ Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octe
 | --- | --- |
 | v, theme, name | Şema, tema, görünen ad |
 | track, lang, program, university, rank, goal, examDay, goalLog | Profil, hedef, uyumluluk ve hedef geçmişi |
-| timer | s ders kodu, start epoch ms, parts zaman aralıkları |
-| sessions | id, s, d, ms; varsa spans, timerRun, src/bookId/worked, sources |
+| obp, placed | İsteğe bağlı; OBP (250–500, en çok iki ondalık) ve geçen yıl bir bölüme yerleşme |
+| timer | s ders kodu, start epoch ms, parts zaman aralıkları; saatli denemede exam |
+| sessions | id, s, d, ms; varsa spans, timerRun, src/bookId/worked, sources, subjects; saatli denemede exam (görünen ad) |
 | tasks | id, s, d, name, min, done, review, src ve isteğe bağlı description, bookId, lineId, lineLabel, picks, repeat, monthDay, routine, routineId, prevId, nextId, spawnSig |
 | topics | id, s, d, name, checks, isteğe bağlı reviewDates, link ve kaynak bağlantısı |
 | books | id, s, name, unit, total, n, outline, varsa legacyOrder |
-| tests | id, d, name, type, rows (doğru/yanlış), isteğe bağlı part, own ve miss, eski weak/lang |
+| tests | id, d, name, type, rows (doğru/yanlış), isteğe bağlı part, own, miss ve spent, eski weak/lang |
+| examsSolved | İsteğe bağlı; süresi kaydedilmiş, sonucu bekleyen denemeler: `{id, d, type, lang?, part?, own?, spent}` |
 | examGoals | İsteğe bağlı; sınav türüne göre hedef net, örneğin `{TYT:95}` |
 | examKits | İsteğe bağlı; öğrencinin deneme türleri, kimliğe göre `{name, parts, topics?, counts?}` |
 | _syncReceipts | Son 64 yazma kimliği; eski kayıtta olmayabilir |
@@ -99,7 +101,9 @@ Okuma/silme JSON ve `format: "packed-v2"` kullanır. Yeni yazma application/octe
 
 Görevlerin `picks[].checked` listesi yalnız o görevde tamamlanmış birim numaralarını tutar. Eski tamamlanmış görevde eksik liste tüm seçimlerin işaretli olduğu anlamına gelir. Birleşim her test için ayrı yapılır. Kaynak satırında isteğe bağlı `taskMarks`, yalnız görevden eklenen `marks` alt kümesidir. Elle değişen işaretler bu kümeden çıkar. `sourceApplied` ile 8.8.0 sürümündeki açık test işaretleri bir kez uygulanır. Yalnızca toplu bitirilmiş eski görevlerden işaret üretilmez.
 
-Hazır branş denemesi tam sınavın `type` ve `rows` yapısını korur, çözülen satırların numaralarını `part` içinde tutar; diğer satırlar sıfırdır. Böylece bu alanı bilmeyen eski istemci sürümü kaydı geçerli sayar. Öğrencinin oluşturduğu türdeki deneme `own` içinde kendi sonucunu taşır: `{id, name, parts:[[ders, soru]], rows, topics?, counts?}`; `topics` yalnız konu eklenen dersleri `{ders: [konu adları]}`, `counts` aynı sırayla konuların soru sayılarını tutar ve toplamı dersin soru sayısına eşittir; `rows` alanı aynı nedenle sıfırdır. `miss` kaybedilen soruların konularıdır: `{s, name, n}`. `type`, `lang`, `rows`, `part`, `own` ve `miss` cihazlar arasında tek grup olarak, `examGoals` ve `examKits` anahtar bazında birleşir. Sunucu şeması ve API değişmez.
+Hazır branş denemesi tam sınavın `type` ve `rows` yapısını korur, çözülen satırların numaralarını `part` içinde tutar; diğer satırlar sıfırdır. Böylece bu alanı bilmeyen eski istemci sürümü kaydı geçerli sayar. Öğrencinin oluşturduğu türdeki deneme `own` içinde kendi sonucunu taşır: `{id, name, parts:[[ders, soru]], rows, topics?, counts?}`; `topics` yalnız konu eklenen dersleri `{ders: [konu adları]}`, `counts` aynı sırayla konuların soru sayılarını tutar ve toplamı dersin soru sayısına eşittir; `rows` alanı aynı nedenle sıfırdır. `miss` kaybedilen soruların konularıdır: `{s, name, n, why?}`; `why` nedenlerin sayısıdır (`b` bilmiyordum, `h` hata yaptım, `y` yetişmedi) ve toplamı `n` değerini aşmaz. `spent` saatli denemede blokların milisaniyesidir, anahtar bloğun ilk dersidir. `type`, `lang`, `rows`, `part`, `own` ve `miss` cihazlar arasında tek grup olarak, `examGoals` ve `examKits` anahtar bazında birleşir. Sunucu şeması ve API değişmez.
+
+Saatli deneme `timer.exam` içinde `{type, min, lang?, part?, own?}` olarak durur; `parts` ve `s` çözülen bloğun ilk dersini gösterir. Bozuk `exam` yok sayılır, süre sıradan oturum olarak kalır. Bitince oturum yazılır, deneme `examsSolved` listesine girer ve sonuç kaydedilince aynı kimlikle `tests` içine taşınır. Bu alanları bilmeyen eski istemci onları silmeden taşır; süren denemeyi bitirirse sıradan oturum kaydeder.
 
 Görev açıklaması `description` alanında saklanır ve test seçiminden bağımsız birleştirilir. Boş metin açıklamanın kaldırıldığını gösterir. Alan yoksa eski `name` değeri kaynak adından farklı olduğunda açıklama olarak okunur.
 

@@ -317,6 +317,8 @@ function mergeSnapshots(base,local,remote){
  result.sessions=uniqueLinked(mergeRows(base.sessions,local.sessions,remote.sessions),
   s=>s.timerRun?s.timerRun+':'+s.d:'',(cloud)=>cloud)
  result.tests=mergeRows(base.tests,local.tests,remote.tests,mergeTest)
+ // An exam whose result was entered on one device waits no longer on the other.
+ if([base,local,remote].some(x=>x.examsSolved))result.examsSolved=mergeRows(base.examsSolved||[],local.examsSolved||[],remote.examsSolved||[])
  // Targets of different papers and the student's exam kinds are independent.
  for(const key of ['examGoals','examKits'])if(result[key])result[key]=mergeObject(base[key],local[key],remote[key])
  result.books=mergeRows(base.books,local.books,remote.books,mergeBook)
@@ -1110,7 +1112,7 @@ window.addEventListener('beforeunload',e=>{if(dirty&&durableVersion!==draftVersi
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopRealtime();liveFailures=0}else syncWake()})
 window.addEventListener('pagehide',()=>stopRealtime())
 window.addEventListener('pageshow',event=>{if(event.persisted)syncWake()})
-setInterval(()=>{if(!db)return;if(lastDay!==now()||page==='bugun'&&(db.timer.start||Date.now()%60000<1000))tick();else if(page==='istatistik'&&db.timer.start&&!dlg.open&&Date.now()%60000<1000)render()},1000)
+setInterval(()=>{if(!db)return;if(lastDay!==now()||page==='bugun'&&(db.timer.start||Date.now()%60000<1000)||page==='denemeler'&&db.timer.start)tick();else if(page==='istatistik'&&db.timer.start&&!dlg.open&&Date.now()%60000<1000)render()},1000)
 
 function finishAuthStartup(){
  authStartupPending=false

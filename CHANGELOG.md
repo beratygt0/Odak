@@ -2,6 +2,15 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 30 Aralık 2026 — 9.7.0 Sıralama tahmini ve saatli deneme
+
+- Her TYT, AYT ve YDT denemesinde OBP’li puan ve sıralama tahmini görünür. Karta dokununca hedefe kalan net, her dersteki 1 netin değeri ve netleri artırıp deneme çubukları açılır. OBP Denemeler’den veya Ayarlar’dan girilir.
+- Tahmin 2026 YKS’ye göredir: sıralar ÖSYM’nin puan dağılımından, netlerin puan değeri YÖK Atlas’taki yerleşen son kişilerin net ve puanlarından bulundu. Gerçek yerleşmelerle sınandı; hesap cihazda yapılır.
+- “Deneme çöz” süreyi derslere göre tutar. Aynı kronometreyi kullandığı için sayfa yenilense de sürer, öteki cihazda görünür ve çalışma süresine sayılır. Sonuç sonra da girilebilir.
+- Kaybedilen soruya neden verilebilir (Bilmiyordum, Hata yaptım, Yetişmedi). Konular nedenine göre süzülür, artık kaybedilmeyenler ayrı görünür.
+- Denemenin sonuç sayfası geldi: net, sıralama, dersler, hata yapılmasaydı olacak net ve birkaç konuyu birden tekrara ekleme.
+- Yeni alanlar isteğe bağlıdır; önceki kayıtlar ve eski sürümler etkilenmez. Sunucu, veritabanı ve oda Worker’ları değişmedi.
+
 ## 30 Aralık 2026 — 9.6.0 Dört yeni yoldaş
 
 - Yoldaş sekmesine Satürn, Mars, Neptün ve Güneş eklendi. Hepsi Ay ve Dünya gibi her çalışma saatinde gelişir, 8 saatte tamamlanır; çalışmayanda ikiye ayrılır.
