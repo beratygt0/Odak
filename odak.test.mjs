@@ -2979,7 +2979,9 @@ test('Grubun son 7 günü üyelerinin süresidir: katılan getirir, ayrılan gö
  assert.equal(w.DB.prepare('SELECT days FROM groups WHERE id=?').bind(groupId).first().days,'{}')
 })
 test('Eski önizleme veritabanı yeni sürüme geçer, var olan süreler gruba yazılır',async t=>{
- t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-23T09:00:00Z')}) // Credit a full hour after joining on this study day.
+ // SQLite's date('now') uses the real clock. Keep the fixture within its seven-day window and clear of the study-day boundary.
+ const noonUTC=new Date().setUTCHours(12,0,0,0)
+ t.mock.timers.enable({apis:['Date'],now:noonUTC})
  const w=await groupWorld(t),groupId=await w.group('ada'),now=Date.now()
  await w.credit('ada',[[now-hour,now]])
  const {days}=(await w.call('ada','get',{groupId})).group
