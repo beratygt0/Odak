@@ -1,12 +1,13 @@
 # Hubble — geliştirme yol haritası
 
-**Durum: 28 Aralık 2026 · canlı sürüm 9.5.1 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz.
+**Durum: 30 Aralık 2026 · canlı sürüm 9.5.2 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
 ## Şu an neredeyiz?
 
-- 9.5.2 önizlemesi: /gizlilik. Yayın öncesinde veri sorumlusunun kimliği, başvuru kanalı, işleme şartları ve yurt dışı aktarım düzeni işletmeci tarafından doğrulanmalı.
+- `/gizlilik` sayfası yayında. Giriş ekranında oturumu açık tut kutusu artık metnin sağında.
+- Açık iş olarak veri sorumlusunun kimliği, başvuru kanalı, işleme şartları ve yurt dışı aktarım düzeni işletmeci tarafından doğrulanmalı.
 
 - Altyapı, hesaplar, otomatik eşitleme, çevrimdışı açılış ve beş ana menü canlıda.
 - 25–28 Aralık’ta yayımlananlar: yeni Denemeler (8.9.0), çalışma grupları (9.0.0), uygulama incelemesinin düzeltmeleri (9.1.0), geri bildirim formu (9.2.0), Hubble adı ve hubblestudy.com.tr (9.3.0), aramada görünürlük (9.3.4), tanıtım ve herkese açık dört sayfa (9.4.0), Dünya yoldaşı (9.5.0), ana sayfa arama metni (9.5.1). Ayrıntılar [CHANGELOG.md](CHANGELOG.md) içinde.

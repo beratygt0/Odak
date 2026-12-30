@@ -126,6 +126,8 @@ Her satırda otomatik testler, üretim dağıtımı ve sağlık kontrolü başar
 
 | Sürüm | Tarih (2026) | Commit | Actions | Test | Not |
 | --- | --- | --- | --- | --- | --- |
+| 9.5.2 | 30 Aralık | [a8d5024](https://github.com/beratygt0/Odak/commit/a8d5024) | [52655058336](https://github.com/beratygt0/Odak/actions/runs/52655058336) | 184 | Oturumu açık tut kutusunun hizası |
+| 9.5.2 | 28 Aralık | [62b3eae](https://github.com/beratygt0/Odak/commit/62b3eae) | [52213850464](https://github.com/beratygt0/Odak/actions/runs/52213850464) | 184 | Gizlilik ve kullanım koşulları |
 | 9.5.1 | 28 Aralık | [09f6ce8](https://github.com/beratygt0/Odak/commit/09f6ce8) | [52212815676](https://github.com/beratygt0/Odak/actions/runs/52212815676) | 183 |  |
 | 9.5.0 | 26 Aralık | [4e70222](https://github.com/beratygt0/Odak/commit/4e70222) | [51960376194](https://github.com/beratygt0/Odak/actions/runs/51960376194) | 183 | Oda Worker’ları siteden önce elle dağıtıldı |
 | 9.4.0 | 26 Aralık | [bd4729c](https://github.com/beratygt0/Odak/commit/bd4729c) | [51960048650](https://github.com/beratygt0/Odak/actions/runs/51960048650) | 182 | İki adreste kontrol edildi |

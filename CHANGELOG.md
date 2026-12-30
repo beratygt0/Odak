@@ -2,9 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
-## 29 Aralık 2026 — Giriş ekranı (önizleme)
+## 30 Aralık 2026 — Giriş ekranı (9.5.2)
 
 - Oturumu açık tut kutusu metnin sol hizası korunarak sağa taşındı.
+- Grup geçiş testindeki sabit tarih kaldırıldı. Test verisi SQLite’ın son yedi günlük aralığında kalıyor.
 
 ## 28 Aralık 2026 — 9.5.2 Gizlilik ve kullanım koşulları
 
