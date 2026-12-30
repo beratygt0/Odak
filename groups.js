@@ -92,7 +92,7 @@ function groupDiscoverView(){
 }
 // The companion that stands for the user in every group. The server keeps the choice.
 const ownMate=()=>groupStore('groupMate','moon')
-const groupMateView=()=>'<div class="group-mates">'+Object.entries(companions).map(([kind,{name}])=>'<button type="button" data-act="groups-mate:'+kind+'"'+(kind===ownMate()?' class="chosen"':'')+'>'+companion(ownDayMs(),'studying',{kind})+'<b>'+name+'</b><small>'+(kind===ownMate()?ic('check')+'Yoldaşın':'Gör ve seç')+'</small></button>').join('')+'</div>'
+const groupMateView=()=>'<div class="group-mates">'+Object.entries(companions).map(([kind,{name}])=>'<button type="button" data-act="groups-mate:'+kind+'"'+(kind===ownMate()?' class="chosen" aria-current="true"':'')+'>'+companion(ownDayMs(),'studying',{kind})+'<b>'+(kind===ownMate()?ic('check'):'')+name+'</b></button>').join('')+'</div>'
 function openCompanion(kind){
  const now=stepOf(ownDayMs())
  groupSheet(companions[kind].name,'<p class="group-hint">Bugün çalıştığın her saatte büyür, sabah 06.00’da baştan başlar.</p><ol class="group-steps">'+Array.from({length:lastStep},(_,i)=>i+1).map(step=>'<li class="'+(step===now?'now':'')+'">'+companion(step*hourMs,'studying',{kind})+'<b>'+step+' saat</b></li>').join('')+'</ol>'+(kind===ownMate()?'':groupError+btn('groups-mate-pick:'+kind,'Yoldaşım yap','primary')))

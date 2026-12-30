@@ -1,6 +1,6 @@
 # Hubble — geliştirme yol haritası
 
-**Durum: 30 Aralık 2026 · canlı sürüm 9.5.2 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz.
+**Durum: 30 Aralık 2026 · canlı sürüm 9.6.0 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
@@ -10,7 +10,7 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Açık iş olarak veri sorumlusunun kimliği, başvuru kanalı, işleme şartları ve yurt dışı aktarım düzeni işletmeci tarafından doğrulanmalı.
 
 - Altyapı, hesaplar, otomatik eşitleme, çevrimdışı açılış ve beş ana menü canlıda.
-- 25–28 Aralık’ta yayımlananlar: yeni Denemeler (8.9.0), çalışma grupları (9.0.0), uygulama incelemesinin düzeltmeleri (9.1.0), geri bildirim formu (9.2.0), Hubble adı ve hubblestudy.com.tr (9.3.0), aramada görünürlük (9.3.4), tanıtım ve herkese açık dört sayfa (9.4.0), Dünya yoldaşı (9.5.0), ana sayfa arama metni (9.5.1). Ayrıntılar [CHANGELOG.md](CHANGELOG.md) içinde.
+- 25–30 Aralık’ta yayımlananlar: yeni Denemeler (8.9.0), çalışma grupları (9.0.0), uygulama incelemesinin düzeltmeleri (9.1.0), geri bildirim formu (9.2.0), Hubble adı ve hubblestudy.com.tr (9.3.0), aramada görünürlük (9.3.4), tanıtım ve herkese açık dört sayfa (9.4.0), Dünya yoldaşı (9.5.0), ana sayfa arama metni (9.5.1), Satürn, Mars, Neptün ve Güneş yoldaşları (9.6.0). Ayrıntılar [CHANGELOG.md](CHANGELOG.md) içinde.
 - **Sıradaki büyük iş seçilmedi; Berat karar verir.** Önerilen sıra: istatistik, ardından kaynak ve tekrar akışlarının olgunlaştırılması.
 
 ### Karar veya zaman bekleyenler
@@ -19,7 +19,7 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 - Google’ın giriş ekranında Hubble adının görünmesi (Google’ın marka incelemesi gerekir).
 - Günlük aktif öğrenci 700–800’e yaklaşınca Cloudflare’in aylık 5 dolarlık planı ([kapasite hesabı](GROUPS_PLAN.md#kapasite)).
 - Google Search Console sonuçlarına ocak ortasında bakmak.
-- Yeni yoldaşlar (Satürn, Güneş) ve açık tema: Berat sonraya bıraktı.
+- Açık tema: Berat sonraya bıraktı.
 
 ## 16 sistemin durumu
 
@@ -42,7 +42,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |
 | 14 | Gezegen temaları | Deneyim | Üç tema canlı, Gruplar da temaya uyar; açık tema ertelendi |
 | 15 | Geri bildirim sistemi | Deneyim | Form 9.2.0 ile yayında; okuma ekranı yok |
-| 16 | Çalışma grupları | Gruplar | 9.0.0 ile yayında; yoldaş seçimi 9.5.0 ile eklendi |
+| 16 | Çalışma grupları | Gruplar | 9.0.0 ile yayında; yoldaş seçimi 9.5.0 ile eklendi, 9.6.0 ile altı yoldaş oldu |
 
 Numaralar yeni çalışma sırasını göstermek için düzenlenmiştir; 16 sistemin kapsamı korunmuştur.
 

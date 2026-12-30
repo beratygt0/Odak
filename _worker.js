@@ -415,7 +415,7 @@ const groupMigrations=[['groups-v12',[
  'CREATE TABLE IF NOT EXISTS group_companions (account_id TEXT PRIMARY KEY, kind TEXT NOT NULL) WITHOUT ROWID'
 ]]]
 // The kinds that galaxy.js can draw.
-const companionKinds=['moon','earth']
+const companionKinds=['moon','earth','saturn','mars','neptune','sun']
 async function groupsSchema(db){
  let promise=groupsSchemaCache.get(db)
  if(!promise){
@@ -1081,7 +1081,7 @@ async function apiHandler(r,env,deps={}){
   const resetAt=await storageEpoch(env.DB)
   try{await vaultReady(env)}catch{return json({ready:false,error:'storage_unavailable'},503)}
   await env.DB.prepare('SELECT revision FROM study LIMIT 0').first()
-  return json({ready:true,version:'9.5.2',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
+  return json({ready:true,version:'9.6.0',transport:'binary-v1',sync:'event-v1',realtime:await realtimeReady(env)?'websocket-v1':false,offline:'trusted-v2',storage:storageFormat,encryption:'aes-gcm-v1',recovery:false,rateLimit:false,accountDelete:'server-v1',resetAt,transfer:false,firebaseAuth:Boolean(env.FIREBASE_PROJECT_ID)})
  }
  if(u.pathname!=='/api/cloud')return json({},404)
  if(r.method!=='POST')return json({},405)
