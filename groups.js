@@ -564,7 +564,7 @@ function removeGroupCredit(session){
  if(!session?.timerRun||!session.spans?.length)return
  // Hours before six belong to the night after that day.
  const start=new Date(session.d+'T00:00').getTime(),night=a=>start+(a<dayStartMs?86400000:0)
- queueGroupCredit('sil:'+session.id,session.spans.map(([a,b])=>[night(a)+a,night(a)+b]),session.s,true)
+ queueGroupCredit('sil:'+session.id,session.spans.map(([a,b])=>[night(a)+a,night(a)+b]),session.exam?19:session.s,true)
  groupsPresenceChanged()
 }
 const timerTotal=()=>Math.min(groupMaxSession,Math.round(sum(capture().map(row=>row.ms))))

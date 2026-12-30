@@ -1255,7 +1255,10 @@ test('Saatli deneme kronometrede yaşar: ders değişir, duraklar, süre dersler
  assert.equal(c.run('valid(db)'),true)
  assert.match(c.run('timeline(db.sessions)'),/<b>TYT denemesi<\/b>/)
  assert.match(c.run('tests()'),/Sonucunu gir/)
- assert.equal(JSON.parse(c.storage.get('odak.groupCredits.'+c.run('workspaceUid')))[0].lesson,19)
+ // Groups know the exam as general work, also when its session is deleted.
+ const credits=()=>JSON.parse(c.storage.get('odak.groupCredits.'+c.run('workspaceUid')))
+ assert.equal(credits()[0].lesson,19)
+ c.run('removeGroupCredit(db.sessions[0])');assert.equal(credits().at(-1).lesson,19);assert.equal(credits().at(-1).remove,true)
  // The hours of the exam itself are not counted as the study before it.
  c.run("db.sessions.push({id:'s',d:'2026-12-22',s:0,ms:1800000});db.tests=[{d:'2026-12-20',rows:[]},{d:'2026-12-23',spent:db.examsSolved[0].spent,rows:[]}]")
  assert.equal(c.run('studiedBetween(db.tests[0],db.tests[1],[0,2])'),1800000)
