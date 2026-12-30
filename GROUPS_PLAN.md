@@ -14,12 +14,13 @@ Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Ara
 - Üyeye dokununca o gruptaki sayfası açılır. Bağımsız sosyal profil ve sohbet yoktur.
 - Bugün’de oturum başlayınca veya moladan devam edilince son bakılan grup hemen açılır. Kendi grubu olmayan kişide en son baktığı grup açılır, hiç grup açmamış olan Bugün’de kalır. Geri tuşu Bugün’e döner.
 - Grubun içinde herkes yan yana, o günkü süresiyle görünür. Dizilim sayıya bağlıdır: üç kişiye kadar tek sıra, dört kişi iki iki, beş-yedi kişi üç sütun, sekiz ve üstü dört sütun; eksik son satır soldan başlar. Çalışanlar öndedir.
-- Üyenin görseline yoldaş denir: Ay veya Dünya. Seçmeyenin yoldaşı aydır. Ay düz, iki boyutlu ve eğlenceli. Güne küçük ve soluk başlar; ilk dört saatte büyür, aydınlanır, kraterleri ve yıldızları artar, 5. saatten sonra çevresine uydu, roket, bayrak, uzaylı ve uçan daire gelir. En iyi hâli 8. saattedir, güneşe benzemez. O an çalışmayan herkesin yoldaşı, molada da olsa ve kaç saat çalışmış olursa olsun, ortadan zigzag biçimde ikiye ayrılmış aynı aydır; parçalar yukarıda dışa açılır. Parçalanmış ay denendi, Berat beğenmedi.
+- Üyenin görseline yoldaş denir: Ay, Dünya, Satürn, Mars, Neptün veya Güneş. Seçmeyenin yoldaşı aydır. Ay düz, iki boyutlu ve eğlenceli. Güne küçük ve soluk başlar; ilk dört saatte büyür, aydınlanır, kraterleri ve yıldızları artar, 5. saatten sonra çevresine uydu, roket, bayrak, uzaylı ve uçan daire gelir. En iyi hâli 8. saattedir, güneşe benzemez. O an çalışmayan herkesin yoldaşı, molada da olsa ve kaç saat çalışmış olursa olsun, ortadan zigzag biçimde ikiye ayrılmış aynı aydır; parçalar yukarıda dışa açılır. Parçalanmış ay denendi, Berat beğenmedi.
 - Dünya aynı kurallarla gelişir: güne soluk başlar; renklenir, çöller, buzul ve bulutlar gelir; 5. saatten sonra çevresine küçük ay ve uçak, üstüne ağaçlar, şehir, rüzgâr türbini, yanına balon eklenir. Çalışmayanın dünyası da aynı zigzagla ayrılır.
-- Gruplarım ve Keşfet’in yanındaki Yoldaş sekmesinde yoldaşlar durur; dokununca 1–8 saat aşamaları aynı boyda yan yana açılır ve “Yoldaşım yap” ile seçilir. Seçim hesabındır: bütün gruplarda geçerlidir, `group_companions` tablosunda durur, odadaki sıralamada üyenin satırına yazılır ve açık ekranlarda hemen görünür. Keşfet’teki kapaklar ay kalır, çünkü kişiyi değil grubu gösterir.
+- Diğer dördü de aynı kurallarla gelişir (Berat, 30 Aralık 2026). Satürn ilk saatlerde her saat bir halka daha kazanır; sonra Titan, uzay aracı ve halkada giden tren, gözlemevi, astronot gelir. Mars’ta kanyon, yanardağlar, buzul ve toz bulutları belirir; sonra uyduları, keşif aracı, sera, roket ve helikopter gelir. Neptün’de fırtınalar ve bulutlar, sonra Triton ve uzay aracı, yelkenli, elmaslar, üç dişli yaba ve balina gelir. Güneş kor gibi başlar, her saat ışınları çoğalıp uzar; 5. saatten sonra her saat bir gezegeni (Merkür, Venüs, Dünya, Mars), 8. saatte kuyruklu yıldız katılır.
+- Gruplarım ve Keşfet’in yanındaki Yoldaş sekmesinde altı yoldaş telefonda tek ekrana sığar; seçili olan işaretlidir. Dokununca 1–8 saat aşamaları aynı boyda yan yana açılır ve “Yoldaşım yap” ile seçilir. Seçim hesabındır: bütün gruplarda geçerlidir, `group_companions` tablosunda durur, odadaki sıralamada üyenin satırına yazılır ve açık ekranlarda hemen görünür. Keşfet’teki kapaklar ay kalır, çünkü kişiyi değil grubu gösterir.
 - Ekranda gereksiz yazı olmaz: sıra yazısı, ders seçimi, grup toplamı ve açıklama grup ekranından çıkarıldı. Açıklamayı üye Ayarlar’da, ziyaretçi grubun üstünde görür.
 - Hedef kitle 18 yaş civarıdır: yüzlü karakter, baloncuk, taç gibi çocuksu öğe kullanılmaz.
-- Sonraya bırakıldı (Berat): Satürn ve Güneş gibi yeni yoldaşlar. Yenisi `galaxy.js` içindeki `companions` listesine bir ad ve çizim, `_worker.js` içindeki `companionKinds` listesine türü yazılarak eklenir.
+- Yeni yoldaş, `galaxy.js` içindeki `companions` listesine bir ad ve çizim, `_worker.js` içindeki `companionKinds` listesine türü yazılarak eklenir. Oda Worker’ı türü denetlemez, yeniden dağıtılması gerekmez.
 - Ortak tur: bir üye 25, 50 veya 75 dakikalık tur açar. Tur sağ üstte herkese görünür, katılanların adı yazar. Açan istediği zaman başlatır; o an grubu açık olan katılımcıların kronometresi de başlar. Başlamış tura sonradan katılınabilir. Açan ayrılırsa başlatma sıradaki kişiye geçer, son kişi ayrılınca veya yarım saat başlatılmayınca kapanır. Kronometreyi durdurmaz.
 - Az önce olan şey kronometrenin üstünde, yanıtıyla birlikte 11 saniye görünür: biri çalışmaya başladı, saatini doldurdu, sana söz gönderdi, tur bitti.
 - Çalışan veya moladaki üyeye iki hazır sözden biri gönderilebilir: “Kolay gelsin” ve “Biraz mola ver”. Her üye dakikada bir söz gönderir; sınırı oda korur. Söz açık ekranlarda yoldaşın altında kısa süre görünür, saklanmaz; serbest yazı yoktur.
@@ -86,9 +87,9 @@ Worker veya D1 sınırı dolunca site açılır ve kronometre çalışır; kayı
 
 ## Durum ve kalanlar
 
-9.0.0 ile canlıdadır. Tema renkleri 9.3.1–9.3.3, yoldaş seçimi ve Dünya 9.5.0 ile geldi. Berat 27 Aralık 2026’da grup çalışmasını tamamlanmış saydı; aşağıdakiler açık kaldı.
+9.0.0 ile canlıdadır. Tema renkleri 9.3.1–9.3.3, yoldaş seçimi ve Dünya 9.5.0, Satürn, Mars, Neptün ve Güneş 9.6.0 ile geldi. Berat 27 Aralık 2026’da grup çalışmasını tamamlanmış saydı; aşağıdakiler açık kaldı.
 
 - [ ] Gerçek telefonlarda kullanım denemesi
 - [ ] İlk haftalarda günlük Cloudflare kullanımını izleme
 - [ ] Bildirimleri inceleme ekranı (sunucu hazır, ekran yok)
-- Sonraki sürümler için: Satürn ve Güneş gibi yeni yoldaşlar, açık tema
+- Sonraki sürümler için: açık tema

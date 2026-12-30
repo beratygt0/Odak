@@ -3448,7 +3448,8 @@ test('Grup ekranları küçük ekranı ve azaltılmış hareketi destekler, yold
  assert.deepEqual(JSON.parse(c.run('JSON.stringify([5,6,12,18,23].map(hour=>dayPart(hour)))')),['night','morning','day','evening','night'])
  // The companion page needs no answer from the server and shows every hour.
  c.run("page='gruplar';groupState.view='mate'")
- assert.match(c.run('groupsPage()'),/groups-mate:moon.*<b>Ay<\/b>.*groups-mate:earth.*<b>Dünya<\/b>/s)
+ assert.deepEqual([...c.run('groupsPage()').matchAll(/groups-mate:(\w+)"( class="chosen" aria-current="true")?.*?<b>(?:<svg.*?<\/svg>)?(.+?)<\/b>/gs)].map(([,kind,chosen,name])=>[kind,name,!!chosen]),
+  [['moon','Ay',true],['earth','Dünya',false],['saturn','Satürn',false],['mars','Mars',false],['neptune','Neptün',false],['sun','Güneş',false]])
  c.run("openCompanion('moon')")
  assert.deepEqual([...c.run('dlg.innerHTML').matchAll(/<b>(\d+) saat<\/b>/g)].map(row=>+row[1]),[1,2,3,4,5,6,7,8])
  assert.equal(c.sent.length,0)
@@ -3482,7 +3483,23 @@ test('Dünya da ay gibi saat saat gelişir; seçilen yoldaşı gruptaki herkes g
  await w.call('uid-student-a','timer',{status:'studying',elapsed:60000,now:Date.now()})
  assert.deepEqual((await w.call('efe','list')).groups[0].studying.map(row=>row[2]),['earth'])
  assert.equal((await w.call('uid-student-a','list')).companion,'earth');assert.equal((await w.call('efe','list')).companion,'moon')
- for(const kind of ['sun','',undefined,{}])assert.equal((await w.call('efe','companion',{kind})).http,400)
+ for(const kind of ['pluto','',undefined,{}])assert.equal((await w.call('efe','companion',{kind})).http,400)
+})
+test('Satürn, Mars, Neptün ve Güneş de her saat gelişir, çalışmayanda ikiye ayrılır ve seçilebilir',async t=>{
+ const c=await groupClient(t),{w}=c,rests=new Set()
+ await w.group('uid-student-a',{nickname:'Ada'})
+ for(const kind of JSON.parse(c.run('JSON.stringify(Object.keys(companions))'))){
+  const looks=JSON.parse(c.run(`JSON.stringify(Array.from({length:9},(_,step)=>companions.${kind}.draw(step)))`)),rest=c.run(`companions.${kind}.rest()`)
+  assert.equal(new Set(looks).size,9,kind);assert.ok(looks.every((view,step)=>!step||view.length>looks[step-1].length),kind)
+  // Numbers are written without a space before a minus sign, so none may run into another.
+  assert.doesNotMatch(looks.join()+rest,/NaN|undefined|null|Infinity|--|\[object/,kind)
+  // The two halves turn away from each other around the foot of the planet.
+  assert.match(rest,/rotate\(-7 0 30\).*rotate\(7 0 30\)/s,kind);rests.add(rest)
+  // What the app offers is what the server accepts.
+  assert.equal((await w.call('uid-student-a','companion',{kind})).http??200,200,kind)
+  assert.equal((await w.call('uid-student-a','list')).companion,kind)
+ }
+ assert.equal(rests.size,6)
 })
 test('Üyenin sayfası kendi istatistik ekranıdır: hafta, ay, gün ve oturumlar; yönetim ayrı menüdedir',async t=>{
  const now=Date.parse('2026-12-23T17:00:00Z')

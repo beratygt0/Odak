@@ -2,6 +2,12 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 30 Aralık 2026 — 9.6.0 Dört yeni yoldaş
+
+- Yoldaş sekmesine Satürn, Mars, Neptün ve Güneş eklendi. Hepsi Ay ve Dünya gibi her çalışma saatinde gelişir, 8 saatte tamamlanır; çalışmayanda ikiye ayrılır.
+- Altı yoldaş telefonda tek ekrana sığar. Kartlarda yalnız ad kaldı, seçili olan işaretle gösterilir.
+- Veritabanı ve oda Worker’ı değişmedi; sunucu yalnız dört yeni türü kabul eder.
+
 ## 30 Aralık 2026 — Giriş ekranı (9.5.2)
 
 - Oturumu açık tut kutusu metnin sol hizası korunarak sağa taşındı.
