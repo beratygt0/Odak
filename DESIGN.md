@@ -30,6 +30,8 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 
 ## Kaynak, tekrar ve grafik
 
+- Kaynaklar masaüstünde soldan sağa sırayla iki bağımsız sütuna yerleşir. Bir kart açılınca yalnız aynı sütundaki alt kartlar kayar. 800 px ve altında tek sütunda kayıt sırası korunur.
+
 - Kaynak kartında ilerleme yüzdesi, miktar, tamamlanma durumu. %100 olunca açık tamamlanma metni. İşaretleme/geri alma anında anlaşılır geri bildirim; açık bölüm ve odak korunur, büyük liste sayfalanır. Biten konular tek satıra toplanır. Açılır her satırın sağında aynı ok bulunur.
 - Yeni kaynak formunda temel bilgiler önde, içindekiler isteğe bağlı açılır. Toplu konu seçimi ve özel bölüm/konu ekleme aynı mantığı izler.
 - Tekrar formunda ders, tek konu alanı (elle metin veya katalog/kaynak önerisi), isteğe bağlı kaynak ve çoklu tarih takvimi. Ayrı yöntem düğmeleri ve dayatılan tarih aralıkları yoktur. Seçili günler anlaşılır işaretlenir.

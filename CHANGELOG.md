@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 2 Ocak 2027 — Kaynaklar (önizleme)
+
+- İçindekiler açıldığında diğer sütundaki kaynaklar yerinde kalır. Mobilde kart sırası korunur.
+
 ## 30 Aralık 2026 — 9.7.0 Sıralama tahmini ve saatli deneme
 
 - Her TYT, AYT ve YDT denemesinde OBP’li puan ve sıralama tahmini görünür. Karta dokununca hedefe kalan net, her dersteki 1 netin değeri ve netleri artırıp deneme çubukları açılır. OBP Denemeler’den veya Ayarlar’dan girilir.

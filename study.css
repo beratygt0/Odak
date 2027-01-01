@@ -386,6 +386,12 @@ form>.row:last-child{position:sticky;z-index:1;bottom:-24px;padding:10px 0 16px;
 .repeat-switch{border-top:1px solid var(--border);padding:16px 0 0;margin-top:3px}
 #taskLine[hidden]{display:none}
 .library{align-items:start}
+.book-column{display:flex;flex-direction:column;min-width:0;gap:inherit}
+@media(max-width:800px){
+ .library{reading-flow:grid-rows}
+ .book-column{display:contents}
+ .library .book-card{order:var(--book-order)}
+}
 .plan-builder{min-width:0;border-top:1px solid var(--border);padding-top:16px}
 .plan-builder .row small{margin:0}
 #editorHint{display:block;margin:6px 0 12px}

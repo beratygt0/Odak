@@ -334,13 +334,13 @@ function contents(b,groups){
  ${flat?`<div class="read-flat">${groups.length?'<b>Bölüm dışı</b>':''}${choices(b,flat)}</div>`:''}
  <div class="build-actions">${plus('addTopic:'+b.id,'Konu ekle','text')}${plus('addLine:'+b.id,'Bölüm ekle','text')}</div></div>`
 }
-function bookCard(b){
+function bookCard(b,index){
  const time=sum(db.sessions.map(r=>r.sources?(r.sources.find(a=>a.bookId===b.id)?.ms||0):r.bookId===b.id?r.ms:0))
  const fx=pulse?.id===b.id?pulse:null,pct=Math.floor(percentOf(b)),groups=[...chapters(b)]
  const sections=groups.filter(([name])=>name),direct=groups.find(([name])=>!name)?.[1]||[]
  const progress=[sections.length?sections.filter(([,rows])=>rows.every(finished)).length+'/'+sections.length+' bölüm':'',direct.length?direct.filter(finished).length+'/'+direct.length+' konu':''].filter(Boolean).join(' · ')
  const unit=b.outline.some(x=>x.single)?'adım':b.unit
- return `<section class="card book-card ${finished(b)?'complete':''} ${fx?'progressed':''}" style="--c:${colors[b.s]};--from:${fx?.from||0}%">
+ return `<section class="card book-card ${finished(b)?'complete':''} ${fx?'progressed':''}" style="--book-order:${index};--c:${colors[b.s]};--from:${fx?.from||0}%">
  ${icon('book:'+b.id,'edit','Kaynağı düzenle · '+b.name)}
  <details class="book-open" data-part="${b.id}">
  <summary><span class="row book-info">${tile(b.s)}<span class="grow"><b>${esc(b.name)}</b><small>${subjects[b.s]}${time?' · '+duration(time):''}</small></span></span>
@@ -350,9 +350,14 @@ function bookCard(b){
  ${contents(b,groups)}</details></section>`
 }
 
+function bookColumns(books){
+ const columns=[[],[]]
+ books.forEach((book,index)=>columns[index%2].push(bookCard(book,index)))
+ return columns.map(cards=>'<div class="book-column">'+cards.join('')+'</div>').join('')
+}
 function resources(){
  const books=db.books.filter(b=>relevant(b.s)),old=db.books.filter(b=>!relevant(b.s))
  return heading('Kaynaklar','',books.length?plus('book','Kaynak ekle'):'')+
-  (books.length?'<div class="two library">'+books.map(bookCard).join('')+'</div>':'<section class="card no-books"><span class="tile">'+ic('kaynaklar')+'</span><h2>İlk kaynağını ekle</h2><p class="sub">Kitap, kamp veya soru bankası ekleyerek ilerlemeni takip et.</p>'+plus('book','Kaynak ekle')+'</section>')+
-  (old.length?'<details class="mt" data-part="archived"><summary>Diğer derslerdeki kaynaklar ('+old.length+')</summary><div class="two mt library">'+old.map(bookCard).join('')+'</div></details>':'')
+  (books.length?'<div class="two library">'+bookColumns(books)+'</div>':'<section class="card no-books"><span class="tile">'+ic('kaynaklar')+'</span><h2>İlk kaynağını ekle</h2><p class="sub">Kitap, kamp veya soru bankası ekleyerek ilerlemeni takip et.</p>'+plus('book','Kaynak ekle')+'</section>')+
+  (old.length?'<details class="mt" data-part="archived"><summary>Diğer derslerdeki kaynaklar ('+old.length+')</summary><div class="two mt library">'+bookColumns(old)+'</div></details>':'')
 }
