@@ -130,6 +130,7 @@ Her satırda otomatik testler, üretim dağıtımı ve sağlık kontrolü başar
 
 | Sürüm | Tarih (aksi belirtilmedikçe 2026) | Commit | Actions | Test | Not |
 | --- | --- | --- | --- | --- | --- |
+| 9.8.0 | 2 Ocak 2027 | [7486b4c](https://github.com/beratygt0/Odak/commit/7486b4c) | [53224804416](https://github.com/beratygt0/Odak/actions/runs/53224804416) | 200 | Kaynak araması, istatistik özetleri ve rutinler. [Önizleme](https://github.com/beratygt0/Odak/actions/runs/53224686394) başarılı. |
 | 9.7.0 | 2 Ocak 2027 | [501c280](https://github.com/beratygt0/Odak/commit/501c280) | [53219245323](https://github.com/beratygt0/Odak/actions/runs/53219245323) | 192 | Bağımsız kaynak sütunları |
 | 9.7.0 | 30 Aralık | [2f9d642](https://github.com/beratygt0/Odak/commit/2f9d642) | [52664468212](https://github.com/beratygt0/Odak/actions/runs/52664468212) | 192 | Puan ve sıralama tahmini, saatli deneme; oda Worker’ları değişmedi |
 | 9.6.0 | 30 Aralık | [421fb83](https://github.com/beratygt0/Odak/commit/421fb83) | [52658991478](https://github.com/beratygt0/Odak/actions/runs/52658991478) | 185 | Dört yeni yoldaş; oda Worker’ları değişmedi |
