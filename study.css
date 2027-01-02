@@ -921,3 +921,5 @@ dialog input[aria-invalid=true]{outline:2px solid #ff9d9d;outline-offset:1px}
  .routine-week{grid-template-columns:repeat(4,minmax(0,1fr))}
  .review-quick small{width:100%}
 }
+
+.exam-entry>select[name=bookId]{width:100%;min-width:0;max-width:100%;min-height:44px;text-overflow:ellipsis}

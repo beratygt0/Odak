@@ -43,6 +43,8 @@ Sabit alt menüler: **Bugün · Çalışma · İstatistik · Planlayıcı · Gru
 
 ### Denemeler
 
+Yeni sonuç, düzenleme ve saatli deneme sonuç girişinde yalnız birimi Deneme olan kaynaklar seçilebilir. Kaynak adı boş adı doldurur, elle yazılan ad korunur. Kaynak seçmek isteğe bağlıdır. Seçim soru sayılarını ve kaynaktaki ilerlemeyi değiştirmez.
+
 TYT 120, AYT ilgili puan türü 80, YDT 80 soru. Doğru + yanlış ders soru sayısını aşamaz; net = doğru − yanlış/4, negatif net geçerlidir.
 
 | Tür | Ders dağılımı |

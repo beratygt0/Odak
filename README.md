@@ -7,7 +7,7 @@ Hubble, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışma süresini, kayn
 - **Durum:** V2 geliştirmesi · erken erişim öncesi.
 - **Canlı:** https://hubblestudy.com.tr (eski adres https://odak-yks.pages.dev da çalışır)
 - **GitHub:** [beratygt0/Odak](https://github.com/beratygt0/Odak) · halka açık depo · üretim dalı `main`.
-- **Teknik sürüm:** paket 9.8.0, API 9.8.0, istemci veri şeması v3. V2 yol haritası ayrı ürün geliştirme adıdır.
+- **Teknik sürüm:** paket 9.8.1, API 9.8.1, istemci veri şeması v3. V2 yol haritası ayrı ürün geliştirme adıdır.
 - **Sıradaki iş:** Berat seçer; adaylar ve açık işler [ROADMAP.md](ROADMAP.md) içinde.
 
 ## Mevcut uygulama

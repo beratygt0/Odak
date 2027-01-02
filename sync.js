@@ -259,7 +259,12 @@ function mergeTest(b,l,r){
  // Exam kind, language, scores and the topics marked for them are one
  // consistent unit. Different tests can always merge, but two incompatible
  // score edits choose cloud.
- return mergeObject(b,l,r,['type','lang','rows','part','own','miss'])
+ const result=mergeObject(b,l,r,['type','lang','rows','part','own','miss'])
+ if([b,l,r].some(t=>t.bookId)){
+  const source=t=>({bookId:t.bookId||'',src:t.src||''})
+  Object.assign(result,mergeValue(source(b),source(l),source(r)))
+ }
+ return result
 }
 function timerIdentity(t){
  const started=t?.parts?.[0]?.[0]||t?.start||0

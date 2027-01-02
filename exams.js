@@ -237,7 +237,7 @@ function answerCounts(t,rows){
  const right=sum(rows.map(i=>rowsIn(t)[i][0])),wrong=sum(rows.map(i=>rowsIn(t)[i][1])),all=sum(rows.map(i=>schema(t)[i][1]))
  return `<span><b>${right}</b> doğru</span><span><b>${wrong}</b> yanlış</span><span><b>${all-right-wrong}</b> boş</span>`
 }
-const examRow=(t,value,delta,note='',on=false)=>`<button type="button" class="exam-row ${on?'on':''}" data-act="exam-open:${esc(t.id)}"><span class="grow"><b>${esc(t.name)}</b><small>${fmt(t.d,date(t.d).getFullYear()===date(now()).getFullYear()?undefined:{day:'numeric',month:'long',year:'numeric'})}${note}</small></span>${delta}<strong>${netText(value)}</strong></button>`
+const examRow=(t,value,delta,note='',on=false)=>`<button type="button" class="exam-row ${on?'on':''}" data-act="exam-open:${esc(t.id)}"><span class="grow"><b>${esc(t.name)}</b><small>${fmt(t.d,date(t.d).getFullYear()===date(now()).getFullYear()?undefined:{day:'numeric',month:'long',year:'numeric'})}${note}${examBookNote(t)}</small></span>${delta}<strong>${netText(value)}</strong></button>`
 const whyMark=k=>`<i class="why" title="${whys[k][0]}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="${whys[k][1]}"/></svg></i>`
 const whyText=why=>Object.keys(whys).filter(k=>why?.[k]).map(k=>why[k]+' '+whys[k][0].toLocaleLowerCase('tr')).join(', ')
 const whyMarks=why=>Object.keys(whys).filter(k=>why?.[k]).map(k=>`<span class="whys">${whyMark(k)}${why[k]>1?why[k]:''}</span>`).join('')
@@ -390,7 +390,7 @@ function examSheet(id){
   const plan=nextReview(m.s,m.name)
   return `<button type="button" class="pick-row" style="--c:${colors[m.s]}" data-pick="${i}" aria-pressed="false" ${plan?'disabled':''}><span><b>${esc(m.name)}</b><small>${esc(courseName(m.s))} · ${m.n} soru${plan?' · Tekrar '+reviewDay(plan):''}<span class="left" aria-label="${esc(whyText(m.why))}">${whyMarks(m.why)}</span></small></span><i>${ic(plan?'check':'plus')}</i></button>`
  }).join('')
- dlg.innerHTML=`<div class="exam-entry exam-page"><div class="row title"><div><h2>${esc(t.name)}</h2><small>${esc(examTitle(t))}, ${fmt(t.d,{day:'numeric',month:'long',...(date(t.d).getFullYear()===date(now()).getFullYear()?{}:{year:'numeric'})})}${took?', '+duration(took):''}${legacyTYT(t)?' · Eski format':''}</small></div><div class="left">${btn('test:'+t.id,ic('edit'),'icon','Düzenle')}${icon('close','close','Kapat')}</div></div>
+ dlg.innerHTML=`<div class="exam-entry exam-page"><div class="row title"><div><h2>${esc(t.name)}</h2><small>${esc(examTitle(t))}, ${fmt(t.d,{day:'numeric',month:'long',...(date(t.d).getFullYear()===date(now()).getFullYear()?{}:{year:'numeric'})})}${took?', '+duration(took):''}${legacyTYT(t)?' · Eski format':''}${examBookNote(t)}</small></div><div class="left">${btn('test:'+t.id,ic('edit'),'icon','Düzenle')}${icon('close','close','Kapat')}</div></div>
   <section class="exam-sum"><div><strong>${netText(mine)}</strong><span>net</span>${before?netChange(mine-score(before)):''}</div>
    <div class="net-bar" role="img" aria-label="${max} soruda ${netText(mine)} net${goal?', hedef '+goal:''}">${base.map(l=>`<i style="--c:${layerColor(t,l)};width:${100*Math.max(0,layerNet(t,l,base))/max}%"></i>`).join('')}${slip?`<i class="could" style="width:${100*slip/max}%"></i>`:''}${goal?`<u style="left:${100*goal/max}%"><span>Hedef ${goal}</span></u>`:''}</div>
    ${slip?`<p>Hata yaptığın sorular doğru olsaydı <b>${netText(mine+slip)} net</b></p>`:''}</section>
@@ -440,7 +440,38 @@ function editExamGoal(type){
  if(clear)clear.onclick=()=>{input.value='';form.querySelector('.primary').click()}
 }
 
-// `start` carries the unsaved name and date back from the kind editor, or the
+// The unit is authoritative, even when a test book has "deneme" in its title.
+function examBookPicker(previous,selected){
+ const books=db.books.filter(b=>b.unit==='deneme')
+ const historic=previous.bookId&&!books.some(b=>b.id===previous.bookId)
+ if(!books.length&&!historic)return ''
+ const keep=historic&&selected===previous.bookId
+ return `<select name="bookId" aria-label="Deneme kaynağı (isteğe bağlı)">
+  <option value="">Kaynak seç (isteğe bağlı)</option>
+  ${historic?'<option value="'+esc(previous.bookId)+'" disabled '+(keep?'selected':'')+'>'+esc(previous.src||'Kaynak')+' · eski kayıt</option>':''}
+  ${books.map(b=>'<option value="'+esc(b.id)+'" '+(selected===b.id?'selected':'')+'>'+esc(b.name)+' · '+esc(subjects[b.s])+'</option>').join('')}
+ </select>`
+}
+function examBookLink(id,previous){
+ const book=id&&oneBook(id)
+ if(book&&book.unit==='deneme')return {bookId:book.id,src:book.name}
+ if(id&&id===previous.bookId)return {bookId:id,src:previous.src||''}
+ if(id)return null
+ return previous.bookId?{bookId:'',src:''}:{}
+}
+function bindExamBook(picker,name,previous){
+ let suggested=oneBook(picker.value)?.name||previous.src||''
+ picker.onchange=()=>{
+  const next=oneBook(picker.value)?.name||''
+  if(!name.value.trim()||name.value===suggested)name.value=next
+  suggested=next
+ }
+}
+function examBookNote(t){
+ const label=t.bookId&&(oneBook(t.bookId)?.name||t.src)
+ return label&&label!==t.name?' · '+esc(label):''
+}
+// `start` carries the unsaved name, source and date back from the kind editor, or the
 // exam that was solved against the clock and still waits for its result.
 function editTest(o,put,remove,start={}){
  const {solved}=start,given=o.type?o:solved,fixed=!!given,state=fixed?null:examState(),choices=fixed?[]:partChoices()
@@ -463,17 +494,20 @@ function editTest(o,put,remove,start={}){
  const segment=(list,on,key)=>`<div class="exam-choice" role="group">${list.map(([value,label])=>`<button type="button" data-${key}="${esc(value)}" aria-pressed="${value===on}">${esc(label)}</button>`).join('')}</div>`
  dlg.innerHTML=`<form class="exam-entry" novalidate>${title(remove?'Denemeyi düzenle':solved?'Deneme sonucu':'Yeni deneme',icon('close','close','Kapat'))}
   <div id="examKind"></div>
+  ${examBookPicker(o,start.bookId??o.bookId)}
   <div class="exam-meta"><label>Deneme adı<input name="name" maxlength="100" autocomplete="off" value="${esc(start.name||o.name||'')}"></label>
   ${dateField('Tarih','d',d,{max:now(),steps:true})}</div>
   <div id="examRows"></div><p id="error" class="red" role="alert" hidden></p>
   <div class="exam-dock"><div class="grow" aria-live="polite"><strong id="live-net"></strong><small id="exam-info"></small></div>${remove?btn('del:'+remove,'Sil','red'):solved?btn('exam-drop:'+solved.id,'Sil','red'):''}<button class="primary">Kaydet</button></div></form>`
  const form=dlg.querySelector('form'),name=form.elements.name
+ const picker=form.elements.bookId
+ if(picker)bindExamBook(picker,name,o)
  const values=()=>{if(!drafts.has(slot()))drafts.set(slot(),new Map());return drafts.get(slot())}
  const read=i=>(values().get(i)||['','']).map(Number)
  const sameKind=()=>db.tests.filter(t=>own?t.own&&seriesKey(t)===slot():!t.own&&t.type===type&&(t.part||'').toString()===(part||'').toString())
  const kindName=()=>own?examTitle({own}):part?partName(type,part):paperName(type)
  const autoName=()=>examLabel({type,own,part})+' '+(sameKind().length+1)
- const kitEditor=id=>editKit(id,kit=>editTest(o,put,remove,{kit:kit||own?.id,name:name.value,d}))
+ const kitEditor=id=>editKit(id,kit=>editTest(o,put,remove,{kit:kit||own?.id,name:name.value,bookId:picker?.value,d}))
  function drawKind(){
   const holder=$('#examKind')
   if(fixed){holder.innerHTML=`<small class="exam-fixed">${esc(kindName())}${solved?' · '+duration(sum(Object.values(solved.spent)))+' sürdü':legacyTYT(o)?' · Bu denemenin Sosyal ve Fen sonuçları toplu kaydedilmiş.':''}</small>`;return}
@@ -547,7 +581,9 @@ function editTest(o,put,remove,start={}){
   const bad=picked.find(([,max,,i])=>sum(rows[i])>max)
   if(bad){form.querySelector('[data-cell="'+bad[3]+':0"]').focus();return error('Doğru ve yanlış toplamı soru sayısını aşıyor.')}
   if(!rows.flat().some(Boolean))return error('En az bir dersin sonucunu gir.')
-  const data={type,rows:own?exams.TYT.map(()=>[0,0]):rows,name:name.value.trim()||o.name||autoName(),d,weak:o.weak||'',lang:type==='YDT'?lang:null,...(part?{part}:{}),...(own?{own:{id:own.id,name:kindName(),parts:own.parts,rows,...(own.topics?{topics:own.topics}:{}),...(own.counts?{counts:own.counts}:{})}}:{}),...(solved?{spent:solved.spent}:{})}
+  const link=examBookLink(picker?.value,o)
+  if(!link)return error('Bu kaynak artık kullanılamıyor. Başka bir kaynak seç.')
+  const data={...link,type,rows:own?exams.TYT.map(()=>[0,0]):rows,name:name.value.trim()||link.src||(o.bookId&&o.name===o.src?'':o.name)||autoName(),d,weak:o.weak||'',lang:type==='YDT'?lang:null,...(part?{part}:{}),...(own?{own:{id:own.id,name:kindName(),parts:own.parts,rows,...(own.topics?{topics:own.topics}:{}),...(own.counts?{counts:own.counts}:{})}}:{}),...(solved?{spent:solved.spent}:{})}
   if(o.miss)data.miss=trimMiss({...data,miss:o.miss})
   if(own){data.miss=markSingles(data);if(!data.miss.length)delete data.miss}
   // Nothing is lost any more: the old marks go with the edit.

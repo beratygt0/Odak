@@ -97,7 +97,7 @@ function editBook(o,put,remove,after,addLine=false){
    }catch(e){return error(e.message)}
    const data={name:f.name,s:+f.s,unit:f.unit,outline,legacyOrder:!!o.legacyOrder}
    recalc(data);put(data)
-   if(o.id)for(const item of [...db.tasks,...db.sessions,...db.topics]){
+   if(o.id)for(const item of [...db.tasks,...db.sessions,...db.topics,...db.tests]){
     if(item.bookId===o.id)item.src=f.name
     for(const source of item.sources||[])if(source.bookId===o.id)source.src=f.name
    }

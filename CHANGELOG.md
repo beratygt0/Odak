@@ -2,6 +2,10 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
+## 2 Ocak 2027 — 9.8.1 Deneme kaynağı
+
+- Deneme sonuçlarını birimi Deneme olan kaynaklarla ilişkilendir. Kaynak adı elle düzenlenebilir. Uygun kaynak yoksa ek alan gösterilmez.
+
 ## 2 Ocak 2027 — 9.8.0 Kaynak araması, istatistikler ve rutinler
 
 - Kaynak, ders, bölüm veya konuyu ara. Filtre ile ders ve ilerleme seç. Sonuç ilgili kartı açar.

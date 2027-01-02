@@ -1,6 +1,6 @@
 # Hubble — geliştirici devri
 
-2 Ocak 2027 itibarıyla başlangıç referansı: uygulama 9.8.0. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
+2 Ocak 2027 itibarıyla başlangıç referansı: uygulama 9.8.1. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
 
 ## İlk okumada
 
