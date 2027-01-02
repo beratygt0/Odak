@@ -1,6 +1,6 @@
 # Hubble — geliştirici devri
 
-30 Aralık 2026 itibarıyla başlangıç referansı: uygulama 9.7.0. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
+2 Ocak 2027 itibarıyla başlangıç referansı: uygulama 9.8.0. Bu belge yönlendirme içindir; güncel main ve ilgili teknik belgeler esas alınır.
 
 ## İlk okumada
 
@@ -38,7 +38,7 @@ Bu liste başlangıç noktasıdır; çağrı ve veri bağımlılıklarını kodd
 
 ## Şu anki durum
 
-- 9.7.0 iki adreste de canlıdır; bütün ana sistemler ve gruplar yayındadır. Yayımlanan her sürümün içeriği CHANGELOG.md, kanıtı DEPLOYMENT.md içindedir.
+- 9.8.0 kaynak araması, kişisel istatistik detayları ve rutin seçenekleri içerir. D1 şeması ve oda Worker’ları değişmedi. Yayımlanan her sürümün içeriği CHANGELOG.md, kanıtı DEPLOYMENT.md içindedir.
 - Sıradaki büyük iş seçilmedi. Adaylar, açık işler ve karar bekleyenler ROADMAP.md’dedir. Önce Berat’ın son geri bildirimini al; açık maddeleri kendiliğinden tamamlanmış sayma.
 - Kod `main`e yalnız Berat’ın açık onayıyla alınır, çünkü `main` kendiliğinden yayımlanır.
 
@@ -57,6 +57,8 @@ Kolay gözden kaçan davranışlar:
 hubblestudy.com.tr ve odak-yks.pages.dev adresleri, Cloudflare Pages ve D1, özel oda Worker’ları (`odak-realtime`, `odak-groups`), Firebase Authentication, GitHub Actions. Kişisel canlı bağlantı yalnız revizyon bildirir, grup bağlantısı yalnız grup ekranı açıkken kurulur; periyodik API yoklaması yoktur. Hesap hız sayacı ve hesap bazlı sunucu yedeği kaldırılmıştır. D1 aktif kayıtları AES-GCM ile şifrelenir. Mevcut kullanıcı verilerini, UID ilişkisini, çevrimdışı taslakları ve güvenli PWA güncellemesini koru. Ücretli hizmet veya yeni altyapı kendiliğinden ekleme. Üretim sırlarını isteme veya paylaşma; normal yayın mevcut Actions üzerinden yapılır.
 
 ## Açık doğrulamalar
+
+2 Ocak incelemesindeki Pages Internal kayıtları için DEPLOYMENT.md içindeki ayrımı koru. 9.8.0 için gerçek cihaz, çoklu cihaz, ekran okuyucu ve mobil taşma kontrolleri açıktır.
 
 Fiziksel iPhone alt menüsü, uzun süre kapalı PWA, gerçek telefonlarda gruplar, çoklu cihaz ve çevrimdışı eşitleme, gerçek CPU/kota ölçümü ve felaket kurtarma denemesi tamamlanmış kabul edilmez. iPhone’da Google girişini Berat denedi ve onayladı. Yeni görevde gerekli testleri çalıştır; yalnız belge değişikliğinde diff ve bağlantı kontrolü yap, `[skip ci]` kullan.
 

@@ -2,7 +2,14 @@
 
 Bu belge tarihsel kayıt defteridir; geçmiş tarihteki dal, sürüm, özellik ve plan bilgileri o tarihteki durumu anlatır, güncel davranış için PRODUCT ve teknik belgeler, gelecek işler için ROADMAP kullanılır. Doğrulanamayan eski tarihler ve sürüm numaraları uydurulmaz. Tarihsel yayın kayıtları korunur.
 
-## 2 Ocak 2027 — Kaynaklar (önizleme)
+## 2 Ocak 2027 — 9.8.0 Kaynak araması, istatistikler ve rutinler
+
+- Kaynak, ders, bölüm veya konuyu ara. Filtre ile ders ve ilerleme seç. Sonuç ilgili kartı açar.
+- Kişisel istatistiklerde kaynaklara ayrılan zamanı ve deneme gelişimini açarak incele. Boş günlerden süre ekle.
+- Rutinler için hafta günleri ve son gün seçilebilir. Tekrarlarda 1, 7 ve 14 gün sonrası isteğe bağlı eklenebilir.
+- OBP aralıkları, özel deneme toplamları, çalışma günü sınırı ve yoldaş durumları açıklığa kavuştu. Çevrimiçi yerel açılışta son cihaz kaydı belirtilir.
+
+## 2 Ocak 2027 — Kaynaklar
 
 - İçindekiler açıldığında diğer sütundaki kaynaklar yerinde kalır. Mobilde kart sırası korunur.
 

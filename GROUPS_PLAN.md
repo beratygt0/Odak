@@ -4,6 +4,8 @@ Grup kararlarının ve teknik sözleşmesinin tek belgesidir. Berat’ın 25 Ara
 
 ## Ürün kararları
 
+- 9.8.0 ile üye düğmelerinde çalışma, mola ve etkin olmama durumu metinle de ifade edilir. Yoldaş ekranı ayrılma ve birleşmeyi açıklar. Bugün’den otomatik geçişte cihazda bir kez bilgi gösterilir. Kişisel kaynak ve deneme istatistikleri grup görünümünün dışındadır.
+
 - Amaç, öğrencilerin birlikte çalıştığı sade ve canlı bir alandır. Gruplar sekmesinde üst çubuk görünmez, yalnız alt menü kalır; arka plan günün saatine göre renk değiştiren (sabah, gündüz, akşam, gece), tepeleri yavaşça akan düz çizim bir manzaradır. Renkler seçilen temaya uyar: Satürn mor, Mars kızıl kahve, Neptün açık mavi. Tarayıcı varsayılanı form öğesi, teknik etiket, gereksiz kutu ve ayar yoktur.
 - Kişi, kurdukları dahil en fazla üç gruba üye olur. Grup başına üye sınırı, kategori ve filtre yoktur.
 - Keşfet bütün grupları son 7 gündeki toplam çalışma süresine göre çoktan aza listeler, ada göre arar ve sayfalar. Satırda sıra numarası yoktur; ad, açıklamanın başı, son 7 günün toplamı, üye sayısı ve katılım türü yazar. Yanındaki yoldaş, listenin birincisine göre ne kadar çalışıldığını gösterir. Sütun grafiği yoktur.

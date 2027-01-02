@@ -172,7 +172,7 @@ function task(t){
  const detail=taskDetail(t,false),desc=taskDescription(t)
  const {count,total}=taskProgress(t)
  const routine=routineTemplate(t)
- const fields=[detail,desc!==detail?desc:'',taskTime(t.min),total&&count&&!t.done?taskRemaining(t,oneBook(t.bookId),count,total):'',repeatLabel(routine?.repeat||t.repeat),
+ const fields=[detail,desc!==detail?desc:'',taskTime(t.min),total&&count&&!t.done?taskRemaining(t,oneBook(t.bookId),count,total):'',routine?routineLabel(routine):repeatLabel(t.repeat),
   t.routineId?'':otherDay(t.d)]
  return taskPill(t,fields,'open-task:'+t.id,'task-toggle:'+t.id,page==='planlayici'&&!t.done&&regularTask(t))
 }
@@ -202,8 +202,9 @@ function render(){if(!db)return
  const top=activeNav(page)
  $('#primary-nav').innerHTML=Object.entries(nav).map(([k,l])=>`<a href="#${k==='calisma'?k+'/'+studySection:k}" ${k===top?'class="active" aria-current="page"':''}>${ic(k)}<span>${l}</span></a>`).join('')
  $('#prefs').innerHTML='<button id="cloud" data-act="cloud">'+syncStatus()+'</button>'+icon('settings','settings','Ayarlar')+btn('account',esc(db.name[0].toLocaleUpperCase('tr')),'avatar','Hesabım')
+ const filters=page==='kaynaklar'&&previous===page&&$('#bookQuery')?['bookQuery','bookSubject','bookState'].map(id=>$('#'+id).value):null
  const opened=openedParts=page==='kaynaklar'&&previous===page?openParts():new Map(),logOpen=previous===page&&main.querySelector('.more-sessions')?.open
- main.innerHTML=(top==='calisma'?studyTabs(page):'')+({bugun:home,kaynaklar:resources,denemeler:tests,istatistik:stats,planlayici:planner,gruplar:groupsPage})[page]();if(page==='kaynaklar')restoreParts(opened);else pulse=null; state(syncStatus());tick()
+ main.innerHTML=(top==='calisma'?studyTabs(page):'')+({bugun:home,kaynaklar:resources,denemeler:tests,istatistik:stats,planlayici:planner,gruplar:groupsPage})[page]();if(page==='kaynaklar'){restoreParts(opened);bindLibrary(filters)}else pulse=null; state(syncStatus());tick()
  if(logOpen){const log=main.querySelector('.more-sessions');if(log)log.open=true}
  if(page==='denemeler')bindExams()
  holdScreen()
@@ -256,6 +257,10 @@ function valid(b){
    if(list==='books'&&(!pos(o.n)||!pos(o.total)||o.n>o.total||!str(o.unit)||!o.unit))return false
    if(list==='tasks'&&(!pos(o.min)||!str(o.src)||o.description!=null&&!str(o.description)))return false
    if(list==='tasks'&&(o.routine!=null&&typeof o.routine!=='boolean'||o.routineId!=null&&(!str(o.routineId)||!/^[\da-f-]{36}$/.test(o.routineId))||o.routine&&(o.routineId||o.done||!repeatKinds[o.repeat])))return false
+   if(list==='tasks'&&o.routine){
+    if(o.days!=null&&(!Array.isArray(o.days)||!o.days.length||o.days.length>7||!o.days.every((v,i)=>pos(v)&&v<7&&(!i||v>o.days[i-1]))))return false
+    if(o.until!=null&&!ok(o.until))return false
+   }
    if(list==='tasks'&&o.repeat!=null&&o.repeat!==''&&!['day','week','biweek','month'].includes(o.repeat))return false
    if(list==='tasks'&&o.picks!=null&&(!Array.isArray(o.picks)||!o.picks.every(pick=>pick&&str(pick.lineId)&&Array.isArray(pick.marks)&&pick.marks.every(n=>pos(n)&&n>0)&&(pick.checked==null||Array.isArray(pick.checked)&&pick.checked.every(n=>pick.marks.includes(n))))))return false
    if(list==='sessions'&&o.subjects!=null&&(!Array.isArray(o.subjects)||!o.subjects.length||!o.subjects.every(x=>x&&sub(x)&&pos(x.ms))||sum(o.subjects.map(x=>x.ms))!==o.ms))return false
@@ -429,7 +434,16 @@ function act(a,k,j,index){
   const toGroup=t.start&&typeof openGroupForSession==='function'&&openGroupForSession()
   if(typeof pwaTimerStateChanged==='function')pwaTimerStateChanged()
   if(typeof groupsPresenceChanged==='function')groupsPresenceChanged()
-  if(toGroup){save();return glide(()=>{render();toTop()},true)}
+  if(toGroup){
+   save()
+   return glide(()=>{
+    render();toTop()
+    if(!habit('sessionRoomHint')){
+     toast('Süren başladı. Grubundan Bugün’e dönebilirsin.')
+     habit('sessionRoomHint','1')
+    }
+   },true)
+  }
  }
  if(a==='finish')return finishTimer()
  if(a==='toggle'){

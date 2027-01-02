@@ -124,6 +124,13 @@ function mergeTask(b,l,r){
  if(sameState(r,b)||sameState(l,r))return copyValue(l)
  // Never attach tests from one book to a different book or subject.
  const row=mergeObject(b,l,r,['s','bookId','src','lineId','lineLabel','picks'])
+ // One schedule, even when a date and frequency change on different devices.
+ if(b.routine&&l.routine&&r.routine){
+  const keys=['d','repeat','monthDay','days','until']
+  const schedule=t=>Object.fromEntries(keys.filter(k=>Object.hasOwn(t,k)).map(k=>[k,t[k]]))
+  for(const k of keys)delete row[k]
+  Object.assign(row,mergeValue(schedule(b),schedule(l),schedule(r)))
+ }
  if([b,l,r].some(t=>t.description!=null)){
   const note=t=>t.description??(t.name===t.src?'':t.name)
   row.description=mergeValue(note(b),note(l),note(r))
@@ -336,6 +343,7 @@ function mergeSnapshots(base,local,remote){
 const livePending='Canlı eşitlemeye bağlanılıyor…'
 function syncStatus(){
  if(writing)return 'Kaydediliyor…'
+ if(!dirty&&offlineOnly&&!networkOffline())return 'Cihazdaki kayıt'
  if(!dirty)return offlineNow()?'Çevrimdışı':typeof WebSocket!=='undefined'&&db&&!liveReady?livePending:'Eşitlendi'
  if(syncProblem)return syncProblem
  if(durableVersion!==draftVersion)return 'Kaydedilemedi · Tekrar dene'

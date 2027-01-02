@@ -30,9 +30,9 @@ Depo kökünde düz dosya düzeni bulunur. Eski ZIP dizinleri esas alınmaz.
 | `app.js` | Bellekteki db, seed, ortak yardımcılar, zaman, rota/render/tick, Bugün, planlayıcı, ders bazlı görev/rutin/tekrar sıralaması ve işareti, legacy valid |
 | `profile.js` | Profil, puan türü, program, hedef formu ve upgrade/migrasyon |
 | `lessons.js` | Sabit ders kimlikleri, katalog, ders renkleri, kaynak seçici, manuel süre, konu araması |
-| `resources.js` | Kaynak oluşturma/düzenleme, hiyerarşi, normalizeBook/recalc, işaretler ve sayfalama |
+| `resources.js` | Kaynak oluşturma/düzenleme, hiyerarşi, normalizeBook/recalc, işaretler, sayfalama, yerel arama ve filtreler |
 | `sessions.js` | Görev ve rutin düzenleme, rutinlerin tarih bazlı görünümü ve eski yinelemelerin geçişi, kronometre bitirme, çoklu kaynak süreleri, ortak konu alanı/tekrar takvimi |
-| `analytics.js` | Günlük özet, seri, hedef, motivasyon ve hafta/ay/gün istatistikleri |
+| `analytics.js` | Günlük özet, seri, hedef, motivasyon ve hafta/ay/gün istatistikleri, kişisel kaynak ve deneme özetleri |
 | `exams.js` | Sınav türleri, soru şemaları, eski TYT ve branş denemesi uyumu, net grafiği, deneme formu, sonuç sayfası, konu ve neden işaretleme, hedef netler |
 | `ranking.js` | Puan ve sıralama tahmini: yıllık katsayılar ve ÖSYM dağılımı, TYT ile alan denemesini eşleştirme, tahmin penceresi, OBP alanı |
 | `examclock.js` | Saatli deneme: kronometre üstünde ders blokları, tam ekran saat, bitirme ve sonucu bekleyen denemeler |

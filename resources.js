@@ -286,7 +286,11 @@ function resourceAction(a,k,j,index){
  if(a==='addTopic')return edit('book',k,{addLine:'topic'})
  if(a==='addLine')return edit('book',k,{addLine:true})
  if(!x)return
- if(a==='testPage'){testPages.set(j,+index);render();return}
+ if(a==='testPage'){
+  testPages.set(j,+index);render()
+  main.querySelector('[data-act="testMark:'+k+':'+j+':'+(+index*pageSize+1)+'"]')?.focus({preventScroll:true})
+  return
+ }
  if(a==='lineTask')return edit('task','',{s:book.s,bookId:k,lineId:x.id,name:x.name})
  const n=+index
  if(!Number.isInteger(n)||n<1||n>x.total)return
@@ -358,6 +362,82 @@ function bookColumns(books){
 function resources(){
  const books=db.books.filter(b=>relevant(b.s)),old=db.books.filter(b=>!relevant(b.s))
  return heading('Kaynaklar','',books.length?plus('book','Kaynak ekle'):'')+
-  (books.length?'<div class="two library">'+bookColumns(books)+'</div>':'<section class="card no-books"><span class="tile">'+ic('kaynaklar')+'</span><h2>İlk kaynağını ekle</h2><p class="sub">Kitap, kamp veya soru bankası ekleyerek ilerlemeni takip et.</p>'+plus('book','Kaynak ekle')+'</section>')+
+  (books.length?libraryTools(books)+'<div class="two library">'+bookColumns(books)+'</div>':'<section class="card no-books"><span class="tile">'+ic('kaynaklar')+'</span><h2>İlk kaynağını ekle</h2><p class="sub">Kitap, kamp veya soru bankası ekleyerek ilerlemeni takip et.</p>'+plus('book','Kaynak ekle')+'</section>')+
   (old.length?'<details class="mt" data-part="archived"><summary>Diğer derslerdeki kaynaklar ('+old.length+')</summary><div class="two mt library">'+bookColumns(old)+'</div></details>':'')
+}
+
+// Search is a view over the current cards. Never filter or reorder the stored books.
+function libraryTools(books){
+ const ids=[...new Set(books.map(b=>b.s))].sort((a,b)=>a-b)
+ return `<div class="library-tools">
+ <input id="bookQuery" type="search" maxlength="100" aria-label="Kaynak, ders veya konu ara" placeholder="Kaynak, ders veya konu ara">
+ <button id="bookFilter" type="button" class="soft" aria-expanded="false" aria-controls="bookOptions">Filtre</button>
+ <div id="bookOptions" hidden><select id="bookSubject" aria-label="Ders"><option value="">Tüm dersler</option>${ids.map(s=>'<option value="'+s+'">'+esc(subjects[s])+'</option>').join('')}</select>
+ <select id="bookState" aria-label="İlerleme"><option value="">Tümü</option><option value="new">Başlanmadı</option><option value="active">Devam ediyor</option><option value="done">Tamamlandı</option></select></div>
+ </div><div id="bookHits" hidden></div>`
+}
+function libraryHits(books,query,course,state){
+ const words=simpleText(query).split(' ').filter(Boolean),hits=[]
+ const matches=text=>words.every(w=>text.includes(w))
+ for(const b of books){
+  if(course!==''&&b.s!==+course||state&&state!==(finished(b)?'done':b.n?'active':'new'))continue
+  const base=simpleText(subjects[b.s]+' '+b.name)
+  if(matches(base)){hits.push({b});continue}
+  for(const x of b.outline||[]){
+   if(!x.flat&&matches(base+' '+simpleText(x.chapter+' '+x.name)))hits.push({b,x})
+  }
+ }
+ return hits
+}
+function bindLibrary(previous){
+ const query=$('#bookQuery'),course=$('#bookSubject'),state=$('#bookState'),out=$('#bookHits')
+ if(!query||query.type!=='search')return
+ const grid=main.querySelector('.library'),books=db.books.filter(b=>relevant(b.s))
+ const toggle=$('#bookFilter'),options=$('#bookOptions')
+ function expand(open){
+  options.hidden=!open
+  toggle.setAttribute('aria-expanded',String(open))
+ }
+ toggle.onclick=()=>expand(options.hidden)
+ const fields=[query,course,state]
+ if(previous)fields.forEach((el,i)=>{el.value=previous[i];if(el.selectedIndex===-1)el.selectedIndex=0})
+ expand(!!(course.value||state.value))
+ function draw(){
+  const count=Number(!!course.value)+Number(!!state.value)
+  toggle.textContent=count?'Filtre · '+count:'Filtre'
+  const filtering=!!(query.value.trim()||course.value||state.value)
+  grid.hidden=filtering;out.hidden=!filtering
+  if(!filtering){out.replaceChildren();return}
+  const hits=libraryHits(books,query.value,course.value,state.value)
+  out.innerHTML='<div class="row"><small role="status">'+(hits.length?hits.length+' sonuç':'Sonuç bulunamadı')+'</small><button class="text" type="button">Temizle</button></div><div class="hit-list"></div>'
+  out.querySelector('button').onclick=()=>{fields.forEach(el=>el.value='');expand(false);draw();query.focus()}
+  const list=out.lastElementChild
+  let shown=0
+  function more(){
+   const start=shown
+   for(const {b,x} of hits.slice(start,start+24)){
+    const button=document.createElement('button'),item=x||b
+    button.className='book-hit soft';button.type='button'
+    button.innerHTML='<span class="grow"><b>'+esc(b.name)+'</b><small>'+esc([subjects[b.s],x&&lineName(x)].filter(Boolean).join(' · '))+'</small></span><span>'+item.n+' / '+item.total+'</span>'
+    button.onclick=()=>{
+     const card=grid.querySelector('[data-part="'+b.id+'"]')
+     const target=x?(card.querySelector('[data-part="'+x.id+'"]')||card.querySelector('[data-part="c-'+x.id+'"]')||card):card
+     fields.forEach(el=>el.value='');expand(false);draw()
+     for(let node=target;node&&node!==grid;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true
+     target.querySelector('summary').focus({preventScroll:true})
+     target.scrollIntoView({block:'center'})
+    }
+    list.append(button);shown++
+   }
+   if(shown<hits.length){
+    const next=document.createElement('button')
+    next.type='button';next.className='text';next.textContent='Daha fazla'
+    next.onclick=()=>{next.remove();more()};list.append(next)
+   }
+   if(start)list.children[start].focus()
+  }
+  more()
+ }
+ query.oninput=course.onchange=state.onchange=draw
+ draw()
 }

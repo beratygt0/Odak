@@ -72,7 +72,11 @@ Token değerini paylaşma; asgari Pages yetkisi kullanılır. Rutin kod yayımla
 npx --yes wrangler@4.92.0 pages deploy dist --project-name=odak-yks --branch=main
 ```
 
-Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.5.2), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+Son adım `GET https://odak-yks.pages.dev/api/health` yanıtında ready, yayınlanan paket sürümü, şifreleme, kurtarma (false), hız sınırlayıcı (false), hesap silme (server-v1) ve Firebase yapılandırması kontrolüdür. Worker'ın mevcut sözleşmesi version (package.json ile aynı; şu an 9.8.0), transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false (8.6.3'ten beri hesap bazlı sayaç yok), resetAt, sync event-v1, realtime websocket-v1, offline trusted-v2, transfer false. Sağlık kontrolü tablo erişimini kanıtlar, gerçek kullanıcı deneyimini değil. Belgeler, .mjs testleri ve yedekler dist'e girmez.
+
+## Pages metriklerini okuma
+
+2 Ocak 2027 tarihli panel gözlemi, Production son 24 saatte 86 Success ve 38 Internal gösterdi. Saat 03.00 etiketli aralıkta 20 Internal vardı. Bunlar site geneli hata oranı, kayıp kayıt veya belirli bir dağıtım için kanıt değildir. Zaman dilimi ile aralık genişliğini kontrol et. Dağıtım öncesi ve sonrası eşit pencereleri, HTTP 5xx sayılarını, Cloudflare durum geçmişini ve Durable Object metriklerini ayrı karşılaştır. Gerekirse yalnız sentetik hesapta kaydın sunucu onayını ve diğer cihaza ulaşmasını ayrı denetle. İstek gövdelerini, belirteçleri ve kullanıcı bilgilerini kaydetme. Özel Worker URL’lerini açma. Log ve izleme ayarları değiştirilmedi.
 
 ## Özel canlı bağlantı Workerı
 
@@ -124,8 +128,9 @@ Bunların değerleri hiçbir belgeye veya günlük kaydına konmaz. Yeni proje/k
 
 Her satırda otomatik testler, üretim dağıtımı ve sağlık kontrolü başarılıdır. Bu kayıtlar gerçek telefon denemesinin kanıtı değildir. Yeni yayının satırı bir sonraki değişiklikle eklenir.
 
-| Sürüm | Tarih (2026) | Commit | Actions | Test | Not |
+| Sürüm | Tarih (aksi belirtilmedikçe 2026) | Commit | Actions | Test | Not |
 | --- | --- | --- | --- | --- | --- |
+| 9.7.0 | 2 Ocak 2027 | [501c280](https://github.com/beratygt0/Odak/commit/501c280) | [53219245323](https://github.com/beratygt0/Odak/actions/runs/53219245323) | 192 | Bağımsız kaynak sütunları |
 | 9.7.0 | 30 Aralık | [2f9d642](https://github.com/beratygt0/Odak/commit/2f9d642) | [52664468212](https://github.com/beratygt0/Odak/actions/runs/52664468212) | 192 | Puan ve sıralama tahmini, saatli deneme; oda Worker’ları değişmedi |
 | 9.6.0 | 30 Aralık | [421fb83](https://github.com/beratygt0/Odak/commit/421fb83) | [52658991478](https://github.com/beratygt0/Odak/actions/runs/52658991478) | 185 | Dört yeni yoldaş; oda Worker’ları değişmedi |
 | 9.5.2 | 30 Aralık | [a8d5024](https://github.com/beratygt0/Odak/commit/a8d5024) | [52655058336](https://github.com/beratygt0/Odak/actions/runs/52655058336) | 184 | Oturumu açık tut kutusunun hizası |

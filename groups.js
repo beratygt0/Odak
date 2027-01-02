@@ -95,7 +95,7 @@ const ownMate=()=>groupStore('groupMate','moon')
 const groupMateView=()=>'<div class="group-mates">'+Object.entries(companions).map(([kind,{name}])=>'<button type="button" data-act="groups-mate:'+kind+'"'+(kind===ownMate()?' class="chosen" aria-current="true"':'')+'>'+companion(ownDayMs(),'studying',{kind})+'<b>'+(kind===ownMate()?ic('check'):'')+name+'</b></button>').join('')+'</div>'
 function openCompanion(kind){
  const now=stepOf(ownDayMs())
- groupSheet(companions[kind].name,'<p class="group-hint">Bugün çalıştığın her saatte büyür, sabah 06.00’da baştan başlar.</p><ol class="group-steps">'+Array.from({length:lastStep},(_,i)=>i+1).map(step=>'<li class="'+(step===now?'now':'')+'">'+companion(step*hourMs,'studying',{kind})+'<b>'+step+' saat</b></li>').join('')+'</ol>'+(kind===ownMate()?'':groupError+btn('groups-mate-pick:'+kind,'Yoldaşım yap','primary')))
+ groupSheet(companions[kind].name,'<p class="group-hint">Bugün çalıştığın her saatte büyür, sabah 06.00’da baştan başlar. Çalışmaya ara verdiğinde ikiye ayrılır, devam edince birleşir.</p><ol class="group-steps">'+Array.from({length:lastStep},(_,i)=>i+1).map(step=>'<li class="'+(step===now?'now':'')+'">'+companion(step*hourMs,'studying',{kind})+'<b>'+step+' saat</b></li>').join('')+'</ol>'+(kind===ownMate()?'':groupError+btn('groups-mate-pick:'+kind,'Yoldaşım yap','primary')))
 }
 // What is already known about a group before its page answers.
 function groupBrief(groupId=groupState.id){
@@ -149,6 +149,7 @@ const groupOrder=({members})=>[...members].sort((a,b)=>!!a.blocked-!!b.blocked||
 const orderKey=members=>members.map(member=>member.memberId).join()
 // Up to three stand in one row, four in two pairs, then three and from eight on four.
 const crewColumns=n=>n<4?n:n===4?2:n<8?3:4
+const presenceLabel=member=>member.status==='studying'?'Çalışıyor':member.status==='break'?'Molada':'Şu an çalışmıyor'
 function groupCrew(detail){
  const complete=detail.members.length>=detail.total
  groupState.order=''
@@ -160,7 +161,7 @@ function groupCrew(detail){
   if(member.blocked)return '<li><button type="button" class="group-member off" '+(member.blockedByMe?'data-act="groups-unblock:'+esc(memberId)+'"':'disabled')+'>'+companion()+'<b>Engellenen üye</b>'+(member.blockedByMe?'<small>Engeli kaldır</small>':'')+'</button></li>'
   const self=memberId===detail.me.memberId,said=groupState.says.get(memberId),say=said&&Date.now()-said.at<sayMs?said:null,risen=groupState.rises.get(memberId)
   const note=say?say.text:''
-  return '<li><button type="button" class="group-member '+member.status+(self?' self':'')+'" data-act="groups-member:'+esc(memberId)+'">'+companion(memberMs(member),member.status,{kind:member.companion,round:member.status==='studying'&&roundRuns(round)&&inRound(round,memberId),risen:risen&&Date.now()-risen<riseMs?risen:0})+
+  return '<li><button type="button" class="group-member '+member.status+(self?' self':'')+'" data-act="groups-member:'+esc(memberId)+'" title="'+presenceLabel(member)+'"><span class="status-reader">'+presenceLabel(member)+'</span>'+companion(memberMs(member),member.status,{kind:member.companion,round:member.status==='studying'&&roundRuns(round)&&inRound(round,memberId),risen:risen&&Date.now()-risen<riseMs?risen:0})+
    '<b>'+(self?'Sen':esc(member.nickname))+'</b><span class="group-time" data-member="'+esc(memberId)+'">'+memberClock(member)+'</span>'+(note?'<small'+(say?' class="said"':'')+'>'+esc(note)+'</small>':'')+'</button></li>'
  }).join('')+(invite?'<li><button type="button" class="group-member group-seat" data-act="groups-invite"><span class="mate">'+ic('plus')+'</span><b>Davet et</b></button></li>':'')+'</ol>'+
   (complete||groupState.limit>=500?'':'<div class="group-more">'+btn('groups-members-more','Daha fazla göster')+'</div>')
@@ -386,7 +387,7 @@ function groupPersonView(){
  // The facts stay while another week is looked at.
  if(page&&from<=now()&&end>=now())person.facts=page
  return '<div class="group-room group-person">'+top(member.nickname,self?'':icon('groups-person-menu:'+person.id,'dots','Seçenekler'))+
-  '<section class="group-hero '+member.status+'">'+companion(memberMs(member),member.status,{kind:member.companion})+'<div><b class="group-today">'+memberClock(member)+'</b><small>Bugün</small></div>'+(person.facts?personFacts(person.facts,member):'')+'</section>'+cheer+
+  '<section class="group-hero '+member.status+'">'+companion(memberMs(member),member.status,{kind:member.companion})+'<div><b class="group-today">'+memberClock(member)+'</b><small>Bugün · '+presenceLabel(member)+'</small></div>'+(person.facts?personFacts(person.facts,member):'')+'</section>'+cheer+
   (page?studyStats({...personRecords(page,member),period:person.period,anchor:person.anchor,selected:person.day,act:'groups-',own:false,none:'Çalışma saatleri son 35 gün için tutulur.'})
    :person.failed?groupNotice(person.failed):groupWait(4,'rows'))+'</div>'
 }

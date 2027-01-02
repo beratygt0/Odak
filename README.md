@@ -7,7 +7,7 @@ Hubble, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışma süresini, kayn
 - **Durum:** V2 geliştirmesi · erken erişim öncesi.
 - **Canlı:** https://hubblestudy.com.tr (eski adres https://odak-yks.pages.dev da çalışır)
 - **GitHub:** [beratygt0/Odak](https://github.com/beratygt0/Odak) · halka açık depo · üretim dalı `main`.
-- **Teknik sürüm:** paket 9.7.0, API 9.7.0, istemci veri şeması v3. V2 yol haritası ayrı ürün geliştirme adıdır.
+- **Teknik sürüm:** paket 9.8.0, API 9.8.0, istemci veri şeması v3. V2 yol haritası ayrı ürün geliştirme adıdır.
 - **Sıradaki iş:** Berat seçer; adaylar ve açık işler [ROADMAP.md](ROADMAP.md) içinde.
 
 ## Mevcut uygulama
@@ -15,9 +15,9 @@ Hubble, Türkiye'de YKS'ye hazırlanan öğrencilerin çalışma süresini, kayn
 | Menü | İşlev |
 | --- | --- |
 | Bugün | Kronometre, manuel süre, günlük plan, hedef, seri, YKS geri sayımı |
-| Çalışma | Kaynaklar, konu ve test ilerlemesi; TYT/AYT/YDT ve branş denemeleri, saatli deneme, OBP’li puan ve sıralama tahmini |
-| İstatistik | Haftalık/aylık süre, önceki dönemle fark, ders dağılımı ve gün ayrıntıları |
-| Planlayıcı | Takvim, ders sıralı görevler, rutinler ve tekrarlar |
+| Çalışma | Kaynak arama ve filtreleme, konu ve test ilerlemesi; TYT/AYT/YDT ve branş denemeleri, saatli deneme, OBP’li puan ve sıralama tahmini |
+| İstatistik | Haftalık/aylık süre, önceki dönemle fark, ders ve kaynak dağılımı, deneme gelişimi ve gün ayrıntıları |
+| Planlayıcı | Takvim, ders sıralı görevler, gün ve bitiş seçilebilen rutinler, çok tarihli tekrarlar |
 | Gruplar | Birlikte çalışma odaları, canlı sıralama, yoldaşlar, ortak tur, üye istatistikleri, son 7 güne göre keşif |
 
 - Google veya e-posta ile giriş, şifre sıfırlama ve cihazlar arası olay tabanlı otomatik bulut eşitlemesi.

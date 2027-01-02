@@ -1,6 +1,6 @@
 # Hubble — geliştirme yol haritası
 
-**Durum: 30 Aralık 2026 · canlı sürüm 9.7.0 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz.
+**Durum: 2 Ocak 2027 · sürüm 9.8.0 · V2 geliştirmesi, erken erişim öncesi.** Üretimde çalışan uygulama mevcut; resmî erken erişim duyurusu yapılmış sayılmaz.
 
 Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işlevler [PRODUCT.md](PRODUCT.md), teknik sınırlar diğer ilgili belgelerde tutulur.
 
@@ -11,7 +11,8 @@ Bu dosya yapılacak işler ve ilerleme durumunun tek referansıdır. Mevcut işl
 
 - Altyapı, hesaplar, otomatik eşitleme, çevrimdışı açılış ve beş ana menü canlıda.
 - 25–30 Aralık’ta yayımlananlar: yeni Denemeler (8.9.0), çalışma grupları (9.0.0), uygulama incelemesinin düzeltmeleri (9.1.0), geri bildirim formu (9.2.0), Hubble adı ve hubblestudy.com.tr (9.3.0), aramada görünürlük (9.3.4), tanıtım ve herkese açık dört sayfa (9.4.0), Dünya yoldaşı (9.5.0), ana sayfa arama metni (9.5.1), Satürn, Mars, Neptün ve Güneş yoldaşları (9.6.0), denemelerde puan ve sıralama tahmini, saatli deneme, kaybetme nedenleri ve sonuç sayfası (9.7.0). Ayrıntılar [CHANGELOG.md](CHANGELOG.md) içinde.
-- **Sıradaki büyük iş seçilmedi; Berat karar verir.** Önerilen sıra: istatistik, ardından kaynak ve tekrar akışlarının olgunlaştırılması.
+- 9.8.0 ile arama ve filtreleme, kişisel istatistik özetleri, rutin günleri ve tekrar kısayolları eklendi.
+- Sırada fiziksel cihazlarda PWA, uzun listeler, klavye ve çoklu cihaz doğrulaması var. Pages Internal gözlemi ile kullanıcı etkisi ayrı izlenecek. Özel tarih aralığı ve kaldığın yere dönme değerlendirme adayıdır.
 
 ### Karar veya zaman bekleyenler
 
@@ -39,7 +40,7 @@ Durumlar ürünün yeniden geliştirilme sürecini ifade eder. “Sırada” ola
 | 9 | Çalışma serisi | Günlük çalışma | Mevcut sistem var; entegre geliştirme sırada |
 | 10 | Görev sistemi | Planlama | Ortak görev baloncuğu, ders sırası, kaydırmalı süre, test ilerlemesi ve ayrı rutin sistemi canlı; gerçek kullanım geri bildirimi bekliyor |
 | 11 | YKS'ye kalan süre | Planlama | Canlı; 2027 tarihleri ÖSYM takvimiyle doğrulandı, planlayıcı uyumu sırada |
-| 12 | İstatistik | Analiz | Dönem karşılaştırması ve TYT/AYT dağılımı 9.1.0 ile eklendi; kapsamlı geliştirme sırada |
+| 12 | İstatistik | Analiz | Dönem karşılaştırması ve TYT/AYT dağılımı 9.1.0 ile eklendi; 9.8.0 ile kaynak ve deneme özetleri eklendi |
 | 13 | Profil özelleştirme | Deneyim | Mevcut profil/ayarlar var; geliştirme sırada |
 | 14 | Gezegen temaları | Deneyim | Üç tema canlı, Gruplar da temaya uyar; açık tema ertelendi |
 | 15 | Geri bildirim sistemi | Deneyim | Form 9.2.0 ile yayında; okuma ekranı yok |

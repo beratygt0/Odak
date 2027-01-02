@@ -3796,3 +3796,83 @@ test('İlk kayıt Firebase lookup yönlendirmesini izlemez ve manual kullanır',
  assert.equal((await save.json()).error,'auth_unavailable')
  assert.equal(DB.prepare('SELECT COUNT(*) AS n FROM study').first().n,0)
 })
+
+test('Kaynak araması Türkçe, bölüm, ders ve durum filtrelerini kayıtları değiştirmeden birleştirir',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.books=[{s:0,name:'Orijinal',n:2,total:49,outline:[{chapter:'Temel',name:'Eşitsizlikler'}]},{s:1,name:'Kamp',n:3,total:3}]
+ const findBooks=(q,s='',state='')=>libraryHits(db.books,q,s,state)`)
+ const before=c.run('JSON.stringify(db.books)')
+ assert.equal(c.run("findBooks('orijinal temel esitsizlik','0','active')[0].x.name"),'Eşitsizlikler')
+ assert.equal(c.run("findBooks(subjects[0],'0').length"),1)
+ assert.equal(c.run("findBooks('','1','done')[0].b.name"),'Kamp')
+ assert.equal(c.run("findBooks('kamp','0').length"),0)
+ assert.equal(c.run('JSON.stringify(db.books)'),before)
+})
+test('Belirli günlerde rutin, son günü içerir ve geçmiş ilerlemeyi korur',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();const rule={id:id(),s:0,src:'',name:'',min:0,d:'2027-01-04',repeat:'week',routine:true,days:[0,2,4],until:'2027-01-08'}
+ db.tasks=[rule]`)
+ assert.equal(c.run('valid(db)'),true)
+ assert.equal(c.run('Array.from({length:9},(_,i)=>routineDays(add(rule.d,i-1)).length).join("")'),'010101000')
+ c.run("db.tasks.push({...routineDay(rule,rule.d),done:true});rule.days=[4]")
+ assert.equal(c.run('routineDays(rule.d)[0].done'),true)
+ assert.equal(c.run('valid(db)'),true)
+ assert.equal(c.run('rule.days=[7];valid(db)'),false)
+})
+test('İki cihaz rutin tarihlerini parçalamaz, ayrı açıklama değişikliğini saklar',async t=>{
+ const c=await client(t)
+ c.run(`const r={id:id(),routine:true,repeat:'week',days:[1],d:'2027-01-01',description:'',until:null}
+ const merged=mergeTask(r,{...r,d:'2027-02-01',description:'Paragraf'},{...r,days:[4],until:'2027-01-15'})`)
+ assert.equal(c.run('merged.d'), '2027-01-01')
+ assert.equal(c.run('merged.until'),'2027-01-15')
+ assert.equal(c.run('merged.days.join()'),'4')
+ assert.equal(c.run('merged.description'),'Paragraf')
+})
+test('Kaynak dağılımı çoklu oturumu bir kez sayar, kaynaksız süreyi ayırır ve üyeye özel bilgi taşımaz',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.sessions=[{d:now(),ms:7200000,sources:[{s:0,ms:2400000,bookId:'a',src:'Özel <A>',worked:[]},{s:0,ms:4800000,bookId:'b',src:'B',worked:[]}]},{s:0,d:now(),ms:60000}]`)
+ assert.equal(c.run("sourceDurations(db.sessions).map(x=>x.ms).join()"),'4800000,2400000,60000')
+ assert.match(c.run('stats()'),/Özel &lt;A&gt;/)
+ assert.match(c.run('stats()'),/Kaynak belirtilmemiş/)
+ assert.doesNotMatch(c.run("studyStats({data:dailyData(),sessions:[],period:0,own:false})"),/Kaynak dağılımı|Özel|Süre ekle|Deneme gelişimi/)
+})
+test('İstatistikte denemeler yalnız seçilen dönemde aynı tür içinde karşılaştırılır',async t=>{
+ const c=await client(t)
+ c.run(`db=seed();db.track='EA';db.tests=[1,2,3,4].map((n,i)=>({id:id(),name:'Deneme',d:add(now(),i-3),type:'TYT',rows:exams.TYT.map((_,j)=>[j?0:n,0])}))`)
+ const html=c.run('periodExams(add(now(),-2),now())')
+ assert.match(html,/Son 3 ort. 3 · En iyi 4/)
+ assert.match(html,/4 net/)
+ assert.equal(c.run('periodExams(add(now(),1),add(now(),2))'),'')
+ assert.doesNotMatch(c.run("studyStats({data:new Map(),sessions:[],period:0,own:false})"),/Deneme gelişimi|Süre ekle/)
+})
+test('OBP yazarken bekler, alandan çıkınca uyarır ve düzeltilince temizler',async t=>{
+ const c=await client(t)
+ c.run(`const input={value:'600',setAttribute(k,v){this[k]=v}},placed={closest(){return {}}},hint={classList:{toggle(){}}}
+ bindObp({elements:{obp:input,placed},querySelector:()=>hint,addEventListener(){}})`)
+ assert.equal(c.run("input['aria-invalid']"),'false')
+ assert.equal(c.run("input.onblur();input['aria-invalid']"),'true')
+ assert.equal(c.run("input.value='87,4';input.oninput();input['aria-invalid']"),'false')
+ assert.match(c.run('hint.textContent'),/437/)
+})
+test('Yerel açılış gerçek çevrimdışı durumunu ve bekleyen yazma hatasını maskelemez',async t=>{
+ const c=await client(t)
+ c.run('db=seed();offlineOnly=true')
+ assert.equal(c.run('syncStatus()'),'Cihazdaki kayıt')
+ assert.equal(c.run('navigator.onLine=false;syncStatus()'),'Çevrimdışı')
+ assert.match(c.run("navigator.onLine=true;dirty=true;syncProblem='Kaydedilemedi';syncStatus()"),/Kaydedilemedi/)
+})
+test('Süre tekerinde oklar, sınırlar ve sesli değer tutarlıdır',async t=>{
+ const c=await client(t)
+ c.run(`const makeColumn=()=>({setAttribute(k,v){this[k]=v},querySelector(){return null},firstElementChild:{offsetHeight:40},
+ children:Array.from({length:60},()=>({classList:{add(){}}}))})
+ const cols=[makeColumn(),makeColumn()]
+ let minutes=0
+ const roll=bindWheels({querySelectorAll:()=>cols},v=>minutes=v)
+ const press=key=>cols[1].onkeydown({key,preventDefault(){}})
+ roll.set(6);press('ArrowDown');press('ArrowDown')`)
+ assert.equal(c.run('minutes'),4)
+ assert.equal(c.run("cols[1]['aria-valuetext']"),'4 dakika')
+ assert.equal(c.run("press('ArrowUp');minutes"),5)
+ assert.equal(c.run("press('End');press('ArrowUp');minutes"),59)
+ assert.equal(c.run("press('Home');press('ArrowDown');minutes"),0)
+})

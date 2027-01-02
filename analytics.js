@@ -161,12 +161,48 @@ function studyStats({data,sessions,period,anchor,selected,act='',own=true,none})
  if(cut<0)cut=rows.length
  const view={chosen:!!chosen,own,none:(chosen?chosen.n:n)?none:undefined},rest=rows.slice(cut)
  const log=`<section class="card">${title(chosen?'Çalışma saatleri':'Oturumlar')}${timeline(rows.slice(0,cut),view)}${rest.length?`<details class="more-sessions"><summary>Önceki oturumlar (${rest.length})</summary>${timeline(rest,view)}</details>`:''}</section>`
- const distribution=`<section class="card">${title(chosen?'Günün ders dağılımı':'Ders dağılımı')}${own?examShares(named):''}${named.map(([s,x])=>`<div class="mt"><div class="row"><span>${dot(s)}${subjects[s]}</span><b>${duration(x)}</b></div><div class="bar"><div style="--c:${colors[s]};width:${x/denom*100}%"></div></div></div>`).join('')||empty('Çalışma kaydı yok.')}</section>`
+ const extras=own?sourceBreakdown(rows)+periodExams(chosen?.d||from,chosen?.d||end):''
+ const distribution=`<section class="card">${title(chosen?'Günün ders dağılımı':'Ders dağılımı')}${own?examShares(named):''}${named.map(([s,x])=>`<div class="mt"><div class="row"><span>${dot(s)}${subjects[s]}</span><b>${duration(x)}</b></div><div class="bar"><div style="--c:${colors[s]};width:${x/denom*100}%"></div></div></div>`).join('')||empty('Çalışma kaydı yok.')}${extras}</section>`
+ const panels=own&&!denom?emptyStudy(chosen,from,end)+(extras?'<section class="card">'+extras+'</section>':''):distribution+log
  return `<section class="card"><div class="row auto study-head">${tabs(act+'period',['Haftalık','Aylık'],period)}<div class="study-sum"><strong>${duration(n)}</strong>${own?comparison(data,{from,dates},period,n):''}</div></div>
  <div class="calendar-nav"><button data-act="${act}shift:-1" class="soft" aria-label="Önceki ${period?'ay':'hafta'}">‹</button>
  <b>${label}</b><button data-act="${act}shift:1" class="soft" aria-label="Sonraki ${period?'ay':'hafta'}" ${next>now()?'disabled':''}>›</button></div>
  <div class="study-plot ${period?'month':'workweek'}">${bars}</div>
  <div class="row auto"><small>Günlük ortalama · ${duration(n/daysPassed)}</small>${next<=now()?btn(act+'shift:reset',period?'Bu aya dön':'Bu haftaya dön','text'):'<small>Çalışma saatleri için bir gün seç.</small>'}</div></section>
  ${chosen?`<div class="row mt" id="detail"><b>${fmt(chosen.d,{day:'numeric',month:'long',weekday:'long'})} · ${duration(chosen.n)}</b>${icon(act+'day:clear','close','Gün filtresini kaldır')}</div>`:''}
- <div class="stack mt stats-panels">${distribution}${log}</div>`
+ <div class="stack mt stats-panels">${panels}</div>`
+}
+
+// Attribute only time recorded with a source. A task check is not a timed session.
+function sourceDurations(rows){
+ const totals=new Map(),names=new Map(db.books.map(b=>[b.id,b.name]))
+ for(const row of rows)for(const part of row.sources||[row]){
+  const key=part.bookId?'id:'+part.bookId:part.src?'name:'+part.src:''
+  if(!totals.has(key))totals.set(key,{name:names.get(part.bookId)||part.src||(key?'Eski kaynak':'Kaynak belirtilmemiş'),ms:0})
+  totals.get(key).ms+=part.ms
+ }
+ return totals.size===1&&totals.has('')?[]:[...totals.values()].sort((a,b)=>b.ms-a.ms)
+}
+function sourceBreakdown(rows){
+ const list=sourceDurations(rows),total=sum(list.map(x=>x.ms))
+ if(!total)return ''
+ return '<details class="stat-fold"><summary>Kaynak dağılımı</summary>'+list.map(x=>
+  '<div class="stat-line"><span>'+esc(x.name)+'</span><b>'+duration(x.ms)+'</b><small>%'+Math.round(100*x.ms/total)+'</small></div>').join('')+'</details>'
+}
+function periodExams(from,end){
+ const lines=[]
+ for(const tab of [...paperTabs(),branchTab])for(const series of examSeries(tab)){
+  const rows=series.list.filter(t=>t.d>=from&&t.d<=end)
+  if(!rows.length)continue
+  const values=rows.map(score),latest=values.at(-1),last=values.slice(-3)
+  const diff=values.length>1?netChange(latest-values.at(-2)):''
+  const info=last.length>1?'Son '+last.length+' ort. '+netText(sum(last)/last.length)+' · En iyi '+netText(Math.max(...values)):''
+  lines.push('<div class="stat-line"><span>'+esc(series.name)+(info?'<small>'+info+'</small>':'')+'</span><b>'+netText(latest)+' net</b>'+diff+'</div>')
+ }
+ return lines.length?'<details class="stat-fold"><summary>Deneme gelişimi</summary>'+lines.join('')+'<a href="#calisma/denemeler">Denemelere git</a></details>':''
+}
+function emptyStudy(chosen,from,end){
+ const current=chosen?chosen.d===now():from<=now()&&now()<=end
+ const start=current?'<a class="text" href="#bugun">'+(active()?'Çalışmaya dön':'Bugün’e git')+'</a>':''
+ return '<section class="card study-empty"><b>'+(chosen?'Bu gün':'Bu dönemde')+' çalışma kaydı yok.</b><div>'+start+btn('manual','Süre ekle','soft')+'</div></section>'
 }

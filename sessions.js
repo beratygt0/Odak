@@ -13,8 +13,13 @@ function nextRepeatDate(d,kind,anchor){
  return day(t)
 }
 function regularTask(t){return !t.routine&&!t.routineId}
+function routineLabel(r){
+ const label=r.repeat==='week'&&r.days?.length?r.days.map(i=>dayNames[i]).join(', '):repeatLabel(r.repeat)
+ return label+(r.until?' · '+fmt(r.until)+' son gün':'')
+}
 function routineDue(r,d){
- if(d<r.d||d>'2099-12-31')return false
+ if(d<r.d||d>'2099-12-31'||r.until&&d>r.until)return false
+ if(r.repeat==='week'&&r.days?.length)return r.days.includes((date(d).getDay()+6)%7)
  const days=(Date.parse(d)-Date.parse(r.d))/86400000
  if(r.repeat==='day')return true
  if(r.repeat==='week'||r.repeat==='biweek')return days%(r.repeat==='week'?7:14)===0
@@ -33,12 +38,12 @@ function emptyRoutineDay(t){
 }
 function routineDay(r,d){
  const row=emptyRoutineDay(r)
- delete row.routine
+ delete row.routine;delete row.days;delete row.until
  return {...row,id:routineOccurrenceId(r,d),d,routineId:r.id,repeat:'',monthDay:0}
 }
 function routineTemplate(t){return t.routineId?db.tasks.find(r=>r.routine&&r.id===t.routineId):undefined}
 function routineDays(d){
- const templates=new Set(db.tasks.filter(t=>t.routine).map(t=>t.id))
+ const templates=new Set(db.tasks.filter(t=>t.routine&&routineDue(t,d)).map(t=>t.id))
  const stored=db.tasks.filter(t=>t.routineId&&t.d===d&&(templates.has(t.routineId)||t.done||taskProgress(t).count))
  const existing=new Set(stored.map(t=>t.routineId))
  return [...stored,...db.tasks.filter(r=>r.routine&&!existing.has(r.id)&&routineDue(r,d)).map(r=>routineDay(r,d))]
@@ -89,7 +94,7 @@ function manageRoutines(){
  const rows=tasksBySubject(db.tasks.filter(t=>t.routine))
  dlg.innerHTML=title('Rutinler',icon('close','close','Kapat'))+
  '<div class="routine-list">'+rows.map(r=>btn('task:'+r.id,
-  '<span class="grow"><b>'+esc(taskTitle(r))+'</b><small>'+esc([taskDetail(r),repeatLabel(r.repeat)].filter(Boolean).join(' · '))+'</small></span>'+ic('edit'),'soft routine-edit')).join('')+'</div>'
+  '<span class="grow"><b>'+esc(taskTitle(r))+'</b><small>'+esc([taskDetail(r),routineLabel(r)].filter(Boolean).join(' · '))+'</small></span>'+ic('edit'),'soft routine-edit')).join('')+'</div>'
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
@@ -135,7 +140,8 @@ function taskSelection(book,chosen,old){
  })
 }
 /* One day field and one duration field for every form. */
-const weekdayHead=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(name=>'<span class="planner-weekday">'+name+'</span>').join('')
+const dayNames=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz']
+const weekdayHead=dayNames.map(name=>'<span class="planner-weekday">'+name+'</span>').join('')
 function dateField(label,name,value,{min='2020-01-01',max='2099-12-31',steps=false,fixed=false}={}){
  const step=(n,text)=>steps?`<button type="button" data-step="${n}" aria-label="${text}">${n<0?'‹':'›'}</button>`:''
  return `<div class="date-field" data-min="${min}" data-max="${max}"><span id="${name}Label">${label}</span><input type="hidden" name="${name}" value="${esc(value)}"><div>${step(-1,'Önceki gün')}<button type="button" class="date-open" aria-expanded="false" aria-describedby="${name}Label" ${fixed?'disabled':''}></button>${step(1,'Sonraki gün')}</div></div><div class="date-panel" hidden></div>`
@@ -152,7 +158,7 @@ function bindDate(form,name,change=()=>{}){
   for(const b of field.querySelectorAll('[data-step]'))b.disabled=+b.dataset.step<0?d<=min:d>=max
   if(panel.hidden)return
   const cal=calendar(1,month)
-  panel.innerHTML=`<div class="calendar-nav"><button type="button" class="soft" data-month="-1" aria-label="Önceki ay" ${cal.from<=min?'disabled':''}>‹</button><b>${esc(cal.label)}</b><button type="button" class="soft" data-month="1" aria-label="Sonraki ay" ${cal.next>max?'disabled':''}>›</button></div><div class="planner-days review-days">${weekdayHead}${'<span aria-hidden="true"></span>'.repeat((date(cal.from).getDay()+6)%7)}${cal.dates.map(x=>`<button type="button" class="review-day planner-day ${x===d?'selected':''} ${x===now()?'today':''}" data-date="${x}" aria-pressed="${x===d}" aria-label="${esc(fmt(x,{day:'numeric',month:'long',year:'numeric'}))}" ${x<min||x>max?'disabled':''}>${date(x).getDate()}</button>`).join('')}</div>`
+  panel.innerHTML=`${now()!==day(new Date())?'<small>Çalışma günü 06.00’da değişir.</small>':''}<div class="calendar-nav"><button type="button" class="soft" data-month="-1" aria-label="Önceki ay" ${cal.from<=min?'disabled':''}>‹</button><b>${esc(cal.label)}</b><button type="button" class="soft" data-month="1" aria-label="Sonraki ay" ${cal.next>max?'disabled':''}>›</button></div><div class="planner-days review-days">${weekdayHead}${'<span aria-hidden="true"></span>'.repeat((date(cal.from).getDay()+6)%7)}${cal.dates.map(x=>`<button type="button" class="review-day planner-day ${x===d?'selected':''} ${x===now()?'today':''}" data-date="${x}" aria-pressed="${x===d}" aria-label="${esc(fmt(x,{day:'numeric',month:'long',year:'numeric'}))}" ${x<min||x>max?'disabled':''}>${date(x).getDate()}</button>`).join('')}</div>`
   for(const b of panel.querySelectorAll('[data-month]'))b.onclick=()=>{
    month=periodStart(1,month,+b.dataset.month);draw()
    panel.querySelector('[data-month="'+b.dataset.month+'"]').focus({preventScroll:true})
@@ -234,7 +240,8 @@ function editTask(o,put,remove,topic=false){
  if(topic)return planReview(o,data=>{put(data);return 'Tekrar planı kaydedildi'},remove)
  const s=o.s??19,chosen=new Map((o.picks||[]).map(p=>[p.lineId,new Set(p.marks)]))
  const routine=!!o.routine
- const plan=Object.entries(repeatKinds).map(([k,label])=>`<option value="${k}" ${o.repeat===k?'selected':''}>${label}</option>`).join('')
+ const frequency=o.repeat==='week'&&o.days?.length?'custom':o.repeat
+ const plan=Object.entries({...repeatKinds,custom:'Belirli günler'}).map(([k,label])=>`<option value="${k}" ${frequency===k?'selected':''}>${label}</option>`).join('')
  const original=taskDescription(o)
  modal(routine?(remove?'Rutini düzenle':'Yeni rutin'):(remove?'Görevi düzenle':'Yeni görev'),`
   <div class="task-fields">
@@ -249,19 +256,29 @@ function editTask(o,put,remove,topic=false){
     ${dateField(routine?'Başlangıç':'Tarih','d',o.d||now(),{fixed:!!o.done})}
     ${durationField('Hedef süre','min',o.min)}
    </div>
-   ${routine?'<label>Sıklık<select name="repeat">'+plan+'</select></label>':''}
+   ${routine?`<label>Sıklık<select name="repeat">${plan}</select></label>
+   <div class="routine-week" role="group" aria-label="Haftanın günleri" hidden>${dayNames.map((name,i)=>'<button type="button" class="soft" aria-pressed="'+!!o.days?.includes(i)+'">'+name+'</button>').join('')}</div>
+   <label class="check-line"><input type="checkbox" name="ends" ${o.until?'checked':''}>Bitiş tarihi seç</label>
+   <div id="routineEnd" hidden>${dateField('Son gün','until',o.until||o.d||now())}</div>`:''}
   </div>`,f=>{
    const book=oneBook(f.bookId),keep=els.bookId.value===initialBook
    const picks=taskSelection(book,chosen,o),min=Number(f.min||0)
    if(!Number.isInteger(min)||min<0||min>1440||f.min&&min===0)return error('Hedef süre 1 ile 1440 dakika arasında olmalı.')
    const source=linkBook(f,o)
    if(f.bookId==='previous'&&keep)source.bookId=o.bookId||''
+   const custom=routine&&f.repeat==='custom'
+   const days=custom?Array.from(form.querySelectorAll('.routine-week button')).flatMap((b,i)=>b.getAttribute('aria-pressed')==='true'?[i]:[]):null
+   if(custom&&!days.length)return error('En az bir gün seç.')
+   if(custom)f.repeat='week'
+   const until=routine&&f.ends?f.until:null
+   if(until&&until<f.d)return error('Son gün başlangıçtan önce olamaz.')
+   if(custom&&until&&!days.some(i=>add(f.d,(i-(date(f.d).getDay()+6)%7+7)%7)<=until))return error('Bu aralıkta seçtiğin günlerden biri olmalı.')
    if(!subjects[+f.s]||routine&&!repeatKinds[f.repeat])return error('Ders ve sıklığı kontrol et.')
    const lineId=picks.length===1?picks[0].lineId:!picks.length&&keep&&!o.picks?.length?o.lineId||'':''
    const line=book?.outline?.find(x=>x.id===lineId)
    const lineLabel=line?lineName(line):picks[0]?.label&&picks.length===1?picks[0].label:lineId===o.lineId?o.lineLabel||'':''
    const description=f.description
-   const row={description,name:description||source.src||'',d:o.done?o.d:f.d,...source,lineId,lineLabel,picks,min,repeat:routine?f.repeat:'',review:!!o.review,done:!!o.done,...(routine?{routine:true}:{})}
+   const row={description,name:description||source.src||'',d:o.done?o.d:f.d,...source,lineId,lineLabel,picks,min,repeat:routine?f.repeat:'',review:!!o.review,done:!!o.done,...(routine?{routine:true,days,until}:{})}
    if(o.d!==row.d||o.repeat!==row.repeat)row.monthDay=0
    if(!routine)updateTaskProgress(row)
    if(o.done&&!row.done&&db.topics.some(x=>x.link===o.id))return error('Önce görevdeki tamamlamayı geri al.')
@@ -277,6 +294,17 @@ function editTask(o,put,remove,topic=false){
  const choose=$('#taskChoose'),summary=$('#taskSummary')
  form.classList.add('task-editor')
  bindDate(form,'d');bindDuration(form,'min')
+ if(routine){
+  const week=form.querySelector('.routine-week'),end=$('#routineEnd')
+  const showEnd=bindDate(form,'until')
+  for(const b of week.children)b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')
+  els.repeat.onchange=()=>{week.hidden=els.repeat.value!=='custom'}
+  els.ends.onchange=()=>{
+   end.hidden=!els.ends.checked
+   if(!end.hidden&&els.until.value<els.d.value){els.until.value=els.d.value;showEnd(false)}
+  }
+  els.repeat.onchange();els.ends.onchange()
+ }
  function update(){
   const book=oneBook(els.bookId.value),picks=taskSelection(book,chosen,o)
   $('#taskCourse').innerHTML=ic(courses[+els.s.value][2]||'book')
@@ -505,7 +533,7 @@ function openTask(id){
  const book=oneBook(t.bookId),tests=taskProgress(t).total
  const desc=taskDescription(t),source=tests?'':taskDetail(t,false)
  const routine=routineTemplate(t)
- const meta=[fmt(t.d,{weekday:'short',day:'numeric',month:'long',year:'numeric'}),taskTime(t.min),repeatLabel(routine?.repeat||t.repeat)].filter(Boolean)
+ const meta=[fmt(t.d,{weekday:'short',day:'numeric',month:'long',year:'numeric'}),taskTime(t.min),routine?routineLabel(routine):repeatLabel(t.repeat)].filter(Boolean)
  dlg.innerHTML=title(t.done?'Tamamlandı':'Görev ayrıntıları',btn('close','Kapat','soft task-close'))+`<div class="task-sheet">
   <div class="left">${tile(t.s)}<div class="grow"><b>${esc(subjects[t.s])}</b><small>${esc(meta.join(' · '))}</small></div></div>
   ${desc?'<div class="task-desc">'+esc(desc)+'</div>':''}
@@ -647,7 +675,7 @@ function planReview(o,put,remove='',flow=null){
   '<div class="review-topic-field">'+field('Konu','name',o.name||oldLine?.name||'','text','required autocomplete="off" placeholder="Konu ara veya yaz" aria-describedby="reviewTopicHelp"')+
   '<small id="reviewTopicHelp">Yazabilir, önerilerden veya eklediğin kaynaklardan seçebilirsin.</small><div id="reviewSuggestions" class="review-suggestions" hidden></div></div>'+
   sourcePicker(s,o)+
-  '<section class="review-calendar"><div class="row"><b>Tekrar günleri</b><span id="reviewDateCount" class="pill" aria-live="polite"></span></div><small>Takvimden istediğin günleri seç.</small><div id="reviewCalendar"></div><div id="reviewChosen" class="review-chosen"></div></section>',
+  '<section class="review-calendar"><div class="row"><b>Tekrar günleri</b><span id="reviewDateCount" class="pill" aria-live="polite"></span></div><div class="review-quick"><small>Bugünden</small><button type="button" class="soft" data-offset="1">+1 gün</button><button type="button" class="soft" data-offset="7">+7 gün</button><button type="button" class="soft" data-offset="14">+14 gün</button></div><div id="reviewCalendar"></div><div id="reviewChosen" class="review-chosen"></div></section>',
   f=>{
    if(!chosen.size)return error('En az bir tekrar günü seç.')
    const book=oneBook(f.bookId),rows=book?.outline?.filter(x=>!x.flat&&simpleText(x.name)===simpleText(f.name))||[]
@@ -695,7 +723,13 @@ function planReview(o,put,remove='',flow=null){
   if(b&&+els.s.value===19&&b.s!==19){els.s.value=String(b.s);refreshSource(b.id)}
   if(b&&!topic.value.trim())suggest(true)
  }
+ for(const b of dlg.querySelectorAll('.review-quick button'))b.onclick=()=>{
+  const d=add(now(),+b.dataset.offset)
+  if(!chosen.has(d))chosen.set(d,false)
+  month=periodStart(1,d);drawDates()
+ }
  function drawDates(focus=''){
+  for(const b of dlg.querySelectorAll('.review-quick button'))b.disabled=chosen.has(add(now(),+b.dataset.offset))
   const cal=$('#reviewCalendar')
   cal.innerHTML=reviewCalendarHTML(month,chosen,original,now())
   $('#reviewDateCount').textContent=chosen.size+' gün'

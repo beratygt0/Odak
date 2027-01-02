@@ -174,17 +174,26 @@ function readObp(text){
  if(obp<250||obp>500)throw Error('Diploma notunu 50 ile 100, OBP’ni 250 ile 500 arasında gir.')
  return obp
 }
-const obpFields=p=>`<label>OBP veya diploma notu<input name="obp" inputmode="decimal" maxlength="8" autocomplete="off" placeholder="Örneğin 87,4" value="${p.obp?netText(p.obp):''}"><small id="obpHint" aria-live="polite"></small></label>
+const obpFields=p=>`<label>OBP veya diploma notu<input name="obp" aria-describedby="obpHint" inputmode="decimal" maxlength="8" autocomplete="off" placeholder="Örneğin 87,4" value="${p.obp?netText(p.obp):''}"><small id="obpHint" aria-live="polite"></small></label>
  <label class="check-line"><input type="checkbox" name="placed" ${p.placed?'checked':''}><span>Geçen yıl bir bölüme yerleştim</span></label>`
 function bindObp(form){
  const {obp,placed}=form.elements,hint=form.querySelector('#obpHint')
- const draw=()=>{
-  let n=null
-  try{n=readObp(obp.value)}catch{}
-  hint.textContent=n?'OBP’n '+netText(n)+', puanına '+pointText(n*(placed.checked?.06:.12))+' ekler':'OBP, diploma notunun 5 katıdır'
+ const draw=(check=false)=>{
+  let n=null,invalid=false
+  try{n=readObp(obp.value)}catch{invalid=check}
+  obp.setAttribute('aria-invalid',String(invalid))
+  hint.classList.toggle('red',invalid)
+  hint.textContent=n?'OBP’n '+netText(n)+', puanına '+pointText(n*(placed.checked?.06:.12))+' ekler':'Diploma notu 50–100 · OBP 250–500'
   placed.closest('label').hidden=!n
  }
- obp.oninput=placed.onchange=draw
+ obp.oninput=placed.onchange=()=>draw()
+ obp.onblur=()=>draw(true)
+ form.addEventListener('submit',e=>{
+  draw(true)
+  if(obp.getAttribute('aria-invalid')==='true'){
+   e.preventDefault();e.stopImmediatePropagation();obp.focus()
+  }
+ },true)
  draw()
 }
 function sheetForm(heading,html,submit,done){

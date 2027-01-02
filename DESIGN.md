@@ -30,6 +30,9 @@ Ders renkleri `lessons.js` ile sabit; aynı ders her ekranda aynı renkte. Renk 
 
 ## Kaynak, tekrar ve grafik
 
+- Tek arama kutusunun yanındaki Filtre düğmesi ders ve ilerleme seçeneklerini açar. Rutin günleri yalnız Belirli günler seçilince görünür. İstatistik özetleri kapalı başlar. Tarih seçiciler çalışma günü ile takvim günü ayrıldığında 06.00 kuralını hatırlatır.
+- Saat ve dakika seçicilerinde yukarı ok artırır, aşağı ok azaltır. Görsel değer ve ekran okuyucu değeri aynı kalır. Grup üye durumları klavye ve ekran okuyucu için metinle de belirtilir.
+
 - Kaynaklar masaüstünde soldan sağa sırayla iki bağımsız sütuna yerleşir. Bir kart açılınca yalnız aynı sütundaki alt kartlar kayar. 800 px ve altında tek sütunda kayıt sırası korunur.
 
 - Kaynak kartında ilerleme yüzdesi, miktar, tamamlanma durumu. %100 olunca açık tamamlanma metni. İşaretleme/geri alma anında anlaşılır geri bildirim; açık bölüm ve odak korunur, büyük liste sayfalanır. Biten konular tek satıra toplanır. Açılır her satırın sağında aynı ok bulunur.

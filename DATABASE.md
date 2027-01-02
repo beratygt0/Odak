@@ -42,7 +42,7 @@ Firebase kimlik silme ayrı yetkili yönetim işlemidir; D1 sıfırlaması kimli
 
 | İstek | Sonuç |
 | --- | --- |
-| GET /api/health | ready, version 9.7.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
+| GET /api/health | ready, version 9.8.0, transport binary-v1, storage packed-v2, encryption aes-gcm-v1, recovery false, rateLimit false, accountDelete server-v1, resetAt, sync event-v1, realtime websocket-v1 (binding yoksa false), offline trusted-v2, firebaseAuth |
 | GET /api/live | Doğrulanmış aynı kökenli WebSocket, ready/change revizyon bildirimi; kullanıcı verisi taşımaz |
 | POST /api/groups | Bütün grup işlemleri, gövdedeki `action` ile. Firebase Bearer, üyelik ve rol her istekte denetlenir ([GROUPS_PLAN.md](GROUPS_PLAN.md)) |
 | GET /api/groups/live | Üyeye açık, yalnız dinlenen WebSocket; canlı durum ve “ekranı yenile” bildirimi. Binding yoksa 503 |
@@ -106,6 +106,8 @@ Hazır branş denemesi tam sınavın `type` ve `rows` yapısını korur, çözü
 Saatli deneme `timer.exam` içinde `{type, min, lang?, part?, own?}` olarak durur; `parts` ve `s` çözülen bloğun ilk dersini gösterir. Bozuk `exam` yok sayılır, süre sıradan oturum olarak kalır. Bitince oturum yazılır, deneme `examsSolved` listesine girer ve sonuç kaydedilince aynı kimlikle `tests` içine taşınır. Bu alanları bilmeyen eski istemci onları silmeden taşır; süren denemeyi bitirirse sıradan oturum kaydeder.
 
 Görev açıklaması `description` alanında saklanır ve test seçiminden bağımsız birleştirilir. Boş metin açıklamanın kaldırıldığını gösterir. Alan yoksa eski `name` değeri kaynak adından farklı olduğunda açıklama olarak okunur.
+
+9.8.0 rutin şablonunda isteğe bağlı `days` haftanın seçili günlerini (Pazartesi 0, Pazar 6, artan ve benzersiz) tutar. `repeat=week` ile kullanılır. `until` dahil son çalışma günüdür. Eksik veya null değer eski davranışı korur. Yeni gün kaydına bu alanlar kopyalanmaz. Aynı rutin iki cihazda düzenlenirse d, repeat, monthDay, days ve until birlikte birleştirilir. İki taraf takvimi değiştirdiğinde buluttaki takvim önceliklidir. Eski istemciler yeni sınırları uygulayamayabilir. Cihazların güncel sürüme geçmesi önemlidir.
 
 Görevlerde `min=0` hedef süre girilmediğini belirtir. `picks` içindeki bölüm kimliği ve numaralara ek olarak yeni seçimlerde bölüm adı, birim ve tek öğe bilgisi saklanır. Aynı kitaptaki testler cihazlar arasında bölüm ve test numarasına göre birleştirilir. Kitap değişirse bağlantılar birlikte ele alınır. `monthDay` aylık yinelemenin gününü korur. Rutin tanımı `routine:true` ve sıklık bilgisini taşır. Günlük görünüm başlangıç tarihi ve sıklığa göre hesaplanır; yalnız etkileşimde `routineId` taşıyan günlük kayıt yaratılır. Rutin ve tarih çiftinden sabit kimlik üretilir. Aynı gün iki cihazda oluşan kayıtlar ortak boş başlangıç üzerinden birleştirilir. Eski yineleme zincirleri geçişte korunur, geçmiş kayıtlar günlük rutine bağlanır. Takvim normal görevleri sayar; rutin tanımları ve günlük kayıtları bu sayının dışındadır. Eski kayıtlarda bu alanlar gerekmez.
 
